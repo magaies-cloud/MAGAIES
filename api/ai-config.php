@@ -51,13 +51,26 @@ if (!function_exists('getGeminiApiKey')) {
 
 if (!function_exists('getGeminiModel')) {
     function getGeminiModel() {
-        return 'gemini-3-flash-preview';
+        return 'gemini-helium';
     }
 }
 
 if (!function_exists('getGeminiFallbackModels')) {
     function getGeminiFallbackModels() {
-        return ['gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+        return ['gemini-helium', 'gemini-3.5-flash-lite'];
+    }
+}
+
+if (!function_exists('getGeminiFrontierModels')) {
+    function getGeminiFrontierModels($deepReasoning = false) {
+        // Official Dec 2026 Frontier Chain: Gemini 4 Neon (supports xhigh "نيون إكسترا") -> Gemini 4 Carbon (high) -> Helium -> 3.5 Flash-Lite
+        return ['gemini-4-neon', 'gemini-4-carbon', 'gemini-helium', 'gemini-3.5-flash-lite'];
+    }
+}
+
+if (!function_exists('getGeminiTtsModels')) {
+    function getGeminiTtsModels() {
+        return ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
     }
 }
 

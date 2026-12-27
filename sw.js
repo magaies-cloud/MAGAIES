@@ -3,7 +3,7 @@
  * - Offline-First App Shell + Zero Stale Cross-Tenant Cache
  */
 
-const CACHE_NAME = 'saytara-sovereign-v2027-12-26-audio-briefing-v170';
+const CACHE_NAME = 'saytara-sovereign-v2027-12-26-ledger-16models-v177';
 const PREFETCH_CACHE = 'saytara-prefetch-warm-v1';
 const PREFETCH_TTL_MS = 20000;
 const OFFLINE_PAGE_URL = './offline.html';
@@ -46,6 +46,7 @@ const PRECACHE_ASSETS = [
     './js/print-governance.js',
     './js/mobile-offline-pro-2027.js',
     './js/mobile-ai-automation-2027.js',
+    './js/mobile-gov-bourse-2027.js',
     './js/mobile-top-chrome-2027.js',
     './js/mobile-actions-bridge-2027.js',
     './js/mobile-worldclass-suite-2027.js',
@@ -749,4 +750,16 @@ self.addEventListener('notificationclick', (event) => {
         })
     );
 });
+
+// Instant Pull-to-Refresh & Auto-Update Control Channel
+self.addEventListener('message', (event) => {
+    const data = event && event.data;
+    if (!data || typeof data !== 'object') return;
+    if (data.type === 'SKIP_WAITING') {
+        try { self.skipWaiting(); } catch (_) {}
+    } else if (data.type === 'CLEAR_PREFETCH') {
+        event.waitUntil(caches.delete(PREFETCH_CACHE).catch(() => {}));
+    }
+});
+
 

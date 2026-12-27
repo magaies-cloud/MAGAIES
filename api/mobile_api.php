@@ -381,12 +381,28 @@ try {
                     $accountMovementsByName[$k][] = $mov;
                 }
             };
+            $resolveTxRate = function(array $rowData, float $fallbackRate): float {
+                $r = (float)($rowData['exchangeRate'] ?? ($rowData['exchange_rate'] ?? ($rowData['usdRate'] ?? ($rowData['usd_rate'] ?? ($rowData['rate'] ?? 0)))));
+                if ($r > 1 && $r < 200000) return round($r, 2);
+                return round(max(1.0, $fallbackRate), 2);
+            };
             $resolvePartyMovements = function($partyId, $numericId, $partyName, $openingBalSdg, $currency, $rateUsd) use (&$accountMovementsById, &$accountMovementsByName) {
                 $movs = [];
                 $seen = [];
-                $appendUnique = function($list) use (&$movs, &$seen) {
+                $baseRate = round(max(1.0, (float)$rateUsd), 2);
+                $appendUnique = function($list) use (&$movs, &$seen, $baseRate) {
                     foreach ($list as $m) {
-                        $sig = ($m['type'] ?? '') . '|' . ($m['ref'] ?? '') . '|' . ($m['date'] ?? '') . '|' . ($m['debitUsd'] ?? 0) . '|' . ($m['creditUsd'] ?? 0);
+                        $txRate = (isset($m['rate']) && (float)$m['rate'] > 1) ? round((float)$m['rate'], 2) : $baseRate;
+                        $dSdg = isset($m['debitSdg']) ? (float)$m['debitSdg'] : round((float)($m['debitUsd'] ?? 0) * $txRate, 2);
+                        $cSdg = isset($m['creditSdg']) ? (float)$m['creditSdg'] : round((float)($m['creditUsd'] ?? 0) * $txRate, 2);
+                        $dUsd = isset($m['debitUsd']) ? (float)$m['debitUsd'] : round($dSdg / max(1.0, $txRate), 2);
+                        $cUsd = isset($m['creditUsd']) ? (float)$m['creditUsd'] : round($cSdg / max(1.0, $txRate), 2);
+                        $m['rate'] = $txRate;
+                        $m['debitSdg'] = round($dSdg, 2);
+                        $m['creditSdg'] = round($cSdg, 2);
+                        $m['debitUsd'] = round($dUsd, 2);
+                        $m['creditUsd'] = round($cUsd, 2);
+                        $sig = ($m['type'] ?? '') . '|' . ($m['ref'] ?? '') . '|' . ($m['date'] ?? '') . '|' . $m['debitSdg'] . '|' . $m['creditSdg'];
                         if (!isset($seen[$sig])) {
                             $seen[$sig] = true;
                             $movs[] = $m;
@@ -405,19 +421,37 @@ try {
                 if ($pname !== '' && !empty($accountMovementsByName[$pname])) {
                     $appendUnique($accountMovementsByName[$pname]);
                 }
+                // Chronological sort (oldest -> newest) so running local & foreign balances accumulate accurately
+                usort($movs, function($a, $b) {
+                    return strcmp((string)($a['date'] ?? ''), (string)($b['date'] ?? ''));
+                });
                 if (abs((float)$openingBalSdg) > 0.001) {
-                    $opNorm = normalizeEntityBalance($openingBalSdg, $currency, $rateUsd);
+                    $opNorm = normalizeEntityBalance($openingBalSdg, $currency, $baseRate);
+                    $opSdg = (float)$opNorm['sdg'];
+                    $opUsd = (float)$opNorm['usd'];
                     array_unshift($movs, [
                         'date' => '0000-00-00',
                         'ref' => 'OPENING',
                         'type' => 'opening',
                         'typeLabel' => 'رصيد افتتاحي',
                         'desc' => 'الرصيد الافتتاحي للحساب',
-                        'debitUsd' => $opNorm['usd'] > 0 ? abs($opNorm['usd']) : 0,
-                        'creditUsd' => $opNorm['usd'] < 0 ? abs($opNorm['usd']) : 0,
-                        'amountSdg' => abs($opNorm['sdg'])
+                        'rate' => $baseRate,
+                        'debitSdg' => $opSdg > 0 ? round(abs($opSdg), 2) : 0.0,
+                        'creditSdg' => $opSdg < 0 ? round(abs($opSdg), 2) : 0.0,
+                        'debitUsd' => $opUsd > 0 ? round(abs($opUsd), 2) : 0.0,
+                        'creditUsd' => $opUsd < 0 ? round(abs($opUsd), 2) : 0.0,
+                        'amountSdg' => round(abs($opSdg), 2)
                     ]);
                 }
+                $runSdg = 0.0;
+                $runUsd = 0.0;
+                foreach ($movs as &$mv) {
+                    $runSdg = round($runSdg + ((float)$mv['debitSdg'] - (float)$mv['creditSdg']), 2);
+                    $runUsd = round($runUsd + ((float)$mv['debitUsd'] - (float)$mv['creditUsd']), 2);
+                    $mv['runningSdg'] = $runSdg;
+                    $mv['runningUsd'] = $runUsd;
+                }
+                unset($mv);
                 return $movs;
             };
 
@@ -542,14 +576,21 @@ try {
                             }, $invData['items'])), 0, 3);
                             $itemsDesc = implode(' + ', $names);
                         }
+                        $txRate = $resolveTxRate($invData, $currencyRateUSD);
+                        $whFromInv = trim((string)($invData['warehouse'] ?? 'المبيعات / المستودع الرئيسي'));
                         $addMovement($custName, [
                             'date' => $invDate ?: date('Y-m-d', strtotime($inv['created_at'])),
                             'ref' => $invNo,
                             'type' => 'invoice',
                             'typeLabel' => 'فاتورة مبيعات',
-                            'desc' => $itemsDesc ?: ('فاتورة مبيعات #' . $invNo),
-                            'debitUsd' => $usdVal,
-                            'creditUsd' => round($paidAmt / max(1, $currencyRateUSD), 2),
+                            'desc' => $itemsDesc ? ('مبيعات #' . $invNo . ' — ' . $itemsDesc) : ('مبيعات رقم #' . $invNo),
+                            'fromParty' => $whFromInv,
+                            'toParty' => $custName,
+                            'rate' => $txRate,
+                            'debitSdg' => round($total, 2),
+                            'creditSdg' => round($paidAmt, 2),
+                            'debitUsd' => round($total / max(1, $txRate), 2),
+                            'creditUsd' => round($paidAmt / max(1, $txRate), 2),
                             'amountSdg' => $total
                         ], $custIdInv);
                     }
@@ -623,14 +664,21 @@ try {
                     }
 
                     if ($total > 0) {
+                        $txRate = $resolveTxRate($pData, $currencyRateUSD);
+                        $whToPur = trim((string)($pData['warehouse'] ?? 'المشتريات / المستودع الرئيسي'));
                         $addMovement($suppName, [
                             'date' => $pDate ?: date('Y-m-d', strtotime($pur['created_at'])),
                             'ref' => $invNo,
                             'type' => 'purchase',
                             'typeLabel' => 'فاتورة مشتريات',
                             'desc' => 'توريد بضاعة #' . $invNo,
-                            'debitUsd' => 0,
-                            'creditUsd' => $usdVal,
+                            'fromParty' => $suppName,
+                            'toParty' => $whToPur,
+                            'rate' => $txRate,
+                            'debitSdg' => 0.0,
+                            'creditSdg' => round($total, 2),
+                            'debitUsd' => 0.0,
+                            'creditUsd' => round($total / max(1, $txRate), 2),
                             'amountSdg' => $total
                         ], $suppIdPur);
                     }
@@ -695,17 +743,24 @@ try {
 
                     $partyIdRec = trim((string)($rData['customerId'] ?? ($rData['customer_id'] ?? ($rData['fromAccountId'] ?? ($rData['accountId'] ?? '')))));
                     $party = trim((string)($rData['customerName'] ?? ($rData['from'] ?? ($rData['accountName'] ?? ($rData['partyName'] ?? 'عميل')))));
+                    $recDest = trim((string)($rData['toAccount'] ?? ($rData['bankName'] ?? ($rData['safeName'] ?? ($rData['depositTo'] ?? 'الخزينة / البنك')))));
                     $vNo = trim((string)($rData['voucherNo'] ?? ($rData['id'] ?? ('RV-' . $rec['id']))));
                     $method = strtolower((string)($rData['paymentMethod'] ?? ($rData['method'] ?? 'cash')));
 
+                    $txRate = $resolveTxRate($rData, $currencyRateUSD);
                     $addMovement($party, [
                         'date' => $rDate ?: date('Y-m-d', strtotime($rec['created_at'])),
                         'ref' => $vNo,
                         'type' => 'receipt',
                         'typeLabel' => 'سند قبض',
                         'desc' => $rData['notes'] ?? ($rData['description'] ?? ('تحصيل سند #' . $vNo)),
-                        'debitUsd' => 0,
-                        'creditUsd' => $amtUsd,
+                        'fromParty' => $party,
+                        'toParty' => $recDest,
+                        'rate' => $txRate,
+                        'debitSdg' => 0.0,
+                        'creditSdg' => round($amtSdg, 2),
+                        'debitUsd' => 0.0,
+                        'creditUsd' => round($amtSdg / max(1, $txRate), 2),
                         'amountSdg' => $amtSdg
                     ], $partyIdRec);
 
@@ -798,14 +853,22 @@ try {
                     $vNo = trim((string)($pData['voucherNo'] ?? ($pData['id'] ?? ('PV-' . $pay['id']))));
                     $descText = $pData['notes'] ?? ($pData['description'] ?? ($pData['statement'] ?? ('سند مالي #' . $vNo)));
 
+                    $txRate = $resolveTxRate($pData, $currencyRateUSD);
+                    $amtUsdExact = round($amtSdg / max(1, $txRate), 2);
+                    $paySourceLbl = $fromPartyName !== '' ? $fromPartyName : 'الخزينة / البنك';
                     $addMovement($beneficiary, [
                         'date' => $pDate ?: date('Y-m-d', strtotime($pay['created_at'])),
                         'ref' => $vNo,
                         'type' => 'payment',
                         'typeLabel' => 'سند صرف/تحويل',
                         'desc' => $descText,
-                        'debitUsd' => $amtUsd,
-                        'creditUsd' => 0,
+                        'fromParty' => $paySourceLbl,
+                        'toParty' => $beneficiary,
+                        'rate' => $txRate,
+                        'debitSdg' => round($amtSdg, 2),
+                        'creditSdg' => 0.0,
+                        'debitUsd' => $amtUsdExact,
+                        'creditUsd' => 0.0,
                         'amountSdg' => $amtSdg
                     ], $toPartyId);
 
@@ -816,8 +879,13 @@ try {
                             'type' => 'receipt',
                             'typeLabel' => 'تحويل/دفع من الحساب',
                             'desc' => $descText,
-                            'debitUsd' => 0,
-                            'creditUsd' => $amtUsd,
+                            'fromParty' => $fromPartyName ?: 'الحساب المصدر',
+                            'toParty' => $beneficiary,
+                            'rate' => $txRate,
+                            'debitSdg' => 0.0,
+                            'creditSdg' => round($amtSdg, 2),
+                            'debitUsd' => 0.0,
+                            'creditUsd' => $amtUsdExact,
                             'amountSdg' => $amtSdg
                         ], $fromPartyId);
                     }
@@ -833,6 +901,7 @@ try {
                     if (!empty($jData['deleted']) || !empty($jData['isDeleted'])) continue;
                     $jvNo = trim((string)($jData['jvNo'] ?? ($jData['voucherNo'] ?? ($jData['id'] ?? ('JV-' . $jv['id'])))));
                     $jvDate = substr((string)($jData['date'] ?? $jv['created_at']), 0, 10);
+                    $jvRate = $resolveTxRate($jData, $currencyRateUSD);
                     $lines = $jData['lines'] ?? ($jData['entries'] ?? []);
                     if (!is_array($lines)) continue;
                     foreach ($lines as $ln) {
@@ -843,14 +912,21 @@ try {
                         $lnPid = trim((string)($ln['partyId'] ?? ($ln['customerId'] ?? ($ln['supplierId'] ?? ($ln['accountId'] ?? '')))));
                         $lnName = trim((string)($ln['partyName'] ?? ($ln['accountName'] ?? ($ln['account'] ?? ''))));
                         if ($lnPid === '' && $lnName === '') continue;
+                        $lnRate = $resolveTxRate($ln, $jvRate);
+                        $jvCounterparty = trim((string)($ln['counterparty'] ?? ($ln['contraAccount'] ?? 'قيد يومية عام')));
                         $addMovement($lnName, [
                             'date' => $jvDate ?: date('Y-m-d', strtotime($jv['created_at'])),
                             'ref' => $jvNo,
                             'type' => 'journal',
                             'typeLabel' => 'قيد يومية',
                             'desc' => trim((string)($ln['description'] ?? ($ln['notes'] ?? ($jData['description'] ?? ('قيد يومية #' . $jvNo))))),
-                            'debitUsd' => round($dr / max(1, $currencyRateUSD), 2),
-                            'creditUsd' => round($cr / max(1, $currencyRateUSD), 2),
+                            'fromParty' => $dr >= $cr ? $jvCounterparty : $lnName,
+                            'toParty' => $dr >= $cr ? $lnName : $jvCounterparty,
+                            'rate' => $lnRate,
+                            'debitSdg' => round($dr, 2),
+                            'creditSdg' => round($cr, 2),
+                            'debitUsd' => round($dr / max(1, $lnRate), 2),
+                            'creditUsd' => round($cr / max(1, $lnRate), 2),
                             'amountSdg' => max($dr, $cr)
                         ], $lnPid);
                     }
@@ -870,14 +946,20 @@ try {
                     $srDate = substr((string)($sData['date'] ?? $sr['created_at']), 0, 10);
                     $cId = trim((string)($sData['customerId'] ?? ($sData['customer_id'] ?? '')));
                     $cName = trim((string)($sData['customerName'] ?? ($sData['customer_name'] ?? '')));
+                    $txRate = $resolveTxRate($sData, $currencyRateUSD);
                     $addMovement($cName, [
                         'date' => $srDate ?: date('Y-m-d', strtotime($sr['created_at'])),
                         'ref' => $srNo,
                         'type' => 'sales_return',
                         'typeLabel' => 'مرتجع مبيعات',
                         'desc' => $sData['notes'] ?? ('مرتجع مبيعات #' . $srNo),
-                        'debitUsd' => 0,
-                        'creditUsd' => round($tot / max(1, $currencyRateUSD), 2),
+                        'fromParty' => $cName ?: 'العميل',
+                        'toParty' => 'حساب مرتجع المبيعات',
+                        'rate' => $txRate,
+                        'debitSdg' => 0.0,
+                        'creditSdg' => round($tot, 2),
+                        'debitUsd' => 0.0,
+                        'creditUsd' => round($tot / max(1, $txRate), 2),
                         'amountSdg' => $tot
                     ], $cId);
                 }
@@ -894,14 +976,20 @@ try {
                     $prDate = substr((string)($pData['date'] ?? $pr['created_at']), 0, 10);
                     $sId = trim((string)($pData['supplierId'] ?? ($pData['supplier_id'] ?? '')));
                     $sName = trim((string)($pData['supplierName'] ?? ($pData['supplier_name'] ?? '')));
+                    $txRate = $resolveTxRate($pData, $currencyRateUSD);
                     $addMovement($sName, [
                         'date' => $prDate ?: date('Y-m-d', strtotime($pr['created_at'])),
                         'ref' => $prNo,
                         'type' => 'purchase_return',
                         'typeLabel' => 'مرتجع مشتريات',
                         'desc' => $pData['notes'] ?? ('مرتجع مشتريات #' . $prNo),
-                        'debitUsd' => round($tot / max(1, $currencyRateUSD), 2),
-                        'creditUsd' => 0,
+                        'fromParty' => 'حساب مرتجع المشتريات',
+                        'toParty' => $sName ?: 'المورد',
+                        'rate' => $txRate,
+                        'debitSdg' => round($tot, 2),
+                        'creditSdg' => 0.0,
+                        'debitUsd' => round($tot / max(1, $txRate), 2),
+                        'creditUsd' => 0.0,
                         'amountSdg' => $tot
                     ], $sId);
                 }
@@ -1489,10 +1577,26 @@ try {
                 $attendanceToday = $stAtt->fetchAll(PDO::FETCH_ASSOC) ?: [];
             } catch (Throwable $eAtt) {}
 
+            $savedLedgerTpl = '';
+            try {
+                $uIdTpl = (int)($authUser['id'] ?? 0);
+                $kUser = $uIdTpl > 0 ? ('tenant_' . $tenant_id . '_user_' . $uIdTpl . '_ledger_default_tpl') : '';
+                $kTen  = 'tenant_' . $tenant_id . '_ledger_default_tpl';
+                $stTpl = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN (?, ?)");
+                $stTpl->execute([$kUser ?: $kTen, $kTen]);
+                $tplMap = [];
+                foreach ($stTpl->fetchAll(PDO::FETCH_ASSOC) as $tr) {
+                    $tplMap[(string)$tr['setting_key']] = trim((string)$tr['setting_value']);
+                }
+                if ($kUser && !empty($tplMap[$kUser])) $savedLedgerTpl = $tplMap[$kUser];
+                elseif (!empty($tplMap[$kTen])) $savedLedgerTpl = $tplMap[$kTen];
+            } catch (Throwable $eTplRead) {}
+
             echo json_encode([
                 'success' => true,
                 'tenant_id' => $tenant_id,
                 'currency_rate_usd' => $currencyRateUSD,
+                'default_ledger_template' => $savedLedgerTpl,
                 'active_pulse_date' => $latestActiveSaleDate,
                 'kpis' => [
                     'total_liquidity_sdg' => number_format($totalLiquiditySdg) . ' ج.س',
@@ -1906,6 +2010,36 @@ try {
                 'method' => $attMethod,
                 'time' => date('H:i:s'),
                 'attendance_today' => $stList->fetchAll(PDO::FETCH_ASSOC) ?: []
+            ], JSON_UNESCAPED_UNICODE);
+            break;
+
+        // ═════════════════════════════════════════════════════════════════════
+        // ACTION 5: PERSIST PERMANENT DEFAULT GENERAL LEDGER TEMPLATE (PER TENANT & USER)
+        // ═════════════════════════════════════════════════════════════════════
+        case 'save_ledger_template':
+            $input = is_array($parsedBodyCache) ? $parsedBodyCache : json_decode(file_get_contents('php://input'), true);
+            if (!is_array($input)) $input = $_REQUEST;
+            $tplRaw = preg_replace('/[^a-z0-9_\-]/i', '', (string)($input['selected_ledger_template_id'] ?? ($input['template'] ?? '')));
+            if ($tplRaw === '' || strlen($tplRaw) > 64) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'error' => 'معرف النموذج غير صالح'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $uId = (int)($authUser['id'] ?? 0);
+            try {
+                $pdo->exec("CREATE TABLE IF NOT EXISTS global_settings (setting_key VARCHAR(160) PRIMARY KEY, setting_value TEXT, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+                $keysToSave = ['tenant_' . $tenant_id . '_ledger_default_tpl'];
+                if ($uId > 0) $keysToSave[] = 'tenant_' . $tenant_id . '_user_' . $uId . '_ledger_default_tpl';
+                $stSaveTpl = $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value, updated_at) VALUES (?, ?, NOW()) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()");
+                foreach ($keysToSave as $sk) {
+                    $stSaveTpl->execute([$sk, $tplRaw]);
+                }
+            } catch (Throwable $eTpl) {}
+            echo json_encode([
+                'success' => true,
+                'tenant_id' => $tenant_id,
+                'default_ledger_template' => $tplRaw,
+                'selected_ledger_template_id' => $tplRaw
             ], JSON_UNESCAPED_UNICODE);
             break;
     }

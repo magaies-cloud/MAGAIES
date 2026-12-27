@@ -1038,6 +1038,10 @@
       },
       renderTransactions() { if (this._active) this.selectAccountById(this._active.id); },
       open(accId) {
+        if (window.MgMobileLedgerPro2027 && typeof window.MgMobileLedgerPro2027.openLedger === 'function') {
+          window.MgMobileLedgerPro2027.openLedger(accId || '');
+          return;
+        }
         this.loadAccounts();
         const t = document.getElementById('statementPopupTitle'); if (t) t.textContent = 'دفتر الأستاذ العام (كشف الحساب)';
         if (typeof window.openModal === 'function') window.openModal('modalOpStatement');

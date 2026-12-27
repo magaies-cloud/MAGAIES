@@ -235,8 +235,121 @@
         color: #0f172a;
         border-color: #0284c7;
       }
+
+      /* Native-Feel Sovereign Pull-to-Refresh Pill (All 22 Mobile Screens & Standalone PWA) */
+      html, body {
+        overscroll-behavior-y: contain;
+      }
+      #mgPullRefreshPill {
+        position: fixed;
+        top: max(env(safe-area-inset-top, 0px), 8px);
+        left: 50%;
+        z-index: 2147483642;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 9px 16px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.95);
+        color: #f8fafc;
+        border: 1.5px solid rgba(56, 189, 248, 0.55);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        font-family: system-ui, -apple-system, 'Cairo', Tahoma, sans-serif;
+        font-size: 12.5px;
+        font-weight: 800;
+        white-space: nowrap;
+        pointer-events: none;
+        opacity: 0;
+        transform: translate3d(-50%, -140%, 0) scale(0.86);
+        transition: opacity 0.16s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+        will-change: transform, opacity;
+        direction: rtl;
+      }
+      #mgPullRefreshPill.is-anim {
+        transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, background-color 0.15s ease, border-color 0.15s ease;
+      }
+      #mgPullRefreshPill.is-ready {
+        background: linear-gradient(135deg, #059669, #0284c7);
+        border-color: #6ee7b7;
+        color: #ffffff;
+        box-shadow: 0 10px 28px rgba(16, 185, 129, 0.52);
+      }
+      #mgPullRefreshPill.is-loading {
+        background: linear-gradient(135deg, #0f172a, #0369a1);
+        border-color: #38bdf8;
+        color: #f8fafc;
+        box-shadow: 0 12px 30px rgba(2, 132, 199, 0.48);
+      }
+      #mgPullRefreshPill.is-offline {
+        background: rgba(120, 53, 15, 0.96);
+        border-color: #fbbf24;
+        color: #fef3c7;
+      }
+      html[data-theme-mode="light"] #mgPullRefreshPill:not(.is-ready):not(.is-loading):not(.is-offline),
+      html[data-mode="light"] #mgPullRefreshPill:not(.is-ready):not(.is-loading):not(.is-offline) {
+        background: rgba(255, 255, 255, 0.97);
+        color: #0f172a;
+        border-color: #0284c7;
+        box-shadow: 0 10px 26px rgba(15, 23, 42, 0.18);
+      }
+      #mgPullRefreshPill .mg-ptr-icon {
+        width: 20px;
+        height: 20px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        color: #38bdf8;
+      }
+      #mgPullRefreshPill.is-ready .mg-ptr-icon,
+      #mgPullRefreshPill.is-loading .mg-ptr-icon {
+        color: #ffffff;
+      }
+      #mgPullRefreshPill.is-loading .mg-ptr-icon svg {
+        animation: mgPtrSpin 0.72s linear infinite;
+      }
+      @keyframes mgPtrSpin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+
+      /* Automatic PWA New-Version Update Banner */
+      #mgSwUpdateToast {
+        position: fixed;
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 74px);
+        left: 50%;
+        transform: translate3d(-50%, 0, 0);
+        z-index: 2147483641;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 14px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, #065f46, #0369a1);
+        color: #ffffff;
+        border: 1.5px solid #6ee7b7;
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+        font-family: system-ui, -apple-system, 'Cairo', Tahoma, sans-serif;
+        font-size: 12px;
+        font-weight: 800;
+        max-width: calc(100vw - 24px);
+        direction: rtl;
+      }
+      #mgSwUpdateToast button {
+        background: #ffffff;
+        color: #065f46;
+        border: none;
+        border-radius: 10px;
+        padding: 6px 12px;
+        font-size: 11.5px;
+        font-weight: 900;
+        cursor: pointer;
+        white-space: nowrap;
+      }
       @media print {
-        #mgTopChromeHandle, #mgEdgeBackPill { display: none !important; }
+        #mgTopChromeHandle, #mgEdgeBackPill, #mgPullRefreshPill, #mgSwUpdateToast { display: none !important; }
       }
     `;
     document.head.appendChild(st);
@@ -580,7 +693,7 @@
     if (langPop && langPop.style.display === 'flex') return 'popover';
     const themeDrawer = document.getElementById('suiteQuickThemeDrawer');
     if (themeDrawer && !themeDrawer.classList.contains('hidden')) return 'popover';
-    const customModals = ['mgBourseCtrlModal', 'mgMobileFxModal', 'mgUltimate2027Modal', 'mgBiModal', 'saytara-official-hub-modal'];
+    const customModals = ['mgBourseCtrlModal', 'mgMobileFxModal', 'mgUltimate2027Modal', 'mgBiModal', 'saytara-official-hub-modal', 'mgVoiceCmdOverlay'];
     for (const id of customModals) {
       const m = document.getElementById(id);
       if (isElementVisible(m)) return 'customModal:' + id;
@@ -735,6 +848,231 @@
     pill.classList.toggle('is-ready', readyNow);
   }
 
+  // ── 2B. Native-Feel Pull-to-Refresh & Automatic PWA Update Engine ──
+  const PTR_START_PX = 16;
+  const PTR_TRIGGER_PX = 82;
+  let ptrPillEl = null;
+  let ptrArmed = false;
+  let ptrActive = false;
+  let ptrReady = false;
+  let ptrRefreshing = false;
+  let ptrStartX = 0;
+  let ptrStartY = 0;
+  let ptrScroller = null;
+
+  function ensurePtrPill() {
+    if (ptrPillEl && document.body.contains(ptrPillEl)) return ptrPillEl;
+    ptrPillEl = document.getElementById('mgPullRefreshPill');
+    if (!ptrPillEl) {
+      ptrPillEl = document.createElement('div');
+      ptrPillEl.id = 'mgPullRefreshPill';
+      ptrPillEl.setAttribute('role', 'status');
+      ptrPillEl.setAttribute('aria-live', 'polite');
+      ptrPillEl.innerHTML =
+        '<span class="mg-ptr-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></span>' +
+        '<span class="mg-ptr-text">اسحب للأسفل للتحديث</span>';
+      document.body.appendChild(ptrPillEl);
+    }
+    return ptrPillEl;
+  }
+
+  function hidePtrPill(animate) {
+    if (!ptrPillEl) return;
+    ptrPillEl.classList.toggle('is-anim', animate !== false);
+    ptrPillEl.classList.remove('is-ready', 'is-loading', 'is-offline');
+    ptrPillEl.style.opacity = '0';
+    ptrPillEl.style.transform = 'translate3d(-50%, -140%, 0) scale(0.86)';
+  }
+
+  function updatePtrPill(pullDy) {
+    const pill = ensurePtrPill();
+    const ratio = Math.min(1, Math.max(0, pullDy / PTR_TRIGGER_PX));
+    const readyNow = pullDy >= PTR_TRIGGER_PX;
+    if (readyNow && !ptrReady && navigator.vibrate) {
+      try { navigator.vibrate(18); } catch (_) {}
+    }
+    ptrReady = readyNow;
+    const visualY = Math.min(82, Math.round(Math.pow(Math.max(0, pullDy - 10), 0.88) * 1.12));
+    const scale = (0.88 + ratio * 0.14).toFixed(3);
+    pill.classList.remove('is-anim', 'is-loading', 'is-offline');
+    pill.classList.toggle('is-ready', readyNow);
+    pill.style.opacity = String(Math.min(0.98, 0.28 + ratio * 0.72));
+    pill.style.transform = `translate3d(-50%, ${visualY}px, 0) scale(${scale})`;
+    const svg = pill.querySelector('svg');
+    if (svg) svg.style.transform = `rotate(${Math.round(ratio * 240)}deg)`;
+    const txt = pill.querySelector('.mg-ptr-text');
+    if (txt) txt.textContent = readyNow ? '✨ اترك الإصبع للتحديث الآن' : 'اسحب للأسفل للتحديث...';
+  }
+
+  function isPtrBlockedTarget(el) {
+    if (isOverlayOrMenuOpen()) return true;
+    const activeState = getActiveSubPageOrModalState();
+    if (activeState && (
+      activeState === 'popover' ||
+      activeState === 'accountsEngine' ||
+      activeState === 'itemSelector' ||
+      activeState === 'fxManager' ||
+      activeState === 'safeInvoice' ||
+      activeState === 'modal' ||
+      activeState.indexOf('customModal:') === 0
+    )) return true;
+
+    if (!el || el === window || el === document || el === document.documentElement || el === document.body) return false;
+    const tag = el.tagName || '';
+    if (/^(INPUT|TEXTAREA|SELECT|OPTION)$/.test(tag) || el.isContentEditable) return true;
+    if (!el.closest) return false;
+    if (el.closest(
+      'nav.app-bottom-nav, .rail, .dock, .hscroll, .switcher, .nav6, .nav5, .bnav, ' +
+      '.modal-backdrop, .modal, [id^="modalOp"], .glass-base-modal, #mgBourseCtrlModal, #mgMobileFxModal, ' +
+      '#mgUltimate2027Modal, #mgBiModal, #saytara-official-hub-modal, #omniSuggestions, ' +
+      '#suiteQuickThemeDrawer, #mobileLangPop, #v14Numpad, #mgMobileBourseWrap, ' +
+      '#mgAudioBriefModal, #mgInstantSearchModal, #mgLongPressSheet, #mgVoiceSheet, #mgVoiceCmdOverlay, #mgVoiceWalkieBar, #mgSwUpdateToast'
+    )) return true;
+    if (hasHorizontalScrollableAncestor(el)) return true;
+    return false;
+  }
+
+  async function performSmartAppRefresh(fromButton) {
+    if (ptrRefreshing) return;
+    if (hasUnsavedVisibleInput() && !window.confirm('لديك بيانات مدخلة لم تُحفظ بعد — هل تريد تحديث الشاشة الآن؟')) {
+      hidePtrPill(true);
+      return;
+    }
+
+    ptrRefreshing = true;
+    const pill = ensurePtrPill();
+    pill.classList.add('is-anim', 'is-loading');
+    pill.classList.remove('is-ready', 'is-offline');
+    pill.style.opacity = '1';
+    pill.style.transform = 'translate3d(-50%, 14px, 0) scale(1)';
+    const svg = pill.querySelector('svg');
+    if (svg) svg.style.transform = '';
+    const txt = pill.querySelector('.mg-ptr-text');
+    if (txt) txt.textContent = 'جاري التحديث وجلب آخر إصدار...';
+    if (navigator.vibrate) {
+      try { navigator.vibrate(14); } catch (_) {}
+    }
+
+    if (navigator.onLine === false) {
+      pill.classList.remove('is-loading');
+      pill.classList.add('is-offline');
+      if (txt) txt.textContent = '📡 بدون إنترنت — البيانات المحلية محفوظة بأمان';
+      setTimeout(() => {
+        ptrRefreshing = false;
+        hidePtrPill(true);
+      }, 1750);
+      return;
+    }
+
+    try {
+      const updateWork = (async () => {
+        if ('caches' in window) {
+          try { await caches.delete('saytara-prefetch-warm-v1'); } catch (_) {}
+        }
+        if ('serviceWorker' in navigator) {
+          try {
+            if (navigator.serviceWorker.controller) {
+              navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_PREFETCH' });
+            }
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.allSettled(regs.map(async (r) => {
+              if (r.waiting) {
+                try { r.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
+              }
+              await r.update();
+              const incoming = r.installing || r.waiting;
+              if (incoming) {
+                await new Promise((resolve) => {
+                  let done = false;
+                  const finish = () => { if (!done) { done = true; resolve(); } };
+                  const t = setTimeout(finish, 650);
+                  incoming.addEventListener('statechange', () => {
+                    if (incoming.state === 'installed' && r.waiting) {
+                      try { r.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
+                    }
+                    if (incoming.state === 'activated' || incoming.state === 'redundant') {
+                      clearTimeout(t);
+                      finish();
+                    }
+                  });
+                });
+              }
+            }));
+          } catch (_) {}
+        }
+      })();
+      await Promise.race([updateWork, new Promise((r) => setTimeout(r, fromButton ? 1900 : 1500))]);
+    } catch (_) {}
+
+    try { sessionStorage.setItem('mg_sw_reloaded_ts', String(Date.now())); } catch (_) {}
+    window.location.reload();
+  }
+
+  function showSwUpdateBanner(autoReload) {
+    if (document.getElementById('mgSwUpdateToast')) return;
+    const bar = document.createElement('div');
+    bar.id = 'mgSwUpdateToast';
+    bar.innerHTML = autoReload
+      ? '<span>✨ وصل تحديث جديد للسيطرة — جاري التحديث...</span>'
+      : '<span>✨ يتوفر إصدار جديد محدّث من السيطرة</span>' +
+        '<button type="button" id="mgSwReloadNowBtn">🔄 تحديث الآن</button>' +
+        '<button type="button" id="mgSwDismissBtn" style="background:rgba(255,255,255,0.18);color:#fff;padding:6px 8px">✕</button>';
+    document.body.appendChild(bar);
+    const reloadBtn = bar.querySelector('#mgSwReloadNowBtn');
+    const dismissBtn = bar.querySelector('#mgSwDismissBtn');
+    if (reloadBtn) reloadBtn.addEventListener('click', () => { bar.remove(); performSmartAppRefresh(true); });
+    if (dismissBtn) dismissBtn.addEventListener('click', () => bar.remove());
+  }
+
+  function installSwAutoUpdateWatcher() {
+    if (!('serviceWorker' in navigator)) return;
+    let hadInitialController = Boolean(navigator.serviceWorker.controller);
+    let lastUpdateCheck = 0;
+
+    const quietCheck = () => {
+      if (navigator.onLine === false) return;
+      const now = Date.now();
+      if (now - lastUpdateCheck < 45000) return;
+      lastUpdateCheck = now;
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        regs.forEach((r) => {
+          if (r.waiting) {
+            try { r.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
+          }
+          r.update().catch(() => {});
+        });
+      }).catch(() => {});
+    };
+
+    setTimeout(quietCheck, 2800);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') quietCheck();
+    });
+    window.addEventListener('online', quietCheck);
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadInitialController) {
+        hadInitialController = true;
+        return;
+      }
+      if (ptrRefreshing) return;
+      try {
+        const lastReload = parseInt(sessionStorage.getItem('mg_sw_reloaded_ts') || '0', 10) || 0;
+        if (Date.now() - lastReload < 15000) return;
+      } catch (_) {}
+
+      const activeState = getActiveSubPageOrModalState();
+      const isBusy = hasUnsavedVisibleInput() || Boolean(activeState && activeState !== 'revealChrome');
+      if (isBusy) {
+        showSwUpdateBanner(false);
+      } else {
+        try { sessionStorage.setItem('mg_sw_reloaded_ts', String(Date.now())); } catch (_) {}
+        showSwUpdateBanner(true);
+        setTimeout(() => window.location.reload(), 950);
+      }
+    });
+  }
+
   function onTouchStart(ev) {
     if (!ev.touches || ev.touches.length !== 1) return;
     const t = ev.touches[0];
@@ -752,6 +1090,12 @@
     edgeCanceled = false;
     edgeReady = false;
 
+    // Reset Pull-to-Refresh state
+    ptrArmed = false;
+    ptrActive = false;
+    ptrReady = false;
+    ptrScroller = null;
+
     const tgt = ev.target;
     const tag = tgt && tgt.tagName ? tgt.tagName : '';
     const isField = /^(INPUT|TEXTAREA|SELECT)$/.test(tag);
@@ -763,6 +1107,22 @@
         edgeSide = 'left';
       } else if (t.clientX >= vw - EDGE_ZONE_PX && getActiveSubPageOrModalState()) {
         edgeSide = 'right';
+      }
+    }
+
+    // Arm Pull-to-Refresh ONLY when top chrome is visible (never clashes with 35% top-chrome reveal!) and scrolled to very top
+    if (!ptrRefreshing && (!hasTopChrome || !hidden) && !isPtrBlockedTarget(tgt)) {
+      const inTopChrome = Boolean(tgt && tgt.closest && tgt.closest('#mgMobileTopChrome'));
+      const sc = inTopChrome
+        ? (getPrimaryScroller() || document.scrollingElement || document.documentElement)
+        : findVerticalScroller(tgt);
+      const scTop = getScrollerTop(sc);
+      const winTop = window.pageYOffset || document.documentElement.scrollTop || 0;
+      if (scTop <= 2 && winTop <= 2) {
+        ptrArmed = true;
+        ptrStartX = t.clientX;
+        ptrStartY = t.clientY;
+        ptrScroller = sc;
       }
     }
 
@@ -793,6 +1153,8 @@
           edgeCanceled = true;
         } else if (inwardDx >= 14 && inwardDx > Math.abs(totalDy) * EDGE_HORIZ_RATIO) {
           edgeActive = true;
+          ptrArmed = false;
+          if (ptrActive) { ptrActive = false; ptrReady = false; hidePtrPill(true); }
         }
       }
 
@@ -804,6 +1166,38 @@
         } else {
           updateEdgePill(edgeSide, inwardDx, commitPx);
         }
+        return;
+      }
+    }
+
+    // ── A2. Native-Feel Pull-to-Refresh (ONLY when top chrome is visible & scrollTop === 0) ──
+    if (ptrArmed && !ptrRefreshing && (!hasTopChrome || !hidden)) {
+      const scTop = getScrollerTop(ptrScroller);
+      const winTop = window.pageYOffset || document.documentElement.scrollTop || 0;
+      const ptrDx = curX - ptrStartX;
+      const ptrDy = curY - ptrStartY;
+
+      if (scTop > 4 || winTop > 4) {
+        ptrArmed = false;
+        if (ptrActive) { ptrActive = false; ptrReady = false; hidePtrPill(true); }
+      } else if (!ptrActive) {
+        if (ptrDy < -8 || (Math.abs(ptrDx) > 14 && Math.abs(ptrDx) > Math.abs(ptrDy) * 0.9)) {
+          ptrArmed = false;
+        } else if (ptrDy >= PTR_START_PX && ptrDy > Math.abs(ptrDx) * 1.35) {
+          ptrActive = true;
+          edgeCanceled = true;
+        }
+      }
+
+      if (ptrActive) {
+        if (ptrDy <= 6) {
+          ptrReady = false;
+          hidePtrPill(false);
+        } else {
+          updatePtrPill(ptrDy);
+        }
+        touchLastY = curY;
+        touchLastX = curX;
         return;
       }
     }
@@ -858,6 +1252,24 @@
   function onTouchEnd() {
     isTouching = false;
     lastTouchEndTime = Date.now();
+
+    if (ptrActive) {
+      const shouldRefresh = ptrReady;
+      ptrArmed = false;
+      ptrActive = false;
+      ptrReady = false;
+      ptrScroller = null;
+      if (shouldRefresh) {
+        performSmartAppRefresh(false);
+      } else {
+        hidePtrPill(true);
+      }
+    } else {
+      ptrArmed = false;
+      ptrActive = false;
+      ptrReady = false;
+      ptrScroller = null;
+    }
 
     if (edgeActive) {
       const shouldCommit = edgeReady;
@@ -982,8 +1394,9 @@
   function init() {
     injectStyles();
     installDirtyFormTracker();
+    installSwAutoUpdateWatcher();
 
-    // Always enable Safe Visual Edge-Swipe Back (including Category 2 bottom-nav screens without sticky headers)
+    // Always enable Safe Visual Edge-Swipe Back + Pull-to-Refresh (including Category 2 bottom-nav screens)
     document.addEventListener('touchstart', onTouchStart, { passive: true });
     document.addEventListener('touchmove', onTouchMove, { passive: true });
     document.addEventListener('touchend', onTouchEnd, { passive: true });
@@ -1028,11 +1441,11 @@
     }
     // Bootstrap Action Bridge, Wave 1 (UX/Auto-Draft), Wave 2 (Biometric), Wave 3 (Voice) & 7-Pillar Guardian HUD
     const waveMods = [
-      ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_12_26_g11'],
-      ['mobile-worldclass-suite-2027.js', 'js/mobile-worldclass-suite-2027.js?v=2027_12_26_g11'],
-      ['sovereign-biometric-guard-2027.js', 'js/sovereign-biometric-guard-2027.js?v=2027_12_26_g11'],
-      ['mobile-voice-command-2027.js', 'js/mobile-voice-command-2027.js?v=2027_12_26_g11'],
-      ['sovereign-guardian-hud-2027.js', 'js/sovereign-guardian-hud-2027.js?v=2027_12_26_g11']
+      ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_12_26_g14'],
+      ['mobile-worldclass-suite-2027.js', 'js/mobile-worldclass-suite-2027.js?v=2027_12_26_g14'],
+      ['sovereign-biometric-guard-2027.js', 'js/sovereign-biometric-guard-2027.js?v=2027_12_26_g14'],
+      ['mobile-voice-command-2027.js', 'js/mobile-voice-command-2027.js?v=2027_12_26_g14'],
+      ['sovereign-guardian-hud-2027.js', 'js/sovereign-guardian-hud-2027.js?v=2027_12_26_g14']
     ];
     waveMods.forEach(([needle, src]) => {
       if (!document.querySelector('script[src*="' + needle + '"]')) {
@@ -1050,6 +1463,7 @@
     hide: () => setHidden(true),
     isHidden: () => hidden,
     smartBack: performSmartBack,
+    refresh: performSmartAppRefresh,
     setErgonomicsProfile: (prof) => {
       if (prof && [0.25, 0.35, 0.45].includes(Number(prof.reveal_pct))) {
         showViewportPct = Number(prof.reveal_pct);
@@ -1066,7 +1480,8 @@
       showPct: showViewportPct,
       showPx: getShowThresholdPx(),
       hidePct: HIDE_VIEWPORT_PCT,
-      hidePx: getHideThresholdPx()
+      hidePx: getHideThresholdPx(),
+      ptrTriggerPx: PTR_TRIGGER_PX
     })
   };
 

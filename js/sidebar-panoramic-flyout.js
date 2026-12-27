@@ -378,7 +378,8 @@
                 { title: 'تأكيد (إشعارات التحويلات)', icon: '✓', color: '#22d3ee', rgb: '34, 211, 238', href: 'mobile-takeed.php', saasKey: 'mobile_takeed' },
                 { title: 'مصروفي (الموازنات والمصاريف)', icon: '💸', color: '#f472b6', rgb: '244, 114, 182', href: 'mobile-masroofy.php', saasKey: 'mobile_masroofy' },
                 { title: 'سيولتي (السيولة الذكية)', icon: '🌊', color: '#38bdf8', rgb: '56, 189, 248', href: 'mobile-siyolaty.php', saasKey: 'mobile_siyolaty' },
-                { title: 'غرفة الحوكمة الذرية SHA-256', icon: '🛡️', color: '#fbbf24', rgb: '251, 191, 36', href: 'mobile-governance-center.php', saasKey: 'mobile_governance' }
+                { title: 'غرفة الحوكمة الذرية SHA-256', icon: '🛡️', color: '#fbbf24', rgb: '251, 191, 36', href: 'mobile-governance-center.php', saasKey: 'mobile_governance' },
+                { title: 'مجلس البروفيسور للقرار 365° (تحليل السوق 5D)', icon: '👑', color: '#38bdf8', rgb: '56, 189, 248', href: 'executive-council.php', saasKey: 'mobile_governance' }
             ]
         },
         'master-data.php': {
