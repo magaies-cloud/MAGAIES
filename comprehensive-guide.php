@@ -32,9 +32,9 @@ $lastSync = date('Y-m-d H:i');
 <title>📘 الدليل الشامل لمنظومة السيطرة السحابية (4K الديناميكي)</title>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&display=swap" rel="stylesheet">
 <script src="js/system-options-expert-guide.js?v=<?= @filemtime($baseDir . '/js/system-options-expert-guide.js') ?: '1' ?>"></script>
-<link id="magaies-desktop-on-mobile-pro-css" rel="stylesheet" href="css/desktop-on-mobile-pro-2027.css?v=<?= @filemtime($baseDir . '/css/desktop-on-mobile-pro-2027.css') ?: '2027_v190' ?>">
-<link id="magaies-sovereign-theme-contrast-css" rel="stylesheet" href="css/sovereign-theme-contrast-2027.css?v=<?= @filemtime($baseDir . '/css/sovereign-theme-contrast-2027.css') ?: '2027_v190' ?>">
-<script src="js/sovereign-device-bridge-2027.js?v=<?= @filemtime($baseDir . '/js/sovereign-device-bridge-2027.js') ?: '2027_v190' ?>" defer></script>
+<link id="magaies-desktop-on-mobile-pro-css" rel="stylesheet" href="css/desktop-on-mobile-pro-2027.css?v=<?= @filemtime($baseDir . '/css/desktop-on-mobile-pro-2027.css') ?: '2027_v191' ?>">
+<link id="magaies-sovereign-theme-contrast-css" rel="stylesheet" href="css/sovereign-theme-contrast-2027.css?v=<?= @filemtime($baseDir . '/css/sovereign-theme-contrast-2027.css') ?: '2027_v191' ?>">
+<script src="js/sovereign-device-bridge-2027.js?v=<?= @filemtime($baseDir . '/js/sovereign-device-bridge-2027.js') ?: '2027_v191' ?>" defer></script>
 <style>
 :root{--bg:#020617;--card:#0f172a;--card2:#172544;--bd:#334155;--txt:#f8fafc;--mut:#94a3b8;--gold:#fbbf24;--pri:#10b981;--sky:#38bdf8}
 *{box-sizing:border-box;font-family:'Cairo',Tahoma,sans-serif}

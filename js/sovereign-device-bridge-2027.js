@@ -288,7 +288,7 @@
     for (let i = 0; i < cap; i++) {
       const el = all[i];
       if (el.id === 'mgDesktopOnMobileBar' || el.id === 'mgDomSidebarBackdrop') continue;
-      if (el.closest('.global-sidebar, #global-sidebar, #mgDesktopOnMobileBar, .mg-dom-table-scroll, .table-responsive, .overflow-x-auto, #dashboard-athkar-container, #market-broker-ticker-track, #global-screens-broker-ticker-track, svg')) continue;
+      if (el.closest('.global-sidebar, #global-sidebar, #mgDesktopOnMobileBar, .mg-dom-table-scroll, .table-responsive, .overflow-x-auto, #dashboard-athkar-container, #market-broker-ticker-wrap, #market-broker-ticker-track, #market-broker-orders-track, #global-screens-broker-ticker, #global-screens-broker-ticker-track, svg')) continue;
 
       const cs = window.getComputedStyle(el);
       if (cs.display === 'none' || cs.visibility === 'hidden') continue;

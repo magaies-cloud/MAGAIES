@@ -725,11 +725,10 @@
     box-sizing: border-box !important;
   }
 
-  /* Strictly Contain Global & Dashboard Broker Tickers (Fixes 60+ screens + direct-sales & master-data!) */
+  /* Strictly Contain Global & Dashboard Broker Tickers WITHOUT Breaking Single-Line Marquee Tracks! */
   html.mg-dom-adaptive #global-screens-broker-ticker,
   html.mg-dom-adaptive #global-screens-broker-ticker-wrap,
-  html.mg-dom-adaptive #market-broker-ticker-wrap,
-  html.mg-dom-adaptive [id*="broker-ticker"] {
+  html.mg-dom-adaptive #market-broker-ticker-wrap {
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
@@ -740,28 +739,172 @@
     contain: layout paint !important;
   }
 
-  html.mg-dom-adaptive #global-screens-broker-ticker > div,
-  html.mg-dom-adaptive #global-screens-broker-ticker-wrap > div,
+  /* Dashboard 2-Row Bourse Strip (Offers Row + Orders Row) -> Sleek Single-Line Scrolling Rows */
+  html.mg-dom-adaptive #market-broker-ticker-wrap {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 3px !important;
+    border-radius: 10px !important;
+    margin: 4px 0 6px 0 !important;
+  }
   html.mg-dom-adaptive #market-broker-ticker-wrap > .mkt-broker-row {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    padding: 0 4px !important;
+    gap: 4px !important;
     overflow: hidden !important;
-    flex-wrap: wrap !important;
     box-sizing: border-box !important;
   }
+  html.mg-dom-adaptive #market-broker-ticker-wrap > .mkt-broker-row > div {
+    flex: 1 1 0% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: 34px !important;
+    display: flex !important;
+    align-items: center !important;
+    overflow: hidden !important;
+    white-space: nowrap !important;
+  }
+  /* Preserve Infinite Horizontal Marquee Tracks (NEVER wrap or clamp track width!) */
+  html.mg-dom-adaptive #market-broker-ticker-track,
+  html.mg-dom-adaptive #market-broker-orders-track,
+  html.mg-dom-adaptive #global-screens-broker-ticker-track {
+    display: inline-flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    width: max-content !important;
+    max-width: none !important;
+    min-width: max-content !important;
+    white-space: nowrap !important;
+    overflow: visible !important;
+    gap: 14px !important;
+    font-size: 12px !important;
+    line-height: 1.1 !important;
+  }
+  html.mg-dom-adaptive #market-broker-ticker-track > div,
+  html.mg-dom-adaptive #market-broker-orders-track > div {
+    display: inline-flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    width: max-content !important;
+    max-width: none !important;
+    white-space: nowrap !important;
+    height: 30px !important;
+    line-height: 1 !important;
+  }
+  html.mg-dom-adaptive #market-broker-ticker-track span,
+  html.mg-dom-adaptive #market-broker-orders-track span,
+  html.mg-dom-adaptive #global-screens-broker-ticker-track span {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+  /* Compact 🎛️ Row Control Button & Compact Inline × Dismiss Badges inside Bourse Ticker */
+  html.mg-dom-adaptive #market-broker-ticker-wrap > .mkt-broker-row > button {
+    width: 24px !important;
+    min-width: 24px !important;
+    max-width: 24px !important;
+    height: 24px !important;
+    min-height: 24px !important;
+    max-height: 24px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    font-size: 11px !important;
+    line-height: 1 !important;
+    flex: 0 0 24px !important;
+    border-radius: 6px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  html.mg-dom-adaptive #market-broker-ticker-track button,
+  html.mg-dom-adaptive #market-broker-orders-track button {
+    width: 18px !important;
+    min-width: 18px !important;
+    max-width: 18px !important;
+    height: 18px !important;
+    min-height: 18px !important;
+    max-height: 18px !important;
+    padding: 0 !important;
+    margin: 0 4px !important;
+    font-size: 10px !important;
+    line-height: 1 !important;
+    border-radius: 50% !important;
+    flex: 0 0 18px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+  }
 
-  html.mg-dom-adaptive #global-screens-broker-ticker button,
-  html.mg-dom-adaptive #global-screens-broker-ticker a,
-  html.mg-dom-adaptive #global-screens-broker-ticker-wrap button,
-  html.mg-dom-adaptive #global-screens-broker-ticker-wrap a,
-  html.mg-dom-adaptive #market-broker-ticker-wrap button,
-  html.mg-dom-adaptive #market-broker-ticker-wrap a {
-    min-height: 26px !important;
-    height: 26px !important;
+  /* Global Inner-Screen Bourse Ticker (#global-screens-broker-ticker): Clean 2-Row Mobile Layout */
+  html.mg-dom-adaptive #global-screens-broker-ticker {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 5px !important;
+    padding: 5px 7px !important;
+    border-radius: 8px !important;
+    margin: 4px 0 !important;
+  }
+  html.mg-dom-adaptive #global-screens-broker-ticker > a {
+    flex: 0 0 auto !important;
+    height: 24px !important;
+    min-height: 24px !important;
     padding: 0 6px !important;
     font-size: 11px !important;
-    flex-shrink: 1 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    white-space: nowrap !important;
+  }
+  html.mg-dom-adaptive #global-screens-broker-ticker > div:first-of-type {
+    flex: 1 1 100% !important;
+    order: 2 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    height: 24px !important;
+    display: flex !important;
+    align-items: center !important;
+    overflow: hidden !important;
+    white-space: nowrap !important;
+    border-top: 1px solid rgba(251, 191, 36, 0.24) !important;
+    padding-top: 3px !important;
+  }
+  html.mg-dom-adaptive #global-screens-broker-ticker > div:last-of-type {
+    order: 1 !important;
+    display: inline-flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 3px !important;
+    flex-shrink: 0 !important;
+    width: auto !important;
+    max-width: 100% !important;
+    overflow: visible !important;
+  }
+  html.mg-dom-adaptive #global-screens-broker-ticker button,
+  html.mg-dom-adaptive #global-screens-broker-ticker > div:last-of-type a {
+    min-height: 22px !important;
+    height: 22px !important;
+    padding: 0 5px !important;
+    font-size: 10px !important;
+    line-height: 1 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
   }
 
   /* Prevent Wide Page Headings (h1/h2/h3 with inline badges) & Branch Cards from Overflowing */
@@ -811,7 +954,7 @@
   }
 
   /* Prevent Any Long Desktop Button / Badge from Blowing Past Phone Width — WITHOUT Breaking Arabic Letters! */
-  html.mg-dom-adaptive button:not(.mg-dom-btn):not(.hdr-6pod-btn):not(.hdr-crown-jewel):not(.omni-inner-hd-btn):not(#mgDomGoldenDrawerBtn),
+  html.mg-dom-adaptive button:not(.mg-dom-btn):not(.hdr-6pod-btn):not(.hdr-crown-jewel):not(.omni-inner-hd-btn):not(#mgDomGoldenDrawerBtn):not([onclick*="openMarketBrokerQuickPostModal"]):not([onclick*="deleteBrokerTicker"]):not([onclick*="applyGlobalBrokerTickerSpeed"]):not([onclick*="toggleMagaieesBourseGlobal"]),
   html.mg-dom-adaptive a.btn,
   html.mg-dom-adaptive a.modern-btn,
   html.mg-dom-adaptive a.action-btn,
