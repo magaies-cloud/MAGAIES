@@ -81,17 +81,82 @@
     } catch (_) {}
   })();
 
-  function detectHardwareClass() {
+  // ── PILLAR 1: UNIVERSAL PHYSICAL VIEWPORT, FOLDABLE & POINTER TELEMETRY ──
+  function getDeviceTelemetry() {
+    const vv = window.visualViewport;
+    const vw = Math.round((vv && vv.width) || window.innerWidth || document.documentElement.clientWidth || 1280);
+    const vh = Math.round((vv && vv.height) || window.innerHeight || document.documentElement.clientHeight || 800);
     const ua = navigator.userAgent || '';
-    const touch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
-    const w = Math.min(window.innerWidth || screen.width || 1280, screen.width || window.innerWidth || 1280);
-    const isTablet = /iPad|Tablet|PlayBook|Silk/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) || (touch && /Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
-    if (isTablet) return 'tablet';
-    const isPhone = /iPhone|iPod|Android.*Mobile|Windows Phone|BlackBerry|IEMobile|Opera Mini|Mobile|Mobi/i.test(ua)
-      || (touch && w <= 820 && !/Windows NT|X11; Linux x86_64|CrOS/i.test(ua));
-    if (isPhone) return 'mobile';
+    const mqCoarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const mqFine = !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
+    const hasTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    const isDesktopOS = /Windows NT|X11; Linux x86_64|CrOS/i.test(ua) && !/Android|iPhone|iPad|Mobile|Tablet|HarmonyOS/i.test(ua);
+    const isCoarse = (isDesktopOS && navigator.maxTouchPoints === 0)
+      ? false
+      : (mqCoarse || (hasTouch && !mqFine && !isDesktopOS));
+    const posture = (navigator.devicePosture && navigator.devicePosture.type) ? String(navigator.devicePosture.type) : 'continuous';
+    const hasDualSegments = !!(window.matchMedia && (
+      window.matchMedia('(horizontal-viewport-segments: 2)').matches ||
+      window.matchMedia('(vertical-viewport-segments: 2)').matches
+    ));
+    const orientation = vw >= vh ? 'landscape' : 'portrait';
+    const aspect = vh > 0 ? +(vw / vh).toFixed(3) : 1;
+
+    let tier = 'T6';
+    if (vw < 360) tier = 'T1';
+    else if (vw < 480) tier = 'T2';
+    else if (vw < 640) tier = 'T3';
+    else if (vw < 900) tier = 'T4';
+    else if (vw <= 1220) tier = 'T5';
+
+    let foldState = 'desktop';
+    if (tier === 'T1' || tier === 'T2') {
+      foldState = 'folded';
+    } else if (tier === 'T3') {
+      foldState = orientation === 'landscape' ? 'landscape-phone' : 'split-view';
+    } else if (tier === 'T4') {
+      foldState = (hasDualSegments || posture === 'folded' || (isCoarse && aspect >= 0.72 && aspect <= 1.32))
+        ? 'unfolded'
+        : 'tablet';
+    } else if (tier === 'T5') {
+      foldState = isCoarse ? 'tablet' : 'desktop';
+    } else {
+      foldState = isCoarse ? 'tablet-xl' : 'desktop';
+    }
+
+    return { vw, vh, tier, foldState, isCoarse, posture, hasDualSegments, orientation, aspect };
+  }
+
+  function applyDeviceTelemetry() {
+    const t = getDeviceTelemetry();
+    const root = document.documentElement;
+    if (root) {
+      if (root.getAttribute('data-device-tier') !== t.tier) root.setAttribute('data-device-tier', t.tier);
+      if (root.getAttribute('data-fold-state') !== t.foldState) root.setAttribute('data-fold-state', t.foldState);
+      const ptr = t.isCoarse ? 'coarse' : 'fine';
+      if (root.getAttribute('data-pointer-type') !== ptr) root.setAttribute('data-pointer-type', ptr);
+      if (root.getAttribute('data-orientation') !== t.orientation) root.setAttribute('data-orientation', t.orientation);
+      if (root.getAttribute('data-posture') !== t.posture) root.setAttribute('data-posture', t.posture);
+      root.style.setProperty('--mg-vw', t.vw + 'px');
+      root.style.setProperty('--mg-vh', t.vh + 'px');
+    }
+    return t;
+  }
+
+  function detectHardwareClass() {
+    const t = getDeviceTelemetry();
+    const ua = navigator.userAgent || '';
+    const isTabletUA = /iPad|Tablet|PlayBook|Silk|HonorPad|MatePad|SM-T|SM-X|Xiaomi Pad/i.test(ua)
+      || (/Android/i.test(ua) && !/Mobile/i.test(ua))
+      || (t.isCoarse && /Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+    if (t.foldState === 'unfolded') return 'foldable-unfolded';
+    if (isTabletUA || (t.isCoarse && (t.tier === 'T5' || t.tier === 'T6' || t.foldState === 'tablet'))) return 'tablet';
+    if (t.tier === 'T1' || t.tier === 'T2' || t.tier === 'T3' || (t.isCoarse && t.vw <= 920)) return 'mobile';
     return 'desktop';
   }
+
+  // Stamp telemetry immediately on boot (for both Desktop ERP & Mobile Suite)
+  let _lastTelemetry = applyDeviceTelemetry();
 
   function hasUnsavedWork() {
     try {
@@ -168,7 +233,7 @@
     window.location.href = 'dashboard.php?auto_device=1';
   }
 
-  // ── Desktop-on-Mobile Adaptive Shell (Runs on ALL 128 Desktop ERP pages, NEVER on Mobile Suite / Login / Landing) ──
+  // ── Desktop-on-Mobile / Foldable / Touch-Tablet Pro Adaptive Shell ──
   function isDesktopErpPage() {
     const p = (location.pathname || '').toLowerCase();
     if (p.includes('mobile-') || p.includes('mobile_') || p.endsWith('/login.php') || p.endsWith('/index.php') || p.endsWith('/dashboard.php') || p.endsWith('/register.php')) return false;
@@ -176,10 +241,12 @@
     return Boolean(document.body && document.body.children.length > 0);
   }
 
-  function isNarrowOrMobileContext() {
-    const hw = detectHardwareClass();
-    const w = window.innerWidth || document.documentElement.clientWidth || 1280;
-    return hw === 'mobile' || w <= 920;
+  function isNarrowOrMobileContext(telemetry) {
+    const t = telemetry || getDeviceTelemetry();
+    if (t.vw <= 920) return true;
+    // Pillar 5: T5 Touch Tablets & Tri-Folds (900px – 1220px coarse touch)
+    if (t.isCoarse && t.vw <= 1220) return true;
+    return false;
   }
 
   function getFitMode() {
@@ -206,18 +273,21 @@
 
   function applyFitMode(mode) {
     const root = document.documentElement;
+    const t = applyDeviceTelemetry();
     const isFull = (mode === 'full_canvas');
+    const isTabletPro = !isFull && t.tier === 'T5' && t.isCoarse;
     try { localStorage.setItem(FIT_STORAGE_KEY, isFull ? 'full_canvas' : 'adaptive'); } catch (_) {}
     root.classList.add('mg-dom-enabled');
     root.classList.toggle('mg-dom-adaptive', !isFull);
     root.classList.toggle('mg-dom-full-canvas', isFull);
+    root.classList.toggle('mg-dom-tablet-pro', isTabletPro);
     if (document.body) {
       if (!isFull) {
         document.body.style.setProperty('margin-right', '0px', 'important');
         document.body.style.setProperty('padding-right', '0px', 'important');
         document.body.style.setProperty('width', '100%', 'important');
         document.body.style.setProperty('max-width', '100vw', 'important');
-        document.body.style.setProperty('overflow-x', 'hidden', 'important');
+        document.body.style.setProperty('overflow-x', 'clip', 'important');
       } else {
         document.body.style.removeProperty('margin-right');
         document.body.style.removeProperty('padding-right');
@@ -259,17 +329,78 @@
     });
   }
 
+  // ── PILLAR 2: REVERSIBLE INLINE STYLE TRACKER (Zero-Reload Fold ⇄ Unfold Recovery) ──
+  const _origGovStyles = typeof WeakMap === 'function' ? new WeakMap() : null;
+  const _touchedNodes = typeof Set === 'function' ? new Set() : null;
+
+  function setGovStyle(el, prop, val) {
+    if (!el || !el.style) return;
+    if (_origGovStyles) {
+      let rec = _origGovStyles.get(el);
+      if (!rec) {
+        rec = Object.create(null);
+        _origGovStyles.set(el, rec);
+      }
+      if (!(prop in rec)) {
+        rec[prop] = [el.style.getPropertyValue(prop), el.style.getPropertyPriority(prop)];
+      }
+    }
+    el.dataset.mgDomTouched = '1';
+    if (_touchedNodes) _touchedNodes.add(el);
+    el.style.setProperty(prop, val, 'important');
+  }
+
+  function resetInlineGovernorStyles() {
+    const restoreNode = (el) => {
+      if (!el || !el.style) return;
+      const rec = _origGovStyles ? _origGovStyles.get(el) : null;
+      if (rec) {
+        for (const prop in rec) {
+          const [v, p] = rec[prop];
+          if (v) el.style.setProperty(prop, v, p || '');
+          else el.style.removeProperty(prop);
+        }
+        _origGovStyles.delete(el);
+      } else {
+        ['flex-wrap', 'grid-template-columns', 'width', 'max-width', 'min-width', 'height', 'max-height',
+         'overflow', 'overflow-x', 'overflow-y', 'white-space', 'word-break', 'overflow-wrap', 'flex',
+         'left', 'right', 'zoom', 'box-sizing'].forEach((p) => el.style.removeProperty(p));
+      }
+      delete el.dataset.mgDomTouched;
+    };
+    if (_touchedNodes && _touchedNodes.size > 0) {
+      _touchedNodes.forEach(restoreNode);
+      _touchedNodes.clear();
+    }
+    document.querySelectorAll('[data-mg-dom-touched="1"]').forEach(restoreNode);
+  }
+
+  function exitDesktopOnMobileShell() {
+    resetInlineGovernorStyles();
+    const root = document.documentElement;
+    root.classList.remove('mg-dom-enabled', 'mg-dom-adaptive', 'mg-dom-full-canvas', 'mg-dom-tablet-pro', 'mg-dom-sidebar-open');
+    if (document.body) {
+      document.body.classList.remove('sidebar-open');
+      ['margin-right', 'padding-right', 'width', 'max-width', 'overflow-x', 'overflow-y', 'height'].forEach((p) => {
+        document.body.style.removeProperty(p);
+      });
+    }
+    const bar = document.getElementById('mgDesktopOnMobileBar');
+    if (bar) bar.style.setProperty('display', 'none', 'important');
+  }
+
   // ── AI RUNTIME ATOMIC ZERO-DRIFT LAYOUT GOVERNOR (<5ms Batched Read -> Write) ──
   // Detects & atomically contains ANY overflowing flex row, multi-col grid, wide button,
-  // fixed-width panel, or clipped floating button across ALL 128 Desktop ERP screens!
+  // fixed-width panel, or clipped floating button across ALL Desktop ERP screens & ALL 6 Tiers!
   let _zeroDriftTimer = null;
   function enforceAtomicZeroDriftLayout() {
     if (!document.documentElement.classList.contains('mg-dom-adaptive')) return 0;
     if (!document.body) return 0;
     wrapWideTablesSafely();
 
-    const vw = window.innerWidth || document.documentElement.clientWidth || 375;
-    if (vw > 920) return 0;
+    const t = applyDeviceTelemetry();
+    const vw = t.vw;
+    if (vw > 1220 || (vw > 920 && !t.isCoarse)) return 0;
 
     // Neutralize any late script re-applying desktop sidebar margin, zoom, or double vertical scroll on body/html
     document.body.style.setProperty('margin-right', '0px', 'important');
@@ -285,7 +416,9 @@
     const btnFixes = [];
     const fixedFixes = [];
     const scrollUnlockFixes = [];
-    const nestedScrollExemptSel = '.global-sidebar, #global-sidebar, .modal, .modal-content, .modal-card, .modal-dialog, [role="dialog"], [id*="modal"], [id*="-pop"], [id*="popover"], [id*="dropdown"], #screens-dropdown-menu, #category-dropdown-popover, .header-tv-popover, #chatbot-container, .chatbot-window, #mg-ai-chat-panel, .custom-dropdown-list, #m7-themes-modal, #mg-quick-vault-lock-ov, #ai-hub-menu, #els-universal-tone-popover, .mg-dom-table-scroll, .grid-scroll-wrap, .table-scroll, .table-responsive';
+    const isWideFoldOrTablet = vw >= 640;
+    const nestedScrollExemptSel = '.global-sidebar, #global-sidebar, .modal, .modal-content, .modal-card, .modal-dialog, [role="dialog"], [id*="modal"], [id*="-pop"], [id*="popover"], [id*="dropdown"], #screens-dropdown-menu, #category-dropdown-popover, .header-tv-popover, #chatbot-container, #chatbot-window, .chatbot-window, #mg-ai-chat-panel, .custom-dropdown-list, #m7-themes-modal, #mg-quick-vault-lock-ov, #ai-hub-menu, #els-universal-tone-popover, .mg-dom-table-scroll, .grid-scroll-wrap, .table-scroll, .table-responsive';
+    const tierManagedGridSel = '#qa-bar-container, .exec-jewel-grid, .kpi-cards, .charts-grid, .bottom-section, .bento-grid, .bm-grid, .gl-presets-row-rtl, #exec-summary-period-pills, #exec-left-command-cluster';
 
     // Phase 1: Batched geometric & style reads (zero layout thrashing!)
     const cap = Math.min(all.length, 2600);
@@ -297,7 +430,7 @@
       const cs = window.getComputedStyle(el);
       if (cs.display === 'none' || cs.visibility === 'hidden') continue;
 
-      // AI Unified Single-Page Scroll Governor: eliminate inner nested vertical scroll boxes inside normal page sections (sales items, payment area, operations panes, etc.)
+      // AI Unified Single-Page Scroll Governor: eliminate inner nested vertical scroll boxes inside normal page sections
       if ((cs.overflowY === 'auto' || cs.overflowY === 'scroll') && el.tagName !== 'TEXTAREA' && el.tagName !== 'SELECT' && cs.position !== 'fixed' && cs.position !== 'absolute' && !el.closest(nestedScrollExemptSel)) {
         scrollUnlockFixes.push({ el, keepHorizScroll: cs.overflowX === 'auto' || cs.overflowX === 'scroll' });
       }
@@ -309,7 +442,8 @@
       const isFlex = cs.display === 'flex' || cs.display === 'inline-flex';
       const isBtnLike = el.tagName === 'BUTTON' || el.tagName === 'A';
       const gridCols = isGrid ? (cs.gridTemplateColumns || '').trim().split(/\s+/).filter(Boolean).length : 0;
-      const crampedGrid = isGrid && gridCols >= 4 && (r.width / gridCols) < 76;
+      const minCellWidth = isWideFoldOrTablet ? 68 : 76;
+      const crampedGrid = isGrid && gridCols >= (isWideFoldOrTablet ? 6 : 4) && (r.width / gridCols) < minCellWidth && !(isWideFoldOrTablet && el.matches(tierManagedGridSel));
       const localOverflow = (el.clientWidth > 20 && el.scrollWidth > el.clientWidth + 4);
       const overflows = (r.right > vw + 2) || (r.left < -2) || (r.width > vw + 1) || (el.scrollWidth > vw + 4);
       const squishedBtn = isBtnLike && r.width < 58 && r.height > 62 && (el.innerText || '').trim().length >= 5;
@@ -359,9 +493,14 @@
         continue;
       }
 
-      // Grids overflowing viewport, exceeding container (incl. 1-col minmax(380px,1fr)!), or cramped >=4-col button strips
+      // Grids overflowing viewport, exceeding container, or cramped multi-column strips
       if (isGrid) {
+        if (isWideFoldOrTablet && el.matches(tierManagedGridSel) && !overflows) {
+          continue;
+        }
         if (crampedGrid) {
+          gridFixes.push({ el, cols: isWideFoldOrTablet ? 3 : 2 });
+        } else if (isWideFoldOrTablet && gridCols >= 2) {
           gridFixes.push({ el, cols: 2 });
         } else {
           gridFixes.push({ el, cols: (gridCols >= 4 && r.height < 160) ? 2 : 1 });
@@ -370,7 +509,7 @@
         continue;
       }
 
-      // Wide buttons or anchor pills wider than phone screen
+      // Wide buttons or anchor pills wider than screen
       if (isBtnLike) {
         btnFixes.push(el);
         if (el.parentElement) {
@@ -386,87 +525,90 @@
       clampFixes.push({ el, wide: r.width > vw - 12 });
     }
 
-    // Phase 2: Batched atomic style writes (1 single reflow!)
+    // Phase 2: Batched atomic style writes (1 single reflow, all reversible on Fold ⇄ Unfold!)
     const seen = new Set();
     for (let i = 0; i < scrollUnlockFixes.length; i++) {
       const { el, keepHorizScroll } = scrollUnlockFixes[i];
-      el.style.setProperty('height', 'auto', 'important');
-      el.style.setProperty('max-height', 'none', 'important');
+      setGovStyle(el, 'height', 'auto');
+      setGovStyle(el, 'max-height', 'none');
       if (keepHorizScroll) {
-        el.style.setProperty('overflow-y', 'hidden', 'important');
+        setGovStyle(el, 'overflow-y', 'hidden');
       } else {
-        el.style.setProperty('overflow-y', 'visible', 'important');
-        el.style.setProperty('overflow-x', 'clip', 'important');
+        setGovStyle(el, 'overflow-y', 'visible');
+        setGovStyle(el, 'overflow-x', 'clip');
       }
     }
     for (let i = 0; i < flexFixes.length; i++) {
       const el = flexFixes[i];
       if (seen.has(el)) continue;
       seen.add(el);
-      el.style.setProperty('flex-wrap', 'wrap', 'important');
-      el.style.setProperty('max-width', '100%', 'important');
-      el.style.setProperty('min-width', '0', 'important');
-      el.style.setProperty('box-sizing', 'border-box', 'important');
+      setGovStyle(el, 'flex-wrap', 'wrap');
+      setGovStyle(el, 'max-width', '100%');
+      setGovStyle(el, 'min-width', '0');
+      setGovStyle(el, 'box-sizing', 'border-box');
     }
     for (let i = 0; i < gridFixes.length; i++) {
       const { el, cols } = gridFixes[i];
-      el.style.setProperty('grid-template-columns', cols === 2 ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', 'important');
-      el.style.setProperty('max-width', '100%', 'important');
-      el.style.setProperty('min-width', '0', 'important');
-      el.style.setProperty('box-sizing', 'border-box', 'important');
+      const tpl = cols === 3 ? 'repeat(3, minmax(0, 1fr))' : (cols === 2 ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)');
+      setGovStyle(el, 'grid-template-columns', tpl);
+      setGovStyle(el, 'max-width', '100%');
+      setGovStyle(el, 'min-width', '0');
+      setGovStyle(el, 'box-sizing', 'border-box');
     }
     for (let i = 0; i < btnFixes.length; i++) {
       const el = btnFixes[i];
-      el.style.setProperty('max-width', '100%', 'important');
-      el.style.setProperty('white-space', 'normal', 'important');
-      el.style.setProperty('word-break', 'keep-all', 'important');
-      el.style.setProperty('overflow-wrap', 'break-word', 'important');
-      el.style.setProperty('height', 'auto', 'important');
-      el.style.setProperty('box-sizing', 'border-box', 'important');
+      setGovStyle(el, 'max-width', '100%');
+      setGovStyle(el, 'white-space', 'normal');
+      setGovStyle(el, 'word-break', 'keep-all');
+      setGovStyle(el, 'overflow-wrap', 'break-word');
+      setGovStyle(el, 'height', 'auto');
+      setGovStyle(el, 'box-sizing', 'border-box');
       if (el.dataset.mgUnsquish === '1') {
-        el.style.setProperty('flex', '1 1 auto', 'important');
-        el.style.setProperty('min-width', 'max(96px, fit-content)', 'important');
-        el.style.setProperty('width', 'auto', 'important');
+        setGovStyle(el, 'flex', '1 1 auto');
+        setGovStyle(el, 'min-width', 'max(96px, fit-content)');
+        setGovStyle(el, 'width', 'auto');
         delete el.dataset.mgUnsquish;
       }
     }
     for (let i = 0; i < fixedFixes.length; i++) {
       const el = fixedFixes[i];
-      el.style.setProperty('left', '10px', 'important');
-      el.style.setProperty('right', 'auto', 'important');
-      el.style.setProperty('max-width', 'calc(100vw - 20px)', 'important');
+      setGovStyle(el, 'left', '10px');
+      setGovStyle(el, 'right', 'auto');
+      setGovStyle(el, 'max-width', 'calc(100vw - 20px)');
     }
     for (let i = 0; i < clampFixes.length; i++) {
       const { el, wide } = clampFixes[i];
-      el.style.setProperty('max-width', '100%', 'important');
-      el.style.setProperty('min-width', '0px', 'important');
-      el.style.setProperty('box-sizing', 'border-box', 'important');
+      setGovStyle(el, 'max-width', '100%');
+      setGovStyle(el, 'min-width', '0px');
+      setGovStyle(el, 'box-sizing', 'border-box');
       if (wide) {
-        el.style.setProperty('width', '100%', 'important');
+        setGovStyle(el, 'width', '100%');
       }
       if (el.style.zoom && el.style.zoom !== '1') {
-        el.style.setProperty('zoom', '1', 'important');
+        setGovStyle(el, 'zoom', '1');
       }
     }
 
-    // Remove any stray floating back button outside #magaiees-royal-6pod on mobile
+    // Remove any stray floating back button outside #magaiees-royal-6pod on mobile/tablet-pro
     document.querySelectorAll('body > #magaiees-master-back-btn, .magaiees-back-btn.floating-docked').forEach((fb) => {
       if (!fb.closest('#magaiees-royal-6pod')) {
-        fb.style.setProperty('display', 'none', 'important');
+        setGovStyle(fb, 'display', 'none');
       }
     });
 
     // Clamp global broker ticker cleanly so its track & controls never cause page horizontal drift
     document.querySelectorAll('#global-screens-broker-ticker, #global-screens-broker-ticker-wrap, #market-broker-ticker-wrap').forEach((tk) => {
-      tk.style.setProperty('width', '100%', 'important');
-      tk.style.setProperty('max-width', '100%', 'important');
-      tk.style.setProperty('min-width', '0px', 'important');
-      tk.style.setProperty('overflow', 'hidden', 'important');
+      setGovStyle(tk, 'margin-right', '0px');
+      setGovStyle(tk, 'margin-left', '0px');
+      setGovStyle(tk, 'width', '100%');
+      setGovStyle(tk, 'max-width', '100%');
+      setGovStyle(tk, 'min-width', '0px');
+      setGovStyle(tk, 'overflow', 'hidden');
     });
 
-    // Ensure action-row buttons in general-ledger / report filter bars wrap cleanly into readable 2-column rows
+    // Ensure action-row buttons in general-ledger / report filter bars wrap cleanly
     document.querySelectorAll('.filter-actions, .gl-actions, .report-actions').forEach((row) => {
-      row.style.setProperty('flex-wrap', 'wrap', 'important');
+      setGovStyle(row, 'flex-wrap', 'wrap');
     });
 
     return flexFixes.length + gridFixes.length + btnFixes.length + clampFixes.length + fixedFixes.length + scrollUnlockFixes.length;
@@ -601,8 +743,9 @@
 
   let _domObserverAttached = false;
   function mountDesktopOnMobileBar() {
+    const t = applyDeviceTelemetry();
     if (!isDesktopErpPage()) return;
-    if (!isNarrowOrMobileContext()) return;
+    if (!isNarrowOrMobileContext(t)) return;
 
     // Auto-hide sidebar completely whenever a screen opens (takes 0px space until toggled from top button)
     toggleSidebarDrawer(false);
@@ -618,7 +761,10 @@
       document.body.appendChild(bd);
     }
 
-    if (!document.getElementById('mgDesktopOnMobileBar')) {
+    const existingBar = document.getElementById('mgDesktopOnMobileBar');
+    if (existingBar) {
+      existingBar.style.removeProperty('display');
+    } else {
       const hasRoyalPod = !!document.getElementById('magaiees-royal-6pod');
       const bar = document.createElement('div');
       bar.id = 'mgDesktopOnMobileBar';
@@ -651,6 +797,8 @@
         if (next === 'adaptive') {
           mountGoldenBarMobileDrawer();
           enforceAtomicZeroDriftLayout();
+        } else {
+          resetInlineGovernorStyles();
         }
         showQuickToast(next === 'adaptive' ? '📐 تم تفعيل التنسيق الذكي المتجاوب للجوال' : '🖥️ تم تفعيل عرض شاشة اللابتوب الكاملة (اسحب وكبّر بإصبعين)');
       });
@@ -692,9 +840,55 @@
     }
   }
 
+  // ── PILLAR 2: LIVE FOLD ⇄ UNFOLD ZERO-RELOAD RE-HYDRATION ENGINE ──
+  let _recalTimer = null;
+  function recalibrateViewport(reason) {
+    const prev = _lastTelemetry || {};
+    const next = applyDeviceTelemetry();
+    _lastTelemetry = next;
+
+    const tierChanged = prev.tier !== next.tier || prev.foldState !== next.foldState || prev.isCoarse !== next.isCoarse;
+    const widthDelta = Math.abs((prev.vw || 0) - next.vw);
+
+    if (isDesktopErpPage()) {
+      const shouldBeAdaptive = isNarrowOrMobileContext(next);
+      if (shouldBeAdaptive) {
+        if (tierChanged || widthDelta >= 24) {
+          // Clear previous tier's inline clamps before re-measuring at new foldable/tablet geometry!
+          resetInlineGovernorStyles();
+        }
+        mountDesktopOnMobileBar();
+      } else if (document.documentElement.classList.contains('mg-dom-enabled')) {
+        exitDesktopOnMobileShell();
+      }
+    }
+
+    try {
+      window.dispatchEvent(new CustomEvent('mg:viewport-recalibrated', {
+        detail: Object.assign({ reason: reason || 'resize', tierChanged }, next)
+      }));
+    } catch (_) {}
+
+    return next;
+  }
+
+  function scheduleRecalibrate(reason) {
+    // Immediate attribute update so CSS tier rules react on the very first animation frame
+    applyDeviceTelemetry();
+    if (_recalTimer) clearTimeout(_recalTimer);
+    _recalTimer = setTimeout(() => {
+      _recalTimer = null;
+      recalibrateViewport(reason);
+    }, 45);
+  }
+
   // Expose sovereign API globally
   window.MgSovereignDeviceBridge = {
     detectHardwareClass,
+    getDeviceTelemetry,
+    applyDeviceTelemetry,
+    recalibrateViewport,
+    resetInlineGovernorStyles,
     getSessionMode,
     setSessionMode: setSessionCookie,
     switchToDesktop,
@@ -716,15 +910,31 @@
   window.switchToMobileEdition = () => switchToMobile();
   window.switchToDesktopEdition = () => switchToDesktop();
 
-  // Auto-init adaptive shell on Desktop ERP pages viewed on Mobile
+  // Auto-init adaptive shell on Desktop ERP pages viewed on Mobile / Foldables / Touch Tablets
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', mountDesktopOnMobileBar, { once: true });
+    document.addEventListener('DOMContentLoaded', () => {
+      applyDeviceTelemetry();
+      mountDesktopOnMobileBar();
+    }, { once: true });
   } else {
     mountDesktopOnMobileBar();
   }
-  window.addEventListener('resize', () => {
-    if (isDesktopErpPage() && isNarrowOrMobileContext()) {
-      mountDesktopOnMobileBar();
-    }
-  }, { passive: true });
+
+  // Wire ALL 4 live hardware fold/unfold/rotation signals (Zero-Reload!)
+  window.addEventListener('resize', () => scheduleRecalibrate('window.resize'), { passive: true });
+  window.addEventListener('orientationchange', () => scheduleRecalibrate('orientationchange'), { passive: true });
+  if (window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
+    window.visualViewport.addEventListener('resize', () => scheduleRecalibrate('visualViewport.resize'), { passive: true });
+  }
+  if (navigator.devicePosture && typeof navigator.devicePosture.addEventListener === 'function') {
+    try { navigator.devicePosture.addEventListener('change', () => scheduleRecalibrate('devicePosture.change')); } catch (_) {}
+  }
+  if (window.matchMedia) {
+    try {
+      const segMq = window.matchMedia('(horizontal-viewport-segments: 2)');
+      if (segMq && typeof segMq.addEventListener === 'function') {
+        segMq.addEventListener('change', () => scheduleRecalibrate('viewport-segments.change'));
+      }
+    } catch (_) {}
+  }
 })();

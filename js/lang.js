@@ -2057,11 +2057,13 @@
         l6.src = 'js/lang-6pack.js?v=2027_v8_atomic_oxford';
         (document.head || document.documentElement).appendChild(l6);
     }
-    // Sovereign Universal Desktop-on-Mobile Auto-Loader (covers all standalone screens without includes/header.php)
+    // Sovereign Universal Desktop-on-Mobile / Foldable / Tablet Auto-Loader (covers all standalone hdr=0 screens)
     try {
         var _pNow = (location.pathname || '').toLowerCase();
         var _isNonErp = _pNow.includes('mobile-') || _pNow.includes('mobile_') || _pNow.endsWith('/login.php') || _pNow.endsWith('/index.php') || _pNow.endsWith('/dashboard.php') || _pNow.endsWith('/register.php');
-        var _isNarrow = (window.innerWidth || screen.width || 1280) <= 920 || /iPhone|iPod|Android.*Mobile|Mobile|Mobi/i.test(navigator.userAgent || '');
+        var _vwNow = (window.visualViewport && window.visualViewport.width) || window.innerWidth || screen.width || 1280;
+        var _isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+        var _isNarrow = _vwNow <= 920 || (_isTouch && _vwNow <= 1220) || /iPhone|iPod|iPad|Tablet|Android|Mobile|Mobi/i.test(navigator.userAgent || '');
         if (!_isNonErp && _isNarrow) {
             var _hd = document.head || document.documentElement;
             if (!document.querySelector('meta[name="viewport"]')) {
@@ -2074,19 +2076,26 @@
                 var _c1 = document.createElement('link');
                 _c1.id = 'magaies-desktop-on-mobile-pro-css';
                 _c1.rel = 'stylesheet';
-                _c1.href = 'css/desktop-on-mobile-pro-2027.css?v=2027_v192';
+                _c1.href = 'css/desktop-on-mobile-pro-2027.css?v=2027_v193';
                 _hd.appendChild(_c1);
+            }
+            if (!document.getElementById('magaies-sovereign-multidevice-css') && !document.querySelector('link[href*="sovereign-multidevice-2027.css"]')) {
+                var _cm = document.createElement('link');
+                _cm.id = 'magaies-sovereign-multidevice-css';
+                _cm.rel = 'stylesheet';
+                _cm.href = 'css/sovereign-multidevice-2027.css?v=2027_v193';
+                _hd.appendChild(_cm);
             }
             if (!document.getElementById('magaies-sovereign-theme-contrast-css') && !document.querySelector('link[href*="sovereign-theme-contrast-2027.css"]')) {
                 var _c2 = document.createElement('link');
                 _c2.id = 'magaies-sovereign-theme-contrast-css';
                 _c2.rel = 'stylesheet';
-                _c2.href = 'css/sovereign-theme-contrast-2027.css?v=2027_v192';
+                _c2.href = 'css/sovereign-theme-contrast-2027.css?v=2027_v193';
                 _hd.appendChild(_c2);
             }
             if (!window.MgSovereignDeviceBridge && !document.querySelector('script[src*="sovereign-device-bridge-2027.js"]')) {
                 var _sc = document.createElement('script');
-                _sc.src = 'js/sovereign-device-bridge-2027.js?v=2027_v192';
+                _sc.src = 'js/sovereign-device-bridge-2027.js?v=2027_v193';
                 _sc.defer = true;
                 _hd.appendChild(_sc);
             }

@@ -1,0 +1,572 @@
+/**
+ * ═════════════════════════════════════════════════════════════════════════════
+ * AL-SAYTARA ERP 2027 — SOVEREIGN 8-PILLAR MULTI-DEVICE, FOLDABLE & TABLET ENGINE
+ * ═════════════════════════════════════════════════════════════════════════════
+ * Brand-independent physical geometry governance across ALL 6 Display Tiers:
+ *   T1 (280–359px)  : Samsung Z Fold Cover, Alcatel/Compact, iPad Slide-Over (320px)
+ *   T2 (360–479px)  : iPhone 18 / iPhone Duo Outer, Honor Magic V Outer, Android Phones
+ *   T3 (480–639px)  : Landscape Phones, iPad Narrow Split-View
+ *   T4 (640–899px)  : Unfolded Foldables (iPhone Duo, Honor Magic V2-V8, Z Fold,
+ *                     Huawei Mate X, Xiaomi Mix Fold) & iPad Mini / Air Portrait
+ *   T5 (900–1199px) : Huawei Mate XT Tri-Fold, iPad Landscape, Honor Pad, Galaxy Tab, MatePad
+ *   T6 (1200px+)    : iPad Pro 13", Galaxy Tab Ultra 14.6", Laptops & 4K Studios
+ *
+ * Covers BOTH:
+ *   (A) Desktop ERP Screens viewed on Mobile / Foldables / Touch Tablets
+ *   (B) Native Mobile Suite (mobile-suite.html / mobile-dashboard.php)
+ */
+
+:root {
+  --mg-safe-top: env(safe-area-inset-top, 0px);
+  --mg-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --mg-safe-left: env(safe-area-inset-left, 0px);
+  --mg-safe-right: env(safe-area-inset-right, 0px);
+  --mg-hinge-gap: 14px;
+  --mg-fluid-xs: clamp(10px, 2.7vw, 12px);
+  --mg-fluid-sm: clamp(11px, 3vw, 13.5px);
+  --mg-fluid-md: clamp(13px, 3.4vw, 15.5px);
+  --mg-fluid-lg: clamp(15px, 4vw, 19px);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   PILLAR 4: GLOBAL SAFE-AREA (Dynamic Island, Punch-Hole, Foldable Corners)
+   ═══════════════════════════════════════════════════════════════════════════ */
+html.mg-dom-adaptive #mgDesktopOnMobileBar,
+html.mg-dom-full-canvas #mgDesktopOnMobileBar {
+  padding-top: calc(var(--mg-safe-top) + 5px) !important;
+  padding-left: calc(var(--mg-safe-left) + 8px) !important;
+  padding-right: calc(var(--mg-safe-right) + 8px) !important;
+}
+
+html.mg-dom-adaptive body {
+  padding-left: var(--mg-safe-left) !important;
+  padding-right: var(--mg-safe-right) !important;
+  padding-bottom: calc(var(--mg-safe-bottom) + 20px) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   PILLAR 7: T1 ULTRA-COMPACT SHIELD (280px – 359px)
+   Samsung Galaxy Z Fold Cover Screen (320px), Alcatel/Rugged, iPad Slide-Over
+   ═══════════════════════════════════════════════════════════════════════════ */
+html[data-device-tier="T1"].mg-dom-adaptive #mgDesktopOnMobileBar {
+  gap: 4px !important;
+  padding: calc(var(--mg-safe-top) + 4px) 5px 4px 5px !important;
+  min-height: 40px !important;
+}
+html[data-device-tier="T1"].mg-dom-adaptive #mgDesktopOnMobileBar .mg-dom-btn {
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 6px !important;
+  font-size: 10.2px !important;
+  gap: 3px !important;
+}
+html[data-device-tier="T1"].mg-dom-adaptive header.premium-header .header-compact-right-cluster {
+  padding: 5px !important;
+  gap: 5px !important;
+}
+html[data-device-tier="T1"].mg-dom-adaptive .header-compact-right-cluster .header-magaiees-emblem-badge span {
+  font-size: 11px !important;
+}
+html[data-device-tier="T1"].mg-dom-adaptive .header-compact-right-cluster #header-king-fahd-mushaf-btn,
+html[data-device-tier="T1"].mg-dom-adaptive .header-compact-right-cluster #header-king-fahd-mushaf-btn span,
+html[data-device-tier="T1"].mg-dom-adaptive .header-compact-right-cluster #header-media-btn,
+html[data-device-tier="T1"].mg-dom-adaptive .header-compact-right-cluster #header-media-label,
+html[data-device-tier="T1"].mg-dom-adaptive .header-compact-right-cluster #header-privacy-title-btn span {
+  font-size: 10.4px !important;
+}
+html[data-device-tier="T1"].mg-dom-adaptive .header-compact-right-cluster #khartoum-prayer-name,
+html[data-device-tier="T1"].mg-dom-adaptive .header-compact-right-cluster #khartoum-prayer-time {
+  font-size: 10px !important;
+}
+html[data-device-tier="T1"].mg-dom-adaptive .header-compact-right-cluster #khartoum-prayer-rem {
+  font-size: 9.2px !important;
+  padding: 1px 4px !important;
+}
+html[data-device-tier="T1"].mg-dom-adaptive body #magaiees-royal-6pod.hdr-royal-6pod {
+  padding: 5px !important;
+  gap: 4px !important;
+}
+html[data-device-tier="T1"].mg-dom-adaptive body #magaiees-royal-6pod .hdr-6pod-btn {
+  height: 30px !important;
+  min-height: 30px !important;
+  max-height: 30px !important;
+  padding: 0 2px !important;
+}
+html[data-device-tier="T1"].mg-dom-adaptive #magaiees-royal-6pod .hdr-6pod-lbl,
+html[data-device-tier="T1"].mg-dom-adaptive #magaiees-royal-6pod #global-exchange-rate-val {
+  font-size: 10.2px !important;
+}
+html[data-device-tier="T1"].mg-dom-adaptive #qa-bar-container .qa-ribbon-btn .btn-text,
+html[data-device-tier="T1"].mg-dom-adaptive .qa-master-btn .btn-text {
+  font-size: 11px !important;
+}
+html[data-device-tier="T1"].mg-dom-adaptive #exec-sticky-command-bar.mg-golden-tools-open > #exec-left-command-cluster {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+html[data-device-tier="T1"].mg-dom-adaptive .kpi-cards,
+html[data-device-tier="T1"].mg-dom-adaptive #dash-today-harvest-strip .exec-jewel-grid {
+  gap: 5px !important;
+}
+html[data-device-tier="T1"].mg-dom-adaptive #mg-exchange-pro-grid,
+html[data-device-tier="T2"].mg-dom-adaptive #mg-exchange-pro-grid,
+html[data-device-tier="T1"].mg-dom-adaptive :has(> [data-g7-panel]),
+html[data-device-tier="T2"].mg-dom-adaptive :has(> [data-g7-panel]) {
+  grid-template-columns: minmax(0, 1fr) !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+html[data-device-tier="T1"].mg-dom-adaptive [data-g7-panel],
+html[data-device-tier="T2"].mg-dom-adaptive [data-g7-panel] {
+  max-width: 100% !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+html[data-device-tier="T1"].mg-dom-adaptive #mg-incard-flip-bar,
+html[data-device-tier="T1"].mg-dom-adaptive .mg-incard-flip-bar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  gap: 4px !important;
+}
+html[data-device-tier="T1"].mg-dom-adaptive #mg-incard-flip-bar > button,
+html[data-device-tier="T1"].mg-dom-adaptive .mg-incard-flip-bar > button {
+  flex: 1 1 46% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  font-size: 10.5px !important;
+  padding: 5px 6px !important;
+  white-space: normal !important;
+}
+html[data-device-tier="T1"].mg-dom-adaptive .flex:has(.wa-svg-btn),
+html[data-device-tier="T1"].mg-dom-adaptive .flex:has(> .wa-svg-btn) {
+  flex-wrap: wrap !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  gap: 4px !important;
+}
+html[data-device-tier="T1"].mg-dom-adaptive .wa-svg-btn {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+}
+
+/* Native Mobile Suite (mobile-suite.html) — T1 Ultra-Compact 320px Guard */
+html[data-device-tier="T1"] .mobile-app-wrapper {
+  width: 100% !important;
+  max-width: 100vw !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+}
+html[data-device-tier="T1"] .flagship-top-bar {
+  gap: 3px !important;
+  padding: 2px 3px !important;
+}
+html[data-device-tier="T1"] .flagship-top-bar .flagship-brand-badge {
+  padding: 0 6px !important;
+  gap: 4px !important;
+}
+html[data-device-tier="T1"] .flagship-top-bar .brand-text {
+  font-size: 12px !important;
+}
+html[data-device-tier="T1"] .flagship-top-bar .flagship-action-tile {
+  min-width: 28px !important;
+  width: 30px !important;
+  height: 30px !important;
+  padding: 0 !important;
+}
+html[data-device-tier="T1"] .app-bottom-nav {
+  padding-left: 2px !important;
+  padding-right: 2px !important;
+  gap: 1px !important;
+}
+html[data-device-tier="T1"] .app-bottom-nav .nav-item,
+html[data-device-tier="T1"] .app-bottom-nav button {
+  padding-left: 1px !important;
+  padding-right: 1px !important;
+  font-size: 9px !important;
+  min-width: 0 !important;
+}
+html[data-device-tier="T1"] .app-bottom-nav span:not([id*="badge"]):not([class*="badge"]) {
+  font-size: 8.6px !important;
+  letter-spacing: -0.02em !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   PILLAR 3 & 5: T3 WIDE PHONE LANDSCAPE & SPLIT-VIEW (480px – 639px)
+   ═══════════════════════════════════════════════════════════════════════════ */
+html[data-device-tier="T3"].mg-dom-adaptive #qa-bar-container {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+html[data-device-tier="T3"].mg-dom-adaptive #dash-today-harvest-strip .exec-jewel-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+html[data-device-tier="T3"].mg-dom-adaptive .kpi-cards {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   PILLAR 4 & 5: T4 UNFOLDED FOLDABLES & MINI TABLETS (640px – 899px)
+   iPhone 18 Fold / iPhone Duo Unfolded (~780px), Honor Magic V2-V8 Unfolded (~820px),
+   Samsung Galaxy Z Fold Unfolded (~717px), Huawei Mate X / Xiaomi Mix Fold Unfolded,
+   iPad Mini Portrait (744px), iPad Air/Pro 11" Portrait (820-834px)
+   ═══════════════════════════════════════════════════════════════════════════ */
+html[data-device-tier="T4"].mg-dom-adaptive {
+  --mg-hinge-gap: 18px;
+}
+
+/* Compact Side-by-Side Executive Header on T4 (Stops wasting vertical height on unfolded foldables!) */
+html[data-device-tier="T4"].mg-dom-adaptive header.premium-header.magical-glass-header,
+html[data-device-tier="T4"].mg-dom-adaptive header.premium-header {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  gap: 8px var(--mg-hinge-gap) !important;
+  align-items: stretch !important;
+  padding: 8px 10px !important;
+}
+html[data-device-tier="T4"].mg-dom-adaptive header.premium-header .header-compact-right-cluster {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+}
+html[data-device-tier="T4"].mg-dom-adaptive header.premium-header .header-enterprise-controls {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  display: flex !important;
+  align-items: stretch !important;
+}
+html[data-device-tier="T4"].mg-dom-adaptive header.premium-header #dashboard-athkar-container {
+  grid-column: 1 / -1 !important;
+  grid-row: 2 !important;
+  height: 48px !important;
+  min-height: 48px !important;
+  max-height: 48px !important;
+}
+
+/* Hinge-Aligned Even Columns on Unfolded Foldables (Center gap aligns cleanly with physical crease!) */
+html[data-device-tier="T4"].mg-dom-adaptive #qa-bar-container {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  padding: 10px !important;
+}
+html[data-device-tier="T4"].mg-dom-adaptive #dash-today-harvest-strip .exec-jewel-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+html[data-device-tier="T4"].mg-dom-adaptive .kpi-cards,
+html[data-device-tier="T4"].mg-dom-adaptive .charts-grid,
+html[data-device-tier="T4"].mg-dom-adaptive .bottom-section,
+html[data-device-tier="T4"].mg-dom-adaptive .bento-grid,
+html[data-device-tier="T4"].mg-dom-adaptive .bm-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  column-gap: var(--mg-hinge-gap) !important;
+  row-gap: 10px !important;
+}
+html[data-device-tier="T4"].mg-dom-adaptive #presets-container.gl-presets-row-rtl,
+html[data-device-tier="T4"].mg-dom-adaptive .gl-presets-row-rtl {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+html[data-device-tier="T4"].mg-dom-adaptive #exec-sticky-command-bar.mg-golden-tools-open > #exec-summary-period-pills {
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+}
+html[data-device-tier="T4"].mg-dom-adaptive #exec-sticky-command-bar.mg-golden-tools-open > #exec-left-command-cluster {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+}
+/* Ensure modals on unfolded foldables don't get cut awkwardly across a folded hinge */
+@media (horizontal-viewport-segments: 2) {
+  html.mg-dom-adaptive .charts-grid,
+  html.mg-dom-adaptive .bento-grid,
+  html.mg-dom-adaptive .bm-grid,
+  html.mg-dom-adaptive .split-layout-wrapper {
+    display: grid !important;
+    grid-template-columns: env(viewport-segment-width 0 0, 1fr) env(viewport-segment-width 1 0, 1fr) !important;
+    column-gap: calc(env(viewport-segment-left 1 0, 50%) - env(viewport-segment-right 0 0, 50%) + 12px) !important;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   PILLAR 5: T5 FULL TABLET & TRI-FOLD PRO TOUCH MODE (900px – 1199px Touch)
+   Huawei Mate XT Tri-Fold (~1024-1120px), iPad Mini/Air/Pro Landscape,
+   Honor Pad, Samsung Galaxy Tab S, Huawei MatePad, Xiaomi Pad
+   ═══════════════════════════════════════════════════════════════════════════ */
+@media screen and (min-width: 900px) and (max-width: 1220px) {
+  html[data-device-tier="T5"][data-pointer-type="coarse"].mg-dom-adaptive,
+  html[data-device-tier="T5"].mg-dom-tablet-pro {
+    max-width: 100vw !important;
+    overflow-x: clip !important;
+  }
+  html[data-device-tier="T5"].mg-dom-tablet-pro body {
+    margin-right: 0 !important;
+    margin-left: 0 !important;
+    padding-right: var(--mg-safe-right) !important;
+    padding-left: var(--mg-safe-left) !important;
+    max-width: 100vw !important;
+    overflow-x: clip !important;
+    overflow-y: visible !important;
+    height: auto !important;
+  }
+  /* Auto-hide sidebar cleanly on Touch Tablets too (0px wasted space until tapped from top bar!) */
+  html[data-device-tier="T5"].mg-dom-tablet-pro:not(.mg-dom-sidebar-open) .global-sidebar,
+  html[data-device-tier="T5"].mg-dom-tablet-pro:not(.mg-dom-sidebar-open) #global-sidebar,
+  html[data-device-tier="T5"].mg-dom-tablet-pro:not(.mg-dom-sidebar-open) .sidebar-panoramic-flyout {
+    display: none !important;
+    width: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+  html[data-device-tier="T5"].mg-dom-tablet-pro .global-sidebar,
+  html[data-device-tier="T5"].mg-dom-tablet-pro #global-sidebar {
+    position: fixed !important;
+    top: calc(44px + var(--mg-safe-top)) !important;
+    bottom: 0 !important;
+    right: 0 !important;
+    width: 290px !important;
+    z-index: 2147482900 !important;
+    overflow-y: auto !important;
+  }
+  html[data-device-tier="T5"].mg-dom-tablet-pro.mg-dom-sidebar-open .global-sidebar,
+  html[data-device-tier="T5"].mg-dom-tablet-pro.mg-dom-sidebar-open #global-sidebar {
+    display: flex !important;
+    transform: translateX(0) !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    box-shadow: -8px 0 36px rgba(0, 0, 0, 0.85) !important;
+  }
+  html[data-device-tier="T5"].mg-dom-tablet-pro.mg-dom-sidebar-open .global-sidebar .sidebar-text,
+  html[data-device-tier="T5"].mg-dom-tablet-pro.mg-dom-sidebar-open .global-sidebar .sidebar-logo-text {
+    opacity: 1 !important;
+    width: auto !important;
+    display: inline-block !important;
+    visibility: visible !important;
+  }
+  html[data-device-tier="T5"].mg-dom-tablet-pro #mgDesktopOnMobileBar {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+    position: sticky !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    min-height: 44px !important;
+    padding: calc(var(--mg-safe-top) + 5px) 12px 5px 12px !important;
+    z-index: 2147483000 !important;
+    background: linear-gradient(135deg, #040814 0%, #0d172e 55%, #050a18 100%) !important;
+    border-bottom: 1.8px solid rgba(250, 204, 21, 0.78) !important;
+    direction: rtl !important;
+    box-sizing: border-box !important;
+  }
+  html[data-device-tier="T5"].mg-dom-tablet-pro #mgDesktopOnMobileBar .mg-dom-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    height: 34px !important;
+    padding: 0 12px !important;
+    border-radius: 9px !important;
+    font-family: 'Cairo', 'Tajawal', sans-serif !important;
+    font-size: 12px !important;
+    font-weight: 900 !important;
+    cursor: pointer !important;
+  }
+  html[data-device-tier="T5"].mg-dom-tablet-pro #mgDesktopOnMobileBar .mg-dom-btn-menu {
+    background: rgba(30, 41, 59, 0.94) !important;
+    border: 1.4px solid rgba(148, 163, 184, 0.55) !important;
+    color: #f8fafc !important;
+  }
+  html[data-device-tier="T5"].mg-dom-tablet-pro #mgDesktopOnMobileBar .mg-dom-btn-fit {
+    background: linear-gradient(135deg, #1e1b4b, #312e81) !important;
+    border: 1.4px solid rgba(165, 180, 252, 0.72) !important;
+    color: #e0e7ff !important;
+  }
+  html[data-device-tier="T5"].mg-dom-tablet-pro #mgDesktopOnMobileBar .mg-dom-btn-mobile {
+    background: linear-gradient(135deg, #059669 0%, #0284c7 100%) !important;
+    border: 1.5px solid #fef08a !important;
+    color: #ffffff !important;
+  }
+  html[data-device-tier="T5"].mg-dom-tablet-pro .dash-main,
+  html[data-device-tier="T5"].mg-dom-tablet-pro .main-content,
+  html[data-device-tier="T5"].mg-dom-tablet-pro .pos-wrapper,
+  html[data-device-tier="T5"].mg-dom-tablet-pro .page-wrapper,
+  html[data-device-tier="T5"].mg-dom-tablet-pro .container,
+  html[data-device-tier="T5"].mg-dom-tablet-pro .gl-container,
+  html[data-device-tier="T5"].mg-dom-tablet-pro .main-wrap,
+  html[data-device-tier="T5"].mg-dom-tablet-pro .workspace-wrapper,
+  html[data-device-tier="T5"].mg-dom-tablet-pro #sales-proportional-root,
+  html[data-device-tier="T5"].mg-dom-tablet-pro #purchase-proportional-root,
+  html[data-device-tier="T5"].mg-dom-tablet-pro #pa-proportional-root {
+    margin-right: 0 !important;
+    margin-left: 0 !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+    overflow-x: clip !important;
+    overflow-y: visible !important;
+    height: auto !important;
+    box-sizing: border-box !important;
+  }
+  html[data-device-tier="T5"].mg-dom-tablet-pro #global-screens-broker-ticker,
+  html[data-device-tier="T5"].mg-dom-tablet-pro #global-screens-broker-ticker-wrap,
+  html[data-device-tier="T5"].mg-dom-tablet-pro #market-broker-ticker-wrap {
+    margin-right: 0 !important;
+    margin-left: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+  html[data-device-tier="T5"].mg-dom-tablet-pro #qa-bar-container {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  html[data-device-tier="T5"].mg-dom-tablet-pro .mg-dom-table-scroll,
+  html[data-device-tier="T5"].mg-dom-tablet-pro .grid-scroll-wrap,
+  html[data-device-tier="T5"].mg-dom-tablet-pro .table-scroll {
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    max-height: none !important;
+    height: auto !important;
+  }
+  html[data-device-tier="T5"].mg-dom-tablet-pro body > #magaiees-master-back-btn,
+  html[data-device-tier="T5"].mg-dom-tablet-pro .magaiees-back-btn.floating-docked {
+    display: none !important;
+  }
+}
+
+/* T6 Ultra-Large Touch Tablets (1221px+ Touch: iPad Pro 13" Landscape 1366px, Galaxy Tab Ultra 14.6") */
+html[data-device-tier="T6"][data-pointer-type="coarse"] button,
+html[data-device-tier="T6"][data-pointer-type="coarse"] a.btn {
+  min-height: 36px;
+  touch-action: manipulation;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   PILLAR 6: NATIVE MOBILE SUITE (mobile-suite.html) — FULL FOLDABLE & TABLET CANVAS
+   Breaks out of the 448px `max-w-md` box on Unfolded Foldables (T4) & Tablets (T5/T6)!
+   ═══════════════════════════════════════════════════════════════════════════ */
+/* Hide the "desktop preview" banner on real touch tablets/foldables so they feel 100% native */
+html[data-pointer-type="coarse"] .desktop-preview-banner {
+  display: none !important;
+}
+
+/* T3 Landscape Phone (480–639px) on Native Mobile Suite */
+html[data-device-tier="T3"] body:has(.mobile-app-wrapper) {
+  padding: 0 !important;
+}
+html[data-device-tier="T3"] .mobile-app-wrapper {
+  width: 100% !important;
+  max-width: 100vw !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+  min-height: 100dvh !important;
+  max-height: 100dvh !important;
+}
+html[data-device-tier="T3"] .mobile-app-wrapper #operationsGrid {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+
+/* T4 Unfolded Foldables (iPhone Duo ~780px, Honor Magic V ~820px, Z Fold ~717px, Huawei Mate X) & iPad Mini Portrait */
+html[data-device-tier="T4"] body:has(.mobile-app-wrapper),
+html[data-device-tier="T5"][data-pointer-type="coarse"] body:has(.mobile-app-wrapper),
+html[data-device-tier="T6"][data-pointer-type="coarse"] body:has(.mobile-app-wrapper) {
+  padding: 0 !important;
+  align-items: stretch !important;
+  background: #0b1120 !important;
+}
+html[data-device-tier="T4"] .mobile-app-wrapper {
+  width: 100% !important;
+  max-width: 100vw !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+  margin: 0 !important;
+  min-height: 100dvh !important;
+  max-height: 100dvh !important;
+  container-type: inline-size;
+  padding-top: var(--mg-safe-top) !important;
+  padding-left: var(--mg-safe-left) !important;
+  padding-right: var(--mg-safe-right) !important;
+}
+html[data-device-tier="T4"] .mobile-app-wrapper .app-main-header {
+  padding: 6px 14px 4px 14px !important;
+}
+html[data-device-tier="T4"] .mobile-app-wrapper .flagship-top-bar {
+  max-width: 100% !important;
+  gap: 8px !important;
+}
+html[data-device-tier="T4"] .mobile-app-wrapper #operationsGrid {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+html[data-device-tier="T4"] .mobile-app-wrapper #execComparatorCardsGrid,
+html[data-device-tier="T4"] .mobile-app-wrapper #wfStepsContainer {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+html[data-device-tier="T4"] .mobile-app-wrapper .grid.grid-cols-2:not(#opCategoryTabs) {
+  column-gap: var(--mg-hinge-gap) !important;
+  row-gap: 10px !important;
+}
+html[data-device-tier="T4"] .mobile-app-wrapper #criticalStockRadarGrid {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+html[data-device-tier="T4"] .mobile-app-wrapper .app-bottom-nav {
+  justify-content: center !important;
+  gap: 16px !important;
+  padding-bottom: var(--mg-safe-bottom) !important;
+}
+html[data-device-tier="T4"] .mobile-app-wrapper .max-w-md:not(.mobile-app-wrapper) {
+  max-width: min(680px, 92vw) !important;
+}
+
+/* T5 & T6 Touch Tablets (Huawei Mate XT Tri-Fold, iPad Landscape, iPad Pro 13", Honor Pad, Galaxy Tab, MatePad) */
+html[data-device-tier="T5"][data-pointer-type="coarse"] .mobile-app-wrapper,
+html[data-device-tier="T6"][data-pointer-type="coarse"] .mobile-app-wrapper {
+  width: 100% !important;
+  max-width: min(1180px, 100vw) !important;
+  margin: 0 auto !important;
+  border-radius: 0 !important;
+  border-left: 1px solid rgba(148, 163, 184, 0.16) !important;
+  border-right: 1px solid rgba(148, 163, 184, 0.16) !important;
+  min-height: 100dvh !important;
+  max-height: 100dvh !important;
+  container-type: inline-size;
+  padding-top: var(--mg-safe-top) !important;
+  padding-left: var(--mg-safe-left) !important;
+  padding-right: var(--mg-safe-right) !important;
+}
+html[data-device-tier="T5"][data-pointer-type="coarse"] .mobile-app-wrapper #operationsGrid,
+html[data-device-tier="T6"][data-pointer-type="coarse"] .mobile-app-wrapper #operationsGrid {
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+}
+html[data-device-tier="T5"][data-pointer-type="coarse"] .mobile-app-wrapper #criticalStockRadarGrid,
+html[data-device-tier="T6"][data-pointer-type="coarse"] .mobile-app-wrapper #criticalStockRadarGrid {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+}
+html[data-device-tier="T5"][data-pointer-type="coarse"] .mobile-app-wrapper .app-bottom-nav,
+html[data-device-tier="T6"][data-pointer-type="coarse"] .mobile-app-wrapper .app-bottom-nav {
+  justify-content: center !important;
+  gap: 28px !important;
+  padding-bottom: var(--mg-safe-bottom) !important;
+}
+html[data-device-tier="T5"][data-pointer-type="coarse"] .mobile-app-wrapper .max-w-md:not(.mobile-app-wrapper),
+html[data-device-tier="T6"][data-pointer-type="coarse"] .mobile-app-wrapper .max-w-md:not(.mobile-app-wrapper) {
+  max-width: min(820px, 90vw) !important;
+}
+
+/* Safe-Area Cushion on Mobile Suite Bottom Nav & Header across ALL Tiers */
+.mobile-app-wrapper .app-main-header {
+  padding-top: calc(var(--mg-safe-top) + 4px);
+}
+.mobile-app-wrapper .app-bottom-nav {
+  padding-bottom: calc(var(--mg-safe-bottom) + 4px);
+  height: calc(64px + var(--mg-safe-bottom));
+}

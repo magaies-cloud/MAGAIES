@@ -15,8 +15,8 @@
 if (!function_exists('mg_emit_device_client_hints')) {
     function mg_emit_device_client_hints(): void {
         if (!headers_sent()) {
-            header('Accept-CH: Sec-CH-UA-Mobile, Sec-CH-UA-Platform, Sec-CH-UA-Model');
-            header('Vary: User-Agent, Sec-CH-UA-Mobile', false);
+            header('Accept-CH: Sec-CH-UA-Mobile, Sec-CH-UA-Platform, Sec-CH-UA-Model, Viewport-Width');
+            header('Vary: User-Agent, Sec-CH-UA-Mobile, Viewport-Width', false);
         }
     }
 }
@@ -24,26 +24,31 @@ if (!function_exists('mg_emit_device_client_hints')) {
 if (!function_exists('mg_detect_device_class')) {
     /**
      * Returns 'mobile', 'tablet', or 'desktop' based on Client Hints + User-Agent.
+     * Supports Foldables (iPhone Duo/Fold, Honor Magic V, Samsung Z Fold/Flip, Huawei Mate X/XT,
+     * Xiaomi Mix Fold), Tablets (iPad Mini/Air/Pro, Honor Pad, Galaxy Tab, MatePad, Xiaomi Pad),
+     * and Compact/Rugged Phones (Alcatel, Cat, Tecno, Infinix).
      */
     function mg_detect_device_class(): string {
         $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
         $chMobile = trim((string)($_SERVER['HTTP_SEC_CH_UA_MOBILE'] ?? ''));
         $chPlatform = strtolower(trim((string)($_SERVER['HTTP_SEC_CH_UA_PLATFORM'] ?? ''), " \t\n\r\0\x0B\"'"));
+        $chModel = strtolower(trim((string)($_SERVER['HTTP_SEC_CH_UA_MODEL'] ?? ''), " \t\n\r\0\x0B\"'"));
 
-        // 1. Explicit tablet detection (iPad, Android Tablet without Mobile, Kindle/PlayBook)
-        $isTabletUa = (bool)preg_match('/(ipad|tablet|playbook|silk)|(android(?!.*mobile))/i', $ua);
+        // 1. Explicit tablet detection (iPad, Honor Pad, MatePad, Galaxy Tab, Xiaomi Pad, Android Tablet without Mobile)
+        $isTabletUa = (bool)preg_match('/(ipad|tablet|playbook|silk|matepad|honorpad|sm-t\d+|sm-x\d+|mediapad|lenovo tab|mi pad|redmi pad)|(android(?!.*mobile))/i', $ua)
+            || (bool)preg_match('/(ipad|tab|pad)/i', $chModel);
         if ($isTabletUa) {
             return 'tablet';
         }
 
-        // 2. Explicit phone/mobile detection via Client Hints or UA
+        // 2. Explicit phone/foldable/mobile detection via Client Hints or UA
         if ($chMobile === '?1' || $chPlatform === 'ios') {
             return 'mobile';
         }
-        if ($chPlatform === 'android') {
+        if ($chPlatform === 'android' || $chPlatform === 'harmonyos') {
             return stripos($ua, 'mobile') !== false ? 'mobile' : 'tablet';
         }
-        if (preg_match('/(iphone|ipod|android.*mobile|windows phone|blackberry|iemobile|opera mini|mobile|mobi|samsungbrowser|huawei|honor|harmonyos|xiaomi|redmi|poco|oppo|vivo|oneplus|pixel|realme|infinix|tecno)/i', $ua)) {
+        if (preg_match('/(iphone|ipod|android.*mobile|windows phone|blackberry|iemobile|opera mini|mobile|mobi|samsungbrowser|huawei|honor|harmonyos|xiaomi|redmi|poco|oppo|vivo|oneplus|pixel|realme|infinix|tecno|alcatel|tcl|cat s\d+|fold|flip|magic v|mate x)/i', $ua)) {
             return 'mobile';
         }
 

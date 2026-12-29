@@ -120,14 +120,26 @@
       var isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       var isAndroid = /Android/i.test(ua);
       var docEl = document.documentElement;
-      var w = window.innerWidth || docEl.clientWidth || screen.width;
-      var h = window.innerHeight || docEl.clientHeight || screen.height;
-      var isTouch = (navigator.maxTouchPoints && navigator.maxTouchPoints > 0);
-      var isMobile = isIOS || isAndroid || /Mobile|BlackBerry|IEMobile|Opera Mini/i.test(ua) || (w < 1024 && isTouch);
+      var w = Math.round((window.visualViewport && window.visualViewport.width) || window.innerWidth || docEl.clientWidth || screen.width || 375);
+      var h = Math.round((window.visualViewport && window.visualViewport.height) || window.innerHeight || docEl.clientHeight || screen.height || 812);
+      var isTouch = (navigator.maxTouchPoints && navigator.maxTouchPoints > 0) || ('ontouchstart' in window) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      var isMobile = isIOS || isAndroid || /Mobile|BlackBerry|IEMobile|Opera Mini|Alcatel|Fold|Flip/i.test(ua) || (w < 1200 && isTouch);
 
-      // Set dynamic CSS viewport height variable for mobile browsers
-      var vh = window.innerHeight || docEl.clientHeight;
-      docEl.style.setProperty('--app-height', vh + 'px');
+      // 6-Tier Atomic Physical Geometry Telemetry (T1..T6) for Foldables (iPhone Duo, Honor Magic V, Z Fold, Mate X/XT) & Tablets (iPad, Honor Pad, Galaxy Tab)
+      var tier = w < 360 ? 'T1' : (w < 480 ? 'T2' : (w < 640 ? 'T3' : (w < 900 ? 'T4' : (w < 1200 ? 'T5' : 'T6'))));
+      var aspect = w / Math.max(1, h);
+      var hasDualSeg = !!(window.matchMedia && window.matchMedia('(horizontal-viewport-segments: 2)').matches);
+      var posture = (navigator.devicePosture && navigator.devicePosture.type) || 'continuous';
+      var foldState = (hasDualSeg || (isTouch && w >= 640 && w < 900 && aspect >= 0.72 && aspect <= 1.42)) ? 'unfolded'
+        : (w < 640 ? 'folded' : (isTouch ? 'tablet' : 'desktop'));
+      docEl.setAttribute('data-device-tier', tier);
+      docEl.setAttribute('data-fold-state', foldState);
+      docEl.setAttribute('data-posture', posture);
+      docEl.setAttribute('data-pointer-type', isTouch ? 'coarse' : 'fine');
+      docEl.setAttribute('data-orientation', w > h ? 'landscape' : 'portrait');
+      docEl.style.setProperty('--mg-vw', w + 'px');
+      docEl.style.setProperty('--mg-vh', h + 'px');
+      docEl.style.setProperty('--app-height', h + 'px');
 
       if (isMobile) {
         docEl.classList.add('is-mobile-device');
@@ -136,7 +148,7 @@
       if (isIOS) docEl.classList.add('is-ios', 'is-iphone');
       if (isAndroid) docEl.classList.add('is-android');
 
-      // Rotational screens calibration (شاشات الدورية - Landscape / Portrait)
+      // Rotational screens calibration (Landscape / Portrait)
       var isLandscape = (window.orientation === 90 || window.orientation === -90) || (w > h && isMobile);
       if (isLandscape) {
         docEl.classList.add('is-landscape');
@@ -146,14 +158,14 @@
         docEl.classList.remove('is-landscape');
       }
 
-      // iPhone Dynamic Island & Deep Notch detection (iPhone 14 Pro+, 15, 16 series)
+      // iPhone Dynamic Island & Deep Notch detection (iPhone 14–18 / iPhone Duo Outer)
       var ratio = Math.max(w, h) / Math.min(w, h);
-      if (isIOS && ratio > 2.15) {
+      if (isIOS && ratio > 2.05) {
         docEl.classList.add('has-dynamic-island');
       }
 
-      // Curved screen & waterfall display calibration (شاشات المنحنية)
-      if (isMobile && (ratio > 2.0 || /SM-G|SM-S|SM-N|Galaxy|Edge|Xiaomi|OnePlus|vivo|OPPO/i.test(ua))) {
+      // Curved screen & waterfall display calibration
+      if (isMobile && (ratio > 2.0 || /SM-G|SM-S|SM-N|Galaxy|Edge|Xiaomi|OnePlus|vivo|OPPO|Honor|Huawei/i.test(ua))) {
         docEl.classList.add('screen-curved');
       }
 
@@ -167,6 +179,10 @@
 
     calibrateDevice();
     window.addEventListener('resize', calibrateDevice, { passive: true });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', calibrateDevice, { passive: true });
+    if (navigator.devicePosture && navigator.devicePosture.addEventListener) {
+      try { navigator.devicePosture.addEventListener('change', calibrateDevice); } catch (_) {}
+    }
     window.addEventListener('orientationchange', function() {
       setTimeout(calibrateDevice, 120);
     }, { passive: true });
@@ -177,6 +193,7 @@
   </script>
   <!-- External Modular Stylesheet (Split for Fast Caching & Maintainability) -->
   <link rel="stylesheet" href="css/mobile-suite.css?v=2027_12_29_v186">
+  <link id="magaies-sovereign-multidevice-css" rel="stylesheet" href="css/sovereign-multidevice-2027.css?v=2027_12_29_v193">
     <style id="global-zero-lag-css">.ambient-bg,.ambient-bg .orb,.preset-ribbon-btn::after,.preset-btn::after,.btn-action-hero::after,.btn-run::after,.action-tab.active::before,.sticky-footer::before{display:none!important;content:none!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}button,a,input,select,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button,.btn,.modern-btn,.preset-ribbon-btn,.preset-btn,.btn-action-hero,.btn-run,.action-tab,.fin-card,.pos-grid tbody tr{transition:background-color .08s ease,border-color .08s ease,opacity .08s ease!important}button:hover,.btn:hover,.modern-btn:hover,.preset-ribbon-btn:hover,.preset-btn:hover,.btn-action-hero:hover,.del-btn:hover,.modal-close:hover{transform:none!important}</style>
     <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v15">
     <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_12_29_v186">
@@ -7233,7 +7250,7 @@
 <script src="js/mobile-offline-pro-2027.js?v=2027_12_27_v182" defer></script>
 <script src="js/saas-behavior-telemetry-2027.js?v=2027_12_16" defer></script>
 <script src="js/mobile-top-chrome-2027.js?v=2027_12_27_v182" defer></script>
-<script src="js/sovereign-device-bridge-2027.js?v=2027_12_29_v192" defer></script>
+<script src="js/sovereign-device-bridge-2027.js?v=2027_12_29_v193" defer></script>
 <script>(function(){var mods=['js/mobile-visual-bi-2027.js?v=2027_12_02_v2','js/mobile-gov-bourse-2027.js?v=2027_12_27_gl20','js/voice-field-filter.js?v=2027_ai9'],loaded=false;function loadSec(){if(loaded)return;loaded=true;mods.forEach(function(src){var s=document.createElement('script');s.src=src;s.defer=true;document.body.appendChild(s);});}window.mgLoadSecondaryMobileModules=loadSec;var c=navigator.connection||{};var weak=Boolean(c.saveData||/^(slow-2g|2g)$/i.test(String(c.effectiveType||''))||!navigator.onLine);if(weak){['pointerdown','touchstart','scroll'].forEach(function(ev){window.addEventListener(ev,loadSec,{once:true,passive:true});});}else{if(window.requestIdleCallback)requestIdleCallback(loadSec,{timeout:2500});else setTimeout(loadSec,1200);}})();</script>
 <script>(function(){document.addEventListener('click',function(){var p=document.getElementById('mobileLangPop');if(p&&p.style.display==='flex')p.style.display='none';});window.setMagaiesSystemLang=window.setMagaiesSystemLang||function(l){l=String(l||'ar').toLowerCase();localStorage.setItem('erp_lang',l);for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&/^tenant_\d+_erp_lang$/.test(k))localStorage.setItem(k,l);}document.cookie='erp_lang='+l+';path=/;max-age=31536000;SameSite=Lax';var p=document.getElementById('mobileLangPop');if(p)p.style.display='none';document.documentElement.setAttribute('dir',(l==='ar'||l==='ur')?'rtl':'ltr');document.documentElement.setAttribute('lang',l);if(l==='ar'){if(window.applyMagaiesMultiLang)window.applyMagaiesMultiLang('ar');return;}if(window.__magaiesLang6PackV5&&window.applyMagaiesMultiLang){window.applyMagaiesMultiLang(l);return;}var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v8_atomic_oxford';s.onload=function(){if(window.setMagaiesSystemLang)window.setMagaiesSystemLang(l,false);};document.head.appendChild(s);};var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh-tw|zh|ur|tr|hi)(?:;|$)/i),lg=(localStorage.getItem('erp_lang')||(m?m[1]:'ar')||'ar').toLowerCase();if(lg!=='ar'){document.documentElement.setAttribute('dir',lg==='ur'?'rtl':'ltr');document.documentElement.setAttribute('lang',lg);var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v8_atomic_oxford';document.head.appendChild(s);}})();</script>
 </body>
