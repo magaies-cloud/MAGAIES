@@ -5,8 +5,6 @@ if (!function_exists('agEnsureTables')) {
         static $done = false;
         if ($done || !$pdo) return;
         $done = true;
-        $stFile = sys_get_temp_dir() . '/magaies_atomic_gov_core_v2.stamp';
-        if (file_exists($stFile)) return;
         try {
             $pdo->exec("CREATE TABLE IF NOT EXISTS magaies_atomic_gov_chain (
                 id INT AUTO_INCREMENT PRIMARY KEY,
@@ -17,13 +15,12 @@ if (!function_exists('agEnsureTables')) {
                 actor_name VARCHAR(120) NOT NULL DEFAULT 'النظام',
                 amount_sdg DECIMAL(15,2) NOT NULL DEFAULT 0.00,
                 details VARCHAR(450) NOT NULL,
-                prev_hash VARCHAR(32) NOT NULL DEFAULT 'GENESIS',
-                seal_hash VARCHAR(32) NOT NULL,
+                prev_hash VARCHAR(64) NOT NULL DEFAULT 'GENESIS',
+                seal_hash VARCHAR(64) NOT NULL,
                 wa_dispatched TINYINT(1) NOT NULL DEFAULT 0,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 INDEX idx_agc_tenant (tenant_id, module_name, created_at)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-            @$pdo->exec("ALTER TABLE magaies_atomic_gov_chain ADD COLUMN wa_dispatched TINYINT(1) NOT NULL DEFAULT 0");
 
             $pdo->exec("CREATE TABLE IF NOT EXISTS magaies_idempotency_keys (
                 id INT AUTO_INCREMENT PRIMARY KEY,
@@ -34,8 +31,38 @@ if (!function_exists('agEnsureTables')) {
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 UNIQUE KEY uq_mik_tx (tenant_id, module_name, tx_uuid)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-            @file_put_contents($stFile, (string)time());
         } catch (Throwable $e) {}
+    }
+
+    function agIsDryRunMode(?PDO $pdo = null, int $tid = 0): bool {
+        if ((string)(getenv('MAGAIEES_DRY_RUN') ?: '') === '1') return true;
+        if (!empty($_SERVER['HTTP_X_DRY_RUN']) && $_SERVER['HTTP_X_DRY_RUN'] === '1') return true;
+        if ($pdo && $tid > 0) {
+            try {
+                $st = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN ('sim_dry_run', ?) LIMIT 2");
+                $st->execute(["tenant_{$tid}_dry_run"]);
+                while ($v = $st->fetchColumn()) {
+                    if ((string)$v === '1' || strtolower((string)$v) === 'true') return true;
+                }
+            } catch (Throwable $e) {}
+        }
+        return false;
+    }
+
+    function agVerifyDoubleEntryStrict(array $lines, float $tolerance = 0.005): array {
+        $dr = 0.0;
+        $cr = 0.0;
+        foreach ($lines as $ln) {
+            $dr += round((float)($ln['debit'] ?? 0), 4);
+            $cr += round((float)($ln['credit'] ?? 0), 4);
+        }
+        $diff = round(abs($dr - $cr), 4);
+        return [
+            'balanced' => ($diff <= $tolerance),
+            'debit' => round($dr, 2),
+            'credit' => round($cr, 2),
+            'diff' => $diff
+        ];
     }
 
     function agCheckIdempotency($pdo, $tid, $module, $txUuid) {
@@ -78,15 +105,27 @@ if (!function_exists('agEnsureTables')) {
     }
 
     function agDispatchOwnerWhatsApp($pdo, $tid, $module, $eventType, $actor, $details, $amount, $seal) {
+        // Sovereign Pillar 4: strict Dry-Run protection (zero external WhatsApp dispatch during simulations)
+        if (agIsDryRunMode($pdo, (int)$tid)) return false;
         $phone = agGetOwnerAlertPhone($pdo, $tid);
         if ($phone === '') return false;
+        $curSym = 'ج.س';
+        $curDec = 2;
+        if (!function_exists('mgGetTenantDualCurrency') && file_exists(__DIR__ . '/sovereign_dual_currency_api.php')) {
+            @require_once __DIR__ . '/sovereign_dual_currency_api.php';
+        }
+        if (function_exists('mgGetTenantDualCurrency')) {
+            $dc = mgGetTenantDualCurrency($pdo, (int)$tid);
+            if (!empty($dc['primary']['symbol'])) $curSym = (string)$dc['primary']['symbol'];
+            if (isset($dc['primary']['decimals'])) $curDec = (int)$dc['primary']['decimals'];
+        }
         $modLabels = ['cashier' => 'كاشير POS', 'takeed' => 'تأكيد', 'makhzani' => 'مخزني والمندوب', 'vansales' => 'المخزن المتحرك (الشاحنة)', 'procurement' => 'الدرع الذكي للمشتريات', 'pricing' => 'درع التسعير الذكي', 'fleet' => 'أسطولي الذكي (الأسطول والوقود)', 'pdc' => 'درع الشيكات والكمبيالات', 'jv' => 'ميزان الشراكات والحاويات', 'labor' => 'أجور العمال (المقاولات والورش)', 'projects' => 'مشاريعي (المقاولات والعمارات)', 'mfg' => 'مصنعي (التصنيع والخلطات والتقطيع)', 'rentals' => 'إيجاراتي (الأملاك والمعدات)', 'zakat' => 'زكاتي (الزكاة وتطهير الأموال)', 'schedule' => 'مواعيدي (الحوكمة الزمنية والوثائق)', 'crm' => 'عملائي (العلاقات ومتابعة التجارة)', 'bookings' => 'حجوزاتي (الحجوزات والخدمات)', 'masroofy' => 'مصروفي', 'siyolaty' => 'سيولتي', 'governance' => 'غرفة الحوكمة'];
         $mLbl = $modLabels[$module] ?? $module;
         $msg = "🚨 *إنذار حوكمة ذرية فوري — السيطرة ERP*\n"
              . "📌 الوحدة: *{$mLbl}*\n"
              . "👤 المنفذ: {$actor}\n"
              . "⚠️ التفاصيل: {$details}\n"
-             . ($amount > 0 ? "💰 المبلغ: " . number_format((float)$amount, 2) . " ج.س\n" : "")
+             . ($amount > 0 ? "💰 المبلغ: " . number_format((float)$amount, $curDec) . " {$curSym}\n" : "")
              . "⛓️ الختم المشفر: `#{$seal}`\n"
              . "🕒 الوقت: " . date('Y-m-d H:i:s');
         if (!function_exists('curl_init')) return false;
@@ -96,7 +135,7 @@ if (!function_exists('agEnsureTables')) {
             CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
             CURLOPT_POSTFIELDS => json_encode(['tenantId' => (string)$tid, 'to' => $phone, 'message' => $msg], JSON_UNESCAPED_UNICODE),
-            CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 2
+            CURLOPT_CONNECTTIMEOUT_MS => 350, CURLOPT_TIMEOUT_MS => 800
         ]);
         $resp = @curl_exec($ch);
         $code = (int)@curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -107,22 +146,41 @@ if (!function_exists('agEnsureTables')) {
     function agSealEvent($pdo, $tid, $module, $eventType, $severity, $actor, $details, $amount = 0.0) {
         if (!$pdo) return '';
         agEnsureTables($pdo);
+        $started = false;
         try {
-            $stP = $pdo->prepare("SELECT seal_hash FROM magaies_atomic_gov_chain WHERE tenant_id = ? ORDER BY id DESC LIMIT 1");
+            if (!$pdo->inTransaction()) {
+                $pdo->beginTransaction();
+                $started = true;
+            }
+            // Row-level FOR UPDATE prevents concurrent mobile writes from forking the hash chain
+            $stP = $pdo->prepare("SELECT seal_hash FROM magaies_atomic_gov_chain WHERE tenant_id = ? ORDER BY id DESC LIMIT 1 FOR UPDATE");
             $stP->execute([$tid]);
             $prev = (string)($stP->fetchColumn() ?: 'GENESIS');
             $sev = in_array($severity, ['info', 'warn', 'critical'], true) ? $severity : 'info';
             $detStr = is_array($details) ? json_encode($details, JSON_UNESCAPED_UNICODE) : (string)$details;
             $cleanDet = mb_substr($detStr, 0, 440, 'UTF-8');
             $seal = strtoupper(substr(hash('sha256', $tid . '|' . $prev . '|' . $module . '|' . $eventType . '|' . round((float)$amount, 2) . '|' . $cleanDet), 0, 20));
-            $waSent = 0;
+            $pdo->prepare("INSERT INTO magaies_atomic_gov_chain (tenant_id, module_name, event_type, severity, actor_name, amount_sdg, details, prev_hash, seal_hash, wa_dispatched) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)")
+                ->execute([$tid, $module, $eventType, $sev, $actor ?: 'النظام', round((float)$amount, 2), $cleanDet, $prev, $seal]);
+            $insertedId = (int)$pdo->lastInsertId();
+            if ($started && $pdo->inTransaction()) {
+                $pdo->commit();
+                $started = false;
+            }
+            // Dispatch critical WhatsApp alert AFTER committing DB lock so mobile writes never stall under lock
             if ($sev === 'critical') {
                 $waSent = agDispatchOwnerWhatsApp($pdo, $tid, $module, $eventType, $actor ?: 'النظام', $cleanDet, $amount, $seal) ? 1 : 0;
+                if ($waSent && $insertedId > 0) {
+                    @$pdo->prepare("UPDATE magaies_atomic_gov_chain SET wa_dispatched = 1 WHERE id = ?")->execute([$insertedId]);
+                }
             }
-            $pdo->prepare("INSERT INTO magaies_atomic_gov_chain (tenant_id, module_name, event_type, severity, actor_name, amount_sdg, details, prev_hash, seal_hash, wa_dispatched) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-                ->execute([$tid, $module, $eventType, $sev, $actor ?: 'النظام', round((float)$amount, 2), $cleanDet, $prev, $seal, $waSent]);
             return $seal;
-        } catch (Throwable $e) { return ''; }
+        } catch (Throwable $e) {
+            if ($started && $pdo->inTransaction()) {
+                @$pdo->rollBack();
+            }
+            return '';
+        }
     }
 
     function agRunAtomic($pdo, callable $fn) {
@@ -143,7 +201,7 @@ if (!function_exists('agEnsureTables')) {
             $st = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
             $st->execute(['tenant_' . $tid . '_gov_mgr_pin_hash']);
             return trim((string)$st->fetchColumn()) !== '';
-        } catch (Throwable $e) { return false; }
+        } catch (Throwable $e) { return true; }
     }
 
     function agSetManagerPin($pdo, $tid, $rawPin) {
@@ -162,7 +220,10 @@ if (!function_exists('agEnsureTables')) {
             if ($stored === '') return ['configured' => false, 'valid' => true];
             $calc = hash('sha256', 'MAGAIEES_PIN_2027|' . $tid . '|' . trim((string)$rawPin));
             return ['configured' => true, 'valid' => hash_equals($stored, $calc)];
-        } catch (Throwable $e) { return ['configured' => false, 'valid' => true]; }
+        } catch (Throwable $e) {
+            // FAIL CLOSED: never allow bypass on DB verification failure
+            return ['configured' => true, 'valid' => false, 'error' => 'تعذر التحقق من رمز المدير (حماية مغلقة)'];
+        }
     }
 
     function agVerifyManagerAuth($pdo, $tid, $rawPin = '', $bioToken = '', $expectedAction = '') {

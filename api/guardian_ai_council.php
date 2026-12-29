@@ -245,12 +245,14 @@ function consultSovereignAiCouncil(PDO $pdo, int $tid, array $vaultCfg, string $
         $mh = curl_multi_init();
         $handles = [];
 
+        $verifySsl = !(in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true) && PHP_OS_FAMILY === 'Windows');
+
         // Engine 1: Google Gemini 2.5 Pro with Deep Thinking Budget (8192 tokens)
         if (!empty($geminiKey) && strpos($geminiKey, 'AIza') === 0 && strlen($geminiKey) >= 35) {
             $gModel = 'gemini-2.5-pro';
             $chG = curl_init("https://generativelanguage.googleapis.com/v1beta/models/{$gModel}:generateContent?key=" . urlencode($geminiKey));
             curl_setopt_array($chG, [
-                CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_SSL_VERIFYPEER => false,
+                CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_SSL_VERIFYPEER => $verifySsl,
                 CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 16,
                 CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
                 CURLOPT_POSTFIELDS => json_encode([
@@ -272,7 +274,7 @@ function consultSovereignAiCouncil(PDO $pdo, int $tid, array $vaultCfg, string $
             if (!$isOpenRouter) $payloadO['reasoning_effort'] = 'high';
             $chO = curl_init($epUrl);
             curl_setopt_array($chO, [
-                CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_SSL_VERIFYPEER => false,
+                CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_SSL_VERIFYPEER => $verifySsl,
                 CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 16,
                 CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $openaiKey],
                 CURLOPT_POSTFIELDS => json_encode($payloadO, JSON_UNESCAPED_UNICODE)
@@ -285,7 +287,7 @@ function consultSovereignAiCouncil(PDO $pdo, int $tid, array $vaultCfg, string $
         if (!empty($deepseekKey) && strlen($deepseekKey) > 15) {
             $chD = curl_init('https://api.deepseek.com/chat/completions');
             curl_setopt_array($chD, [
-                CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_SSL_VERIFYPEER => false,
+                CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_SSL_VERIFYPEER => $verifySsl,
                 CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 16,
                 CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $deepseekKey],
                 CURLOPT_POSTFIELDS => json_encode(['model' => 'deepseek-reasoner', 'messages' => [['role' => 'system', 'content' => $sysPrompt], ['role' => 'user', 'content' => $taskPrompt]]], JSON_UNESCAPED_UNICODE)
@@ -294,22 +296,8 @@ function consultSovereignAiCouncil(PDO $pdo, int $tid, array $vaultCfg, string $
             $handles['DeepSeek-R1 (Chain-of-Thought)'] = ['ch' => $chD, 'type' => 'openai'];
         }
 
-        // Engine 4: Built-in Zero-Key Cloud Reasoning Engine (1 single request to avoid per-IP concurrency limit)
-        if (count($handles) === 0) {
-            $chC = curl_init('https://text.pollinations.ai/openai');
-            curl_setopt_array($chC, [
-                CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_SSL_VERIFYPEER => false,
-                CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 7,
-                CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-                CURLOPT_POSTFIELDS => json_encode([
-                    'model' => 'openai',
-                    'messages' => [['role' => 'system', 'content' => $sysPrompt], ['role' => 'user', 'content' => $taskPrompt]],
-                    'temperature' => 0.15
-                ], JSON_UNESCAPED_UNICODE)
-            ]);
-            curl_multi_add_handle($mh, $chC);
-            $handles['Cloud Frontier AI Auditor'] = ['ch' => $chC, 'type' => 'openai'];
-        }
+        // Sovereign Data Privacy Law: NEVER forward confidential ERP financial records to unauthenticated third-party public proxies.
+        // If no tenant/server API keys are configured, the deterministic local forensic engine below runs with 100% privacy.
 
         $running = null;
         do {

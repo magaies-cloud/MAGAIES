@@ -275,9 +275,13 @@
     const p3 = all.filter(a => a.sev === 'P3').length;
     const health = Math.max(15, Math.min(100, 100 - (p0 * 14) - (p1 * 5) - (p2 * 2)));
 
-    // Remove any legacy floating FAB so it NEVER covers screen content; runs silently in background + sleek docked header badge only
+    // Remove any legacy floating FAB and never inject extra buttons into the locked 2-row mobile header
     document.getElementById('mgDefenseShieldFab')?.remove();
-    const hdrTarget = document.querySelector('#flagshipTopBar .flex.items-center.gap-1, #flagshipTopBar > div:last-child, header.app-main-header .flex:last-child');
+    const drawerTarget = document.querySelector('#suiteQuickThemeDrawer .grid.grid-cols-2');
+    const desktopHdrTarget = !document.getElementById('flagshipTopBar')
+      ? document.querySelector('#flagshipTopBar .flex.items-center.gap-1, header.topbar .top-acts')
+      : null;
+    const hdrTarget = drawerTarget || desktopHdrTarget;
     if (hdrTarget) {
       let btn = document.getElementById('mgDefenseShieldHdrBtn');
       if (!btn) {
@@ -285,10 +289,18 @@
         btn.id = 'mgDefenseShieldHdrBtn';
         btn.type = 'button';
         btn.title = 'الدرع السيادي (يعمل تلقائياً بالخلفية — اضغط للتفاصيل)';
-        btn.onclick = () => window.MgSovereignDefenseShield.open();
+        btn.onclick = () => {
+          document.getElementById('suiteQuickThemeDrawer')?.classList.add('hidden');
+          window.MgSovereignDefenseShield.open();
+        };
+        if (drawerTarget) {
+          btn.style.cssText = 'grid-column:1 / -1;height:34px;border-radius:12px;';
+        }
         hdrTarget.appendChild(btn);
       }
-      btn.innerHTML = `<span>🛡️</span>${(p0 + p1) > 0 ? `<span class="sh-badge" style="background:${p0 ? '#dc2626' : '#d97706'}">${p0 + p1}</span>` : ''}`;
+      btn.innerHTML = drawerTarget
+        ? `<span>🛡️ الدرع السيادي الذكي</span>${(p0 + p1) > 0 ? `<span class="sh-badge" style="background:${p0 ? '#dc2626' : '#d97706'};color:#fff">${p0 + p1}</span>` : ''}`
+        : `<span>🛡️</span>${(p0 + p1) > 0 ? `<span class="sh-badge" style="background:${p0 ? '#dc2626' : '#d97706'};color:#fff">${p0 + p1}</span>` : ''}`;
     }
 
     let m = document.getElementById('mgDefenseShieldModal');

@@ -73,34 +73,54 @@ function runZeroDefectPreCommitFirewall(PDO $pdo, ?string $resource, string $met
         $tid = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo) : 1;
         $payload = isset($input['data']) && is_array($input['data']) ? $input['data'] : $input;
 
-        // 1. Guard Foreign Currency zero/negative exchangeRate before commit
-        $cur = strtoupper((string)($payload['currency'] ?? 'SDG'));
-        if ($cur !== 'SDG' && $cur !== '') {
-            $rate = (float)($payload['exchangeRate'] ?? 0);
+        // 1. Guard Foreign Currency zero/negative exchangeRate before commit (Tenant-Isolated Dual-Currency!)
+        if (!function_exists('mgGetTenantDualCurrency') && file_exists(__DIR__ . '/sovereign_dual_currency_api.php')) {
+            @require_once __DIR__ . '/sovereign_dual_currency_api.php';
+        }
+        $dualCfg = function_exists('mgGetTenantDualCurrency') ? mgGetTenantDualCurrency($pdo, $tid) : null;
+        $baseCur = strtoupper((string)($dualCfg['primary']['code'] ?? 'SDG'));
+        $secCur  = strtoupper((string)($dualCfg['secondary']['code'] ?? 'USD'));
+        $cur = strtoupper(trim((string)($payload['currency'] ?? $baseCur)));
+
+        if ($cur !== '' && $cur !== $baseCur) {
+            $rate = (float)($payload['exchangeRate'] ?? ($payload['exchange_rate'] ?? 0));
             if ($rate <= 0) {
-                $fallbackRate = 600.0;
-                $st = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN ('usd_exchange_rate','exchange_rate') LIMIT 1");
-                if ($st && $st->execute() && ($v = (float)$st->fetchColumn()) > 0) $fallbackRate = $v;
-                if (isset($input['data']) && is_array($input['data'])) $input['data']['exchangeRate'] = $fallbackRate;
-                else $input['exchangeRate'] = $fallbackRate;
-                $lg = $pdo->prepare("INSERT INTO immunity_firewall_logs (tenant_id, resource_name, defect_code, action_taken, detail) VALUES (?, ?, 'ZERO_FX_RATE', 'AUTO_SHIELDED', ?)");
-                $lg->execute([$tid, $resource, "تم تصحيح سعر صرف صفري للعملة {$cur} تلقائياً قبل الحفظ ({$fallbackRate})"]);
+                $resolvedRate = 0.0;
+                // Only auto-fill when currency matches tenant's configured secondary currency with a valid positive rate
+                if ($dualCfg && $cur === $secCur && (float)($dualCfg['exchange_rate'] ?? 0) > 0) {
+                    $resolvedRate = (float)$dualCfg['exchange_rate'];
+                } else {
+                    $st = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN (?, ?) LIMIT 1");
+                    $st->execute(["tenant_{$tid}_rate_" . strtolower($cur), "tenant_{$tid}_exchange_rate"]);
+                    $v = (float)$st->fetchColumn();
+                    if ($v > 0 && $cur === $secCur) $resolvedRate = $v;
+                }
+                if ($resolvedRate > 0) {
+                    if (isset($input['data']) && is_array($input['data'])) $input['data']['exchangeRate'] = $resolvedRate;
+                    else $input['exchangeRate'] = $resolvedRate;
+                    $lg = $pdo->prepare("INSERT INTO immunity_firewall_logs (tenant_id, resource_name, defect_code, action_taken, detail) VALUES (?, ?, 'ZERO_FX_RATE', 'AUTO_SHIELDED', ?)");
+                    $lg->execute([$tid, $resource, "تم تصحيح سعر صرف العملة {$cur} تلقائياً من إعداد عملتي المنشأة ({$resolvedRate} {$baseCur})"]);
+                } else {
+                    $lg = $pdo->prepare("INSERT INTO immunity_firewall_logs (tenant_id, resource_name, defect_code, action_taken, detail) VALUES (?, ?, 'MISSING_FX_RATE', 'BLOCKED_PRE_COMMIT', ?)");
+                    $lg->execute([$tid, $resource, "منع حفظ مستند بعملة {$cur} بدون سعر صرف محدد للمنشأة"]);
+                    return ['success' => false, 'error' => "🛡️ الحوكمة الوقائية للعملات: يرجى تحديد سعر صرف صالح للعملة ({$cur}) مقابل عملة المنشأة الأساسية ({$baseCur}) قبل الحفظ."];
+                }
             }
         }
 
-        // 2. Block Unbalanced Double-Entry Journal Vouchers before DB write
+        // 2. Block Unbalanced Double-Entry Journal Vouchers before DB write (Strict 0.00 Constitutional Law)
         if ($resource === 'journal_vouchers') {
             $lines = $payload['lines'] ?? $payload['entries'] ?? null;
             if (is_array($lines) && count($lines) > 0) {
                 $dr = 0.0; $cr = 0.0;
                 foreach ($lines as $ln) {
-                    $dr += (float)($ln['debit'] ?? 0);
-                    $cr += (float)($ln['credit'] ?? 0);
+                    $dr += round((float)($ln['debit'] ?? 0), 4);
+                    $cr += round((float)($ln['credit'] ?? 0), 4);
                 }
-                if (abs($dr - $cr) > 1.0) {
+                if (abs($dr - $cr) > 0.005) {
                     $lg = $pdo->prepare("INSERT INTO immunity_firewall_logs (tenant_id, resource_name, defect_code, action_taken, detail) VALUES (?, ?, 'UNBALANCED_JV', 'BLOCKED_PRE_COMMIT', ?)");
                     $lg->execute([$tid, $resource, "اعتراض قيد غير متوازن قبل الحفظ (مدين: {$dr} ≠ دائن: {$cr})"]);
-                    return ['success' => false, 'error' => '🛡️ الجدار الذري للمناعة الرقمية: تم منع حفظ القيد لعدم توازن المدين والدائن (' . round(abs($dr - $cr), 2) . ').'];
+                    return ['success' => false, 'error' => '🛡️ الجدار الذري للمناعة الرقمية (قانون 0.00): تم منع حفظ القيد لعدم توازن المدين والدائن بفارق (' . number_format(abs($dr - $cr), 3) . ').'];
                 }
             }
         }
@@ -141,21 +161,28 @@ function sealPendingLedgerBlocks(PDO $pdo, int $tid, int $limit = 200): array {
 
 function verifyHashChainIntegrity(PDO $pdo, int $tid, int $newlySealed = 0): array {
     ensureImmunityTables($pdo);
-    $st = $pdo->prepare("SELECT id, doc_table, doc_id, prev_hash, payload_hash, chain_hash FROM immunity_hash_chain WHERE tenant_id = ? ORDER BY id ASC LIMIT 2000");
-    $st->execute([$tid]);
-    $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+    // Stream-verify entire tenant chain in batches of 2000 (no silent truncation!)
     $expectedPrev = str_repeat('0', 64);
     $brokenLinks = 0;
     $headHash = $expectedPrev;
-    foreach ($rows as $idx => $r) {
-        if ($idx > 0 && $r['prev_hash'] !== $expectedPrev) $brokenLinks++;
-        $calc = hash('sha256', $r['prev_hash'] . '|' . $r['payload_hash']);
-        if ($calc !== $r['chain_hash']) $brokenLinks++;
-        $expectedPrev = $r['chain_hash'];
-        $headHash = $r['chain_hash'];
-    }
+    $totalBlocks = 0;
+    $lastId = 0;
+    $st = $pdo->prepare("SELECT id, prev_hash, payload_hash, chain_hash FROM immunity_hash_chain WHERE tenant_id = ? AND id > ? ORDER BY id ASC LIMIT 2000");
+    do {
+        $st->execute([$tid, $lastId]);
+        $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as $r) {
+            if ($totalBlocks > 0 && $r['prev_hash'] !== $expectedPrev) $brokenLinks++;
+            $calc = hash('sha256', $r['prev_hash'] . '|' . $r['payload_hash']);
+            if (!hash_equals($calc, (string)$r['chain_hash'])) $brokenLinks++;
+            $expectedPrev = (string)$r['chain_hash'];
+            $headHash = $expectedPrev;
+            $lastId = (int)$r['id'];
+            $totalBlocks++;
+        }
+    } while (count($rows) === 2000);
     return [
-        'total_blocks' => count($rows),
+        'total_blocks' => $totalBlocks,
         'newly_sealed' => $newlySealed,
         'broken_links' => $brokenLinks,
         'head_hash'    => substr($headHash, 0, 16),
@@ -171,20 +198,28 @@ function createTimeTravelCapsule(PDO $pdo, int $tid, string $label = 'نقطة �
     $existingTables = $pdo->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
     $snapTables = array_values(array_intersect(['sales_invoices', 'purchase_invoices', 'journal_vouchers', 'receipts', 'payments', 'single_receipts', 'single_payments', 'safes', 'banks'], $existingTables));
     $bundle = [];
+    $maxIds = [];
     $docsCount = 0;
+    $truncated = false;
     foreach ($snapTables as $tbl) {
-        $st = $pdo->prepare("SELECT id, data, is_deleted FROM `{$tbl}` WHERE tenant_id = ? LIMIT 1500");
+        $st = $pdo->prepare("SELECT id, data, is_deleted FROM `{$tbl}` WHERE tenant_id = ? ORDER BY id ASC LIMIT 20001");
         $st->execute([$tid]);
         $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        if (count($rows) > 20000) {
+            $truncated = true;
+            $rows = array_slice($rows, 0, 20000);
+        }
         $bundle[$tbl] = $rows;
+        $maxIds[$tbl] = !empty($rows) ? (int)end($rows)['id'] : 0;
         $docsCount += count($rows);
     }
-    $json = json_encode($bundle, JSON_UNESCAPED_UNICODE);
+    $payload = ['_meta' => ['v' => 2, 'max_ids' => $maxIds, 'truncated' => $truncated], 'tables' => $bundle];
+    $json = json_encode($payload, JSON_UNESCAPED_UNICODE);
     $gz = gzencode($json, 6);
     $hash = hash('sha256', $json);
     $ins = $pdo->prepare("INSERT INTO immunity_time_capsules (tenant_id, label, trigger_type, docs_count, capsule_hash, snapshot_gz) VALUES (?, ?, ?, ?, ?, ?)");
     $ins->execute([$tid, $label, $trigger, $docsCount, $hash, $gz]);
-    return ['capsule_id' => (int)$pdo->lastInsertId(), 'docs_count' => $docsCount, 'hash' => substr($hash, 0, 12)];
+    return ['capsule_id' => (int)$pdo->lastInsertId(), 'docs_count' => $docsCount, 'truncated' => $truncated, 'hash' => substr($hash, 0, 12)];
 }
 
 function restoreTimeTravelCapsule(PDO $pdo, int $tid, int $capsuleId): array {
@@ -194,10 +229,15 @@ function restoreTimeTravelCapsule(PDO $pdo, int $tid, int $capsuleId): array {
     $cap = $st->fetch(PDO::FETCH_ASSOC);
     if (!$cap) return ['success' => false, 'error' => 'نقطة الاسترجاع غير موجودة'];
     $json = @gzdecode($cap['snapshot_gz']);
-    $bundle = json_decode($json ?: '{}', true);
-    if (!is_array($bundle)) return ['success' => false, 'error' => 'تعذر فك حزمة الاسترجاع الزمني'];
+    $decoded = json_decode($json ?: '{}', true);
+    if (!is_array($decoded)) return ['success' => false, 'error' => 'تعذر فك حزمة الاسترجاع الزمني'];
+
+    $isV2 = isset($decoded['_meta']) && isset($decoded['tables']) && is_array($decoded['tables']);
+    $bundle = $isV2 ? $decoded['tables'] : $decoded;
+    $maxIds = $isV2 ? (array)($decoded['_meta']['max_ids'] ?? []) : [];
 
     $restored = 0;
+    $quarantined = 0;
     $pdo->beginTransaction();
     try {
         foreach ($bundle as $tbl => $rows) {
@@ -207,25 +247,44 @@ function restoreTimeTravelCapsule(PDO $pdo, int $tid, int $capsuleId): array {
                 $up->execute([$r['data'], (int)($r['is_deleted'] ?? 0), $r['id'], $tid]);
                 $restored += $up->rowCount();
             }
+            // Quarantine rows created AFTER the snapshot so post-snapshot rogue documents don't persist
+            if ($isV2 && array_key_exists($tbl, $maxIds)) {
+                $maxId = (int)$maxIds[$tbl];
+                $qDel = $pdo->prepare("UPDATE `{$tbl}` SET is_deleted = 1 WHERE tenant_id = ? AND id > ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $qDel->execute([$tid, $maxId]);
+                $quarantined += $qDel->rowCount();
+            }
         }
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         return ['success' => false, 'error' => $e->getMessage()];
     }
-    return ['success' => true, 'restored_rows' => $restored, 'label' => $cap['label'], 'created_at' => $cap['created_at']];
+    return ['success' => true, 'restored_rows' => $restored, 'quarantined_post_snapshot' => $quarantined, 'label' => $cap['label'], 'created_at' => $cap['created_at']];
 }
 
 /**
- * Level 5: Predictive Digital Twin & What-If Simulator (30/90-day Liquidity, Stock & FX Stress)
+ * Level 6: Predictive Digital Twin & What-If Simulator (Real 30/60/90-day Liquidity, PDC, Burn Rate & Dual-Currency Stress)
  */
-function buildPredictiveDigitalTwin(PDO $pdo, int $tid, float $fxDeltaPct = 0.0, float $salesGrowthPct = 0.0): array {
+function buildPredictiveDigitalTwin(PDO $pdo, int $tid, float $fxDeltaPct = 0.0, float $salesGrowthPct = 0.0, float $whatIfPurchase = 0.0, float $whatIfPriceDeltaPct = 0.0): array {
     $existingTables = $pdo->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
-    $cashTotal = 0.0; $recvTotal = 0.0; $payTotal = 0.0; $sales30 = 0.0; $lowStockCount = 0;
+    $cashTotal = 0.0; $recvTotal = 0.0; $payTotal = 0.0;
+    $sales30 = 0.0; $expenses30 = 0.0; $pdcOut30 = 0.0; $pdcIn30 = 0.0;
+    $lowStockCount = 0;
+
+    if (!function_exists('mgGetTenantDualCurrency') && file_exists(__DIR__ . '/sovereign_dual_currency_api.php')) {
+        @require_once __DIR__ . '/sovereign_dual_currency_api.php';
+    }
+    $dualCur = function_exists('mgGetTenantDualCurrency') ? mgGetTenantDualCurrency($pdo, $tid) : null;
+    $priCode = (string)($dualCur['primary']['code'] ?? 'SDG');
+    $priSym  = (string)($dualCur['primary']['symbol'] ?? 'ج.س');
+    $secCode = (string)($dualCur['secondary']['code'] ?? 'USD');
+    $secSym  = (string)($dualCur['secondary']['symbol'] ?? '$');
+    $fxRate  = max(0.000001, (float)($dualCur['exchange_rate'] ?? 1.0));
 
     $sumJsonBal = function(string $tbl, array $fields) use ($pdo, $tid, $existingTables): float {
         if (!in_array($tbl, $existingTables, true)) return 0.0;
-        $s = $pdo->prepare("SELECT data FROM `{$tbl}` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) LIMIT 1000");
+        $s = $pdo->prepare("SELECT data FROM `{$tbl}` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) LIMIT 2000");
         $s->execute([$tid]);
         $tot = 0.0;
         while ($r = $s->fetch(PDO::FETCH_ASSOC)) {
@@ -238,20 +297,61 @@ function buildPredictiveDigitalTwin(PDO $pdo, int $tid, float $fxDeltaPct = 0.0,
         return $tot;
     };
 
+    $cutoff30 = strtotime('-30 days');
+    $extractDateTs = function(array $d, ?string $colDate = null): int {
+        $cand = $d['date'] ?? $d['invoiceDate'] ?? $d['voucherDate'] ?? $d['createdAt'] ?? $colDate ?? '';
+        $ts = $cand ? strtotime((string)$cand) : false;
+        return $ts !== false ? $ts : 0;
+    };
+
     $cashTotal = $sumJsonBal('safes', ['currentBalance', 'balance', 'openingBalance']) + $sumJsonBal('banks', ['currentBalance', 'balance', 'openingBalance']);
     $recvTotal = max(0.0, $sumJsonBal('customers', ['currentBalance', 'balance', 'debit']));
     $payTotal  = max(0.0, $sumJsonBal('suppliers', ['currentBalance', 'balance', 'credit']));
 
+    // True 30-day rolling sales window (date-filtered, never arbitrary LIMIT 300!)
     if (in_array('sales_invoices', $existingTables, true)) {
-        $s = $pdo->prepare("SELECT data FROM sales_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC LIMIT 300");
+        $s = $pdo->prepare("SELECT data, created_at FROM sales_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC LIMIT 2000");
         $s->execute([$tid]);
         while ($r = $s->fetch(PDO::FETCH_ASSOC)) {
             $d = json_decode($r['data'] ?? '', true);
-            if (is_array($d)) $sales30 += (float)($d['grandTotal'] ?? $d['netTotal'] ?? $d['total'] ?? 0);
+            if (!is_array($d)) continue;
+            $ts = $extractDateTs($d, $r['created_at'] ?? null);
+            if ($ts >= $cutoff30) {
+                $sales30 += (float)($d['grandTotal'] ?? $d['netTotal'] ?? $d['total'] ?? 0);
+            }
         }
     }
+
+    // True 30-day rolling cash outflows (single_payments / expenses)
+    foreach (['single_payments', 'payments'] as $pTbl) {
+        if (!in_array($pTbl, $existingTables, true)) continue;
+        $s = $pdo->prepare("SELECT data, created_at FROM `{$pTbl}` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC LIMIT 1500");
+        $s->execute([$tid]);
+        while ($r = $s->fetch(PDO::FETCH_ASSOC)) {
+            $d = json_decode($r['data'] ?? '', true);
+            if (!is_array($d)) continue;
+            $ts = $extractDateTs($d, $r['created_at'] ?? null);
+            if ($ts >= $cutoff30) {
+                $expenses30 += (float)($d['amount'] ?? $d['total'] ?? $d['amountSdg'] ?? 0);
+            }
+        }
+    }
+
+    // Upcoming 30-day PDC cheques (if module table exists)
+    if (in_array('pdc_cheques', $existingTables, true)) {
+        try {
+            $stPdc = $pdo->prepare("SELECT direction, SUM(amount_sdg) AS tot FROM pdc_cheques WHERE tenant_id = ? AND status IN ('pending','deposited','postdated') AND due_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY) GROUP BY direction");
+            $stPdc->execute([$tid]);
+            while ($pr = $stPdc->fetch(PDO::FETCH_ASSOC)) {
+                $dir = strtolower((string)($pr['direction'] ?? ''));
+                if ($dir === 'issued' || $dir === 'payable' || $dir === 'out') $pdcOut30 += (float)$pr['tot'];
+                else $pdcIn30 += (float)$pr['tot'];
+            }
+        } catch (Throwable $e) {}
+    }
+
     if (in_array('items', $existingTables, true)) {
-        $s = $pdo->prepare("SELECT data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) LIMIT 1000");
+        $s = $pdo->prepare("SELECT data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) LIMIT 2000");
         $s->execute([$tid]);
         while ($r = $s->fetch(PDO::FETCH_ASSOC)) {
             $d = json_decode($r['data'] ?? '', true);
@@ -264,23 +364,46 @@ function buildPredictiveDigitalTwin(PDO $pdo, int $tid, float $fxDeltaPct = 0.0,
     }
 
     $fxFactor = 1.0 + ($fxDeltaPct / 100.0);
-    $growthFactor = 1.0 + ($salesGrowthPct / 100.0);
-    $projSales30 = round($sales30 * $growthFactor, 2);
-    $projPayables = round($payTotal * $fxFactor, 2);
-    $liquidityPool = $cashTotal + ($recvTotal * 0.65) + ($projSales30 * 0.25);
-    $coverageRatio = $projPayables > 0 ? round(($liquidityPool / $projPayables) * 100, 1) : 100.0;
-    $riskLevel = $coverageRatio >= 110 ? 'SAFE' : ($coverageRatio >= 75 ? 'MODERATE' : 'HIGH_ALERT');
+    $growthFactor = 1.0 + ($salesGrowthPct / 100.0) + ($whatIfPriceDeltaPct / 100.0);
+    $projSales30 = round($sales30 * max(0.0, $growthFactor), 2);
+    $projPayables = round(($payTotal + $pdcOut30) * max(0.1, $fxFactor) + max(0.0, $whatIfPurchase), 2);
+    $dailyBurn = round(max(0.0, $expenses30 / 30.0), 2);
+    $effectiveCash = max(0.0, $cashTotal - max(0.0, $whatIfPurchase));
+    $runwayDays = $dailyBurn > 0 ? (int)min(999, round(($effectiveCash + $pdcIn30) / $dailyBurn)) : 999;
+
+    $liquidityPool30 = $effectiveCash + $pdcIn30 + ($recvTotal * 0.55) + ($projSales30 * 0.30);
+    $liquidityPool60 = $liquidityPool30 + ($projSales30 * 0.30) - ($expenses30 * 0.85);
+    $liquidityPool90 = $liquidityPool60 + ($projSales30 * 0.30) - ($expenses30 * 0.85);
+    $coverageRatio = $projPayables > 0 ? round(($liquidityPool30 / $projPayables) * 100, 1) : 100.0;
+    $riskLevel = ($coverageRatio >= 115 && $runwayDays >= 45) ? 'SAFE' : (($coverageRatio >= 75 && $runwayDays >= 20) ? 'MODERATE' : 'HIGH_ALERT');
 
     return [
-        'cash_total'      => round($cashTotal, 2),
-        'receivables'     => round($recvTotal, 2),
-        'payables_proj'   => $projPayables,
-        'proj_sales_30d'  => $projSales30,
-        'coverage_pct'    => min(999.0, $coverageRatio),
-        'low_stock_items' => $lowStockCount,
-        'risk_level'      => $riskLevel,
-        'fx_delta_pct'    => $fxDeltaPct,
-        'sales_growth_pct'=> $salesGrowthPct
+        'primary_currency'    => $priCode,
+        'primary_symbol'      => $priSym,
+        'secondary_currency'  => $secCode,
+        'secondary_symbol'    => $secSym,
+        'exchange_rate'       => $fxRate,
+        'cash_total'          => round($cashTotal, 2),
+        'cash_total_secondary'=> round($cashTotal / $fxRate, 2),
+        'effective_cash'      => round($effectiveCash, 2),
+        'receivables'         => round($recvTotal, 2),
+        'payables_proj'       => $projPayables,
+        'pdc_in_30d'          => round($pdcIn30, 2),
+        'pdc_out_30d'         => round($pdcOut30, 2),
+        'expenses_30d'        => round($expenses30, 2),
+        'daily_burn'          => $dailyBurn,
+        'runway_days'         => $runwayDays,
+        'proj_sales_30d'      => $projSales30,
+        'horizon_30d'         => round($liquidityPool30, 2),
+        'horizon_60d'         => round($liquidityPool60, 2),
+        'horizon_90d'         => round($liquidityPool90, 2),
+        'coverage_pct'        => min(999.0, $coverageRatio),
+        'low_stock_items'     => $lowStockCount,
+        'risk_level'          => $riskLevel,
+        'fx_delta_pct'        => $fxDeltaPct,
+        'sales_growth_pct'    => $salesGrowthPct,
+        'what_if_purchase'    => round($whatIfPurchase, 2),
+        'what_if_price_pct'   => $whatIfPriceDeltaPct
     ];
 }
 

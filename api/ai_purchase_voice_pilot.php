@@ -1,7 +1,12 @@
 <?php
 @ini_set('display_errors', '0');
 header('Content-Type: application/json; charset=utf-8');
+require_once __DIR__ . '/../db_bridge.php';
+require_once __DIR__ . '/../mobile_auth_guard.php';
 require_once __DIR__ . '/ai-config.php';
+
+$_pdoAuth = function_exists('getDBConnection') ? getDBConnection() : null;
+requireMobileAuth($_pdoAuth, true);
 
 $in = json_decode(file_get_contents('php://input'), true) ?: $_POST;
 $spoken = trim((string)($in['spoken'] ?? ''));

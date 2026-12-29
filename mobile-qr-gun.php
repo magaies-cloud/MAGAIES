@@ -1,6 +1,11 @@
 <?php
 if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() === 0 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
 
+require_once __DIR__ . '/db_bridge.php';
+require_once __DIR__ . '/mobile_auth_guard.php';
+$_qrPdo = function_exists('getDBConnection') ? getDBConnection() : null;
+requireMobileAuth($_qrPdo, false);
+
 $channel = preg_replace('/[^a-zA-Z0-9_-]/', '', $_GET['channel'] ?? 'default_gate');
 if ($channel === '') $channel = 'default_gate';
 if (!headers_sent()) header('Content-Type: text/html; charset=UTF-8');
@@ -9,7 +14,7 @@ if (!headers_sent()) header('Content-Type: text/html; charset=UTF-8');
 <html dir="rtl" lang="ar">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>📱 عدسة الجوال الليزرية المباشرة | ربط اللابتوب الفوري</title>
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <script src="js/vendor/html5-qrcode.min.js" type="text/javascript"></script>

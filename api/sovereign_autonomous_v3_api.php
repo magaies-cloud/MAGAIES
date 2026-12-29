@@ -27,73 +27,185 @@ if (!function_exists('sav3NormalizeArabic')) {
     }
 
     /**
-     * Parse Arabic natural-language financial voice commands into structured intent + parameters.
+     * Convert spoken Arabic number words (e.g. "ثلاثة ملايين ونصف", "خمسمائة ألف", "ألفين وربع", "مئتين وخمسين") into numeric float.
      */
-    function sav3ParseArabicVoiceCommand(string $rawText): array {
+    function sav3ParseArabicSpokenNumber(string $norm): float {
+        $s = str_replace(',', '', $norm);
+        // 1. Direct digit + multiplier forms first ("500 ألف", "1.5 مليون", "2.5 مليار")
+        if (preg_match('/(\d+(?:\.\d+)?)\s*(مليار|مليارات)/u', $s, $m)) {
+            return (float)$m[1] * 1000000000.0;
+        }
+        if (preg_match('/(\d+(?:\.\d+)?)\s*(مليون|ملايين)/u', $s, $m)) {
+            $base = (float)$m[1] * 1000000.0;
+            if (preg_match('/مليون\s*و\s*(نص|نصف)/u', $s)) $base += 500000.0;
+            elseif (preg_match('/مليون\s*و\s*ربع/u', $s)) $base += 250000.0;
+            return $base;
+        }
+        if (preg_match('/(\d+(?:\.\d+)?)\s*(الف|الاف|الفا|k)\b/iu', $s, $m)) {
+            $base = (float)$m[1] * 1000.0;
+            if (preg_match('/(?:الف|الاف)\s*و\s*(نص|نصف)/u', $s)) $base += 500.0;
+            return $base;
+        }
+
+        // 2. Spoken Arabic word-number accumulator
+        $ones = [
+            'واحد'=>1,'احد'=>1,'واحده'=>1,'اثنين'=>2,'اثنان'=>2,'اتنين'=>2,'ثلاثه'=>3,'ثلاث'=>3,'تلاته'=>3,'تلات'=>3,
+            'اربعه'=>4,'اربع'=>4,'خمسه'=>5,'خمس'=>5,'سته'=>6,'ست'=>6,'سبعه'=>7,'سبع'=>7,'ثمانيه'=>8,'ثمان'=>8,'تمانيه'=>8,
+            'تسعه'=>9,'تسع'=>9,'عشره'=>10,'عشر'=>10,'احدى عشر'=>11,'احد عشر'=>11,'اثنا عشر'=>12,'اتناشر'=>12,
+            'عشرين'=>20,'عشرون'=>20,'ثلاثين'=>30,'ثلاثون'=>30,'تلاتين'=>30,'اربعين'=>40,'اربعون'=>40,
+            'خمسين'=>50,'خمسون'=>50,'ستين'=>60,'ستون'=>60,'سبعين'=>70,'سبعون'=>70,'ثمانين'=>80,'ثمانون'=>80,'تمانين'=>80,
+            'تسعين'=>90,'تسعون'=>90,
+            'ميه'=>100,'مائه'=>100,'مئه'=>100,'ميتين'=>200,'مئتين'=>200,'مائتين'=>200,'مائتان'=>200,
+            'ثلاثميه'=>300,'ثلاثمائه'=>300,'ثلاثمئه'=>300,'اربعميه'=>400,'اربعمائه'=>400,'خمسميه'=>500,'خمسمائه'=>500,'خمسمئه'=>500,
+            'ستميه'=>600,'ستمائه'=>600,'سبعميه'=>700,'سبعمائه'=>700,'ثمانميه'=>800,'ثمانمائه'=>800,'تسعميه'=>900,'تسعمائه'=>900
+        ];
+        $tokens = preg_split('/\s+/u', trim($s)) ?: [];
+        $total = 0.0;
+        $current = 0.0;
+        $lastScale = 0.0;
+        $foundWordNum = false;
+        foreach ($tokens as $rawTok) {
+            $tok = preg_replace('/^و(?=[\p{Arabic}])/u', '', $rawTok);
+            if ($tok === '' || $tok === 'و') continue;
+            if ($tok === 'مليونين' || $tok === 'مليونان') {
+                $total += 2000000.0; $current = 0.0; $lastScale = 1000000.0; $foundWordNum = true; continue;
+            }
+            if ($tok === 'الفين' || $tok === 'الفان') {
+                $total += 2000.0; $current = 0.0; $lastScale = 1000.0; $foundWordNum = true; continue;
+            }
+            if ($tok === 'مليون' || $tok === 'ملايين') {
+                $mult = ($current > 0) ? $current : 1.0;
+                $total += $mult * 1000000.0; $current = 0.0; $lastScale = 1000000.0; $foundWordNum = true; continue;
+            }
+            if ($tok === 'الف' || $tok === 'الاف' || $tok === 'الفا') {
+                $mult = ($current > 0) ? $current : 1.0;
+                $total += $mult * 1000.0; $current = 0.0; $lastScale = 1000.0; $foundWordNum = true; continue;
+            }
+            if ($tok === 'نص' || $tok === 'نصف') {
+                if ($lastScale >= 1000.0) { $total += ($lastScale * 0.5); $lastScale = 0.0; $foundWordNum = true; continue; }
+                $current += 0.5; $foundWordNum = true; continue;
+            }
+            if ($tok === 'ربع') {
+                if ($lastScale >= 1000.0) { $total += ($lastScale * 0.25); $lastScale = 0.0; $foundWordNum = true; continue; }
+                $current += 0.25; $foundWordNum = true; continue;
+            }
+            if (isset($ones[$tok])) {
+                $current += (float)$ones[$tok];
+                $foundWordNum = true;
+            } elseif (preg_match('/^\d+(?:\.\d+)?$/', $tok)) {
+                // Skip pure day numbers like "60 يوم" handled below
+                $current += (float)$tok;
+            }
+        }
+        $total += $current;
+        if ($foundWordNum && $total > 0) {
+            return $total;
+        }
+        // 3. Plain numeric fallback (excluding "فوق 60 يوم")
+        if (preg_match('/(?<!فوق\s)(?<!اكثر من\s)\b(\d+(?:\.\d+)?)\b(?!\s*(?:يوم|يوما|ايام|ساعه|شهر|طن|كيلو|قطعه|حبه|كرتونه|شوال))/u', $s, $m)) {
+            return (float)$m[1];
+        }
+        return 0.0;
+    }
+
+    /**
+     * Parse Arabic natural-language financial voice commands into structured intent + parameters.
+     * Supports tenant-selected Dual Currencies, all 31 mobile screens, spoken numbers, sales/vouchers/close/what-if.
+     */
+    function sav3ParseArabicVoiceCommand(string $rawText, array $tenantDualCur = []): array {
         $orig = trim($rawText);
         $norm = sav3NormalizeArabic($orig);
         if ($norm === '') {
             return ['intent' => 'unknown', 'confidence' => 0, 'error' => 'النص الصوتي فارغ'];
         }
 
-        // 1. Detect currency
-        $currency = 'SDG';
-        if (preg_match('/(دولار|\$|usd)/iu', $norm)) $currency = 'USD';
-        elseif (preg_match('/(ريال|sar)/iu', $norm)) $currency = 'SAR';
+        // 1. Detect currency accurately (NEVER confuse Omani Riyal with Saudi Riyal; default to tenant primary currency!)
+        $defaultCur = strtoupper((string)($tenantDualCur['primary']['code'] ?? 'SDG'));
+        $currency = $defaultCur;
+        if (preg_match('/(ريال عماني|عماني|بيسه|\bomr\b)/iu', $norm)) $currency = 'OMR';
+        elseif (preg_match('/(ريال قطري|قطري|\bqar\b)/iu', $norm)) $currency = 'QAR';
+        elseif (preg_match('/(ريال يمني|يمني|\byer\b)/iu', $norm)) $currency = 'YER';
+        elseif (preg_match('/(ريال سعودي|سعودي|\bsar\b|ريال)/iu', $norm)) $currency = 'SAR';
+        elseif (preg_match('/(درهم اماراتي|اماراتي|درهم|\baed\b)/iu', $norm)) $currency = 'AED';
+        elseif (preg_match('/(دينار كويتي|كويتي|\bkwd\b)/iu', $norm)) $currency = 'KWD';
+        elseif (preg_match('/(دينار بحريني|بحريني|\bbhd\b)/iu', $norm)) $currency = 'BHD';
+        elseif (preg_match('/(دينار اردني|اردني|\bjod\b)/iu', $norm)) $currency = 'JOD';
+        elseif (preg_match('/(جنيه مصري|مصري|\begp\b)/iu', $norm)) $currency = 'EGP';
+        elseif (preg_match('/(جنيه سوداني|سوداني|\bsdg\b)/iu', $norm)) $currency = 'SDG';
+        elseif (preg_match('/(دولار|\$|\busd\b)/iu', $norm)) $currency = 'USD';
+        elseif (preg_match('/(يورو|€|\beur\b)/iu', $norm)) $currency = 'EUR';
+        elseif (preg_match('/(استرليني|£|\bgbp\b)/iu', $norm)) $currency = 'GBP';
 
         // 2. Detect payment method
         $method = 'نقدي';
-        if (preg_match('/(بنكك|bankak)/iu', $norm)) $method = 'بنكك';
+        if (preg_match('/(اجل|بالاجل|على الحساب|دين|آجل)/u', $norm)) $method = 'آجل';
+        elseif (preg_match('/(بنكك|bankak)/iu', $norm)) $method = 'بنكك';
         elseif (preg_match('/(فوري|fawry)/iu', $norm)) $method = 'فوري';
         elseif (preg_match('/(اوكاش|ocash)/iu', $norm)) $method = 'أوكاش';
         elseif (preg_match('/(شيك|كمبياله)/iu', $norm)) $method = 'شيك';
         elseif (preg_match('/(تحويل|بنك|مصرف)/iu', $norm)) $method = 'تحويل بنكي';
         elseif (preg_match('/(كاش|نقد|نقدي|درج|خزنه)/iu', $norm)) $method = 'كاش';
 
-        // 3. Extract spoken or numeric amount (handles "500 ألف", "1.5 مليون", "نص مليون", "ربع مليون", "مليونين", "خمسين ألف")
-        $amount = 0.0;
-        $numScan = str_replace(',', '', $norm);
-        if (preg_match('/(نص|نصف)\s*مليون/u', $numScan)) {
-            $amount = 500000.0;
-        } elseif (preg_match('/ربع\s*مليون/u', $numScan)) {
-            $amount = 250000.0;
-        } elseif (preg_match('/مليونين/u', $numScan)) {
-            $amount = 2000000.0;
-        } elseif (preg_match('/(\d+(?:\.\d+)?)\s*(مليون|ملايين)/u', $numScan, $m)) {
-            $amount = (float)$m[1] * 1000000.0;
-        } elseif (preg_match('/(\d+(?:\.\d+)?)\s*(الف|الاف|الفاً|k)\b/iu', $numScan, $m)) {
-            $amount = (float)$m[1] * 1000.0;
-        } elseif (preg_match('/\b(ميه|مائه)\s*الف\b/u', $numScan)) {
-            $amount = 100000.0;
-        } elseif (preg_match('/\b(خمسين|خمسون)\s*الف\b/u', $numScan)) {
-            $amount = 50000.0;
-        } elseif (preg_match('/\b(عشرين|عشرون)\s*الف\b/u', $numScan)) {
-            $amount = 20000.0;
-        } elseif (preg_match('/\b(عشره|عشر)\s*الاف\b/u', $numScan)) {
-            $amount = 10000.0;
-        } elseif (preg_match('/(?<!فوق\s)(?<!اكثر من\s)\b(\d+(?:\.\d+)?)\b(?!\s*يوم)/u', $numScan, $m)) {
-            $amount = (float)$m[1];
+        // 3. Extract spoken or numeric amount (handles Arabic words + decimals + multipliers!)
+        $amount = sav3ParseArabicSpokenNumber($norm);
+
+        // 4a. Dual Currency Setup Command
+        if (preg_match('/(غير العملات|اختار عملتين|اعداد العملتين|عملتي المنشاه|تحديد العملات)/u', $norm)) {
+            return [
+                'intent' => 'dual_currency_setup',
+                'confidence' => 97,
+                'requires_confirmation' => false,
+                'label' => '💱 فتح إعداد عملتي المنشأة (اختيار أي 2 عملة)',
+                'raw_text' => $orig
+            ];
         }
 
-        // 4. Intent Classification
-        // 4a. Quick Navigation
+        // 4b. L6 Digital Twin What-If Command
+        if (preg_match('/^(لو\s+(?:اشتريت|صرفت|رفعت|خفضت|زاد)|ماذا لو|محاكاه السيوله|توام رقمي)/u', $norm)) {
+            return [
+                'intent' => 'what_if_twin',
+                'confidence' => 94,
+                'requires_confirmation' => false,
+                'amount' => round($amount, 2),
+                'currency' => $currency,
+                'label' => '🔮 محاكاة التوأم الرقمي (ماذا لو؟ L6)',
+                'raw_text' => $orig
+            ];
+        }
+
+        // 4c. Quick Navigation — ALL Mobile Screens Covered!
         $navRoutes = [
             ['rx' => '/(كاشير|نقطه بيع|pos)/iu', 'url' => 'mobile-cashier.php', 'label' => '🛒 كاشير POS العالمي'],
-            ['rx' => '/(مخزني|المخزن|المندوب|المستودع)/u', 'url' => 'mobile-makhzani.php', 'label' => '📦 مخزني والمندوب'],
-            ['rx' => '/(تاكيد|الاشعارات المصرفيه)/u', 'url' => 'mobile-takeed.php', 'label' => '✓ تأكيد الإشعارات'],
-            ['rx' => '/(الحوكمه|غرفه الحوكمه|الرادار)/u', 'url' => 'mobile-governance-center.php', 'label' => '🛡️ غرفة الحوكمة الذرية'],
-            ['rx' => '/(درع المشتريات|المشتريات الذكيه|مناقصه)/u', 'url' => 'mobile-procurement.php', 'label' => '🛡️ الدرع الذكي للمشتريات'],
-            ['rx' => '/(سيولتي|السيوله التفصيليه)/u', 'url' => 'mobile-siyolaty.php', 'label' => '💧 سيولتي'],
-            ['rx' => '/(مصروفي|الموازنات)/u', 'url' => 'mobile-masroofy.php', 'label' => '👛 مصروفي'],
-            ['rx' => '/(الشيكات|الكمبيالات)/u', 'url' => 'mobile-pdc.php', 'label' => '🏦 درع الشيكات والكمبيالات'],
-            ['rx' => '/(التسعير)/u', 'url' => 'mobile-pricing.php', 'label' => '⚡ درع التسعير الذكي'],
+            ['rx' => '/(مخزني|المخزن|المستودع)/u', 'url' => 'mobile-makhzani.php', 'label' => '📦 مخزني والمستودع'],
+            ['rx' => '/(المندوب|فان سيلز|الشاحنه|السياره المتنقله)/u', 'url' => 'mobile-vansales.php', 'label' => '🚚 المخزن المتحرك (VanSales)'],
+            ['rx' => '/(تاكيد|الاشعارات المصرفيه|اشعارات بنكك)/u', 'url' => 'mobile-takeed.php', 'label' => '✓ تأكيد الإشعارات'],
+            ['rx' => '/(الحوكمه|غرفه الحوكمه|الرادار|الموافقات)/u', 'url' => 'mobile-governance-center.php', 'label' => '🛡️ غرفة الحوكمة الذرية'],
+            ['rx' => '/(درع المشتريات|المشتريات|مناقصه)/u', 'url' => 'mobile-procurement.php', 'label' => '🛡️ الدرع الذكي للمشتريات'],
+            ['rx' => '/(سيولتي|السيوله)/u', 'url' => 'mobile-siyolaty.php', 'label' => '💧 سيولتي'],
+            ['rx' => '/(مصروفي|المصروفات|الموازنات)/u', 'url' => 'mobile-masroofy.php', 'label' => '👛 مصروفي'],
+            ['rx' => '/(الشيكات|الكمبيالات|pdc)/iu', 'url' => 'mobile-pdc.php', 'label' => '🏦 درع الشيكات والكمبيالات'],
+            ['rx' => '/(التسعير|الاسعار)/u', 'url' => 'mobile-pricing.php', 'label' => '⚡ درع التسعير الذكي'],
+            ['rx' => '/(الزكاه|زكاتي|تطهير)/u', 'url' => 'mobile-zakat.php', 'label' => '🕌 زكاتي وتطهير الأموال'],
+            ['rx' => '/(المشاريع|مشاريعي|المقاولات)/u', 'url' => 'mobile-projects.php', 'label' => '🏗️ مشاريعي والمقاولات'],
+            ['rx' => '/(المصنع|مصنعي|التصنيع)/u', 'url' => 'mobile-mfg.php', 'label' => '🏭 مصنعي والتصنيع'],
+            ['rx' => '/(الاسطول|اسطولي|الوقود|الشاحنات)/u', 'url' => 'mobile-fleet.php', 'label' => '🚛 أسطولي الذكي'],
+            ['rx' => '/(الشراكات|الحاويات|jv)/iu', 'url' => 'mobile-jv.php', 'label' => '⚖️ ميزان الشراكات والحاويات'],
+            ['rx' => '/(العمال|الاجور|الورش)/u', 'url' => 'mobile-labor.php', 'label' => '👷 أجور العمال والورش'],
+            ['rx' => '/(الايجارات|ايجاراتي|الاملاك)/u', 'url' => 'mobile-rentals.php', 'label' => '🏢 إيجاراتي والأملاك'],
+            ['rx' => '/(المواعيد|مواعيدي|الوثائق)/u', 'url' => 'mobile-schedule.php', 'label' => '🗓️ مواعيدي والوثائق'],
+            ['rx' => '/(العملاء|عملائي|crm)/iu', 'url' => 'mobile-crm.php', 'label' => '🤝 عملائي (CRM)'],
+            ['rx' => '/(الحجوزات|حجوزاتي)/u', 'url' => 'mobile-bookings.php', 'label' => '📅 حجوزاتي'],
+            ['rx' => '/(البطاقات|الفيزا|فنتك)/u', 'url' => 'mobile-fintech-cards.php', 'label' => '💳 البطاقات البنكية والفيزا'],
+            ['rx' => '/(الباركود|عدسه الباركود|qr)/iu', 'url' => 'mobile-qr-gun.php', 'label' => '🔦 عدسة الباركود الليزرية'],
+            ['rx' => '/(السندات|السند)/u', 'url' => 'mobile-voucher.php', 'label' => '🧾 شاشة السندات السريعة'],
+            ['rx' => '/(الرئيسيه|لوحه التحكم|الداشبورد)/u', 'url' => 'mobile-dashboard.php', 'label' => '🏠 الرئيسية للجوال'],
         ];
-        if (preg_match('/^(افتح|اذهب|انتقل|شاشه|روح)\b/u', $norm)) {
+        if (preg_match('/^(افتح|اذهب|انتقل|شاشه|روح|وديني|هات شاشه)\b/u', $norm)) {
             foreach ($navRoutes as $nr) {
                 if (preg_match($nr['rx'], $norm)) {
                     return [
                         'intent' => 'navigate_screen',
-                        'confidence' => 96,
+                        'confidence' => 97,
                         'requires_confirmation' => false,
                         'target_url' => $nr['url'],
                         'label' => $nr['label'],
@@ -103,13 +215,13 @@ if (!function_exists('sav3NormalizeArabic')) {
             }
         }
 
-        // 4b. Overdue Debtors Query
-        if (preg_match('/(المتاخرين|متاخرين|اعمار الديون|ديون متاخره)/u', $norm)) {
+        // 4d. Overdue Debtors Query (Singular + Plural!)
+        if (preg_match('/(المتاخرين|متاخرين|متاخر|المتاخر|اعمار الديون|ديون متاخره)/u', $norm)) {
             $minDays = 30;
-            if (preg_match('/(\d+)\s*يوم/u', $norm, $dm)) $minDays = max(1, (int)$dm[1]);
+            if (preg_match('/(\d+)\s*(?:يوم|يوما|ايام)/u', $norm, $dm)) $minDays = max(1, (int)$dm[1]);
             return [
                 'intent' => 'overdue_debtors',
-                'confidence' => 94,
+                'confidence' => 95,
                 'requires_confirmation' => false,
                 'min_days' => $minDays,
                 'label' => "⏳ استعلام العملاء المتأخرين فوق {$minDays} يوماً",
@@ -117,71 +229,119 @@ if (!function_exists('sav3NormalizeArabic')) {
             ];
         }
 
-        // 4c. Daily Executive Summary / Autonomous Close
-        if (preg_match('/(تقرير اليوم|ملخص اليوم|الاغلاق اليومي|خلاصه اليوم|مبيعات اليوم|صافي ربح اليوم)/u', $norm)) {
+        // 4e. Daily Executive Summary / Autonomous Close (including "أغلق اليوم وأرسل ملخص للواتساب")
+        if (preg_match('/(تقرير اليوم|ملخص اليوم|الاغلاق اليومي|اغلق اليوم|اقفل اليوم|اقفال اليوم|خلاصه اليوم|مبيعات اليوم|صافي ربح اليوم)/u', $norm)) {
+            $sendWa = (bool)preg_match('/(واتساب|ارسل|ارسال)/u', $norm);
             return [
                 'intent' => 'daily_summary',
-                'confidence' => 95,
-                'requires_confirmation' => false,
-                'label' => '📊 ملخص اليوم والإغلاق التنفيذي الذاتي',
+                'confidence' => 96,
+                'requires_confirmation' => $sendWa,
+                'send_whatsapp' => $sendWa,
+                'label' => $sendWa ? '📊 إغلاق اليوم وإرسال الملخص للواتساب' : '📊 ملخص اليوم والإغلاق التنفيذي الذاتي',
                 'raw_text' => $orig
             ];
         }
 
-        // 4d. Account Statement / Balance Inquiry
+        // 4f. Sales Invoice Voice Command ("ابيع 5 طن حديد لأحمد علي بالآجل")
+        if (preg_match('/^(ابيع|بيع|فاتوره بيع|اصدر فاتوره|سجل بيع)\b/u', $norm)) {
+            $qty = 1.0; $unit = ''; $item = ''; $party = '';
+            if (preg_match('/(\d+(?:\.\d+)?)\s*(طن|كيلو|متر|قطعه|حبه|كرتونه|شوال|جوال|علبه|صندوق)?\s*([\p{Arabic}A-Za-z0-9\s]{2,35}?)(?=\s+(?:لـ|ل|الي|إلى|للعميل|عميل|بالاجل|اجل|كاش|نقد|بنكك|بسعر|$))/u', $norm, $sm)) {
+                $qty = (float)$sm[1];
+                $unit = trim((string)($sm[2] ?? ''));
+                $item = trim((string)($sm[3] ?? ''));
+            }
+            if (preg_match('/(?:للعميل|الي|إلى|\bلـ?\s*)([\p{Arabic}A-Za-z\s]{2,40}?)(?=\s*(?:بالاجل|اجل|كاش|نقد|بنكك|فوري|شيك|بسعر|\d|$))/u', $norm, $pm)) {
+                $party = trim($pm[1]);
+                if (preg_match('/^(?:العميل|عميل)\s+/u', $party)) $party = trim((string)preg_replace('/^(?:العميل|عميل)\s+/u', '', $party));
+            }
+            return [
+                'intent' => 'sales_invoice',
+                'confidence' => ($item !== '' ? 92 : 78),
+                'requires_confirmation' => true,
+                'qty' => $qty,
+                'unit' => $unit,
+                'item' => $item,
+                'party' => $party,
+                'currency' => $currency,
+                'method' => $method,
+                'target_url' => 'mobile-cashier.php?item=' . urlencode($item) . '&qty=' . urlencode((string)$qty) . '&party=' . urlencode($party) . '&method=' . urlencode($method),
+                'label' => '🛒 فاتورة بيع: ' . ($qty . ' ' . $unit . ' ' . $item) . ($party ? " ← {$party}" : ''),
+                'raw_text' => $orig
+            ];
+        }
+
+        // 4g. Account Statement / Balance Inquiry (clean iterative stopword stripping, preserving Arabic names like علي!)
         if (preg_match('/(كشف حساب|رصيد|حساب العميل|حساب المورد|كم علي|كم ل)/u', $norm)) {
-            $party = trim((string)preg_replace('/^(اعرض|اظهر|هات|اريد|كشف حساب|كشف|حساب|رصيد|العميل|المورد|كم علي|كم ل|اخر شهر|اخر اسبوع|اليوم)\s*/u', '', $norm));
-            $party = trim((string)preg_replace('/\b(اخر شهر|اخر اسبوع|هذا الشهر|اليوم|بالدولار|بالجنيه)\b/u', '', $party));
+            $party = $norm;
+            $party = (string)preg_replace('/\b(كم علي|كم عليه|كم لي|كم ل|اعرض|اظهر|هات|اريد|عايز|كم|ما هو|ما|كشف حساب|كشف|حساب|رصيد|العميل|عميل|المورد|مورد|اخر شهر|اخر اسبوع|هذا الشهر|اليوم|بالدولار|بالجنيه|بالريال|بالدرهم|بالدينار|دولار|ريال|عماني|سعودي|سوداني|مصري)\b/u', ' ', $party);
+            $party = trim((string)preg_replace('/\s+/u', ' ', $party));
             return [
                 'intent' => 'account_statement',
-                'confidence' => $party !== '' ? 92 : 76,
+                'confidence' => $party !== '' ? 94 : 76,
                 'requires_confirmation' => false,
                 'party' => $party,
-                'label' => '📋 كشف حساب: ' . ($party ?: 'اختر الحساب'),
+                'currency' => $currency,
+                'label' => '📋 كشف حساب: ' . ($party ?: 'اختر الحساب') . " ({$currency})",
                 'raw_text' => $orig
             ];
         }
 
-        // 4e. Receipt Voucher (سند قبض)
+        $numWordStop = '(?:\d|مليار|مليون|ملايين|الف|الاف|الفا|واحد|اثنين|اثنان|ثلاثه|ثلاث|تلاته|اربعه|اربع|خمسه|خمس|سته|ست|سبعه|سبع|ثمانيه|ثمان|تسعه|تسع|عشره|عشرين|ثلاثين|اربعين|خمسين|ستين|سبعين|ثمانين|تسعين|ميه|مائه|مئتين|خمسميه|نص|نصف|ربع|بنكك|فوري|اوكاش|كاش|نقد|نقدي|شيك|تحويل|دولار|ريال|درهم|دينار|يورو|جنيه|$)';
+
+        // 4h. Receipt Voucher (سند قبض)
         if (preg_match('/(سند قبض|قبضت|استلمت|تحصيل|توريد من|قبض من|استلام من)/u', $norm)) {
             $party = '';
-            if (preg_match('/(?:من|العميل|شركه)\s+([\p{Arabic}A-Za-z\s]{2,45}?)(?=\s*(?:\d|مليون|الف|نص|نصف|ربع|بنكك|فوري|اوكاش|كاش|نقد|شيك|دولار|جنيه|$))/u', $norm, $pm)) {
+            if (preg_match('/(?:من|العميل|شركه)\s+([\p{Arabic}A-Za-z\s]{2,45}?)(?=\s*' . $numWordStop . ')/u', $norm, $pm)) {
                 $party = trim($pm[1]);
+                if (preg_match('/^شركه\b/u', $norm) && strpos($party, 'شركه') !== 0 && preg_match('/من\s+شركه\s+/u', $norm)) {
+                    $party = 'شركة ' . $party;
+                }
             }
-            $conf = 65 + ($amount > 0 ? 20 : 0) + ($party !== '' ? 12 : 0);
+            $conf = 68 + ($amount > 0 ? 19 : 0) + ($party !== '' ? 11 : 0);
             return [
                 'intent' => 'voucher_receipt',
                 'confidence' => min(99, $conf),
                 'requires_confirmation' => true,
                 'voucher_type' => 'receipt',
                 'party' => $party,
-                'amount' => round($amount, 2),
+                'amount' => round($amount, 3),
                 'currency' => $currency,
                 'method' => $method,
-                'target_url' => 'mobile-voucher.php?type=receipt&amount=' . urlencode((string)round($amount, 2)) . '&party=' . urlencode($party) . '&method=' . urlencode($method) . '&cur=' . urlencode($currency),
+                'target_url' => 'mobile-voucher.php?type=receipt&amount=' . urlencode((string)round($amount, 3)) . '&party=' . urlencode($party) . '&method=' . urlencode($method) . '&cur=' . urlencode($currency),
                 'label' => '📥 سند قبض' . ($party ? " من {$party}" : ''),
                 'raw_text' => $orig
             ];
         }
 
-        // 4f. Payment Voucher (سند صرف)
+        // 4i. Payment Voucher / Expense (سند صرف — handles attached preposition "لمورد الأسمنت" & trailing expense description "صرفت 45 ألف كهرباء ومياه"!)
         if (preg_match('/(سند صرف|صرفت|دفعت|دفع ل|صرف ل|مصروف|سداد)/u', $norm)) {
             $party = '';
-            if (preg_match('/(?:لـ|ل|الي|إلى|المورد|شركه|مصروف)\s+([\p{Arabic}A-Za-z\s]{2,45}?)(?=\s*(?:\d|مليون|الف|نص|نصف|ربع|بنكك|فوري|اوكاش|كاش|نقد|شيك|دولار|جنيه|$))/u', $norm, $pm)) {
+            if (preg_match('/(?:\b(?:الى|إلى|لـ|للمورد|لشركه|لمصروف|لمورد|لعميل)\s*|\bل(?=[\p{Arabic}]{2,}))([\p{Arabic}A-Za-z\s]{2,45}?)(?=\s*' . $numWordStop . ')/u', $norm, $pm)) {
                 $party = trim($pm[1]);
+                // Restore attached "مورد" if matched via "لمورد"
+                if (preg_match('/\bلمورد\s+/u', $norm) && strpos($party, 'مورد') !== 0) {
+                    $party = 'مورد ' . $party;
+                }
             }
-            $conf = 65 + ($amount > 0 ? 20 : 0) + ($party !== '' ? 12 : 0);
+            // Fallback for expense style: "صرفت 45 ألف كهرباء ومياه" -> extract descriptive tail after amount!
+            if ($party === '') {
+                $tail = (string)preg_replace('/^(?:سند صرف|صرفت|دفعت|مصروف|سداد)\s*/u', '', $norm);
+                $tail = (string)preg_replace('/\b(?:\d+(?:\.\d+)?|الف|الاف|مليون|ملايين|ريال|عماني|سعودي|دولار|جنيه|سوداني|مصري|درهم|دينار|كاش|نقدي|نقد|بنكك|فوري|شيك|تحويل)\b/u', ' ', $tail);
+                $tail = trim((string)preg_replace('/\s+/u', ' ', $tail));
+                if (mb_strlen($tail, 'UTF-8') >= 2) $party = $tail;
+            }
+            $conf = 68 + ($amount > 0 ? 19 : 0) + ($party !== '' ? 11 : 0);
             return [
                 'intent' => 'voucher_payment',
                 'confidence' => min(99, $conf),
                 'requires_confirmation' => true,
                 'voucher_type' => 'payment',
                 'party' => $party,
-                'amount' => round($amount, 2),
+                'amount' => round($amount, 3),
                 'currency' => $currency,
                 'method' => $method,
-                'target_url' => 'mobile-voucher.php?type=payment&amount=' . urlencode((string)round($amount, 2)) . '&party=' . urlencode($party) . '&method=' . urlencode($method) . '&cur=' . urlencode($currency),
-                'label' => '📤 سند صرف' . ($party ? " إلى {$party}" : ''),
+                'target_url' => 'mobile-voucher.php?type=payment&amount=' . urlencode((string)round($amount, 3)) . '&party=' . urlencode($party) . '&method=' . urlencode($method) . '&cur=' . urlencode($currency),
+                'label' => '📤 سند صرف' . ($party ? " — {$party}" : ''),
                 'raw_text' => $orig
             ];
         }
@@ -190,7 +350,7 @@ if (!function_exists('sav3NormalizeArabic')) {
             'intent' => 'unknown',
             'confidence' => 25,
             'requires_confirmation' => false,
-            'label' => 'لم يتم التعرف على الأمر — جرّب: "سند قبض من ... 500 ألف بنكك" أو "تقرير اليوم"',
+            'label' => 'لم يتم التعرف على الأمر — جرّب: "سند قبض من ... 250 ريال عماني" أو "ابيع 5 طن حديد لأحمد" أو "افتح الزكاة"',
             'raw_text' => $orig
         ];
     }

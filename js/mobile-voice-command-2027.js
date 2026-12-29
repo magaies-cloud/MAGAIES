@@ -85,9 +85,11 @@
   function isPrivacyShieldActive() {
     if (manualMuted) return true;
     try {
+      if (window.MgPrivacyShield && typeof window.MgPrivacyShield.isActive === 'function' && window.MgPrivacyShield.isActive()) return true;
+      const tid = getTenantId();
+      if (document.documentElement && (document.documentElement.classList.contains('v14-privacy-on') || document.documentElement.classList.contains('privacy-mode'))) return true;
       if (document.body && document.body.classList.contains('privacy-mode')) return true;
-      if (document.documentElement && document.documentElement.classList.contains('privacy-mode')) return true;
-      if (localStorage.getItem('privacyMode') === 'true' || localStorage.getItem('suitePrivacyMode') === '1') return true;
+      if (localStorage.getItem('tenant_' + tid + '_v14_privacy') === '1' || localStorage.getItem('privacyMode') === 'true' || localStorage.getItem('suitePrivacyMode') === '1') return true;
     } catch (_) {}
     return false;
   }
@@ -512,9 +514,46 @@
     if (fab) fab.classList.remove('is-speaking');
   }
 
+  let studioAudioCtx = null;
+  function attachStudioSafetyChain(audioEl) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC || !audioEl) return;
+      if (!studioAudioCtx) studioAudioCtx = new AC();
+      if (studioAudioCtx.state === 'suspended') studioAudioCtx.resume().catch(() => {});
+      const src = studioAudioCtx.createMediaElementSource(audioEl);
+      // VOICE_CONSTITUTION clarity chain: de-mud 315Hz, presence 3.3kHz, hard safety limiter (zero clipping)
+      const deMud = studioAudioCtx.createBiquadFilter();
+      deMud.type = 'peaking'; deMud.frequency.value = 315; deMud.Q.value = 1.2; deMud.gain.value = -2.8;
+      const presence = studioAudioCtx.createBiquadFilter();
+      presence.type = 'peaking'; presence.frequency.value = 3300; presence.Q.value = 1.0; presence.gain.value = 3.2;
+      const limiter = studioAudioCtx.createDynamicsCompressor();
+      limiter.threshold.value = -3; limiter.knee.value = 6; limiter.ratio.value = 12; limiter.attack.value = 0.003; limiter.release.value = 0.12;
+      src.connect(deMud); deMud.connect(presence); presence.connect(limiter); limiter.connect(studioAudioCtx.destination);
+    } catch (_) {}
+  }
+
+  function splitSpeechChunks(clean, maxLen) {
+    const limit = maxLen || 420;
+    if (clean.length <= limit) return [clean];
+    const sentences = clean.split(/(?<=[.!؟،\n])\s+/);
+    const out = [];
+    let buf = '';
+    for (const s of sentences) {
+      if ((buf + ' ' + s).trim().length <= limit) {
+        buf = (buf + ' ' + s).trim();
+      } else {
+        if (buf) out.push(buf);
+        buf = s.slice(0, limit);
+      }
+    }
+    if (buf) out.push(buf);
+    return out.length ? out : [clean.slice(0, limit)];
+  }
+
   function speakHumanArabic(text, onDone) {
     stopSpeech();
-    const clean = String(text || '').replace(/[*#`_]/g, '').trim();
+    const clean = String(text || '').replace(/[*#`_]/g, '').replace(/\s+/g, ' ').trim();
     if (!clean || isPrivacyShieldActive()) {
       if (typeof onDone === 'function') onDone();
       return;
@@ -530,26 +569,37 @@
     isSpeaking = true;
     if (fab) fab.classList.add('is-speaking');
 
-    // Try Studio-HD Neural Male Voice first when online, seamlessly fallback to Web Speech
+    // Try Studio-HD Neural Male Voice in clean sentence chunks (VOICE_CONSTITUTION safety-limited)
     if (navigator.onLine !== false) {
-      try {
-        const audio = new Audio(TTS_URL + '?dialect=' + encodeURIComponent(dialect) + '&text=' + encodeURIComponent(clean.slice(0, 480)));
-        activeAudio = audio;
-        let fellBack = false;
-        const doFallback = () => {
-          if (fellBack || !isSpeaking) return;
-          fellBack = true;
-          activeAudio = null;
-          speakBrowserFallback(clean, finish);
-        };
-        audio.onended = () => { activeAudio = null; finish(); };
-        audio.onerror = doFallback;
-        const playPromise = audio.play();
-        if (playPromise && typeof playPromise.catch === 'function') {
-          playPromise.catch(doFallback);
+      const chunks = splitSpeechChunks(clean, 420);
+      let idx = 0;
+      const playNext = () => {
+        if (!isSpeaking || idx >= chunks.length) { activeAudio = null; finish(); return; }
+        const piece = chunks[idx++];
+        try {
+          const audio = new Audio(TTS_URL + '?dialect=' + encodeURIComponent(dialect) + '&text=' + encodeURIComponent(piece));
+          audio.crossOrigin = 'anonymous';
+          attachStudioSafetyChain(audio);
+          activeAudio = audio;
+          let fellBack = false;
+          const doFallback = () => {
+            if (fellBack || !isSpeaking) return;
+            fellBack = true;
+            activeAudio = null;
+            speakBrowserFallback(chunks.slice(idx - 1).join(' '), finish);
+          };
+          audio.onended = playNext;
+          audio.onerror = doFallback;
+          const playPromise = audio.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(doFallback);
+          }
+        } catch (_) {
+          speakBrowserFallback(chunks.slice(idx - 1).join(' '), finish);
         }
-        return;
-      } catch (_) {}
+      };
+      playNext();
+      return;
     }
     speakBrowserFallback(clean, finish);
   }
@@ -566,26 +616,38 @@
     } catch (_) { finish(); }
   }
 
-  // ── Safe 1-Tap Action Commit (Preserves Offline Queue & Zero Blind Posting) ──
+  // ── Safe 1-Tap Action Commit (Unified Sovereign WAL Outbox across ALL 31 Mobile Screens) ──
   async function commitDirectOfflineAware(cmd, statusEl) {
     if (!cmd) return;
+    if (cmd.intent === 'dual_currency_setup' && window.MgDualCurrency && typeof window.MgDualCurrency.openPicker === 'function') {
+      window.MgDualCurrency.openPicker();
+      return;
+    }
     if (cmd._aiDraft && window.MgMobileAI2027 && typeof window.MgMobileAI2027.commitVoiceDraft === 'function') {
       await window.MgMobileAI2027.commitVoiceDraft();
       if (statusEl) statusEl.innerHTML = '<b>✅ تم اعتماد وترحيل المسودة بنجاح!</b>';
       return;
     }
-    if ((cmd.intent === 'voucher_receipt' || cmd.intent === 'voucher_payment') && window.MgMobileAI2027 && typeof window.MgMobileAI2027.postOrQueue === 'function') {
-      const r = await window.MgMobileAI2027.postOrQueue('save_voucher', {
-        type: cmd.intent === 'voucher_receipt' ? 'receipt' : 'payment',
-        amount: Number(cmd.amount || 0),
-        partyName: cmd.party || '',
-        paymentMethod: /بنك|تحويل/i.test(String(cmd.method || '')) ? 'bank' : 'cash',
-        notes: 'سند صوتي عبر البروفيسور التنفيذي 365°'
-      }, (cmd.intent === 'voucher_receipt' ? 'قبض صوتي ' : 'صرف صوتي ') + Number(cmd.amount || 0).toLocaleString('en-US'));
-      if (statusEl) {
-        statusEl.innerHTML = `<b>${r && r.queued_offline ? '📶 تم الحفظ أوفلاين وسيُرحّل تلقائياً فور عودة الشبكة' : (r && r.success ? '✅ تم الترحيل المحاسبي الفوري بنجاح!' : '⚠️ ' + esc((r && r.error) || 'افتح شاشة السند لإكمال الحفظ'))}</b>`;
+    if (cmd.intent === 'voucher_receipt' || cmd.intent === 'voucher_payment') {
+      const poster = (window.MgSovereignWAL && typeof window.MgSovereignWAL.postOrQueue === 'function')
+        ? window.MgSovereignWAL.postOrQueue
+        : ((window.MgMobileAI2027 && typeof window.MgMobileAI2027.postOrQueue === 'function') ? window.MgMobileAI2027.postOrQueue : null);
+      if (poster) {
+        const dc = window.MgDualCurrency && window.MgDualCurrency.getActive ? window.MgDualCurrency.getActive() : null;
+        const curCode = cmd.currency || (dc && dc.primary && dc.primary.code) || 'SDG';
+        const r = await poster('save_voucher', {
+          type: cmd.intent === 'voucher_receipt' ? 'receipt' : 'payment',
+          amount: Number(cmd.amount || 0),
+          currency: curCode,
+          partyName: cmd.party || '',
+          paymentMethod: /بنك|تحويل/i.test(String(cmd.method || '')) ? 'bank' : 'cash',
+          notes: 'سند صوتي عبر البروفيسور التنفيذي 365°'
+        }, (cmd.intent === 'voucher_receipt' ? 'قبض صوتي ' : 'صرف صوتي ') + Number(cmd.amount || 0).toLocaleString('en-US') + ' ' + curCode);
+        if (statusEl) {
+          statusEl.innerHTML = `<b>${r && r.queued_offline ? '📶 تم الحفظ في السجل الذري الموحّد (WAL) وسيُرحّل تلقائياً فور عودة الشبكة' : (r && r.success ? '✅ تم الترحيل المحاسبي الفوري بنجاح!' : '⚠️ ' + esc((r && r.error) || 'افتح شاشة السند لإكمال الحفظ'))}</b>`;
+        }
+        return;
       }
-      return;
     }
     if (cmd.target_url) window.location.href = cmd.target_url;
   }
@@ -977,13 +1039,78 @@
     }
   }
 
+  function hasForeignLanguageDrift(txt) {
+    const clean = String(txt || '').trim();
+    if (!clean) return false;
+    const arChars = (clean.match(/[\u0600-\u06FF]/g) || []).length;
+    const latWords = (clean.match(/[A-Za-z]{3,}/g) || []).length;
+    // Detect classic Web Speech API drift into foreign gibberish (e.g. Dutch/English sentences during Arabic dictation)
+    return latWords >= 4 && arChars < (clean.length * 0.35);
+  }
+
+  let activeMediaRec = null;
+  async function startZeroDriftAudioRecorder() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof window.MediaRecorder === 'undefined') {
+      const inp = document.getElementById('mgVcInput');
+      if (inp) { inp.placeholder = '⌨️ اكتب سؤالك هنا واضغط إرسال...'; inp.focus(); }
+      return;
+    }
+    if (activeMediaRec && activeMediaRec.state === 'recording') {
+      try { activeMediaRec.stop(); } catch (_) {}
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus'
+        : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : 'audio/webm');
+      const chunks = [];
+      const rec = new MediaRecorder(stream, { mimeType: mime });
+      activeMediaRec = rec;
+      listening = true;
+      updateMicUi();
+      if (liveCallActive) updateLiveCallBanner('🎙️ تسجيل عالي الدقة ضد الضوضاء والانحراف (اضغط ⏹️ للإرسال)...');
+      rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+      rec.onstop = async () => {
+        listening = false;
+        activeMediaRec = null;
+        updateMicUi();
+        stream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} });
+        const blob = new Blob(chunks, { type: mime.split(';')[0] });
+        if (blob.size < 400) return;
+        const b64 = await new Promise((res) => {
+          const fr = new FileReader();
+          fr.onloadend = () => res(String(fr.result || '').split(',')[1] || '');
+          fr.onerror = () => res('');
+          fr.readAsDataURL(blob);
+        });
+        if (!b64) return;
+        try {
+          const r = await fetch(CFO_API_URL, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', ...(getAuthToken() ? { 'X-Auth-Token': getAuthToken() } : {}) },
+            body: JSON.stringify({ action: 'transcribe_audio', audio_b64: b64, mime_type: mime.split(';')[0], token: getAuthToken() })
+          });
+          const j = await r.json();
+          if (j && j.success && j.transcript) {
+            askVoiceCfo(j.transcript);
+          }
+        } catch (_) {}
+      };
+      rec.start();
+      setTimeout(() => { if (rec.state === 'recording') try { rec.stop(); } catch (_) {} }, 12000);
+    } catch (_) {
+      listening = false;
+      updateMicUi();
+    }
+  }
+
   function startListening() {
     clearTimeout(liveRetryTimer);
     stopSpeech(); // Polite Barge-In immediately silences ongoing AI voice!
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
-      const inp = document.getElementById('mgVcInput');
-      if (inp) { inp.placeholder = '⌨️ اكتب سؤالك هنا واضغط إرسال...'; inp.focus(); }
+      startZeroDriftAudioRecorder();
       return;
     }
     if (listening && recognition) {
@@ -1014,6 +1141,20 @@
         gotFinal = true;
         listening = false;
         updateMicUi();
+        if (hasForeignLanguageDrift(transcript)) {
+          // Strip non-Arabic drift tokens if Arabic lead exists; otherwise notify user calmly without executing corrupted text
+          const arOnly = transcript.replace(/[A-Za-z][A-Za-z0-9'\-., ]{6,}/g, '').trim();
+          if (arOnly.length >= 4) {
+            askVoiceCfo(arOnly);
+          } else {
+            appendAiBubble({
+              display_reply: '🎙️ تم رصد انحراف في التعرّف الصوتي للغة أجنبية بسبب الضوضاء وتم تجاهله لحماية الدقة. أعد التحدث بوضوح أو اضغط 🎙️ للتسجيل عالي الدقة.',
+              spoken_reply: 'تم تجاهل ضوضاء غير عربية لحماية الدقة، تفضل بإعادة الأمر.',
+              kpis: [], actions: [], follow_ups: ['كم السيولة اليوم؟', 'افتح إعداد العملتين']
+            });
+          }
+          return;
+        }
         askVoiceCfo(transcript);
       }
     };
@@ -1039,7 +1180,7 @@
       }
     };
 
-    try { recognition.start(); } catch (_) { listening = false; updateMicUi(); }
+    try { recognition.start(); } catch (_) { listening = false; updateMicUi(); startZeroDriftAudioRecorder(); }
   }
 
   // ── EXACT User-Requested FAB Ergonomics:
@@ -1060,6 +1201,7 @@
     let chargeTimer = null;
     let liveReadyTimer = null;
     let readyForLiveCall = false;
+    let suppressNextClickUntil = 0;
 
     const onPressStart = () => {
       readyForLiveCall = false;
@@ -1092,6 +1234,8 @@
       btn.classList.remove('is-charging', 'is-walkie');
       hideChargeHint();
       if (readyForLiveCall) {
+        readyForLiveCall = false;
+        suppressNextClickUntil = Date.now() + 650;
         // User held >= 1.2s and lifted finger -> launch Continuous Hands-Free Live Call!
         startHandsFreeCall();
       }
@@ -1104,7 +1248,7 @@
     btn.addEventListener('mouseup', onPressEnd);
     btn.addEventListener('mouseleave', onPressCancel);
     btn.addEventListener('click', (e) => {
-      if (readyForLiveCall) {
+      if (Date.now() < suppressNextClickUntil || readyForLiveCall) {
         e.preventDefault();
         readyForLiveCall = false;
         return;

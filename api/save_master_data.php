@@ -26,7 +26,7 @@ if (getenv('MAGAIEES_ALLOW_LOCAL_CLOUD_MIRROR') === '1' && $__isLocalMasterEnv &
             } elseif (function_exists('fastcgi_finish_request')) {
                 @fastcgi_finish_request();
             }
-            $fwdSecret = getenv('MAGAIEES_AUTH_HMAC_KEY') ?: 'ELSAJANA_MAGAIEES_PERSISTENT_MOBILE_SYNC_KEY_2026';
+            $fwdSecret = (function_exists("mg_get_hmac_secret") ? mg_get_hmac_secret() : (function_exists("magaiees_offline_token_hmac_secret") ? magaiees_offline_token_hmac_secret() : (getenv("MAGAIEES_AUTH_HMAC_KEY") ?: hash("sha256", "MG_SOVEREIGN_HMAC_V2|" . (realpath(__DIR__ . (basename(__DIR__) === "api" || basename(__DIR__) === "includes" ? "/.." : "")) ?: __DIR__) . "|" . php_uname("n")))));
             $fwdB64 = rtrim(strtr(base64_encode(json_encode(['t' => $fwdTid, 'u' => 1, 'exp' => time() + 300])), '+/', '-_'), '=');
             $fwdTok = 'MGD1.' . $fwdB64 . '.' . hash_hmac('sha256', $fwdB64, $fwdSecret);
             $ch = curl_init('https://elsajana.com/api/save_master_data.php?tenant_id=' . $fwdTid);

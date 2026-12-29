@@ -48,7 +48,7 @@ try {
     $hdrHost = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? ''))[0]);
     if ($govTid > 0 && in_array($hdrHost, ['localhost', '127.0.0.1', '::1'], true) && in_array(trim((string)($_SERVER['REMOTE_ADDR'] ?? '')), ['127.0.0.1', '::1'], true)) {
         if (empty($_SESSION['mg_tenant_id'])) $_SESSION['mg_tenant_id'] = $govTid;
-        $hmSecret = getenv('MAGAIEES_AUTH_HMAC_KEY') ?: 'ELSAJANA_MAGAIEES_PERSISTENT_MOBILE_SYNC_KEY_2026';
+        $hmSecret = (function_exists("mg_get_hmac_secret") ? mg_get_hmac_secret() : (function_exists("magaiees_offline_token_hmac_secret") ? magaiees_offline_token_hmac_secret() : (getenv("MAGAIEES_AUTH_HMAC_KEY") ?: hash("sha256", "MG_SOVEREIGN_HMAC_V2|" . (realpath(__DIR__ . (basename(__DIR__) === "api" || basename(__DIR__) === "includes" ? "/.." : "")) ?: __DIR__) . "|" . php_uname("n")))));
         $plB64 = rtrim(strtr(base64_encode(json_encode(['t' => $govTid, 'u' => 1, 'r' => 'admin', 'exp' => time() + 2592000])), '+/', '-_'), '=');
         $localAutoMgdToken = 'MGD1.' . $plB64 . '.' . hash_hmac('sha256', $plB64, $hmSecret);
     }

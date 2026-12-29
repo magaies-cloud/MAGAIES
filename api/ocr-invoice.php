@@ -4,6 +4,10 @@
 // مستخرج بيانات فواتير المشتريات الورقية بالذكاء الاصطناعي
 // =============================================================
 header('Content-Type: application/json; charset=utf-8');
+require_once __DIR__ . '/../db_bridge.php';
+require_once __DIR__ . '/../mobile_auth_guard.php';
+$_pdoAuth = function_exists('getDBConnection') ? getDBConnection() : null;
+requireMobileAuth($_pdoAuth, true);
 
 // Load environment variables
 if (!function_exists('loadEnvOCR')) {

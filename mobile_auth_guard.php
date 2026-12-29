@@ -56,7 +56,19 @@ if (!function_exists('mg_is_loopback_request')) {
     }
 
     function mg_get_hmac_secret(): string {
-        return getenv('MAGAIEES_AUTH_HMAC_KEY') ?: 'ELSAJANA_MAGAIEES_PERSISTENT_MOBILE_SYNC_KEY_2026';
+        $envSecret = getenv('MAGAIEES_AUTH_HMAC_KEY') ?: getenv('APP_KEY') ?: ($_ENV['MAGAIEES_AUTH_HMAC_KEY'] ?? '');
+        if (is_string($envSecret) && strlen($envSecret) >= 24) {
+            return $envSecret;
+        }
+        $rootDir = realpath(__DIR__) ?: __DIR__;
+        $hostSeed = implode('|', [
+            $rootDir,
+            php_uname('n'),
+            (string)@fileinode($rootDir . '/mobile_auth_guard.php'),
+            (string)(getenv('DB_PASS') ?: getenv('MYSQL_PASSWORD') ?: ''),
+            (string)(getenv('DB_NAME') ?: '')
+        ]);
+        return hash('sha256', 'MG_SOVEREIGN_HMAC_V2|' . $hostSeed);
     }
 
     function mg_generate_device_token(int $userId, int $tenantId, string $username, string $role = 'admin'): string {
@@ -118,6 +130,9 @@ if (!function_exists('mg_is_loopback_request')) {
 
     function mg_persist_device_cookie(array $user): void {
         if (headers_sent() || empty($user['tenant_id'])) return;
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || ((int)($_SERVER['SERVER_PORT'] ?? 80) === 443)
+            || (strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
         $devToken = mg_generate_device_token(
             (int)($user['id'] ?? 1),
             (int)$user['tenant_id'],
@@ -125,13 +140,31 @@ if (!function_exists('mg_is_loopback_request')) {
             (string)($user['role'] ?? 'admin')
         );
         if (empty($_COOKIE['mg_device_auth']) || $_COOKIE['mg_device_auth'] !== $devToken) {
-            @setcookie('mg_device_auth', $devToken, time() + (365 * 86400), '/', '', false, false);
+            @setcookie('mg_device_auth', $devToken, [
+                'expires'  => time() + (365 * 86400),
+                'path'     => '/',
+                'secure'   => $isHttps,
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
         }
         if (empty($_COOKIE['currentTenantId']) || (int)$_COOKIE['currentTenantId'] !== (int)$user['tenant_id']) {
-            @setcookie('currentTenantId', (string)((int)$user['tenant_id']), time() + (365 * 86400), '/', '', false, false);
+            @setcookie('currentTenantId', (string)((int)$user['tenant_id']), [
+                'expires'  => time() + (365 * 86400),
+                'path'     => '/',
+                'secure'   => $isHttps,
+                'httponly' => false,
+                'samesite' => 'Lax',
+            ]);
         }
         if (empty($_COOKIE['session_active']) || $_COOKIE['session_active'] !== 'true') {
-            @setcookie('session_active', 'true', time() + (30 * 86400), '/', '', false, false);
+            @setcookie('session_active', 'true', [
+                'expires'  => time() + (30 * 86400),
+                'path'     => '/',
+                'secure'   => $isHttps,
+                'httponly' => false,
+                'samesite' => 'Lax',
+            ]);
         }
     }
 

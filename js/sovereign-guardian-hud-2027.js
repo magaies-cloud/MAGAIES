@@ -677,16 +677,18 @@
         const r = await fetch(API_URL + '?action=alert_fatigue_policy', { credentials: 'same-origin' });
         const j = await r.json();
         const pol = (j && j.policy) || { instant_amount_cap_sdg: 500000, red_dedupe_min: 15 };
+        const dcG = window.MgDualCurrency && typeof window.MgDualCurrency.getActive === 'function' ? window.MgDualCurrency.getActive() : null;
+        const priSymG = (dcG && dcG.primary && dcG.primary.symbol) ? dcG.primary.symbol : 'ج.س';
         body.innerHTML = `
           <div class="mg-gd-card">
             <div style="font-size:.86rem;font-weight:900">🔇 حارس الصمت ضد إرهاق التنبيهات (3 مستويات)</div>
             <div style="display:grid;gap:6px;font-size:.77rem">
-              <div style="padding:7px 9px;border-radius:10px;border:1px solid #ef4444;background:rgba(239,68,68,.12)">🔴 <b>فوري لحظي:</b> تزوير إشعار، بيع تحت التكلفة، حذف بعد طباعة، عجز جرد، كسر ختم، أو مبلغ ≥ ${fmt(pol.instant_amount_cap_sdg)} ج.س (مع منع تكرار ${pol.red_dedupe_min} د).</div>
+              <div style="padding:7px 9px;border-radius:10px;border:1px solid #ef4444;background:rgba(239,68,68,.12)">🔴 <b>فوري لحظي:</b> تزوير إشعار، بيع تحت التكلفة، حذف بعد طباعة، عجز جرد، كسر ختم، أو مبلغ ≥ ${fmt(pol.instant_amount_cap_sdg)} ${esc(priSymG)} (مع منع تكرار ${pol.red_dedupe_min} د).</div>
               <div style="padding:7px 9px;border-radius:10px;border:1px solid #f59e0b;background:rgba(245,158,11,.12)">🟡 <b>نشرة مجمعة مرتين يومياً (${esc(pol.digest_slot_1 || '13:00')} و ${esc(pol.digest_slot_2 || '20:00')}):</b> ديون متأخرة، أصناف قاربت النفاد، شيكات قريبة.</div>
               <div style="padding:7px 9px;border-radius:10px;border:1px solid #10b981;background:rgba(16,185,129,.12)">🟢 <b>ملخص الإغلاق الليلي فقط:</b> المبيعات والتحصيلات والعمليات الطبيعية بدون إزعاج.</div>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
-              <div><small style="font-size:.7rem;opacity:.8">سقف الإنذار الفوري (ج.س)</small><input id="mgSilCap" type="number" value="${pol.instant_amount_cap_sdg}" style="width:100%;padding:7px;border-radius:10px;border:1.5px solid #38bdf8;background:rgba(15,23,42,.55);color:inherit;font-weight:900"></div>
+              <div><small style="font-size:.7rem;opacity:.8">سقف الإنذار الفوري (${esc(priSymG)})</small><input id="mgSilCap" type="number" value="${pol.instant_amount_cap_sdg}" style="width:100%;padding:7px;border-radius:10px;border:1.5px solid #38bdf8;background:rgba(15,23,42,.55);color:inherit;font-weight:900"></div>
               <div><small style="font-size:.7rem;opacity:.8">منع تكرار العاصفة (دقائق)</small><input id="mgSilDedupe" type="number" value="${pol.red_dedupe_min}" style="width:100%;padding:7px;border-radius:10px;border:1.5px solid #38bdf8;background:rgba(15,23,42,.55);color:inherit;font-weight:900"></div>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
@@ -732,12 +734,55 @@
     }
   }
 
+  function calmNotify(msg, tone) {
+    if (window.MgCalmNotice && typeof window.MgCalmNotice === 'function') {
+      window.MgCalmNotice(msg, tone);
+      return;
+    }
+    if (typeof window.showGlobalToast === 'function') {
+      try { window.showGlobalToast(msg); return; } catch (_) {}
+    }
+    let el = document.getElementById('mgGdCalmToast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'mgGdCalmToast';
+      el.style.cssText = 'position:fixed;bottom:calc(78px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:2147483640;padding:9px 16px;border-radius:999px;font-family:Cairo,Tajawal,sans-serif;font-weight:900;font-size:.78rem;color:#fff;max-width:90vw;text-align:center;direction:rtl;box-shadow:0 12px 30px rgba(0,0,0,.55);transition:opacity .2s;pointer-events:none';
+      document.body.appendChild(el);
+    }
+    el.style.background = tone === 'err' ? '#b91c1c' : (tone === 'warn' ? '#b45309' : '#0f172a');
+    el.style.border = '1.5px solid ' + (tone === 'err' ? '#f87171' : (tone === 'warn' ? '#fbbf24' : '#34d399'));
+    el.textContent = msg;
+    el.style.opacity = '1';
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.style.opacity = '0'; }, 3200);
+  }
+
   async function withBiometricOrPin(actionCode, label) {
     if (window.MgBiometricGuard && typeof window.MgBiometricGuard.requireApproval === 'function') {
       return await window.MgBiometricGuard.requireApproval({ actionCode, label, amountSdg: 0 });
     }
-    const pin = window.prompt('🔐 أدخل رمز المدير السري لإتمام: ' + label) || '';
-    return { approved: Boolean(pin), manager_pin: pin };
+    // Calm in-app PIN bottom sheet instead of harsh native browser prompt()
+    return await new Promise((resolve) => {
+      const ov = document.createElement('div');
+      ov.style.cssText = 'position:fixed;inset:0;z-index:2147483641;background:rgba(2,6,23,.82);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;font-family:Cairo,Tajawal,sans-serif';
+      ov.innerHTML = `<div style="width:100%;max-width:360px;background:#0f172a;color:#f8fafc;border:2px solid #f59e0b;border-radius:20px;padding:16px;display:grid;gap:10px">
+        <b style="color:#fbbf24;font-size:.9rem">🔐 اعتماد المدير السري</b>
+        <div style="font-size:.78rem;opacity:.85">${esc(label)}</div>
+        <input id="mgGdPinBox" type="password" inputmode="numeric" maxlength="8" dir="ltr" placeholder="رمز المدير" style="padding:10px;border-radius:12px;border:2px solid #38bdf8;background:#020617;color:#fff;font-size:1.05rem;font-weight:900;text-align:center">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <button type="button" id="mgGdPinOk" style="padding:10px;border:none;border-radius:12px;background:#059669;color:#fff;font-weight:900;cursor:pointer">✅ تأكيد</button>
+          <button type="button" id="mgGdPinNo" style="padding:10px;border:1px solid #475569;border-radius:12px;background:#1e293b;color:#fff;font-weight:900;cursor:pointer">إلغاء</button>
+        </div>
+      </div>`;
+      document.body.appendChild(ov);
+      const done = (v) => { ov.remove(); resolve(v); };
+      ov.querySelector('#mgGdPinNo').onclick = () => done({ approved: false });
+      ov.querySelector('#mgGdPinOk').onclick = () => {
+        const pin = (ov.querySelector('#mgGdPinBox').value || '').trim();
+        done({ approved: Boolean(pin), manager_pin: pin });
+      };
+      setTimeout(() => ov.querySelector('#mgGdPinBox')?.focus(), 50);
+    });
   }
 
   async function triggerPanic(mode) {
@@ -752,9 +797,11 @@
     if (j && j.success) {
       await refreshHeartbeat();
       loadTabContent('panic');
-      alert('🛑 تم تفعيل التجميد الطارئ فوراً بختم #' + j.seal);
+      if (window.MgHaptics) window.MgHaptics.warn();
+      calmNotify('🛑 تم تفعيل التجميد الطارئ فوراً بختم #' + j.seal, 'warn');
     } else {
-      alert((j && j.error) || 'تعذر تنفيذ التجميد');
+      if (window.MgHaptics) window.MgHaptics.error();
+      calmNotify((j && j.error) || 'تعذر تنفيذ التجميد', 'err');
     }
   }
 
@@ -769,7 +816,8 @@
     if (j && j.success) {
       await refreshHeartbeat();
       loadTabContent('panic');
-      alert('🔓 تم فك التجميد الطارئ واستئناف العمل بختم #' + j.seal);
+      if (window.MgHaptics) window.MgHaptics.success();
+      calmNotify('🔓 تم فك التجميد الطارئ واستئناف العمل بختم #' + j.seal);
     }
   }
 
@@ -784,8 +832,11 @@
     if (j && j.success) {
       await refreshHeartbeat();
       loadTabContent('fourEyes');
+      if (window.MgHaptics) window.MgHaptics.success();
+      calmNotify(decision === 'approve' ? '✅ تم اعتماد العين الثانية بنجاح' : '🚫 تم رفض المستند وتوثيقه');
     } else {
-      alert((j && j.error) || 'تعذر اتخاذ القرار');
+      if (window.MgHaptics) window.MgHaptics.error();
+      calmNotify((j && j.error) || 'تعذر اتخاذ القرار', 'err');
     }
   }
 
@@ -797,7 +848,10 @@
       body: JSON.stringify({ action: 'alert_fatigue_policy', instant_amount_cap_sdg: cap, red_dedupe_min: dedupe })
     });
     const j = await r.json();
-    if (j && j.success) alert('✅ تم حفظ قواعد حارس الصمت بنجاح');
+    if (j && j.success) {
+      if (window.MgHaptics) window.MgHaptics.success();
+      calmNotify('✅ تم حفظ قواعد حارس الصمت بنجاح');
+    }
   }
 
   async function flushYellowDigest() {
@@ -807,10 +861,11 @@
     });
     const j = await r.json();
     if (j && j.flushed_count > 0) {
-      alert('✅ تم تجميع ' + j.flushed_count + ' تنبيه أصفر في نشرة واحدة');
+      if (window.MgHaptics) window.MgHaptics.success();
+      calmNotify('✅ تم تجميع ' + j.flushed_count + ' تنبيه أصفر في نشرة واحدة');
       if (j.wa_link) window.open(j.wa_link, '_blank', 'noopener');
     } else {
-      alert((j && j.message) || 'لا توجد تنبيهات صفراء مجمعة حالياً');
+      calmNotify((j && j.message) || 'لا توجد تنبيهات صفراء مجمعة حالياً', 'warn');
     }
   }
 
@@ -822,7 +877,8 @@
     const j = await r.json();
     if (j && j.success) {
       loadTabContent('continuity');
-      alert('🛡️ تم توثيق بصمة النزاهة والنسخ الاحتياطي بختم #' + j.seal);
+      if (window.MgHaptics) window.MgHaptics.success();
+      calmNotify('🛡️ تم توثيق بصمة النزاهة والنسخ الاحتياطي بختم #' + j.seal);
     }
   }
 

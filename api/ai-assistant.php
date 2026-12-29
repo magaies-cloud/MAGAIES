@@ -244,35 +244,7 @@ if (!$finalResult) {
             }
         }
     }
-    $historyMsgs[] = ["role" => "user", "content" => $userContent];
-    $cloudPayload = [
-        "model" => "openai",
-        "messages" => $historyMsgs,
-        "temperature" => 0.7
-    ];
-    $ch2 = curl_init("https://text.pollinations.ai/openai");
-    curl_setopt_array($ch2, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-        CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => json_encode($cloudPayload, JSON_UNESCAPED_UNICODE),
-        CURLOPT_SSL_VERIFYPEER => false,
-        CURLOPT_CONNECTTIMEOUT => 4,
-        CURLOPT_TIMEOUT => 11
-    ]);
-    $resp2 = curl_exec($ch2);
-    $code2 = curl_getinfo($ch2, CURLINFO_HTTP_CODE);
-    $err2 = curl_error($ch2);
-    curl_close($ch2);
-    if (!headers_sent()) header('X-AI-Stage2: ' . (int)$code2 . ' ' . substr(preg_replace('/[^\x20-\x7E]/', '', (string)$err2 . ' ' . substr((string)$resp2, 0, 120)), 0, 200));
-
-    if ($resp2 !== false && $code2 >= 200 && $code2 < 300) {
-        $j2 = json_decode($resp2, true);
-        $content2 = $j2['choices'][0]['message']['content'] ?? '';
-        if (!empty($content2)) {
-            $finalResult = parseAiJsonReply($content2);
-        }
-    }
+    // Sovereign Data Privacy Law: NEVER forward ERP financial queries to unauthenticated third-party public proxies (pollinations.ai removed).
 }
 
 // STAGE 3: Instant High-IQ Professor 360° Analytical Fallback (Clear Eloquent Arabic)

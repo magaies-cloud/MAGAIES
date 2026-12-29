@@ -149,25 +149,44 @@ if ($reqMethod === 'POST' && file_exists(__DIR__ . '/atomic_governance_core.php'
     if (function_exists('agEnforcePanicLockOnPost')) {
         agEnforcePanicLockOnPost($pdo, $tenant_id, $reqMethod, $action, ['save_voucher', 'add_voucher', 'payment_voucher', 'save_expense', 'transfer_funds', 'save_purchase'], ['delete_invoice', 'delete_voucher', 'void_invoice', 'cancel_invoice'], ['dashboard_summary', 'get_dashboard', 'ping'], (int)($authUser['id'] ?? 0));
     }
+    if (is_array($parsedBodyCache) && file_exists(__DIR__ . '/autonomous_immunity_core.php')) {
+        require_once __DIR__ . '/autonomous_immunity_core.php';
+        $fwResMap = [
+            'save_voucher' => 'single_payments', 'add_voucher' => 'single_payments', 'payment_voucher' => 'single_payments',
+            'save_receipt' => 'receipts', 'save_invoice' => 'sales_invoices', 'save_sale' => 'sales_invoices',
+            'save_purchase' => 'purchase_invoices', 'save_jv' => 'journal_vouchers'
+        ];
+        $fwRes = $fwResMap[strtolower((string)$action)] ?? null;
+        if ($fwRes && function_exists('runZeroDefectPreCommitFirewall')) {
+            $fwErr = runZeroDefectPreCommitFirewall($pdo, $fwRes, 'POST', $parsedBodyCache);
+            if (is_array($fwErr)) {
+                http_response_code(422);
+                echo json_encode($fwErr, JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
+    }
 }
 
 /**
  * Helper: Normalize balance into SDG and USD accurately
  * Note: In Magaiees DB, `applyInvoiceEffectsInDB` posts invoice/voucher deltas in SDG directly into `currentBalance`.
  */
-function normalizeEntityBalance($rawBal, $currency, $rateUsd) {
+function normalizeEntityBalance($rawBal, $currency, $rateUsd, $secondaryCode = 'USD', $primaryDecimals = 2) {
     $bal = (float)$rawBal;
     // Guard against corrupted test phone-number/barcode entries (> 500 Billion)
     if (abs($bal) > 500000000000) {
         $bal = 0.0;
     }
-    $rate = max(1.0, (float)$rateUsd);
-    // If currency is marked USD and balance is small (< 50,000), treat raw as USD; otherwise raw is SDG
-    if (strtoupper((string)$currency) === 'USD' && abs($bal) > 0 && abs($bal) <= 50000) {
+    $rate = max(0.000001, (float)$rateUsd);
+    $sec = strtoupper(trim((string)$secondaryCode)) ?: 'USD';
+    $pDec = max(0, min(3, (int)$primaryDecimals));
+    // If currency is marked as the secondary currency and raw is small, convert to primary; otherwise raw is primary
+    if (strtoupper((string)$currency) === $sec && abs($bal) > 0 && abs($bal) <= 50000 && $rate > 10) {
         $balUsd = round($bal, 2);
-        $balSdg = round($bal * $rate, 0);
+        $balSdg = round($bal * $rate, $pDec);
     } else {
-        $balSdg = round($bal, 0);
+        $balSdg = round($bal, $pDec);
         $balUsd = round($bal / $rate, 2);
     }
     return ['sdg' => $balSdg, 'usd' => $balUsd];
@@ -284,8 +303,18 @@ try {
         // ═════════════════════════════════════════════════════════════════════
         case 'get_full_mobile_data':
         default:
-            $currencyRateUSD = 6000.0;
+            $dualCurCfg = null;
+            if (!function_exists('mgGetTenantDualCurrency') && file_exists(__DIR__ . '/sovereign_dual_currency_api.php')) {
+                @require_once __DIR__ . '/sovereign_dual_currency_api.php';
+            }
+            if (function_exists('mgGetTenantDualCurrency')) {
+                $dualCurCfg = mgGetTenantDualCurrency($pdo, (int)$tenant_id);
+            }
+            $currencyRateUSD = ($dualCurCfg && !empty($dualCurCfg['configured']) && (float)($dualCurCfg['exchange_rate'] ?? 0) > 0)
+                ? (float)$dualCurCfg['exchange_rate']
+                : 6000.0;
             try {
+                if (!$dualCurCfg || empty($dualCurCfg['configured'])) {
                 $tKey = 'tenant_rate_' . intval($tenant_id);
                 $stmtCr = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN ('exchange_rate', 'erp_rate_usd', 'erp_currency_rates_v1', ?)");
                 $stmtCr->execute([$tKey]);
@@ -293,37 +322,38 @@ try {
                 $resolvedRate = 0;
                 if (!empty($rowsCr[$tKey])) {
                     $valT = trim((string)$rowsCr[$tKey]);
-                    if (is_numeric($valT) && (float)$valT > 1) {
+                    if (is_numeric($valT) && (float)$valT > 0) {
                         $resolvedRate = (float)$valT;
                     } else {
                         $decT = json_decode($valT, true);
                         if (is_array($decT)) {
                             $r = (float)($decT['current'] ?? ($decT['rate'] ?? ($decT['rateUSD'] ?? 0)));
-                            if ($r > 1) $resolvedRate = $r;
+                            if ($r > 0) $resolvedRate = $r;
                         }
                     }
                 }
-                if ($resolvedRate <= 1 && !empty($rowsCr['exchange_rate'])) {
+                if ($resolvedRate <= 0 && !empty($rowsCr['exchange_rate'])) {
                     $val = trim((string)$rowsCr['exchange_rate']);
-                    if (is_numeric($val) && (float)$val > 1) {
+                    if (is_numeric($val) && (float)$val > 0) {
                         $resolvedRate = (float)$val;
                     } else {
                         $dec = json_decode($val, true);
                         if (is_array($dec)) {
                             $r = (float)($dec['rate'] ?? ($dec['current'] ?? ($dec['rateUSD'] ?? ($dec['USD'] ?? 0))));
-                            if ($r > 1) $resolvedRate = $r;
+                            if ($r > 0) $resolvedRate = $r;
                         }
                     }
                 }
-                if ($resolvedRate <= 1 && !empty($rowsCr['erp_rate_usd']) && is_numeric($rowsCr['erp_rate_usd']) && (float)$rowsCr['erp_rate_usd'] > 1) {
+                if ($resolvedRate <= 0 && !empty($rowsCr['erp_rate_usd']) && is_numeric($rowsCr['erp_rate_usd']) && (float)$rowsCr['erp_rate_usd'] > 0) {
                     $resolvedRate = (float)$rowsCr['erp_rate_usd'];
                 }
-                if ($resolvedRate <= 1 && !empty($rowsCr['erp_currency_rates_v1'])) {
+                if ($resolvedRate <= 0 && !empty($rowsCr['erp_currency_rates_v1'])) {
                     $rates = json_decode($rowsCr['erp_currency_rates_v1'], true);
-                    if (!empty($rates['USD']) && (float)$rates['USD'] > 1) $resolvedRate = (float)$rates['USD'];
+                    if (!empty($rates['USD']) && (float)$rates['USD'] > 0) $resolvedRate = (float)$rates['USD'];
                 }
-                if ($resolvedRate > 1) {
+                if ($resolvedRate > 0) {
                     $currencyRateUSD = $resolvedRate;
+                }
                 }
             } catch (Exception $e) {}
 
@@ -1724,6 +1754,7 @@ try {
                     ]
                 ],
                 'currency_rate_usd' => $currencyRateUSD,
+                'dual_currency' => $dualCurCfg,
                 'comparators' => [
                     'wow' => ['salesChangePct' => $pctChange($curWeekSalesUsd, $prevWeekSalesUsd), 'profitChangePct' => $pctChange($curWeekProfitUsd, $prevWeekProfitUsd)],
                     'mom' => ['salesChangePct' => $pctChange($curMonthSalesUsd, $prevMonthSalesUsd), 'profitChangePct' => $pctChange($curMonthProfitUsd, $prevMonthProfitUsd)],

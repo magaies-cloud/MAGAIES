@@ -134,7 +134,7 @@ function resolveAuthenticatedErpActor(PDO $pdo, int $tenantId): array {
         if (strpos($tok, 'MGD1.') === 0) {
             $parts = explode('.', $tok);
             if (count($parts) === 3) {
-                $secret = getenv('MAGAIEES_AUTH_HMAC_KEY') ?: 'ELSAJANA_MAGAIEES_PERSISTENT_MOBILE_SYNC_KEY_2026';
+                $secret = (function_exists("mg_get_hmac_secret") ? mg_get_hmac_secret() : (function_exists("magaiees_offline_token_hmac_secret") ? magaiees_offline_token_hmac_secret() : (getenv("MAGAIEES_AUTH_HMAC_KEY") ?: hash("sha256", "MG_SOVEREIGN_HMAC_V2|" . (realpath(__DIR__ . (basename(__DIR__) === "api" || basename(__DIR__) === "includes" ? "/.." : "")) ?: __DIR__) . "|" . php_uname("n")))));
                 if (hash_equals(hash_hmac('sha256', $parts[1], $secret), $parts[2])) {
                     $dec = json_decode(base64_decode(strtr($parts[1], '-_', '+/')) ?: '', true);
                     if (is_array($dec) && (!empty($dec['u']) || !empty($dec['uid']))) {

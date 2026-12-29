@@ -173,7 +173,7 @@
     if (document.getElementById('mgUltimate2027Modal')) return;
     const style = document.createElement('style');
     style.textContent = `
-      .mg-hdr-wa-badge{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:#ef4444;color:#fff;font-size:9.5px;font-weight:900;display:none;align-items:center;justify-content:center;border:1.5px solid #0f172a}
+      .mg-hdr-wa-badge{position:absolute!important;top:-6px!important;right:-5px!important;min-width:19px!important;height:19px!important;padding:0 4.5px!important;border-radius:999px!important;background:#dc2626!important;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;font-family:system-ui,-apple-system,'Segoe UI',sans-serif!important;font-size:10.5px!important;font-weight:900!important;line-height:1!important;text-shadow:0 1px 1px rgba(0,0,0,.45)!important;display:none;align-items:center!important;justify-content:center!important;border:1.6px solid #0f172a!important;box-shadow:0 2px 6px rgba(220,38,38,.65)!important;z-index:12!important;pointer-events:none!important}
       #mgUltimate2027Modal{position:fixed;inset:0;z-index:99990;background:rgba(2,6,23,.82);backdrop-filter:blur(8px);display:none;align-items:flex-end;justify-content:center;direction:rtl;font-family:Cairo,Tajawal,sans-serif}
       #mgUltimate2027Modal.open{display:flex}
       .mg-sheet{width:100%;max-width:560px;height:90vh;background:#0b1222;color:#f8fafc;border-radius:24px 24px 0 0;border-top:2px solid rgba(56,189,248,.4);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 -12px 40px rgba(0,0,0,.65)}
@@ -995,7 +995,13 @@
         else open('offline');
       },
       flushCompressedBatches(notify) { flushOfflineQueue(!notify); },
-      enqueueDemoOfflineInvoice() { toast('⚡ طابور الأوفلاين نشط وجاهز للمزامنة الفورية'); }
+      enqueueDemoOfflineInvoice() {
+        if (window.MgSovereignWAL && typeof window.MgSovereignWAL.flush === 'function') {
+          window.MgSovereignWAL.flush(false);
+          return;
+        }
+        toast('⚡ السجل الذري الموحّد للأوفلاين نشط وجاهز للمزامنة الفورية');
+      }
     };
   }
   if (!window.UnifiedStatementEngine) {

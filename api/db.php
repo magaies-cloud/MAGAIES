@@ -221,17 +221,25 @@ if (!function_exists('resolveCurrentTenantId')) {
 
         if (!function_exists('magaiees_offline_token_hmac_secret')) {
             function magaiees_offline_token_hmac_secret() {
-                return getenv('MAGAIEES_AUTH_HMAC_KEY') ?: 'ELSAJANA_MAGAIEES_PERSISTENT_MOBILE_SYNC_KEY_2026';
+                if (function_exists('mg_get_hmac_secret')) return mg_get_hmac_secret();
+                $envSecret = getenv('MAGAIEES_AUTH_HMAC_KEY') ?: getenv('APP_KEY') ?: ($_ENV['MAGAIEES_AUTH_HMAC_KEY'] ?? '');
+                if (is_string($envSecret) && strlen($envSecret) >= 24) return $envSecret;
+                $rootDir = realpath(dirname(__DIR__)) ?: dirname(__DIR__);
+                return hash('sha256', 'MG_SOVEREIGN_HMAC_V2|' . implode('|', [
+                    $rootDir,
+                    php_uname('n'),
+                    (string)@fileinode($rootDir . '/mobile_auth_guard.php'),
+                    (string)(getenv('DB_PASS') ?: getenv('MYSQL_PASSWORD') ?: ''),
+                    (string)(getenv('DB_NAME') ?: '')
+                ]));
             }
         }
         if ($token !== '') {
             if (strpos($token, 'MGD1.') === 0) {
                 $parts = explode('.', $token);
                 if (count($parts) === 3) {
-                    $primaryHmac = getenv('MAGAIEES_AUTH_HMAC_KEY') ?: 'ELSAJANA_MAGAIEES_PERSISTENT_MOBILE_SYNC_KEY_2026';
                     $secret = magaiees_offline_token_hmac_secret();
-                    $sigOk = hash_equals(hash_hmac('sha256', $parts[1], $primaryHmac), $parts[2])
-                          || hash_equals(hash_hmac('sha256', $parts[1], $secret), $parts[2]);
+                    $sigOk = hash_equals(hash_hmac('sha256', $parts[1], $secret), $parts[2]);
                     if ($sigOk) {
                         $dec = json_decode(base64_decode(strtr($parts[1], '-_', '+/')) ?: '', true);
                         $decTid = (int)($dec['t'] ?? $dec['tid'] ?? 0);

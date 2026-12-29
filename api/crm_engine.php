@@ -364,6 +364,7 @@ try {
     $actor = trim((string)($_SESSION['username'] ?? $_SESSION['user_name'] ?? 'admin'));
 
     $action = $_GET['action'] ?? ($body['action'] ?? 'bootstrap');
+    if (function_exists('agEnforcePanicLockOnPost')) { agEnforcePanicLockOnPost($pdo, $tid, $_SERVER['REQUEST_METHOD'] ?? 'GET', (string)$action, [], [], ['bootstrap', 'status', 'summary']); }
     $txUuid = trim((string)($body['tx_uuid'] ?? ''));
 
     if ($action === 'bootstrap') {

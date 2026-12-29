@@ -6,17 +6,28 @@ if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && 
 // جسر الكاميرا المباشر لمزامنة صور الهاتف والواتساب مع شاشة اللابتوب
 // ====================================================================
 
-header('Access-Control-Allow-Origin: *');
+$_camReqHost = preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? ''));
+$_camOrigin = (string)($_SERVER['HTTP_ORIGIN'] ?? '');
+if ($_camOrigin !== '' && strcasecmp((string)(parse_url($_camOrigin, PHP_URL_HOST) ?: ''), $_camReqHost) === 0) {
+    header('Access-Control-Allow-Origin: ' . $_camOrigin);
+    header('Vary: Origin');
+}
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, X-Requested-With');
+header('Access-Control-Allow-Headers: Content-Type, X-Requested-With, Authorization, X-Auth-Token');
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
     exit;
 }
 
+require_once __DIR__ . '/db_bridge.php';
+require_once __DIR__ . '/mobile_auth_guard.php';
+$_camPdo = function_exists('getDBConnection') ? getDBConnection() : null;
+$_isCamApi = (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') || !empty($_GET['action']) || !empty($_GET['poll']);
+requireMobileAuth($_camPdo, $_isCamApi);
+
 $tempBaseDir = __DIR__ . '/uploads/recon_temp';
 if (!is_dir($tempBaseDir)) {
-    @mkdir($tempBaseDir, 0777, true);
+    @mkdir($tempBaseDir, 0750, true);
 }
 
 // ────────────────────────────────────────────────────────────────────

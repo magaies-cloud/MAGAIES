@@ -74,39 +74,7 @@ if ($gKey !== '') {
     }
 }
 
-if ($outScript === '' && $rawText !== '') {
-    $cloudPayload = json_encode([
-        'model' => 'openai',
-        'temperature' => 0.45,
-        'messages' => [
-            ['role' => 'system', 'content' => $sysInstruction],
-            ['role' => 'user', 'content' => "عنوان الشاشة: {$title}\nالنص الأولي: {$rawText}\nأعد صياغته الآن إلى نص إلقاء صوتي فخم لمنظومة السيطرة بدون أي رموز:"]
-        ]
-    ], JSON_UNESCAPED_UNICODE);
-    $ch2 = curl_init('https://text.pollinations.ai/openai');
-    curl_setopt_array($ch2, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => $cloudPayload,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-        CURLOPT_SSL_VERIFYPEER => false,
-        CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
-        CURLOPT_CONNECTTIMEOUT => 5,
-        CURLOPT_TIMEOUT => 14
-    ]);
-    $res2 = curl_exec($ch2);
-    $code2 = (int)curl_getinfo($ch2, CURLINFO_HTTP_CODE);
-    curl_close($ch2);
-    if ($code2 >= 200 && $code2 < 300 && $res2) {
-        $j2 = @json_decode($res2, true);
-        $cand2 = trim((string)($j2['choices'][0]['message']['content'] ?? ''));
-        $cand2 = trim(preg_replace('/[*#_`~]+/u', '', $cand2));
-        if ($cand2 !== '') {
-            $outScript = $cand2;
-            $usedModel = 'cloud-executive';
-        }
-    }
-}
+// Sovereign Data Privacy Law: unauthenticated third-party proxy (pollinations.ai) removed; falls back cleanly to local deterministic narration.
 
 $finalClean = $outScript !== '' ? $outScript : $rawText;
 $finalClean = preg_replace('/\b(آ+|اآ+|امم+|إمم+|ممم+|همم+|يعني|طيب|قصدي|لحظة)\b/u', ' ', $finalClean);

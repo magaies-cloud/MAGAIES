@@ -74,7 +74,10 @@ function getDBConnection() {
             if (strpos($token, 'MGD1.') === 0) {
                 $parts = explode('.', $token);
                 if (count($parts) === 3) {
-                    $secret = getenv('MAGAIEES_AUTH_HMAC_KEY') ?: 'ELSAJANA_MAGAIEES_PERSISTENT_MOBILE_SYNC_KEY_2026';
+                    $rootDirBr = realpath(__DIR__) ?: __DIR__;
+                    $secret = function_exists('mg_get_hmac_secret')
+                        ? mg_get_hmac_secret()
+                        : ((getenv('MAGAIEES_AUTH_HMAC_KEY') ?: getenv('APP_KEY')) ?: hash('sha256', 'MG_SOVEREIGN_HMAC_V2|' . implode('|', [$rootDirBr, php_uname('n'), (string)@fileinode($rootDirBr . '/mobile_auth_guard.php'), (string)(getenv('DB_PASS') ?: getenv('MYSQL_PASSWORD') ?: ''), (string)(getenv('DB_NAME') ?: '')])));
                     $sigOkBr = hash_equals(hash_hmac('sha256', $parts[1], $secret), $parts[2]);
                     if (!$sigOkBr && function_exists('magaiees_offline_token_hmac_secret')) {
                         $sigOkBr = hash_equals(hash_hmac('sha256', $parts[1], magaiees_offline_token_hmac_secret()), $parts[2]);

@@ -4155,29 +4155,29 @@
       overflow: hidden !important;
     }
     html #headerBrandLogoBadge.flagship-brand-badge img {
-      width: 20px !important;
-      height: 20px !important;
-      max-width: 20px !important;
-      max-height: 20px !important;
+      width: 15px !important;
+      height: 15px !important;
+      max-width: 15px !important;
+      max-height: 15px !important;
       object-fit: contain !important;
       flex-shrink: 0 !important;
-      display: inline-block !important;
+      display: block !important;
     }
     html #flagshipTopBar .flagship-tile svg {
-      width: 20px !important;
-      height: 20px !important;
-      max-width: 20px !important;
-      max-height: 20px !important;
+      width: 17px !important;
+      height: 17px !important;
+      max-width: 17px !important;
+      max-height: 17px !important;
       flex-shrink: 0 !important;
     }
     html #row2OperationalBar {
       display: grid !important;
-      grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
-      gap: 6px !important;
+      grid-template-columns: repeat(3, minmax(0, 0.84fr)) minmax(0, 1.38fr) minmax(0, 1.40fr) !important;
+      gap: 5px !important;
       align-items: center !important;
-      justify-items: center !important;
+      justify-items: stretch !important;
       width: 100% !important;
-      margin-top: 6px !important;
+      margin-top: 5px !important;
     }
     #operationsGrid {
       display: grid !important;

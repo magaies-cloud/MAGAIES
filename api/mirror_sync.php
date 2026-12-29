@@ -47,6 +47,34 @@ if (empty($action) && is_array($rawInput) && !empty($rawInput['action'])) {
     $action = $rawInput['action'];
 }
 
+// ═══ SOVEREIGN ATOMIC PANIC KILL-SWITCH + PRE-COMMIT ZERO-DEFECT FIREWALL ═══
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    if (file_exists(__DIR__ . '/atomic_governance_core.php')) {
+        require_once __DIR__ . '/atomic_governance_core.php';
+        if (function_exists('agEnforcePanicLockOnPost')) {
+            agEnforcePanicLockOnPost($pdo, $tenantId, 'POST', (string)$action, ['save_voucher', 'save_single_payment', 'save_single_receipt', 'save_expense', 'save_payment', 'save_purchase'], ['delete', 'void', 'cancel'], ['get_all', 'fetch', 'list', 'ping']);
+        }
+    }
+    if (is_array($rawInput) && file_exists(__DIR__ . '/autonomous_immunity_core.php')) {
+        require_once __DIR__ . '/autonomous_immunity_core.php';
+        $msAct = strtolower((string)$action);
+        $msRes = null;
+        if (strpos($msAct, 'journal') !== false || strpos($msAct, 'jv') !== false) $msRes = 'journal_vouchers';
+        elseif (strpos($msAct, 'purchase') !== false) $msRes = 'purchase_invoices';
+        elseif (strpos($msAct, 'sale') !== false) $msRes = 'sales_invoices';
+        elseif (strpos($msAct, 'voucher') !== false || strpos($msAct, 'payment') !== false) $msRes = 'single_payments';
+        elseif (strpos($msAct, 'receipt') !== false) $msRes = 'receipts';
+        if ($msRes && function_exists('runZeroDefectPreCommitFirewall')) {
+            $msFwErr = runZeroDefectPreCommitFirewall($pdo, $msRes, 'POST', $rawInput);
+            if (is_array($msFwErr)) {
+                http_response_code(422);
+                echo json_encode($msFwErr, JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
+    }
+}
+
 // ═══ GLOBAL GOVERNANCE GATE: Fiscal Lock (#4), Smart Credit Hold (#18), 2-Currency FX History (#6), Forensic Audit (#22) ═══
 require_once __DIR__ . '/erp_governance_lib.php';
 try { ensureGovernanceTables($pdo); } catch (Throwable $eGt) {} // DDL outside any transaction (avoids implicit commit inside atomic handlers)
@@ -3589,7 +3617,7 @@ try {
                 if (strpos($tok, 'MGD1.') === 0) {
                     $parts = explode('.', $tok);
                     if (count($parts) === 3) {
-                        $secret = getenv('MAGAIEES_AUTH_HMAC_KEY') ?: 'ELSAJANA_MAGAIEES_PERSISTENT_MOBILE_SYNC_KEY_2026';
+                        $secret = (function_exists("mg_get_hmac_secret") ? mg_get_hmac_secret() : (function_exists("magaiees_offline_token_hmac_secret") ? magaiees_offline_token_hmac_secret() : (getenv("MAGAIEES_AUTH_HMAC_KEY") ?: hash("sha256", "MG_SOVEREIGN_HMAC_V2|" . (realpath(__DIR__ . (basename(__DIR__) === "api" || basename(__DIR__) === "includes" ? "/.." : "")) ?: __DIR__) . "|" . php_uname("n")))));
                         if (hash_equals(hash_hmac('sha256', $parts[1], $secret), $parts[2])) {
                             $dec = json_decode(base64_decode(strtr($parts[1], '-_', '+/')) ?: '', true);
                             if (!empty($dec['t'])) {

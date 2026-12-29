@@ -8,7 +8,25 @@
 // 3. gulf     (🇸🇦 اللهجة الخليجية / البيضاء — صوت رجالي خليجي واضح وهادئ - حمدان)
 // ============================================================================
 
-header('Access-Control-Allow-Origin: *');
+// Sovereign Security: restrict TTS to same-origin authenticated app requests (prevent open public TTS proxy abuse)
+$reqHost = preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? ''));
+$originHdr = (string)($_SERVER['HTTP_ORIGIN'] ?? '');
+if ($originHdr !== '' && strcasecmp((string)(parse_url($originHdr, PHP_URL_HOST) ?: ''), $reqHost) === 0) {
+    header('Access-Control-Allow-Origin: ' . $originHdr);
+    header('Vary: Origin');
+}
+require_once __DIR__ . '/../mobile_auth_guard.php';
+$_ttsUser = function_exists('mg_authenticate_user') ? mg_authenticate_user(null) : null;
+if (!$_ttsUser && !mg_is_loopback_request()) {
+    $refHost = (string)(parse_url((string)($_SERVER['HTTP_REFERER'] ?? ''), PHP_URL_HOST) ?: '');
+    $secSite = strtolower((string)($_SERVER['HTTP_SEC_FETCH_SITE'] ?? ''));
+    if ($secSite !== 'same-origin' && ($refHost === '' || strcasecmp($refHost, $reqHost) !== 0)) {
+        http_response_code(401);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => false, 'error' => 'Unauthorized TTS request']);
+        exit;
+    }
+}
 
 $text = isset($_GET['text']) ? trim($_GET['text']) : (isset($_POST['text']) ? trim($_POST['text']) : '');
 $dialect = isset($_GET['dialect']) ? trim($_GET['dialect']) : (isset($_POST['dialect']) ? trim($_POST['dialect']) : 'egyptian');
@@ -23,6 +41,9 @@ if ($text === '') {
             }
         }
     }
+}
+if (mb_strlen($text, 'UTF-8') > 1200) {
+    $text = mb_substr($text, 0, 1200, 'UTF-8');
 }
 
 if ($text === '') {

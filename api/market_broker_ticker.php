@@ -684,15 +684,7 @@ if ($action === 'ai_bourse_ask') {
             if ($cand !== '') { $answer = $cand; $engine = 'gemini_ai'; }
         }
     }
-    if ($answer === '') {
-        $pBody = json_encode(['model' => 'openai', 'messages' => [['role' => 'system', 'content' => $sysPrompt], ['role' => 'user', 'content' => $qTxt]], 'temperature' => 0.3], JSON_UNESCAPED_UNICODE);
-        $ch2 = curl_init('https://text.pollinations.ai/openai');
-        curl_setopt_array($ch2, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_POST => true, CURLOPT_POSTFIELDS => $pBody, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 9]);
-        $r2 = @curl_exec($ch2); @curl_close($ch2);
-        $d2 = $r2 ? @json_decode($r2, true) : null;
-        $c2 = trim((string)($d2['choices'][0]['message']['content'] ?? ''));
-        if ($c2 !== '') { $answer = $c2; $engine = 'cloud_ai_fallback'; }
-    }
+    // Sovereign Data Privacy Law: unauthenticated third-party proxy (pollinations.ai) removed.
     if ($answer === '') {
         $answer = '🏛️ في بورصة السيطرة: إرسال الصنف مع السعر (أو «ع»/«عرض») يُصنّف تلقائياً كعرض بيع 🟢، والصنف بدون سعر (أو «ط»/«طلب») يُصنّف كطلب شراء 🟠. وللبورصة الداخلية واتساب مستقل ينشر تعليمات المدير فوراً بلون خط مميز داخل نفس الشريط. العروض الحية المتاحة حالياً: ' . count($pubSnap) . ' إعلاناً.';
     }
@@ -1031,15 +1023,7 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
                 $gData = @json_decode((string)$gResp, true);
                 $itemTxt = trim((string)($gData['candidates'][0]['content']['parts'][0]['text'] ?? ''));
             }
-            if ($itemTxt === '') {
-                $cPayload = ["model" => "openai", "messages" => [["role" => "user", "content" => [["type" => "text", "text" => $visionPrompt], ["type" => "image_url", "image_url" => ["url" => $dataUrl]]]]], "temperature" => 0.2];
-                $ch2 = curl_init("https://text.pollinations.ai/openai");
-                curl_setopt_array($ch2, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($cPayload, JSON_UNESCAPED_UNICODE), CURLOPT_SSL_VERIFYPEER => false, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 9]);
-                $cResp = curl_exec($ch2);
-                curl_close($ch2);
-                $cData = @json_decode((string)$cResp, true);
-                $itemTxt = trim((string)($cData['choices'][0]['message']['content'] ?? ''));
-            }
+            // Sovereign Data Privacy Law: unauthenticated third-party vision proxy (pollinations.ai) removed.
             $itemTxt = trim(preg_replace('/[\r\n*#"`]+/u', ' | ', $itemTxt), " |\t");
             if ($itemTxt !== '' && !preg_match('/(?:عفوا|عذرا|أعتذر|اعتذر|لا\s*يوجد|لا\s*توجد|لا\s*يمكن|غير\s*واضح|صورة\s*فارغة|sorry|cannot|unable)/iu', $itemTxt)) {
                 $extractedParts[] = $itemTxt;

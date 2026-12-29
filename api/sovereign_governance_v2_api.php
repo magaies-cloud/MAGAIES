@@ -58,14 +58,38 @@ if (!function_exists('sgv2B64UrlEncode')) {
     }
     function sgv2ParseAuthDataFlagsAndCounter(string $authDataBin): array {
         if (strlen($authDataBin) < 37) {
-            return ['valid_len' => false, 'up' => false, 'uv' => false, 'sign_count' => 0];
+            return ['valid_len' => false, 'up' => false, 'uv' => false, 'sign_count' => 0, 'rp_id_hash' => ''];
         }
+        $rpIdHash = substr($authDataBin, 0, 32);
         $flags = ord($authDataBin[32]);
         $up = ($flags & 0x01) !== 0;
         $uv = ($flags & 0x04) !== 0;
         $cntArr = unpack('Ncnt', substr($authDataBin, 33, 4));
         $signCount = isset($cntArr['cnt']) ? (int)$cntArr['cnt'] : 0;
-        return ['valid_len' => true, 'up' => $up, 'uv' => $uv, 'sign_count' => $signCount];
+        return ['valid_len' => true, 'up' => $up, 'uv' => $uv, 'sign_count' => $signCount, 'rp_id_hash' => $rpIdHash];
+    }
+
+    function sgv2SpkiToPem(string $spkiB64Url): string {
+        $der = sgv2B64UrlDecode(trim($spkiB64Url));
+        if ($der === '') return '';
+        return "-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode($der), 64, "\n") . "-----END PUBLIC KEY-----\n";
+    }
+
+    function sgv2VerifyWebAuthnSignature(string $spkiB64Url, string $authDataBin, string $clientDataRaw, string $sigBin): array {
+        if ($spkiB64Url === '' || $authDataBin === '' || $clientDataRaw === '' || $sigBin === '') {
+            return ['ok' => false, 'reason' => 'missing_crypto_material'];
+        }
+        if (!function_exists('openssl_verify') || !function_exists('openssl_pkey_get_public')) {
+            return ['ok' => false, 'reason' => 'openssl_unavailable'];
+        }
+        $pem = sgv2SpkiToPem($spkiB64Url);
+        $pub = @openssl_pkey_get_public($pem);
+        if (!$pub) {
+            return ['ok' => false, 'reason' => 'invalid_public_key_spki'];
+        }
+        $signedData = $authDataBin . hash('sha256', $clientDataRaw, true);
+        $res = @openssl_verify($signedData, $sigBin, $pub, OPENSSL_ALGO_SHA256);
+        return ['ok' => ($res === 1), 'reason' => ($res === 1 ? 'verified' : 'invalid_signature')];
     }
     function sgv2ComputeAnomalyMetrics(array $events, array $chainIntegrity): array {
         $findings = [];
@@ -414,9 +438,16 @@ if ($action === 'biometric_auth_verify') {
         echo json_encode(['success' => false, 'error' => 'بيانات التحقق بالبصمة غير مكتملة'], JSON_UNESCAPED_UNICODE);
         exit;
     }
-    $clientData = json_decode(sgv2B64UrlDecode($clientDataB64), true);
+    $clientDataRaw = sgv2B64UrlDecode($clientDataB64);
+    $clientData = json_decode($clientDataRaw, true);
     if (!is_array($clientData) || ($clientData['type'] ?? '') !== 'webauthn.get') {
         echo json_encode(['success' => false, 'error' => 'طلب توثيق WebAuthn غير صالح'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $clientOrigin = (string)($clientData['origin'] ?? '');
+    $originHost = $clientOrigin !== '' ? (string)(parse_url($clientOrigin, PHP_URL_HOST) ?: '') : '';
+    if ($originHost === '' || strcasecmp($originHost, $rpHost) !== 0) {
+        echo json_encode(['success' => false, 'error' => '🚨 تم رفض التوقيع: نطاق المصدر (Origin) غير مطابق للخادم'], JSON_UNESCAPED_UNICODE);
         exit;
     }
     $chVal = (string)($clientData['challenge'] ?? '');
@@ -430,7 +461,7 @@ if ($action === 'biometric_auth_verify') {
     // Single-use anti-replay lock immediately
     $pdo->prepare("UPDATE magaies_webauthn_challenges SET used_at = NOW() WHERE id = ?")->execute([$chRow['id']]);
 
-    $stCred = $pdo->prepare("SELECT id, device_label, sign_count FROM magaies_webauthn_credentials WHERE tenant_id = ? AND credential_id = ? AND is_active = 1 LIMIT 1");
+    $stCred = $pdo->prepare("SELECT id, device_label, sign_count, public_key_spki FROM magaies_webauthn_credentials WHERE tenant_id = ? AND credential_id = ? AND is_active = 1 LIMIT 1");
     $stCred->execute([$activeTid, $credId]);
     $cred = $stCred->fetch(PDO::FETCH_ASSOC);
     if (!$cred) {
@@ -438,9 +469,22 @@ if ($action === 'biometric_auth_verify') {
         exit;
     }
 
-    $parsedAuth = sgv2ParseAuthDataFlagsAndCounter(sgv2B64UrlDecode($authDataB64));
-    if (!$parsedAuth['valid_len'] || !$parsedAuth['up']) {
-        echo json_encode(['success' => false, 'error' => 'فشل التحقق من وجود المستخدم في البصمة'], JSON_UNESCAPED_UNICODE);
+    $authDataBin = sgv2B64UrlDecode($authDataB64);
+    $parsedAuth = sgv2ParseAuthDataFlagsAndCounter($authDataBin);
+    if (!$parsedAuth['valid_len'] || !$parsedAuth['up'] || !$parsedAuth['uv']) {
+        echo json_encode(['success' => false, 'error' => '🛡️ يلزم التحقق الحيوي الفعلي (FaceID / Fingerprint UV) لإتمام الاعتماد'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $expectedRpHash = hash('sha256', $rpHost, true);
+    if (!hash_equals($expectedRpHash, (string)$parsedAuth['rp_id_hash'])) {
+        echo json_encode(['success' => false, 'error' => '🚨 فشل تطابق بصمة النطاق (rpIdHash Mismatch)'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $sigBin = sgv2B64UrlDecode($sigB64);
+    $cryptoChk = sgv2VerifyWebAuthnSignature((string)($cred['public_key_spki'] ?? ''), $authDataBin, $clientDataRaw, $sigBin);
+    if (empty($cryptoChk['ok'])) {
+        $seal = agSealEvent($pdo, $activeTid, 'governance', 'biometric_invalid_signature', 'critical', $actorName, "🚨 محاولة توقيع بيومتري بتوقيع تشفيري غير صالح ({$cryptoChk['reason']})", (float)$chRow['amount_sdg']);
+        echo json_encode(['success' => false, 'error' => '🚨 تم حظر الاعتماد: فشل التحقق التشفيري من توقيع البصمة (' . $cryptoChk['reason'] . ')', 'seal' => $seal], JSON_UNESCAPED_UNICODE);
         exit;
     }
     $prevCount = (int)$cred['sign_count'];

@@ -27,6 +27,7 @@ if ($activeTid <= 0) {
     exit;
 }
 if (session_status() === PHP_SESSION_ACTIVE) { @session_write_close(); }
+if (function_exists("agEnforcePanicLockOnPost")) { agEnforcePanicLockOnPost($pdo, $activeTid, $method, $action, [], [], ["bootstrap", "status", "summary"]); }
 
 // Ensure Siyolaty Fixed Assets / Planned Obligations table (100% zero-clean per tenant!)
 $stamp = sys_get_temp_dir() . '/magaies_siyolaty_v1.stamp';

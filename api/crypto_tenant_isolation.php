@@ -28,14 +28,14 @@ if (!function_exists('mg_crypto_master_key')) {
             }
         }
         // Backward-compatible legacy fallback ONLY if server admin hasn't provisioned .env MAGAIEES_AUTH_HMAC_KEY yet
-        return 'ELSAJANA_MAGAIEES_PERSISTENT_MOBILE_SYNC_KEY_2026';
+        return (function_exists("mg_get_hmac_secret") ? mg_get_hmac_secret() : (function_exists("magaiees_offline_token_hmac_secret") ? magaiees_offline_token_hmac_secret() : (getenv("MAGAIEES_AUTH_HMAC_KEY") ?: hash("sha256", "MG_SOVEREIGN_HMAC_V2|" . (realpath(__DIR__ . (basename(__DIR__) === "api" || basename(__DIR__) === "includes" ? "/.." : "")) ?: __DIR__) . "|" . php_uname("n")))));
     }
 }
 
 if (!function_exists('mg_crypto_has_hardened_env_key')) {
     function mg_crypto_has_hardened_env_key(): bool {
         $k = trim((string)($_ENV['MAGAIEES_AUTH_HMAC_KEY'] ?? getenv('MAGAIEES_AUTH_HMAC_KEY') ?: ''));
-        return strlen($k) >= 32 && $k !== 'ELSAJANA_MAGAIEES_PERSISTENT_MOBILE_SYNC_KEY_2026';
+        return strlen($k) >= 32 && stripos($k, 'PERSISTENT_MOBILE_SYNC_KEY') === false;
     }
 }
 

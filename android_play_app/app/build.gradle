@@ -19,7 +19,7 @@ android {
         versionCode 1
         versionName "1.0.0"
 
-        resValue "string", "launch_url", "https://elsajana.com/index.php"
+        resValue "string", "launch_url", "https://elsajana.com/mobile-dashboard.php"
         resValue "string", "provider_authority", "com.elsajana.alsaytara.fileprovider"
     }
 

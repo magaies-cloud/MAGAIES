@@ -8,7 +8,7 @@
  * - Zero 5-second IndexedDB / TRIGGER_OFFLINE_SYNC polling storms
  */
 
-const CACHE_NAME = 'saytara-sovereign-v2027-12-27-clean-utf8-v183';
+const CACHE_NAME = 'saytara-sovereign-v2027-12-28-hdr2row-v185';
 const PREFETCH_CACHE = 'saytara-prefetch-warm-v3';
 const PREFETCH_TTL_MS = 20000;
 const OFFLINE_PAGE_URL = './offline.html';
@@ -671,7 +671,7 @@ self.addEventListener('message', (event) => {
 
 // OS-Level Background Sync
 self.addEventListener('sync', (event) => {
-    if (event.tag === 'sync-offline-outbox' || event.tag.startsWith('sync-offline')) {
+    if (event.tag === 'sync-offline-outbox' || event.tag === 'magaiees-outbox-sync' || event.tag.startsWith('sync-offline')) {
         event.waitUntil(flushIndexedDBOutboxInSW());
     }
 });

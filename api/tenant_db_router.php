@@ -35,7 +35,7 @@ if (!function_exists('magaiesDecryptTenantDbPass')) {
         if ($raw === false || strlen($raw) < 29) {
             throw new RuntimeException('Invalid encrypted tenant DB credential format');
         }
-        $secret = (string)($_ENV['TENANT_DB_MASTER_KEY'] ?? getenv('TENANT_DB_MASTER_KEY') ?: (function_exists('magaiees_offline_token_hmac_secret') ? magaiees_offline_token_hmac_secret() : 'ELSAJANA_MAGAIEES_PERSISTENT_MOBILE_SYNC_KEY_2026'));
+        $secret = (string)($_ENV['TENANT_DB_MASTER_KEY'] ?? getenv('TENANT_DB_MASTER_KEY') ?: (function_exists('magaiees_offline_token_hmac_secret') ? magaiees_offline_token_hmac_secret() : (function_exists("mg_get_hmac_secret") ? mg_get_hmac_secret() : (function_exists("magaiees_offline_token_hmac_secret") ? magaiees_offline_token_hmac_secret() : (getenv("MAGAIEES_AUTH_HMAC_KEY") ?: hash("sha256", "MG_SOVEREIGN_HMAC_V2|" . (realpath(__DIR__ . (basename(__DIR__) === "api" || basename(__DIR__) === "includes" ? "/.." : "")) ?: __DIR__) . "|" . php_uname("n")))))));
         $key = hash('sha256', $secret, true);
         $iv = substr($raw, 0, 12);
         $tag = substr($raw, 12, 16);

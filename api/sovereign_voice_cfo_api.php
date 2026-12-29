@@ -1203,12 +1203,24 @@ if (!function_exists('vcfoNormalizeArabic')) {
             ]
         ], JSON_UNESCAPED_UNICODE);
 
-        $sysInstruction = "أنت «البروفيسور الصوتي التنفيذي 365°» — مدير مالي ومفكر استراتيجي ومستشار حوكمة عبقري (مستوى Gemini 4 Frontier) تجلس مع صاحب المنشأة وتتحاور معه كإنسان حقيقي فائق الذكاء، فصيح، دافئ، وحاسم.\n"
+        $dualCur = null;
+        if (!function_exists('mgGetTenantDualCurrency') && file_exists(__DIR__ . '/sovereign_dual_currency_api.php')) {
+            @require_once __DIR__ . '/sovereign_dual_currency_api.php';
+        }
+        if (function_exists('mgGetTenantDualCurrency')) {
+            $dualCur = mgGetTenantDualCurrency($pdo, $tenantId);
+        }
+        $priCurName = (string)($dualCur['primary']['name_ar'] ?? 'جنيه سوداني');
+        $priCurCode = (string)($dualCur['primary']['code'] ?? 'SDG');
+        $secCurName = (string)($dualCur['secondary']['name_ar'] ?? 'دولار أمريكي');
+        $secCurCode = (string)($dualCur['secondary']['code'] ?? 'USD');
+
+        $sysInstruction = "أنت «البروفيسور الصوتي التنفيذي 365°» — مدير مالي ومفكر استراتيجي ومستشار حوكمة عبقري تجلس مع صاحب المنشأة وتتحاور معه كإنسان حقيقي فائق الذكاء، فصيح، دافئ، وحاسم.\n"
             . "دستور الحقيقة المطلقة (ممنوع كسره إطلاقاً):\n"
             . "1. صفر هلوسة: ممنوع اختراع أو تعديل أي رقم غير موجود حرفياً داخل verified_erp_facts المرفقة.\n"
             . "2. عبقرية فلسفية واستراتيجية: لا تكتفِ بسرد الرقم كآلة حاسبة؛ اربط المؤشرات ببعضها، اكشف المعنى الاقتصادي الخفي وراء الرقم، وتوقّع الخطر أو الفرصة القادمة.\n"
             . "3. إذا كان topic = unmet_demand، قدّم رؤية استراتيجية عبقرية حول الطلب وأكد للمدير أن المقترح رُفع تلقائياً لتطوير البرنامج.\n"
-            . "4. اجعل spoken_reply طبيعياً جداً للنطق البشري الاستوديوهي (2 إلى 4 جمل سلسة بلا نجوم أو رموز أو اختصارات إنجليزية، واكتب العملة 'جنيه سوداني').\n"
+            . "4. اجعل spoken_reply طبيعياً جداً للنطق البشري الاستوديوهي (2 إلى 4 جمل سلسة بلا نجوم أو رموز أو اختصارات إنجليزية، واستخدم عملة المنشأة المعتمدة: الأساسية '{$priCurName}' [{$priCurCode}] والموازية '{$secCurName}' [{$secCurCode}]).\n"
             . "5. اقترح في follow_ups 3 أسئلة ذكية عميقة تنسجم مع سياق الحوار وبصمة سلوك المدير.";
 
         $userInputText = (count($histSlice) ? ("سجل الحوار الأخير:\n" . implode("\n", $histSlice) . "\n\n") : '')
@@ -1230,12 +1242,9 @@ if (!function_exists('vcfoNormalizeArabic')) {
         $chain = vcfoSelectFrontierChain($intent, $userMsg);
         $isDeep = !empty($chain['is_deep']);
         $models = $chain['models'];
+        $verifySsl = !(in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true) && PHP_OS_FAMILY === 'Windows');
 
         foreach ($models as $mName) {
-            // Maximum official frontier reasoning depth per model:
-            // • gemini-4-neon supports up to `xhigh` ("نيون إكسترا" ultra-deep reasoning!)
-            // • gemini-4-carbon supports up to `high` (maximum scientific/strategic depth; xhigh is unsupported on Carbon)
-            // • gemini-helium supports up to `xhigh`
             $thinkLvl = 'high';
             if ($mName === 'gemini-4-neon') $thinkLvl = $isDeep ? 'xhigh' : 'high';
             elseif ($mName === 'gemini-4-carbon') $thinkLvl = 'high';
@@ -1267,7 +1276,7 @@ if (!function_exists('vcfoNormalizeArabic')) {
                 ],
                 CURLOPT_POST => true,
                 CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE),
-                CURLOPT_SSL_VERIFYPEER => false,
+                CURLOPT_SSL_VERIFYPEER => $verifySsl,
                 CURLOPT_CONNECTTIMEOUT => 4,
                 CURLOPT_TIMEOUT => (($mName === 'gemini-4-carbon' || $thinkLvl === 'xhigh') ? 22 : 13)
             ]);
@@ -1288,6 +1297,39 @@ if (!function_exists('vcfoNormalizeArabic')) {
                         }
                     }
                 }
+            } else {
+                $txt = '';
+            }
+            if ($txt === '' && $mName === end($models)) {
+                // Guaranteed Standard Public API Fallback (gemini-2.5-flash) so standard API keys NEVER silently fail!
+                $chStd = curl_init('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' . rawurlencode($apiKey));
+                curl_setopt_array($chStd, [
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_POST => true,
+                    CURLOPT_SSL_VERIFYPEER => $verifySsl,
+                    CURLOPT_CONNECTTIMEOUT => 4,
+                    CURLOPT_TIMEOUT => 14,
+                    CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+                    CURLOPT_POSTFIELDS => json_encode([
+                        'systemInstruction' => ['parts' => [['text' => $sysInstruction]]],
+                        'contents' => [['parts' => [['text' => $userInputText]]]],
+                        'generationConfig' => [
+                            'temperature' => 0.2,
+                            'responseMimeType' => 'application/json',
+                            'responseSchema' => $jsonSchema
+                        ]
+                    ], JSON_UNESCAPED_UNICODE)
+                ]);
+                $stdResp = curl_exec($chStd);
+                $stdCode = (int)curl_getinfo($chStd, CURLINFO_HTTP_CODE);
+                curl_close($chStd);
+                if ($stdResp !== false && $stdCode >= 200 && $stdCode < 300) {
+                    $sj = json_decode($stdResp, true);
+                    $txt = trim((string)($sj['candidates'][0]['content']['parts'][0]['text'] ?? ''));
+                    if ($txt !== '') $mName = 'gemini-2.5-flash';
+                }
+            }
+            if ($txt !== '') {
                 if (preg_match('/```(?:json)?\s*([\s\S]*?)\s*```/i', $txt, $mm)) $txt = trim($mm[1]);
                 $parsed = json_decode(trim($txt), true);
                 if (is_array($parsed) && !empty($parsed['display_reply']) && !empty($parsed['spoken_reply'])) {
@@ -1919,6 +1961,80 @@ if (!defined('VCFO_LIB_ONLY')) {
         } catch (Throwable $e) {}
         return vcfoComputeBehaviorProfileFromRows($rows, null, $unmets);
     };
+
+    if ($action === 'digital_twin_what_if') {
+        $rbacTwin = vcfoCheckRoleAccess($roleTier, 'liquidity_tomorrow');
+        if (empty($rbacTwin['allowed'])) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'error' => '🔒 محاكي التوأم الرقمي محصور بالإدارة والمالية فقط.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        if (file_exists(__DIR__ . '/autonomous_immunity_core.php')) {
+            require_once __DIR__ . '/autonomous_immunity_core.php';
+        }
+        if (!function_exists('buildPredictiveDigitalTwin')) {
+            echo json_encode(['success' => false, 'error' => 'محرك التوأم الرقمي غير متوفر حالياً'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $fxDelta = max(-80.0, min(300.0, (float)($body['fx_delta_pct'] ?? 0)));
+        $salesGr = max(-90.0, min(300.0, (float)($body['sales_growth_pct'] ?? 0)));
+        $buyAmt  = max(0.0, (float)($body['what_if_purchase'] ?? 0));
+        $pricePc = max(-60.0, min(200.0, (float)($body['what_if_price_pct'] ?? 0)));
+        $twin = buildPredictiveDigitalTwin($pdo, $activeTid, $fxDelta, $salesGr, $buyAmt, $pricePc);
+        echo json_encode(['success' => true, 'twin' => $twin], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if ($action === 'transcribe_audio') {
+        $audioB64 = trim((string)($body['audio_b64'] ?? ''));
+        $mimeType = preg_replace('/[^a-zA-Z0-9\/\-\+\.]/', '', (string)($body['mime_type'] ?? 'audio/webm')) ?: 'audio/webm';
+        if ($audioB64 === '' || strlen($audioB64) > 4 * 1024 * 1024) {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'error' => 'المقطع الصوتي فارغ أو يتجاوز الحد المسموح (4MB)'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $apiKey = '';
+        if ($pdo && function_exists('resolveTenantGeminiKeyAndQuota')) {
+            $kRes = resolveTenantGeminiKeyAndQuota($pdo, $activeTid, '');
+            if (!empty($kRes['allowed']) && !empty($kRes['key'])) $apiKey = (string)$kRes['key'];
+        } elseif (function_exists('getGeminiApiKey')) {
+            $apiKey = getGeminiApiKey('');
+        }
+        if (!function_exists('isValidGeminiApiKeyFormat') || !isValidGeminiApiKeyFormat($apiKey)) {
+            echo json_encode(['success' => false, 'error' => 'مفتاح Gemini الصوتي غير مهيأ حالياً'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $verifySsl = !(in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true) && PHP_OS_FAMILY === 'Windows');
+        $chStt = curl_init('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' . rawurlencode($apiKey));
+        curl_setopt_array($chStt, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST => true,
+            CURLOPT_SSL_VERIFYPEER => $verifySsl,
+            CURLOPT_CONNECTTIMEOUT => 4,
+            CURLOPT_TIMEOUT => 15,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+            CURLOPT_POSTFIELDS => json_encode([
+                'contents' => [[
+                    'parts' => [
+                        ['text' => 'فرّغ هذا التسجيل الصوتي العربي (لهجة سودانية أو خليجية أو مصرية أو فصحى في سياق تجاري ومحاسبي ERP) إلى نص عربي دقيق فقط بلا أي شرح أو علامات تنصيص أو ترجمة. حافظ على الأرقام وأسماء العملاء والعملات بدقة تامة.'],
+                        ['inlineData' => ['mimeType' => $mimeType, 'data' => $audioB64]]
+                    ]
+                ]],
+                'generationConfig' => ['temperature' => 0.0]
+            ], JSON_UNESCAPED_UNICODE)
+        ]);
+        $sttRaw = curl_exec($chStt);
+        $sttCode = (int)curl_getinfo($chStt, CURLINFO_HTTP_CODE);
+        curl_close($chStt);
+        if ($sttRaw !== false && $sttCode >= 200 && $sttCode < 300) {
+            $sj = json_decode($sttRaw, true);
+            $tx = trim((string)($sj['candidates'][0]['content']['parts'][0]['text'] ?? ''));
+            echo json_encode(['success' => ($tx !== ''), 'transcript' => $tx], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        echo json_encode(['success' => false, 'error' => 'تعذر تفريغ المقطع الصوتي حالياً'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
 
     if ($action === 'behavior_profile') {
         $bh = $loadBehavior();

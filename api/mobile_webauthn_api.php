@@ -67,7 +67,7 @@ function magaiesWebAuthnRegisterDevice(PDO $pdo, int $tenantId, string $username
     return ['ok' => true, 'credential_id' => $credentialId, 'device_label' => $deviceLabel];
 }
 
-function magaiesWebAuthnVerifyAssertion(PDO $pdo, int $tenantId, string $username, string $challengeHex, string $credentialId, string $assertionSig): array {
+function magaiesWebAuthnVerifyAssertion(PDO $pdo, int $tenantId, string $username, string $challengeHex, string $credentialId, string $assertionSig, string $authDataB64 = '', string $clientDataB64 = ''): array {
     if ($credentialId === '' || $assertionSig === '') {
         return ['ok' => false, 'code' => 422, 'error' => 'توقيع التحقق البيومتري مفقود'];
     }
@@ -80,9 +80,34 @@ function magaiesWebAuthnVerifyAssertion(PDO $pdo, int $tenantId, string $usernam
     if (!magaiesWebAuthnConsumeChallenge($pdo, $tenantId, $username, $challengeHex, 'auth')) {
         return ['ok' => false, 'code' => 403, 'error' => 'التحدي التشفيري مستخدم مسبقاً أو منتهي (حماية ضد Replay)'];
     }
+
+    // Cryptographic OpenSSL verification of WebAuthn assertion (authData || SHA-256(clientDataJSON))
+    $b64uDec = function (string $s): string {
+        $pad = strlen($s) % 4;
+        if ($pad > 0) $s .= str_repeat('=', 4 - $pad);
+        $bin = base64_decode(strtr($s, '-_', '+/'), true);
+        return $bin === false ? '' : $bin;
+    };
+    $pubDer = $b64uDec((string)($cred['public_key_b64'] ?? ''));
+    $authBin = $b64uDec($authDataB64);
+    $clientBin = $b64uDec($clientDataB64);
+    $sigBin = $b64uDec($assertionSig);
+    if ($pubDer === '' || strlen($authBin) < 37 || $clientBin === '' || $sigBin === '') {
+        return ['ok' => false, 'code' => 403, 'error' => '🛡️ فشل التحقق التشفيري للبصمة: بيانات التوقيع أو المفتاح العام غير مكتملة'];
+    }
+    $flags = ord($authBin[32]);
+    if (($flags & 0x01) === 0 || ($flags & 0x04) === 0) {
+        return ['ok' => false, 'code' => 403, 'error' => '🛡️ يلزم التحقق الحيوي الفعلي (FaceID / Fingerprint UV)'];
+    }
+    $pem = "-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode($pubDer), 64, "\n") . "-----END PUBLIC KEY-----\n";
+    $pubKey = function_exists('openssl_pkey_get_public') ? @openssl_pkey_get_public($pem) : false;
+    if (!$pubKey || @openssl_verify($authBin . hash('sha256', $clientBin, true), $sigBin, $pubKey, OPENSSL_ALGO_SHA256) !== 1) {
+        return ['ok' => false, 'code' => 403, 'error' => '🚨 تم رفض البصمة: التوقيع التشفيري غير مطابق للمفتاح المسجل!'];
+    }
+
     $upd = $pdo->prepare("UPDATE erp_mobile_biometrics SET sign_count = sign_count + 1, last_used_at = NOW() WHERE id = ?");
     $upd->execute([$cred['id']]);
-    $secret = (string)($_ENV['TOKEN_SECRET'] ?? getenv('TOKEN_SECRET') ?: 'MAGAIES_BIOMETRIC_PROOF_2027');
+    $secret = (string)($_ENV['TOKEN_SECRET'] ?? getenv('TOKEN_SECRET') ?: hash('sha256', 'MG_BIO_V2|' . __FILE__ . '|' . php_uname('n')));
     $exp = time() + 120;
     $proof = hash_hmac('sha256', "$tenantId|$username|$credentialId|$exp", $secret) . '.' . $exp;
     if (function_exists('logForensicAudit')) {
@@ -135,7 +160,14 @@ if (realpath(__FILE__) === realpath($_SERVER['SCRIPT_FILENAME'] ?? '')) {
         exit;
     }
     if ($action === 'auth_verify') {
-        $res = magaiesWebAuthnVerifyAssertion($pdo, $tid, $user, (string)($body['challenge_hex'] ?? ''), (string)($body['credential_id'] ?? ''), (string)($body['assertion_sig'] ?? ''));
+        $res = magaiesWebAuthnVerifyAssertion(
+            $pdo, $tid, $user,
+            (string)($body['challenge_hex'] ?? ''),
+            (string)($body['credential_id'] ?? ''),
+            (string)($body['assertion_sig'] ?? ($body['signature'] ?? '')),
+            (string)($body['authenticator_data'] ?? ''),
+            (string)($body['client_data_json'] ?? '')
+        );
         if (!$res['ok']) http_response_code((int)($res['code'] ?? 403));
         echo json_encode(['status' => $res['ok'] ? 'ok' : 'error'] + $res, JSON_UNESCAPED_UNICODE);
         exit;

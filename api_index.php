@@ -407,7 +407,7 @@ if (!function_exists('resolveAuthenticatedGatewayUser')) {
         if ($tok !== '' && strpos($tok, 'MGD1.') === 0) {
             $parts = explode('.', $tok);
             if (count($parts) === 3) {
-                $hmacKey = getenv('MAGAIEES_AUTH_HMAC_KEY') ?: 'ELSAJANA_MAGAIEES_PERSISTENT_MOBILE_SYNC_KEY_2026';
+                $hmacKey = (function_exists("mg_get_hmac_secret") ? mg_get_hmac_secret() : (function_exists("magaiees_offline_token_hmac_secret") ? magaiees_offline_token_hmac_secret() : (getenv("MAGAIEES_AUTH_HMAC_KEY") ?: hash("sha256", "MG_SOVEREIGN_HMAC_V2|" . (realpath(__DIR__ . (basename(__DIR__) === "api" || basename(__DIR__) === "includes" ? "/.." : "")) ?: __DIR__) . "|" . php_uname("n")))));
                 $sigOk = hash_equals(hash_hmac('sha256', $parts[1], $hmacKey), $parts[2]);
                 if (!$sigOk && function_exists('magaiees_offline_token_hmac_secret')) {
                     $sigOk = hash_equals(hash_hmac('sha256', $parts[1], magaiees_offline_token_hmac_secret()), $parts[2]);
@@ -2291,7 +2291,7 @@ if ($token === $saasSecret) {
     if (!$session && !empty($token) && strpos($token, 'MGD1.') === 0) {
         $parts = explode('.', $token);
         if (count($parts) === 3) {
-            $hmacPrimaryKey = getenv('MAGAIEES_AUTH_HMAC_KEY') ?: 'ELSAJANA_MAGAIEES_PERSISTENT_MOBILE_SYNC_KEY_2026';
+            $hmacPrimaryKey = (function_exists("mg_get_hmac_secret") ? mg_get_hmac_secret() : (function_exists("magaiees_offline_token_hmac_secret") ? magaiees_offline_token_hmac_secret() : (getenv("MAGAIEES_AUTH_HMAC_KEY") ?: hash("sha256", "MG_SOVEREIGN_HMAC_V2|" . (realpath(__DIR__ . (basename(__DIR__) === "api" || basename(__DIR__) === "includes" ? "/.." : "")) ?: __DIR__) . "|" . php_uname("n")))));
             $sigValid = hash_equals(hash_hmac('sha256', $parts[1], $hmacPrimaryKey), $parts[2]);
             if (!$sigValid && function_exists('magaiees_offline_token_hmac_secret')) {
                 $sigValid = hash_equals(hash_hmac('sha256', $parts[1], magaiees_offline_token_hmac_secret()), $parts[2]);

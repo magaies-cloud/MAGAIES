@@ -20,6 +20,7 @@ $action = (string)($_GET['action'] ?? $_POST['action'] ?? $jsonBody['action'] ??
 $activeTid = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo, $jsonBody) : 0;
 if ($activeTid <= 0) { http_response_code(401); echo json_encode(['success' => false, 'error' => 'يلزم تسجيل الدخول للمنشأة أولاً'], JSON_UNESCAPED_UNICODE); exit; }
 if (session_status() === PHP_SESSION_ACTIVE) { @session_write_close(); }
+if (function_exists("agEnforcePanicLockOnPost")) { agEnforcePanicLockOnPost($pdo, $activeTid, $method, $action, [], [], ["bootstrap", "status", "summary"]); }
 agEnsureTables($pdo);
 
 // Zero-Clean Tenant-Isolated Projects Tables (5 ACID Tables — Zero demo seeds!)

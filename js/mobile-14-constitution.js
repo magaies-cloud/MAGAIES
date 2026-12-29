@@ -70,16 +70,38 @@
     }
     return p.join(' و');
   }
-  function tafqeetAr(num) {
-    var n = Math.floor(Math.abs(Number(num) || 0));
-    if (!n) return '';
-    if (n >= 1e12) return 'مبلغ ضخم جداً — راجع الأصفار!';
+  function tafqeetAr(num, curCodeOrMeta) {
+    var raw = Math.abs(Number(num) || 0);
+    if (!raw) return '';
+    if (raw >= 1e12) return 'مبلغ ضخم جداً — راجع الأصفار!';
+    var dc = window.MgDualCurrency && typeof window.MgDualCurrency.getActive === 'function'
+      ? window.MgDualCurrency.getActive() : null;
+    var curMeta = null;
+    if (curCodeOrMeta && typeof curCodeOrMeta === 'object') {
+      curMeta = curCodeOrMeta;
+    } else if (typeof curCodeOrMeta === 'string' && dc) {
+      var up = curCodeOrMeta.toUpperCase();
+      curMeta = (dc.secondary && dc.secondary.code === up) ? dc.secondary : dc.primary;
+    } else if (dc && dc.primary) {
+      curMeta = dc.primary;
+    }
+    var curName = (curMeta && (curMeta.name_ar || curMeta.symbol)) || 'ج.س';
+    var subName = (curMeta && curMeta.subunit_ar) || 'قرش';
+    var decimals = (curMeta && typeof curMeta.decimals === 'number') ? curMeta.decimals : 2;
+    var n = Math.floor(raw);
+    var fracScale = decimals === 3 ? 1000 : (decimals === 0 ? 1 : 100);
+    var frac = decimals > 0 ? Math.round((raw - n) * fracScale) : 0;
+    if (frac >= fracScale) { n += 1; frac = 0; }
+
     var bil = Math.floor(n / 1e9), mil = Math.floor((n % 1e9) / 1e6), th = Math.floor((n % 1e6) / 1e3), rem = n % 1e3, out = [];
     if (bil) out.push(bil === 1 ? 'مليار' : (bil === 2 ? 'ملياران' : triToAr(bil) + ' مليار'));
     if (mil) out.push(mil === 1 ? 'مليون' : (mil === 2 ? 'مليونان' : (mil <= 10 ? triToAr(mil) + ' ملايين' : triToAr(mil) + ' مليون')));
     if (th)  out.push(th === 1 ? 'ألف' : (th === 2 ? 'ألفان' : (th <= 10 ? triToAr(th) + ' آلاف' : triToAr(th) + ' ألف')));
     if (rem) out.push(triToAr(rem));
-    return 'فقط ' + out.join(' و') + ' (ج.س)';
+    var mainTxt = out.length ? (out.join(' و') + ' ' + curName) : '';
+    var fracTxt = frac > 0 ? (triToAr(frac) + ' ' + subName) : '';
+    if (mainTxt && fracTxt) return 'فقط ' + mainTxt + ' و' + fracTxt;
+    return 'فقط ' + (mainTxt || fracTxt);
   }
   window.alsaytaraTafqeet = tafqeetAr;
 
@@ -97,15 +119,31 @@
     }
     var val = parseFloat(inp.value || '0') || 0;
     if (val <= 0) { box.textContent = ''; box.classList.remove('v14-zero-warn'); return; }
-    var words = tafqeetAr(val);
-    var warn = val >= 10000000 ? ' ⚠️ تحقق من عدم زيادة صفر بالخطأ!' : '';
+    var isSec = /usd|sec|foreign|alt/i.test(id) || (inp.dataset && inp.dataset.currencyRole === 'secondary');
+    var dc = window.MgDualCurrency && typeof window.MgDualCurrency.getActive === 'function'
+      ? window.MgDualCurrency.getActive() : null;
+    var curMeta = dc ? (isSec ? dc.secondary : dc.primary) : null;
+    var threshold = dc
+      ? Number(isSec ? (dc.extra_zero_secondary || 250000) : (dc.extra_zero_primary || 10000000))
+      : 10000000;
+    var words = tafqeetAr(val, curMeta);
+    var isAnomaly = threshold > 0 && val >= threshold;
+    var warn = isAnomaly ? ' ⚠️ تحقق من عدم زيادة صفر بالخطأ!' : '';
     box.textContent = words + warn;
-    box.classList.toggle('v14-zero-warn', val >= 10000000);
+    box.classList.toggle('v14-zero-warn', isAnomaly);
+    if (isAnomaly && navigator.vibrate) { try { navigator.vibrate([35, 25, 35]); } catch (_) {} }
   }
 
-  /* ── Rule 7: **** Privacy Shield Toggle in Header ── */
+  /* ── Rule 7: **** Privacy Shield Toggle in Header (Unified Visual + Voice Shield) ── */
   function applyPrivacyState(on) {
     document.documentElement.classList.toggle('v14-privacy-on', on);
+    document.documentElement.classList.toggle('privacy-mode', on);
+    if (document.body) document.body.classList.toggle('privacy-mode', on);
+    try {
+      localStorage.setItem(K_PRIV, on ? '1' : '0');
+      localStorage.setItem('privacyMode', on ? 'true' : 'false');
+      localStorage.setItem('suitePrivacyMode', on ? '1' : '0');
+    } catch (_) {}
     var targets = document.querySelectorAll('.kv, #totMain, #totAlt, #profitInfo, #cdsTotal');
     targets.forEach(function (el) {
       if (on) {
@@ -117,6 +155,7 @@
         el.removeAttribute('data-v14-masked');
       }
     });
+    try { window.dispatchEvent(new CustomEvent('mg:privacy-changed', { detail: { active: !!on } })); } catch (_) {}
     var btn = document.getElementById('v14PrivBtn');
     if (btn) btn.innerHTML = on ? '🙈 ****' : '👁 إخفاء';
   }
