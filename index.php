@@ -57,13 +57,13 @@ if ($reqSubdomain !== '' && !in_array($reqSubdomain, ['www', 'app', 'portal'], t
     exit;
 }
 
-// Sovereign Dynamic Main-Link Auto-Router: authenticated visitors on main URL go straight to Phone or Laptop view automatically
+// Sovereign Dynamic Main-Link Router: honors saved permanent user choice FIRST, auto-detects device if unset
 if (!isset($_GET['landing']) && file_exists(__DIR__ . '/includes/sovereign_device_router.php')) {
     require_once __DIR__ . '/includes/sovereign_device_router.php';
     mg_emit_device_client_hints();
     if (mg_is_authenticated_cookie_present()) {
-        $devCls = mg_detect_device_class();
-        $target = ($devCls === 'mobile' || $devCls === 'tablet') ? 'mobile-dashboard.php' : 'magaiees_unified_dashboard.php';
+        $resolvedMode = mg_resolve_target_ui_mode();
+        $target = ($resolvedMode === 'mobile') ? 'mobile-dashboard.php' : 'magaiees_unified_dashboard.php';
         header("Location: {$target}{$qs}");
         exit;
     }

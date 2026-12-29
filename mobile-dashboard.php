@@ -36,7 +36,11 @@ if (file_exists(__DIR__ . '/includes/sovereign_device_router.php')) {
     } elseif (!$isPublicPortal) {
         $devCls = mg_detect_device_class();
         $sessM  = mg_get_session_ui_mode();
-        if ($devCls === 'desktop' && $sessM !== 'mobile' && !empty($_SERVER['HTTP_USER_AGENT'])) {
+        if ($sessM === 'desktop') {
+            $dq = mg_build_clean_query([], ['force_mobile', 'force_desktop']);
+            header("Location: magaiees_unified_dashboard.php{$dq}");
+            exit;
+        } elseif ($sessM === '' && $devCls === 'desktop' && !empty($_SERVER['HTTP_USER_AGENT'])) {
             $dq = mg_build_clean_query([], ['force_mobile', 'force_desktop']);
             header("Location: magaiees_unified_dashboard.php{$dq}");
             exit;

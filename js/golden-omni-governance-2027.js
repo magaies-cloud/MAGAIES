@@ -34,6 +34,19 @@
         function syncPin() {
             var wrap = bar.parentElement;
             if (!wrap) return;
+            if (document.documentElement.classList.contains('mg-dom-adaptive')) {
+                if (pinned) {
+                    bar.classList.remove('is-pinned-fixed');
+                    bar.style.removeProperty('position');
+                    bar.style.removeProperty('top');
+                    bar.style.removeProperty('left');
+                    bar.style.removeProperty('width');
+                    bar.style.removeProperty('z-index');
+                    ph.style.display = 'none';
+                    pinned = false;
+                }
+                return;
+            }
             var triggerTop = pinned ? ph.getBoundingClientRect().top : bar.getBoundingClientRect().top;
             if (triggerTop <= 6) {
                 var wr = wrap.getBoundingClientRect();
@@ -176,10 +189,11 @@
         var wrap = document.getElementById('exec-golden-search-wrap');
         if (wrap) {
             var r = wrap.getBoundingClientRect();
-            var w = Math.max(360, Math.round(r.width));
+            var maxW = Math.max(260, window.innerWidth - 16);
+            var w = Math.min(maxW, Math.max(300, Math.round(r.width)));
             p.style.width = w + 'px';
             p.style.top = Math.round(r.bottom + 6) + 'px';
-            p.style.left = Math.max(10, Math.min(window.innerWidth - w - 10, Math.round(r.left))) + 'px';
+            p.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, Math.round(r.left))) + 'px';
         }
         return p;
     }

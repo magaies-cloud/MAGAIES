@@ -71,17 +71,18 @@
         ['magaies_active_theme', 'magaiees_global_theme', 'magaiees_mobile_theme', 'ui_theme'].forEach(k => _s(k, targetTheme));
         _s('erp_theme', t.isDark ? 'dark' : 'light');
 
-        if (!t.isDark) {
-            if (rootChangedTone(t.id)) {
-                document.querySelectorAll('[data-daylight-scanned]').forEach(el => el.removeAttribute('data-daylight-scanned'));
-            }
-            if (notify) {
-                runStrictDaylightGuardScan();
-            } else if (typeof window.requestIdleCallback === 'function') {
-                window.requestIdleCallback(() => runStrictDaylightGuardScan(), { timeout: 600 });
-            } else {
-                setTimeout(() => runStrictDaylightGuardScan(), 150);
-            }
+        // Atomic Bidirectional Theme Contrast Governance:
+        // Always restore previously governed inline colors FIRST so switching Light <-> Dark never leaves stale dark ink!
+        restoreGovernedContrast(document.body);
+        if (rootChangedTone(t.id) || notify) {
+            document.querySelectorAll('[data-daylight-scanned]').forEach(el => el.removeAttribute('data-daylight-scanned'));
+        }
+        if (notify) {
+            runStrictDaylightGuardScan();
+        } else if (typeof window.requestIdleCallback === 'function') {
+            window.requestIdleCallback(() => runStrictDaylightGuardScan(), { timeout: 450 });
+        } else {
+            setTimeout(() => runStrictDaylightGuardScan(), 120);
         }
         if (notify) {
             playToneClickBeep();
@@ -123,59 +124,201 @@
     if (typeof window.openPurchaseLightTonePopover !== 'function') window.openPurchaseLightTonePopover = openUniversalErpTonePopover;
     if (typeof window.applyPurchaseLightTone !== 'function') window.applyPurchaseLightTone = applyUnifiedSystemTone;
 
-    // ── STRICT DAYLIGHT GUARD (Auto-converts any pale text/icon over light surfaces to #0F172A / #1E293B) ──
+    // ── SOVEREIGN ATOMIC THEME CONTRAST GOVERNOR (Bidirectional WCAG 2.1 + Gradient-Aware) ──
     const isProtectedDarkBadge = (el) => {
         if (!el || !el.closest) return false;
-        return !!el.closest('button, .dmr-btn, .sl-btn, .sl-fin-pill, .sl-grand-tot-box, .sl-btn-cnt, .grn-fin-cap, .grn-dark-surface-btn, .grn-tot-capsule-usd, .grn-btn-save-primary, #grn-3level-bar, .crystal-btn, .royal-crystal-btn, .bal-card, #wa-both-creditor-card, #wa-modal-live-balance, .header-nav-toggle-btn, .icon-box, #scp-fc1-smart-ai-command-bar, .magaiees-stack-btn, .elsajana-ftoast, .dmr-toast-item, .global-sidebar, .pa-dna-btn, .status-btn.active, .type-chip.active, .preset-ribbon-btn, .hub-tab-btn.active, [data-dark-capsule="1"]');
+        return !!el.closest(
+            '.m7-solid-badge-guard, .hdr-crown-jewel, .header-flagship-identity-suite, #magaiees-royal-6pod, ' +
+            '#dashboard-athkar-container, #mgDesktopOnMobileBar, #exec-sticky-command-bar, ' +
+            '#magaiees-prayer-city-modal, #golden-governance-modal, #dash-omni-search-pop, #exec-extra-periods-pop, ' +
+            '#header-ext-lang-pop, .dmr-btn, .sl-btn, .sl-fin-pill, .sl-grand-tot-box, .sl-btn-cnt, ' +
+            '.grn-fin-cap, .grn-dark-surface-btn, .grn-tot-capsule-usd, .grn-btn-save-primary, #grn-3level-bar, ' +
+            '.crystal-btn, .royal-crystal-btn, .bal-card, #wa-both-creditor-card, #wa-modal-live-balance, ' +
+            '.header-nav-toggle-btn, .icon-box, #scp-fc1-smart-ai-command-bar, .magaiees-stack-btn, ' +
+            '.elsajana-ftoast, .dmr-toast-item, .global-sidebar, .pa-dna-btn, .status-btn.active, ' +
+            '.type-chip.active, .preset-ribbon-btn, .hub-tab-btn.active, [data-dark-capsule="1"]'
+        );
     };
 
     const parseRgb = (str) => {
-        const m = String(str || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
-        return m ? [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)] : null;
+        const m = String(str || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/i);
+        if (!m) return null;
+        const a = m[4] === undefined ? 1 : parseFloat(m[4]);
+        return [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10), isNaN(a) ? 1 : a];
+    };
+
+    const relLum = (rgb) => {
+        const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+        return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]);
+    };
+
+    const wcagRatio = (l1, l2) => (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+
+    const resolveEffectiveSurfaceLum = (el, defaultLight) => {
+        const base = defaultLight ? 248 : 10;
+        const blend = (c) => [
+            Math.round(c[0] * c[3] + base * (1 - c[3])),
+            Math.round(c[1] * c[3] + base * (1 - c[3])),
+            Math.round(c[2] * c[3] + base * (1 - c[3]))
+        ];
+        let p = el;
+        while (p && p.nodeType === 1 && p !== document.documentElement) {
+            const pcs = window.getComputedStyle(p);
+            const bgImg = pcs.backgroundImage || '';
+            if (bgImg && bgImg !== 'none' && bgImg.indexOf('gradient') !== -1) {
+                const matches = bgImg.match(/rgba?\(\d+,\s*\d+,\s*\d+(?:,\s*[\d.]+)?\)/gi);
+                if (matches && matches.length) {
+                    let sum = 0, cnt = 0;
+                    for (let k = 0; k < matches.length; k++) {
+                        const c = parseRgb(matches[k]);
+                        if (c && c[3] > 0.25) { sum += relLum(blend(c)); cnt++; }
+                    }
+                    if (cnt > 0) return sum / cnt;
+                }
+            }
+            const bgc = pcs.backgroundColor;
+            if (bgc && bgc !== 'rgba(0, 0, 0, 0)' && bgc !== 'transparent') {
+                const brgb = parseRgb(bgc);
+                if (brgb && brgb[3] > 0.35) return relLum(blend(brgb));
+            }
+            p = p.parentElement;
+        }
+        return defaultLight ? 0.92 : 0.02;
+    };
+
+    const restoreGovernedContrast = (root = document.body) => {
+        if (!root || !root.querySelectorAll) return;
+        const nodes = root.querySelectorAll('[data-daylight-guarded="1"], [data-sg-contrast-gov="1"]');
+        for (let i = 0; i < nodes.length; i++) {
+            const el = nodes[i];
+            if (el.dataset.sgOrigColor !== undefined) {
+                if (el.dataset.sgOrigColor) el.style.setProperty('color', el.dataset.sgOrigColor, el.dataset.sgOrigColorPrio || '');
+                else el.style.removeProperty('color');
+            } else {
+                el.style.removeProperty('color');
+            }
+            if (el.dataset.sgOrigFill !== undefined) {
+                if (el.dataset.sgOrigFill) el.style.setProperty('-webkit-text-fill-color', el.dataset.sgOrigFill, el.dataset.sgOrigFillPrio || '');
+                else el.style.removeProperty('-webkit-text-fill-color');
+            } else {
+                el.style.removeProperty('-webkit-text-fill-color');
+            }
+            el.removeAttribute('data-daylight-guarded');
+            el.removeAttribute('data-sg-contrast-gov');
+            el.removeAttribute('data-daylight-scanned');
+        }
     };
 
     let _lastScannedTone = '';
     const rootChangedTone = (tid) => { if (_lastScannedTone === tid) return false; _lastScannedTone = tid; return true; };
 
     const runStrictDaylightGuardScan = (root = document.body) => {
-        if (!root || !document.documentElement.classList.contains('light-theme')) return;
-        const candidates = root.querySelectorAll ? root.querySelectorAll('[style*="color"]:not([data-daylight-scanned])') : [];
-        if (!candidates.length) return;
-        // Phase 1: Batch ALL style reads first (zero interleaved read/write layout thrashing!)
-        const toDarken = [];
-        for (let i = 0; i < candidates.length; i++) {
-            const el = candidates[i];
-            if (isProtectedDarkBadge(el)) continue;
-            const cs = window.getComputedStyle(el);
-            const rgb = parseRgb(cs.color);
-            if (!rgb) continue;
-            const lum = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
-            if (lum > 155) {
-                let bgLum = 235, p = el;
-                while (p && p !== document.documentElement) {
-                    const bgc = window.getComputedStyle(p).backgroundColor;
-                    if (bgc && bgc !== 'rgba(0, 0, 0, 0)' && bgc !== 'transparent') {
-                        const brgb = parseRgb(bgc);
-                        if (brgb) { bgLum = 0.299 * brgb[0] + 0.587 * brgb[1] + 0.114 * brgb[2]; break; }
-                    }
-                    p = p.parentElement;
-                }
-                if (bgLum > 145) {
-                    toDarken.push(el);
-                }
+        if (!root || !root.querySelectorAll) return;
+        const isLightTheme = document.documentElement.classList.contains('light-theme');
+        const sel = 'h1,h2,h3,h4,p,a,button,span,label,strong,td,th,div[style*="color"]';
+        const candidates = [];
+        // Always prioritize modals, lock overlays & popups first so they are never truncated!
+        if (root === document.body) {
+            const overlays = document.body.querySelectorAll('[id*="modal"], [id*="lock"], [id*="pop"], .header-tv-popover, .modal-content, .modal-card');
+            for (let oi = 0; oi < overlays.length; oi++) {
+                const sub = overlays[oi].querySelectorAll(sel);
+                for (let sj = 0; sj < sub.length; sj++) candidates.push(sub[sj]);
             }
         }
-        // Phase 2: Batch ALL DOM/style writes together (1 single reflow instead of N)
+        const mainList = root.querySelectorAll(sel);
+        const cap = Math.min(mainList.length, 1500);
+        for (let mi = 0; mi < cap; mi++) candidates.push(mainList[mi]);
+        if (!candidates.length) return;
+
+        // Phase 1: Batch ALL style reads first (zero interleaved read/write layout thrashing!)
+        const seen = new Set();
+        const fixes = [];
         for (let i = 0; i < candidates.length; i++) {
-            candidates[i].setAttribute('data-daylight-scanned', '1');
+            const el = candidates[i];
+            if (seen.has(el)) continue;
+            seen.add(el);
+            if (el.children.length > 0) continue;
+            const txt = (el.textContent || '').trim();
+            if (!txt || txt.length > 90) continue;
+            if (el.closest('svg, script, style, .quran-seamless-track, .sb-holo-brand-lockup, #exec-golden-search-box .omni-inner-hd-btn')) continue;
+            const cs = window.getComputedStyle(el);
+            if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.25) continue;
+            if (cs.webkitBackgroundClip === 'text' || cs.backgroundClip === 'text') continue;
+            const fgRgb = parseRgb(cs.webkitTextFillColor) || parseRgb(cs.color);
+            if (!fgRgb || fgRgb[3] < 0.25) continue;
+
+            const fgLum = relLum(fgRgb);
+            const bgLum = resolveEffectiveSurfaceLum(el, isLightTheme);
+            const cr = wcagRatio(fgLum, bgLum);
+            if (cr >= 4.2) continue;
+
+            // Surface is clearly LIGHT -> enforce deep high-contrast dark ink (#0B1120)
+            if (bgLum >= 0.42) {
+                if (isProtectedDarkBadge(el) && !el.closest('.header-tv-popover, #screens-dropdown-menu')) continue;
+                fixes.push({ el, target: '#0B1120' });
+            }
+            // Surface is clearly DARK -> enforce crisp luminous light ink (#F8FAFC or #FEF08A for dark-browned gold)
+            else if (bgLum <= 0.24) {
+                const isBrownedGold = (fgRgb[0] >= 100 && fgRgb[0] <= 155 && fgRgb[1] >= 40 && fgRgb[1] <= 90 && fgRgb[2] <= 35);
+                fixes.push({ el, target: isBrownedGold ? '#FEF08A' : '#F8FAFC' });
+            }
         }
-        for (let i = 0; i < toDarken.length; i++) {
-            const el = toDarken[i];
-            el.style.setProperty('color', '#0F172A', 'important');
-            el.style.setProperty('-webkit-text-fill-color', '#0F172A', 'important');
+
+        // Phase 2: Batch ALL DOM/style writes together (1 single reflow!)
+        for (let i = 0; i < fixes.length; i++) {
+            const { el, target } = fixes[i];
+            if (el.dataset.sgOrigColor === undefined) {
+                el.dataset.sgOrigColor = el.style.getPropertyValue('color') || '';
+                el.dataset.sgOrigColorPrio = el.style.getPropertyPriority('color') || '';
+                el.dataset.sgOrigFill = el.style.getPropertyValue('-webkit-text-fill-color') || '';
+                el.dataset.sgOrigFillPrio = el.style.getPropertyPriority('-webkit-text-fill-color') || '';
+            }
+            el.style.setProperty('color', target, 'important');
+            el.style.setProperty('-webkit-text-fill-color', target, 'important');
+            el.dataset.sgContrastGov = '1';
             el.dataset.daylightGuarded = '1';
+            el.setAttribute('data-daylight-scanned', '1');
         }
     };
+
+    // Debounced Preventive Observer: automatically governs newly opened Modals, Popups, Dropdowns & Theme toggles!
+    let _sgGovTimer = null;
+    const scheduleAtomicContrastGovernance = (targetNode) => {
+        if (_sgGovTimer) clearTimeout(_sgGovTimer);
+        _sgGovTimer = setTimeout(() => {
+            _sgGovTimer = null;
+            runStrictDaylightGuardScan(targetNode && targetNode.querySelectorAll ? targetNode : document.body);
+        }, 75);
+    };
+
+    try {
+        const _htmlThemeObs = new MutationObserver(() => {
+            restoreGovernedContrast(document.body);
+            scheduleAtomicContrastGovernance(document.body);
+        });
+        _htmlThemeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'data-light-tone'] });
+
+        const _attachBodyObs = () => {
+            if (!document.body) return;
+            const _bodyObs = new MutationObserver((muts) => {
+                for (let i = 0; i < muts.length; i++) {
+                    const m = muts[i];
+                    if (m.addedNodes && m.addedNodes.length) {
+                        for (let j = 0; j < m.addedNodes.length; j++) {
+                            const nd = m.addedNodes[j];
+                            if (nd && nd.nodeType === 1 && nd.id !== 'mgDeviceBridgeToast') {
+                                scheduleAtomicContrastGovernance(nd);
+                                return;
+                            }
+                        }
+                    }
+                }
+            });
+            _bodyObs.observe(document.body, { childList: true });
+        };
+        if (document.body) _attachBodyObs();
+        else document.addEventListener('DOMContentLoaded', _attachBodyObs, { once: true });
+    } catch (_) {}
 
     // ── SIDEBAR-AWARE LASER CENTERING + 10X TELESCOPIC VECTOR ZOOM ──
     let _zoomLevel = 1;

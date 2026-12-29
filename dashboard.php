@@ -22,7 +22,7 @@ $autoDevice = isset($_GET['auto_device']) && $_GET['auto_device'] === '1';
 // Preserve incoming query parameters cleanly
 $cleanQs = mg_build_clean_query([], ['auto_device']);
 
-// 1. Explicit 1-tap switch sets SESSION-ONLY override (never traps future visits)
+// 1. Explicit 1-tap switch persists choice permanently (until user explicitly switches back)
 if ($forceDesktop) {
     mg_set_session_ui_mode('desktop');
     header("Location: magaiees_unified_dashboard.php{$cleanQs}");
@@ -35,8 +35,23 @@ if ($forceMobile) {
     exit;
 }
 
-// 2. Clean visit to main entry link ALWAYS auto-detects real device hardware dynamically
-mg_set_session_ui_mode('');
+if ($autoDevice) {
+    mg_set_session_ui_mode('');
+}
+
+// 2. Honor permanently saved user preference FIRST; auto-detect hardware only when no choice is stored
+$savedMode = mg_get_session_ui_mode();
+if ($savedMode === 'desktop') {
+    $deskQs = mg_build_clean_query([], ['auto_device', 'force_desktop', 'force_mobile']);
+    header("Location: magaiees_unified_dashboard.php{$deskQs}");
+    exit;
+}
+if ($savedMode === 'mobile') {
+    $mobQs = mg_build_clean_query([], ['auto_device', 'force_desktop', 'force_mobile']);
+    header("Location: mobile-dashboard.php{$mobQs}");
+    exit;
+}
+
 $deviceClass = mg_detect_device_class();
 
 if ($deviceClass === 'tablet') {
@@ -102,18 +117,26 @@ if (!headers_sent()) {
 
         var params = new URLSearchParams(window.location.search);
         var qs = window.location.search;
+        var savedPref = '';
         try {
             localStorage.removeItem('magaiees_view_preference');
             document.cookie = 'magaiees_view_preference=; path=/; max-age=0; SameSite=Lax';
+            if (params.get('auto_device') === '1') {
+                localStorage.removeItem('mg_ui_mode_pref');
+                document.cookie = 'mg_session_ui_mode=; path=/; max-age=0; SameSite=Lax';
+            } else {
+                var cm = document.cookie.match(/(?:^|;\s*)mg_session_ui_mode=(desktop|mobile)(?:;|$)/);
+                savedPref = (cm ? cm[1] : '') || localStorage.getItem('mg_ui_mode_pref') || '';
+            }
         } catch(_) {}
 
-        if (params.get('force_desktop') === '1') {
-            document.cookie = 'mg_session_ui_mode=desktop; path=/; SameSite=Lax';
-            try { sessionStorage.setItem('mg_session_ui_mode', 'desktop'); } catch(_) {}
+        if (params.get('force_desktop') === '1' || savedPref === 'desktop') {
+            document.cookie = 'mg_session_ui_mode=desktop; path=/; max-age=31536000; SameSite=Lax';
+            try { localStorage.setItem('mg_ui_mode_pref', 'desktop'); sessionStorage.setItem('mg_session_ui_mode', 'desktop'); } catch(_) {}
             window.location.replace('magaiees_unified_dashboard.php' + qs);
-        } else if (params.get('force_mobile') === '1') {
-            document.cookie = 'mg_session_ui_mode=mobile; path=/; SameSite=Lax';
-            try { sessionStorage.setItem('mg_session_ui_mode', 'mobile'); } catch(_) {}
+        } else if (params.get('force_mobile') === '1' || savedPref === 'mobile') {
+            document.cookie = 'mg_session_ui_mode=mobile; path=/; max-age=31536000; SameSite=Lax';
+            try { localStorage.setItem('mg_ui_mode_pref', 'mobile'); sessionStorage.setItem('mg_session_ui_mode', 'mobile'); } catch(_) {}
             window.location.replace('mobile-dashboard.php' + qs);
         } else if (isTablet) {
             window.location.replace('mobile-dashboard.php?device=tablet' + (qs ? '&' + qs.replace(/^\?/, '') : ''));

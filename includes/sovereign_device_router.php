@@ -60,8 +60,10 @@ if (!function_exists('mg_detect_device_class')) {
 
 if (!function_exists('mg_set_session_ui_mode')) {
     /**
-     * Sets a session-scoped UI mode override (`desktop`, `mobile`, or '' to clear).
-     * Also expires any legacy 365-day `magaiees_view_preference` cookie to eliminate stale traps.
+     * Persists explicit user UI mode choice (`desktop`, `mobile`, or '' to clear).
+     * Permanent 1-year cookie: once user taps Laptop or Mobile on their device,
+     * that choice stays locked across reloads, links, and browser restarts until
+     * they explicitly switch back.
      */
     function mg_set_session_ui_mode(string $mode): void {
         if (headers_sent()) return;
@@ -69,7 +71,7 @@ if (!function_exists('mg_set_session_ui_mode')) {
             || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443)
             || (strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
 
-        // Always expire legacy 1-year sticky cookie so clean visits auto-detect accurately
+        // Always retire legacy view cookie so mg_session_ui_mode is the single canonical source of truth
         @setcookie('magaiees_view_preference', '', [
             'expires'  => time() - 3600,
             'path'     => '/',
@@ -80,7 +82,7 @@ if (!function_exists('mg_set_session_ui_mode')) {
 
         if ($mode === 'desktop' || $mode === 'mobile') {
             @setcookie('mg_session_ui_mode', $mode, [
-                'expires'  => 0, // Session-only: never permanently traps future visits
+                'expires'  => time() + 31536000, // Persistent 1-year lock until user explicitly switches back
                 'path'     => '/',
                 'secure'   => $isHttps,
                 'httponly' => false,
@@ -104,6 +106,22 @@ if (!function_exists('mg_get_session_ui_mode')) {
     function mg_get_session_ui_mode(): string {
         $m = strtolower(trim((string)($_COOKIE['mg_session_ui_mode'] ?? '')));
         return ($m === 'desktop' || $m === 'mobile') ? $m : '';
+    }
+}
+
+if (!function_exists('mg_resolve_target_ui_mode')) {
+    /**
+     * Resolves canonical target UI ('desktop' or 'mobile'):
+     * 1. Saved explicit user preference ALWAYS wins permanently until switched back.
+     * 2. If no saved preference exists, auto-detects real device hardware dynamically.
+     */
+    function mg_resolve_target_ui_mode(): string {
+        $saved = mg_get_session_ui_mode();
+        if ($saved === 'desktop' || $saved === 'mobile') {
+            return $saved;
+        }
+        $dev = mg_detect_device_class();
+        return ($dev === 'mobile' || $dev === 'tablet') ? 'mobile' : 'desktop';
     }
 }
 

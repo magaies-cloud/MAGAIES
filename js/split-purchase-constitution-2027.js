@@ -425,9 +425,19 @@
         const candidates = root.querySelectorAll('span, label, div, th, td, h1, h2, h3, h4, p');
         for (let i = 0; i < candidates.length; i++) {
             const el = candidates[i];
-            if (el.closest('button, .m7-solid-badge-guard, .fin-metric-pill, .split-3d-cap, .royal-crystal-btn, #dashboard-athkar-container')) continue;
+            if (el.closest('button, .m7-solid-badge-guard, .hdr-crown-jewel, .header-flagship-identity-suite, #magaiees-royal-6pod, .fin-metric-pill, .split-3d-cap, .royal-crystal-btn, #dashboard-athkar-container, #sales-fc2-live-result-summary-text')) continue;
             const inlineCol = el.style && el.style.color ? el.style.color : '';
             if (!inlineCol) continue;
+            // Skip if ancestor has a dark background/gradient
+            let darkAnc = false, p = el;
+            while (p && p !== document.documentElement) {
+                const pcs = window.getComputedStyle(p);
+                const bg = (pcs.backgroundImage || '') + ' ' + (pcs.backgroundColor || '');
+                const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+                if (m && (0.299 * +m[1] + 0.587 * +m[2] + 0.114 * +m[3]) < 95 && bg.indexOf('rgba(0, 0, 0, 0)') === -1) { darkAnc = true; break; }
+                p = p.parentElement;
+            }
+            if (darkAnc) continue;
             if (/fff|cbd5e1|94a3b8|e2e8f0|fde047|fef08a|fcd34d|fde68a|38bdf8|7dd3fc|bae6fd|6ee7b7|a7f3d0|fecdd3|d8b4fe|e9d5ff/i.test(inlineCol)) {
                 el.setAttribute('data-daylight-guarded', '1');
                 el.style.setProperty('color', '#0F172A', 'important');

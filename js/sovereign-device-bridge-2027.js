@@ -17,6 +17,7 @@
   if (window.MgSovereignDeviceBridge) return;
 
   const SESSION_COOKIE = 'mg_session_ui_mode';
+  const PERSIST_LS_KEY = 'mg_ui_mode_pref';
   const LEGACY_COOKIE = 'magaiees_view_preference';
   const FIT_STORAGE_KEY = 'mg_dom_fit_mode_v1'; // 'adaptive' | 'full_canvas'
 
@@ -27,17 +28,19 @@
   function setSessionCookie(mode) {
     const sec = isSecureOrigin() ? '; Secure' : '';
     try {
-      // Expire legacy 1-year sticky cookie so clean entry URLs always auto-detect
       document.cookie = LEGACY_COOKIE + '=; path=/; max-age=0; SameSite=Lax' + sec;
       localStorage.removeItem(LEGACY_COOKIE);
     } catch (_) {}
 
     try {
       if (mode === 'desktop' || mode === 'mobile') {
-        document.cookie = SESSION_COOKIE + '=' + mode + '; path=/; SameSite=Lax' + sec;
+        // Permanent 1-year lock until user explicitly switches back via Mobile/Laptop button
+        document.cookie = SESSION_COOKIE + '=' + mode + '; path=/; max-age=31536000; SameSite=Lax' + sec;
+        localStorage.setItem(PERSIST_LS_KEY, mode);
         sessionStorage.setItem(SESSION_COOKIE, mode);
       } else {
         document.cookie = SESSION_COOKIE + '=; path=/; max-age=0; SameSite=Lax' + sec;
+        localStorage.removeItem(PERSIST_LS_KEY);
         sessionStorage.removeItem(SESSION_COOKIE);
       }
     } catch (_) {}
@@ -47,11 +50,36 @@
     try {
       const m = document.cookie.match(/(?:^|;\s*)mg_session_ui_mode=(desktop|mobile)(?:;|$)/);
       if (m) return m[1];
+      const ls = localStorage.getItem(PERSIST_LS_KEY);
+      if (ls === 'desktop' || ls === 'mobile') {
+        // Re-hydrate cookie automatically if cleared by browser/PWA restart
+        const sec = isSecureOrigin() ? '; Secure' : '';
+        document.cookie = SESSION_COOKIE + '=' + ls + '; path=/; max-age=31536000; SameSite=Lax' + sec;
+        return ls;
+      }
       const s = sessionStorage.getItem(SESSION_COOKIE);
       if (s === 'desktop' || s === 'mobile') return s;
     } catch (_) {}
     return '';
   }
+
+  // Boot-time permanent preference enforcer (handles iOS/PWA standalone launches & direct bookmarks)
+  (function enforcePersistedUiModeOnBoot() {
+    try {
+      const params = new URLSearchParams(location.search || '');
+      const p = (location.pathname || '').toLowerCase();
+      if (params.get('mode') === 'catalog' || params.get('customer_qr') === '1') return;
+      if (params.get('force_desktop') === '1') { setSessionCookie('desktop'); return; }
+      if (params.get('force_mobile') === '1') { setSessionCookie('mobile'); return; }
+      if (params.get('auto_device') === '1') { setSessionCookie(''); return; }
+      const saved = getSessionMode();
+      if (saved === 'desktop' && (p.endsWith('/mobile-dashboard.php') || p.endsWith('/mobile-suite.html'))) {
+        window.location.replace('magaiees_unified_dashboard.php');
+      } else if (saved === 'mobile' && p.endsWith('/magaiees_unified_dashboard.php')) {
+        window.location.replace('mobile-dashboard.php');
+      }
+    } catch (_) {}
+  })();
 
   function detectHardwareClass() {
     const ua = navigator.userAgent || '';
@@ -227,6 +255,65 @@
     });
   }
 
+  function toggleGoldenBarDrawer(forceState) {
+    const bar = document.getElementById('exec-sticky-command-bar');
+    const btn = document.getElementById('mgDomGoldenDrawerBtn');
+    if (!bar) return false;
+    const next = typeof forceState === 'boolean' ? forceState : !bar.classList.contains('mg-golden-tools-open');
+    bar.classList.toggle('mg-golden-tools-open', next);
+    if (btn) {
+      btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+      btn.title = next
+        ? 'إخفاء أدوات الشريط الذهبي (الفترات، الفروع، العملة، الحوكمة، المزامنة، الالتزامات، إيجاز)'
+        : 'إظهار أدوات الشريط الذهبي (الفترات، الفروع، العملة، الحوكمة، المزامنة، الالتزامات، إيجاز)';
+    }
+    if (!next) {
+      const extraPop = document.getElementById('exec-extra-periods-pop');
+      if (extraPop) extraPop.style.display = 'none';
+    }
+    if (typeof window.triggerHapticPulse === 'function') {
+      try { window.triggerHapticPulse(12); } catch (_) {}
+    }
+    return next;
+  }
+
+  function mountGoldenBarMobileDrawer() {
+    const bar = document.getElementById('exec-sticky-command-bar');
+    const searchWrap = document.getElementById('exec-golden-search-wrap');
+    if (!bar || !searchWrap) return;
+    if (document.getElementById('mgDomGoldenDrawerBtn')) return;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'mgDomGoldenDrawerBtn';
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', 'exec-summary-period-pills exec-left-command-cluster');
+    btn.setAttribute('aria-label', 'إظهار أو إخفاء أدوات الشريط الذهبي');
+    btn.title = 'إظهار أدوات الشريط الذهبي (الفترات، الفروع، العملة، الحوكمة، المزامنة، الالتزامات، إيجاز)';
+    btn.innerHTML =
+      '<span class="mg-gd-icon-open" style="display:inline-flex;align-items:center;justify-content:center;">' +
+        '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+          '<path d="M4 7h16M4 12h16M4 17h16" stroke="#fde047" stroke-width="2.1" stroke-linecap="round"/>' +
+          '<circle cx="9" cy="7" r="2.2" fill="#0f172a" stroke="#fef08a" stroke-width="1.8"/>' +
+          '<circle cx="15" cy="12" r="2.2" fill="#0f172a" stroke="#38bdf8" stroke-width="1.8"/>' +
+          '<circle cx="10" cy="17" r="2.2" fill="#0f172a" stroke="#34d399" stroke-width="1.8"/>' +
+        '</svg>' +
+      '</span>' +
+      '<span class="mg-gd-icon-close" style="align-items:center;justify-content:center;">' +
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+          '<path d="M6 15l6-6 6 6" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '</svg>' +
+      '</span>';
+
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleGoldenBarDrawer();
+    });
+
+    searchWrap.appendChild(btn);
+  }
+
   function mountDesktopOnMobileBar() {
     if (!isDesktopErpPage()) return;
     if (!isNarrowOrMobileContext() && getSessionMode() !== 'desktop') return;
@@ -235,6 +322,7 @@
 
     const mode = getFitMode();
     applyFitMode(mode);
+    mountGoldenBarMobileDrawer();
 
     if (!document.getElementById('mgDomSidebarBackdrop')) {
       const bd = document.createElement('div');
@@ -259,7 +347,10 @@
       bar.querySelector('#mgDomFitToggleBtn')?.addEventListener('click', () => {
         const next = getFitMode() === 'adaptive' ? 'full_canvas' : 'adaptive';
         applyFitMode(next);
-        if (next === 'adaptive') wrapWideTablesSafely();
+        if (next === 'adaptive') {
+          mountGoldenBarMobileDrawer();
+          wrapWideTablesSafely();
+        }
         showQuickToast(next === 'adaptive' ? '📐 تم تفعيل التنسيق الذكي المتجاوب للجوال' : '🖥️ تم تفعيل عرض شاشة اللابتوب الكاملة (اسحب وكبّر بإصبعين)');
       });
       bar.querySelector('#mgDomBackMobileBtn')?.addEventListener('click', () => switchToMobile());
@@ -285,7 +376,8 @@
     switchToMobile,
     resetToAutoDevice,
     toggleFitMode: () => applyFitMode(getFitMode() === 'adaptive' ? 'full_canvas' : 'adaptive'),
-    toggleSidebarDrawer
+    toggleSidebarDrawer,
+    toggleGoldenBarDrawer
   };
 
   // Keep global helper compatible with existing callers

@@ -20,11 +20,14 @@ if ($forceMobile) {
 
 if ($forceDesktop) {
     mg_set_session_ui_mode('desktop');
-} elseif ($deviceClass === 'desktop') {
-    // Real Laptop/Desktop stays cleanly here; clear any stale mobile override
-    if ($sessionMode === 'mobile') mg_set_session_ui_mode('');
-} elseif ($sessionMode !== 'desktop') {
-    // Real Phone/Tablet hitting the main link without explicit desktop switch -> auto mobile!
+} elseif ($sessionMode === 'desktop') {
+    // Permanently locked to Laptop mode (on Phone or Laptop) until user clicks Mobile Switcher
+} elseif ($sessionMode === 'mobile') {
+    $mq = mg_build_clean_query([], ['force_desktop', 'force_mobile']);
+    header("Location: mobile-dashboard.php{$mq}");
+    exit;
+} elseif ($deviceClass !== 'desktop') {
+    // No saved preference yet + Phone/Tablet -> auto-open Mobile view
     $mq = mg_build_clean_query([], ['force_desktop', 'force_mobile']);
     header("Location: mobile-dashboard.php{$mq}");
     exit;

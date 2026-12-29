@@ -1184,22 +1184,22 @@ html.light-theme .m7-solid-badge-guard {
 color: #ffffff !important;
 -webkit-text-fill-color: #ffffff !important;
 }
-html.light-theme .text-amber-100:not(.exec-jewel-val),
+html.light-theme :not(.header-flagship-identity-suite):not(#magaiees-royal-6pod):not(#magaiees-prayer-city-modal):not(#golden-governance-modal):not(#dash-omni-search-pop):not(#exec-sticky-command-bar) > .text-amber-100:not(.exec-jewel-val),
 html.light-theme .text-amber-200:not(.exec-jewel-val),
 html.light-theme .text-amber-300:not(.exec-jewel-val),
 html.light-theme .text-amber-400:not(.exec-jewel-val),
 html.light-theme .text-yellow-200:not(.exec-jewel-val),
 html.light-theme .text-yellow-300:not(.exec-jewel-val),
 html.light-theme .text-yellow-400:not(.exec-jewel-val),
-html.light-theme [style*="color:#fbbf24"]:not(button):not(.exec-jewel-val),
-html.light-theme [style*="color: #fbbf24"]:not(button):not(.exec-jewel-val),
-html.light-theme [style*="color:#fcd34d"]:not(button):not(.exec-jewel-val),
-html.light-theme [style*="color: #fcd34d"]:not(button):not(.exec-jewel-val),
-html.light-theme [style*="color:#fde68a"]:not(button):not(.exec-jewel-val),
-html.light-theme [style*="color: #fde68a"]:not(button):not(.exec-jewel-val),
-html.light-theme [style*="color:#fef08a"]:not(button):not(.exec-jewel-val):not(.quran-seamless-segment),
-html.light-theme [style*="color: #fef08a"]:not(button):not(.exec-jewel-val):not(.quran-seamless-segment),
-html.light-theme [style*="color:#fde047"]:not(button):not(#hdr-usd):not(.exec-jewel-val):not(.brk-pill-hdr-off):not(.brk-off-txt-1) {
+html.light-theme [style*="color:#fbbf24"]:not(button):not(.exec-jewel-val):not(.m7-solid-badge-guard):not(.hdr-crown-jewel),
+html.light-theme [style*="color: #fbbf24"]:not(button):not(.exec-jewel-val):not(.m7-solid-badge-guard):not(.hdr-crown-jewel),
+html.light-theme [style*="color:#fcd34d"]:not(button):not(.exec-jewel-val):not(.m7-solid-badge-guard):not(.hdr-crown-jewel),
+html.light-theme [style*="color: #fcd34d"]:not(button):not(.exec-jewel-val):not(.m7-solid-badge-guard):not(.hdr-crown-jewel),
+html.light-theme [style*="color:#fde68a"]:not(button):not(.exec-jewel-val):not(.m7-solid-badge-guard):not(.hdr-crown-jewel),
+html.light-theme [style*="color: #fde68a"]:not(button):not(.exec-jewel-val):not(.m7-solid-badge-guard):not(.hdr-crown-jewel),
+html.light-theme [style*="color:#fef08a"]:not(button):not(.exec-jewel-val):not(.quran-seamless-segment):not(.m7-solid-badge-guard):not(.hdr-crown-jewel),
+html.light-theme [style*="color: #fef08a"]:not(button):not(.exec-jewel-val):not(.quran-seamless-segment):not(.m7-solid-badge-guard):not(.hdr-crown-jewel),
+html.light-theme [style*="color:#fde047"]:not(button):not(#hdr-usd):not(.exec-jewel-val):not(.brk-pill-hdr-off):not(.brk-off-txt-1):not(.m7-solid-badge-guard):not(.hdr-crown-jewel) {
 color: #78350f !important;
 -webkit-text-fill-color: #78350f !important;
 font-weight: 900 !important;

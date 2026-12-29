@@ -115,7 +115,12 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             sessionStorage.setItem('dashboard_unlocked', '1');
             var ua = navigator.userAgent || '';
             var isLaptop = /Windows NT|Macintosh|X11; Linux x86_64|CrOS/i.test(ua) && !/Android|iPhone|iPad|iPod|Mobile/i.test(ua);
-            var defaultTarget = isLaptop ? 'magaiees_unified_dashboard.php?force_desktop=1' : 'mobile-dashboard.php';
+            var savedUiMode = '';
+            try {
+                var cm0 = document.cookie.match(/(?:^|;\s*)mg_session_ui_mode=(desktop|mobile)(?:;|$)/);
+                savedUiMode = (cm0 ? cm0[1] : '') || localStorage.getItem('mg_ui_mode_pref') || '';
+            } catch(_) {}
+            var defaultTarget = savedUiMode === 'desktop' ? 'magaiees_unified_dashboard.php?force_desktop=1' : (savedUiMode === 'mobile' ? 'mobile-dashboard.php?force_mobile=1' : (isLaptop ? 'magaiees_unified_dashboard.php?force_desktop=1' : 'mobile-dashboard.php'));
             var rawRedirect = String(ssoParams.get('redirect') || '').trim();
             var safeRedirect = (rawRedirect && /^[a-zA-Z0-9_\-\/\.\?\=&%#]+$/.test(rawRedirect) && !/^(https?:|\/\/|\\\\|javascript:|data:)/i.test(rawRedirect) && rawRedirect.indexOf('..') === -1) ? rawRedirect : defaultTarget;
             window.location.replace(safeRedirect);
@@ -1464,11 +1469,16 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 const dev = getDeviceDetails();
                 const ssoForceDesktop = ssoParams.get('force_desktop') === '1';
                 const ssoForceMobile = ssoParams.get('force_mobile') === '1';
+                let savedPref1 = '';
+                try {
+                    const cm1 = document.cookie.match(/(?:^|;\s*)mg_session_ui_mode=(desktop|mobile)(?:;|$)/);
+                    savedPref1 = (cm1 ? cm1[1] : '') || localStorage.getItem('mg_ui_mode_pref') || '';
+                } catch(_) {}
 
                 let defaultTarget = 'mobile-dashboard.php';
-                if (ssoForceMobile) {
+                if (ssoForceMobile || (!ssoForceDesktop && savedPref1 === 'mobile')) {
                     defaultTarget = 'mobile-dashboard.php?force_mobile=1';
-                } else if (ssoForceDesktop) {
+                } else if (ssoForceDesktop || savedPref1 === 'desktop') {
                     defaultTarget = 'magaiees_unified_dashboard.php?force_desktop=1';
                 } else if (dev.isTablet) {
                     defaultTarget = 'mobile-dashboard.php?device=tablet';
@@ -1483,14 +1493,11 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                     document.cookie = 'magaiees_view_preference=; path=/; max-age=0; SameSite=Lax';
                 } catch(_) {}
                 if (ssoForceDesktop) {
-                    document.cookie = 'mg_session_ui_mode=desktop; path=/; SameSite=Lax';
-                    try { sessionStorage.setItem('mg_session_ui_mode', 'desktop'); } catch(_) {}
+                    document.cookie = 'mg_session_ui_mode=desktop; path=/; max-age=31536000; SameSite=Lax';
+                    try { localStorage.setItem('mg_ui_mode_pref', 'desktop'); sessionStorage.setItem('mg_session_ui_mode', 'desktop'); } catch(_) {}
                 } else if (ssoForceMobile) {
-                    document.cookie = 'mg_session_ui_mode=mobile; path=/; SameSite=Lax';
-                    try { sessionStorage.setItem('mg_session_ui_mode', 'mobile'); } catch(_) {}
-                } else {
-                    document.cookie = 'mg_session_ui_mode=; path=/; max-age=0; SameSite=Lax';
-                    try { sessionStorage.removeItem('mg_session_ui_mode'); } catch(_) {}
+                    document.cookie = 'mg_session_ui_mode=mobile; path=/; max-age=31536000; SameSite=Lax';
+                    try { localStorage.setItem('mg_ui_mode_pref', 'mobile'); sessionStorage.setItem('mg_session_ui_mode', 'mobile'); } catch(_) {}
                 }
 
                 window.location.replace(ssoParams.get('redirect') || defaultTarget);
@@ -1547,10 +1554,16 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 const isTablet = !isDesktopOS && (isAppleTablet || isAndroidTablet || (isTouch && isTouchTabletSize && !/iPhone|Mobile/i.test(ua)));
                 const isLaptop = isDesktopOS || (!isTablet && (/Windows NT|Macintosh|X11; Linux x86_64|CrOS/i.test(ua) || width >= 1024) && !/Android|iPhone|iPad|iPod|Mobile/i.test(ua));
 
+                let savedPref2 = '';
+                try {
+                    const cm2 = document.cookie.match(/(?:^|;\s*)mg_session_ui_mode=(desktop|mobile)(?:;|$)/);
+                    savedPref2 = (cm2 ? cm2[1] : '') || localStorage.getItem('mg_ui_mode_pref') || '';
+                } catch(_) {}
+
                 let resumeTarget = ssoParams.get('redirect');
                 if (!resumeTarget) {
-                    if (ssoParams.get('force_mobile') === '1') resumeTarget = 'mobile-dashboard.php?force_mobile=1';
-                    else if (ssoParams.get('force_desktop') === '1' || isLaptop) resumeTarget = 'magaiees_unified_dashboard.php?force_desktop=1';
+                    if (ssoParams.get('force_mobile') === '1' || (ssoParams.get('force_desktop') !== '1' && savedPref2 === 'mobile')) resumeTarget = 'mobile-dashboard.php?force_mobile=1';
+                    else if (ssoParams.get('force_desktop') === '1' || savedPref2 === 'desktop' || isLaptop) resumeTarget = 'magaiees_unified_dashboard.php?force_desktop=1';
                     else if (isTablet) resumeTarget = 'mobile-dashboard.php?device=tablet';
                     else resumeTarget = 'mobile-dashboard.php';
                 }
@@ -2244,12 +2257,17 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             const redirectParam = urlParams.get('redirect');
             const explicitForceDesktop = urlParams.get('force_desktop') === '1';
             const explicitForceMobile = urlParams.get('force_mobile') === '1';
+            let savedPref3 = '';
+            try {
+                const cm3 = document.cookie.match(/(?:^|;\s*)mg_session_ui_mode=(desktop|mobile)(?:;|$)/);
+                savedPref3 = (cm3 ? cm3[1] : '') || localStorage.getItem('mg_ui_mode_pref') || '';
+            } catch(_) {}
 
             let targetUrl = redirectParam;
             if (!targetUrl) {
-                if (explicitForceMobile) {
+                if (explicitForceMobile || (!explicitForceDesktop && savedPref3 === 'mobile')) {
                     targetUrl = 'mobile-dashboard.php?force_mobile=1';
-                } else if (explicitForceDesktop) {
+                } else if (explicitForceDesktop || savedPref3 === 'desktop') {
                     targetUrl = 'magaiees_unified_dashboard.php?force_desktop=1';
                 } else if (dev.isTablet) {
                     targetUrl = 'mobile-dashboard.php?device=tablet';
@@ -2260,20 +2278,17 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 }
             }
 
-            // Sovereign session-only device mode (never traps future fresh visits with a 1-year cookie)
+            // Persist permanent explicit choice (never erase user's saved Laptop/Mobile preference on normal sign-in)
             try {
                 localStorage.removeItem('magaiees_view_preference');
                 document.cookie = 'magaiees_view_preference=; path=/; max-age=0; SameSite=Lax';
             } catch(_) {}
             if (explicitForceDesktop) {
-                document.cookie = 'mg_session_ui_mode=desktop; path=/; SameSite=Lax';
-                try { sessionStorage.setItem('mg_session_ui_mode', 'desktop'); } catch(_) {}
+                document.cookie = 'mg_session_ui_mode=desktop; path=/; max-age=31536000; SameSite=Lax';
+                try { localStorage.setItem('mg_ui_mode_pref', 'desktop'); sessionStorage.setItem('mg_session_ui_mode', 'desktop'); } catch(_) {}
             } else if (explicitForceMobile) {
-                document.cookie = 'mg_session_ui_mode=mobile; path=/; SameSite=Lax';
-                try { sessionStorage.setItem('mg_session_ui_mode', 'mobile'); } catch(_) {}
-            } else {
-                document.cookie = 'mg_session_ui_mode=; path=/; max-age=0; SameSite=Lax';
-                try { sessionStorage.removeItem('mg_session_ui_mode'); } catch(_) {}
+                document.cookie = 'mg_session_ui_mode=mobile; path=/; max-age=31536000; SameSite=Lax';
+                try { localStorage.setItem('mg_ui_mode_pref', 'mobile'); sessionStorage.setItem('mg_session_ui_mode', 'mobile'); } catch(_) {}
             }
 
             // Only redirect to elsajana.com subdomain if NOT inside an installed PWA standalone app (cross-origin redirect forces Chrome Custom Tab X/URL/⋮ bar!)

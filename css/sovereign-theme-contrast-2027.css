@@ -1,0 +1,423 @@
+/**
+ * ═════════════════════════════════════════════════════════════════════════════
+ * AL-SAYTARA ERP 2027 — Sovereign Atomic Theme Contrast Governance Engine (CSS)
+ * ═════════════════════════════════════════════════════════════════════════════
+ * Enforces strict WCAG AAA separation across ALL Light Themes & ALL Dark Themes
+ * on Main Dashboard, Inner Screens, Executive Header, Sidebar, and Popups/Modals:
+ *   - Light Themes -> Deep high-contrast dark ink on light surfaces; crisp white/gold
+ *                     ink strictly preserved inside explicitly dark royal capsules.
+ *   - Dark Themes  -> Crisp luminous light ink on dark surfaces; deep dark ink only
+ *                     inside explicitly light input/badge surfaces.
+ */
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   1. GLOBAL ROOT & BODY INK GOVERNANCE (Fixes dark ink leaking into Dark Mode)
+   ═══════════════════════════════════════════════════════════════════════════ */
+html:not(.light-theme),
+html:not(.light-theme) body {
+  color: #f8fafc !important;
+  -webkit-text-fill-color: initial;
+}
+
+html.light-theme,
+html.light-theme body {
+  color: #0b1120 !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   2. EXECUTIVE TOP HEADER — THEME-IMMUNE ROYAL CROWN CAPSULES (ALL SCREENS)
+   Prevents screen-level `:root.light-theme button { background: #fff }` or
+   `#78350f` gold-darkening rules from bleaching or obscuring top header controls.
+   ═══════════════════════════════════════════════════════════════════════════ */
+html body header.premium-header .header-compact-right-cluster.header-flagship-identity-suite,
+html.light-theme body header.premium-header .header-compact-right-cluster.header-flagship-identity-suite,
+:root.light-theme header.premium-header .header-compact-right-cluster.header-flagship-identity-suite {
+  background: linear-gradient(135deg, #020617 0%, #0b1329 55%, #042f24 100%) !important;
+  border: 1.6px solid rgba(251, 191, 36, 0.92) !important;
+}
+
+/* السيطرة Emblem — Always Luminous 24K Gold on Deep Obsidian */
+html body header.premium-header .header-magaiees-emblem-badge,
+html.light-theme body header.premium-header .header-magaiees-emblem-badge,
+html.light-theme[data-light-tone] body header.premium-header .header-magaiees-emblem-badge,
+:root.light-theme header.premium-header .header-magaiees-emblem-badge {
+  background: linear-gradient(135deg, #04091a 0%, #101e3d 52%, #1e1304 100%) !important;
+  border: 1.6px solid #fbbf24 !important;
+  color: #fef08a !important;
+  -webkit-text-fill-color: #fef08a !important;
+}
+html body header.premium-header .header-magaiees-emblem-badge span,
+html.light-theme body header.premium-header .header-magaiees-emblem-badge span,
+html.light-theme[data-light-tone] body header.premium-header .header-magaiees-emblem-badge span,
+:root.light-theme header.premium-header .header-magaiees-emblem-badge span {
+  color: #fef08a !important;
+  -webkit-text-fill-color: #fef08a !important;
+}
+
+/* القرآن (King Fahd Mushaf) — Always Luminous Gold on Deep Royal Emerald */
+html body header.premium-header #header-king-fahd-mushaf-btn,
+html.light-theme body header.premium-header #header-king-fahd-mushaf-btn,
+html.light-theme[data-light-tone] body header.premium-header #header-king-fahd-mushaf-btn,
+:root.light-theme header.premium-header #header-king-fahd-mushaf-btn {
+  background: radial-gradient(circle at 50% 45%, #065f46 0%, #033628 62%, #011c15 100%) !important;
+  border: 1.6px solid #fbbf24 !important;
+  color: #fef08a !important;
+  -webkit-text-fill-color: #fef08a !important;
+}
+html body header.premium-header #header-king-fahd-mushaf-btn span,
+html.light-theme body header.premium-header #header-king-fahd-mushaf-btn span,
+html.light-theme[data-light-tone] body header.premium-header #header-king-fahd-mushaf-btn span,
+:root.light-theme header.premium-header #header-king-fahd-mushaf-btn span {
+  color: #fef08a !important;
+  -webkit-text-fill-color: #fef08a !important;
+}
+
+/* الإذاعة (Live Broadcast Radio) — Always Crisp White on Deep Teal-Sapphire */
+html body header.premium-header #header-media-btn,
+html.light-theme body header.premium-header #header-media-btn,
+html.light-theme[data-light-tone] body header.premium-header #header-media-btn,
+:root.light-theme header.premium-header #header-media-btn {
+  background: linear-gradient(135deg, #071529 0%, #064e3b 58%, #042f2e 100%) !important;
+  border: 1.6px solid #34d399 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html body header.premium-header #header-media-btn span,
+html body header.premium-header #header-media-label,
+html.light-theme body header.premium-header #header-media-btn span,
+html.light-theme body header.premium-header #header-media-label,
+html.light-theme[data-light-tone] body header.premium-header #header-media-label,
+:root.light-theme header.premium-header #header-media-label {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+/* اسم الصفحة (#header-privacy-title-btn) — Always Pure White on Deep Royal Sapphire */
+html body header.premium-header #header-privacy-title-btn,
+html.light-theme body header.premium-header #header-privacy-title-btn,
+html.light-theme[data-light-tone] body header.premium-header #header-privacy-title-btn,
+:root.light-theme header.premium-header #header-privacy-title-btn {
+  background: linear-gradient(135deg, #09162e 0%, #1e3a8a 54%, #0c4a6e 100%) !important;
+  border: 1.6px solid #fbbf24 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html body header.premium-header #header-privacy-title-btn span,
+html.light-theme body header.premium-header #header-privacy-title-btn span,
+html.light-theme[data-light-tone] body header.premium-header #header-privacy-title-btn span,
+:root.light-theme header.premium-header #header-privacy-title-btn span {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+/* مواقيت الصلاة (#khartoum-next-prayer-pill) — Always Immune to Light Bleaching */
+html body header.premium-header #khartoum-next-prayer-pill,
+html.light-theme body header.premium-header #khartoum-next-prayer-pill,
+html.light-theme[data-light-tone] body header.premium-header #khartoum-next-prayer-pill,
+:root.light-theme header.premium-header #khartoum-next-prayer-pill {
+  background: linear-gradient(135deg, #021f18 0%, #064e3b 52%, #033024 100%) !important;
+  border: 1.6px solid #fbbf24 !important;
+}
+html body header.premium-header #khartoum-prayer-name,
+html.light-theme body header.premium-header #khartoum-prayer-name,
+html.light-theme[data-light-tone] body header.premium-header #khartoum-prayer-name,
+:root.light-theme header.premium-header #khartoum-prayer-name {
+  color: #fde047 !important;
+  -webkit-text-fill-color: #fde047 !important;
+}
+html body header.premium-header #khartoum-prayer-time,
+html.light-theme body header.premium-header #khartoum-prayer-time,
+html.light-theme[data-light-tone] body header.premium-header #khartoum-prayer-time,
+:root.light-theme header.premium-header #khartoum-prayer-time {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html body header.premium-header #khartoum-prayer-rem,
+html.light-theme body header.premium-header #khartoum-prayer-rem,
+html.light-theme[data-light-tone] body header.premium-header #khartoum-prayer-rem,
+:root.light-theme header.premium-header #khartoum-prayer-rem {
+  background: linear-gradient(135deg, #fef08a 0%, #f59e0b 100%) !important;
+  color: #022c22 !important;
+  -webkit-text-fill-color: #022c22 !important;
+  border: 1px solid #ffffff !important;
+}
+
+/* محراب الآية والأذكار — Lock Royal Emerald Background & High-Contrast Mihrab Badge in ALL Themes */
+html body header.premium-header #dashboard-athkar-container,
+html.light-theme body header.premium-header #dashboard-athkar-container,
+html.light-theme[data-light-tone] body header.premium-header #dashboard-athkar-container,
+:root.light-theme header.premium-header #dashboard-athkar-container {
+  background: radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.35), transparent 70%), linear-gradient(135deg, #022c22 0%, #064e3b 35%, #020617 70%, #1e1b4b 100%) !important;
+  border: 2px solid #fbbf24 !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 14px rgba(251, 191, 36, 0.32) !important;
+}
+html body #dashboard-athkar-container #athkar-mihrab-badge,
+html.light-theme body #dashboard-athkar-container #athkar-mihrab-badge,
+html.light-theme[data-light-tone] body #dashboard-athkar-container #athkar-mihrab-badge {
+  color: #fef08a !important;
+  -webkit-text-fill-color: #fef08a !important;
+  background: linear-gradient(90deg, transparent, rgba(2, 6, 23, 0.72), transparent) !important;
+  text-shadow: 0 1px 3px #000000 !important;
+}
+html.light-theme #sales-fc2-live-result-summary-text,
+html.light-theme #sales-fc2-live-result-summary-text span,
+html.light-theme #sales-fc2-live-result-summary-text strong {
+  color: #f8fafc !important;
+  -webkit-text-fill-color: #f8fafc !important;
+}
+
+/* Royal 6-Pod ($ Exchange Capsule & All 7 Labels) — Crisp Contrast Always */
+html body #magaiees-royal-6pod .hdr-6pod-lbl,
+html.light-theme body #magaiees-royal-6pod .hdr-6pod-lbl,
+:root.light-theme #magaiees-royal-6pod .hdr-6pod-lbl {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html body #magaiees-royal-6pod #global-exchange-rate-box .fx-pill-inner > span:first-child,
+html.light-theme body #magaiees-royal-6pod #global-exchange-rate-box .fx-pill-inner > span:first-child,
+:root.light-theme #magaiees-royal-6pod #global-exchange-rate-box .fx-pill-inner > span:first-child {
+  color: #fef08a !important;
+  -webkit-text-fill-color: #fef08a !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95) !important;
+}
+html body #magaiees-royal-6pod #global-exchange-rate-box #global-exchange-rate-val,
+html.light-theme body #magaiees-royal-6pod #global-exchange-rate-box #global-exchange-rate-val,
+:root.light-theme #magaiees-royal-6pod #global-exchange-rate-box #global-exchange-rate-val {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   3. HOLOGRAPHIC SEARCH BAR — INNER 3 BUTTONS ALWAYS RAZOR-SHARP (ALL SIZES)
+   Beats components.css mobile `padding: 11px 18px !important` permanently.
+   ═══════════════════════════════════════════════════════════════════════════ */
+html body #exec-golden-search-box .omni-inner-hd-btn,
+html.light-theme body #exec-golden-search-box .omni-inner-hd-btn,
+:root.light-theme #exec-golden-search-box .omni-inner-hd-btn {
+  padding: 0 !important;
+  margin: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  box-sizing: border-box !important;
+  overflow: visible !important;
+}
+html body #exec-golden-search-box .omni-inner-hd-btn svg,
+html.light-theme body #exec-golden-search-box .omni-inner-hd-btn svg {
+  width: 15px !important;
+  height: 15px !important;
+  min-width: 15px !important;
+  min-height: 15px !important;
+  display: block !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  flex-shrink: 0 !important;
+}
+html body #exec-golden-search-box #dash-golden-instant-search,
+html.light-theme body #exec-golden-search-box #dash-golden-instant-search {
+  color: #020617 !important;
+  -webkit-text-fill-color: #020617 !important;
+  background: transparent !important;
+  border: none !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   4. GLOBAL SIDEBAR — ATOMIC DARK / LIGHT CONTRAST SEPARATION
+   ═══════════════════════════════════════════════════════════════════════════ */
+html:not(.light-theme) .global-sidebar .sidebar-item,
+html:not(.light-theme) .global-sidebar .sidebar-item .sidebar-text {
+  color: #f1f5f9 !important;
+  -webkit-text-fill-color: #f1f5f9 !important;
+}
+html:not(.light-theme) .global-sidebar .sidebar-item .sb-panoramic-chevron {
+  color: #93c5fd !important;
+  -webkit-text-fill-color: #93c5fd !important;
+  opacity: 0.85 !important;
+}
+html:not(.light-theme) .global-sidebar .sidebar-item:hover .sb-panoramic-chevron,
+html:not(.light-theme) .global-sidebar .sidebar-item.active .sb-panoramic-chevron {
+  color: #fde047 !important;
+  -webkit-text-fill-color: #fde047 !important;
+  opacity: 1 !important;
+}
+
+html.light-theme .global-sidebar .sidebar-item,
+html.light-theme .global-sidebar .sidebar-item .sidebar-text {
+  color: #0b1120 !important;
+  -webkit-text-fill-color: #0b1120 !important;
+}
+html.light-theme .global-sidebar .sidebar-item .sb-panoramic-chevron {
+  color: #334155 !important;
+  -webkit-text-fill-color: #334155 !important;
+  opacity: 0.9 !important;
+}
+html.light-theme .global-sidebar .sidebar-item:hover .sb-panoramic-chevron,
+html.light-theme .global-sidebar .sidebar-item.active .sb-panoramic-chevron {
+  color: #0b1120 !important;
+  -webkit-text-fill-color: #0b1120 !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   5. POPUPS, MODALS & DROPDOWNS — FULL LIGHT / DARK ATOMIC SEPARATION
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* 5A. Radio / Live Broadcast Popover (.header-tv-popover) */
+html:not(.light-theme) .header-tv-popover {
+  background: linear-gradient(155deg, #0b1329 0%, #050a18 100%) !important;
+  border: 2px solid #f59e0b !important;
+  color: #f8fafc !important;
+}
+html:not(.light-theme) .header-tv-popover #popover-media-title,
+html:not(.light-theme) .header-tv-popover h3,
+html:not(.light-theme) .header-tv-popover h4,
+html:not(.light-theme) .header-tv-popover .header-pop-ch-btn,
+html:not(.light-theme) .header-tv-popover .header-pop-ch-btn span {
+  color: #f8fafc !important;
+  -webkit-text-fill-color: #f8fafc !important;
+}
+
+html.light-theme .header-tv-popover {
+  background: linear-gradient(155deg, #fffdf8 0%, #f5ebd6 100%) !important;
+  border: 2.5px solid #92400e !important;
+  color: #0b1120 !important;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.35) !important;
+}
+html.light-theme .header-tv-popover #popover-media-title,
+html.light-theme .header-tv-popover h3,
+html.light-theme .header-tv-popover h4,
+html.light-theme .header-tv-popover p,
+html.light-theme .header-tv-popover div {
+  color: #0b1120 !important;
+  -webkit-text-fill-color: #0b1120 !important;
+}
+html.light-theme .header-tv-popover .header-pop-ch-btn {
+  background: #ffffff !important;
+  border: 1.5px solid #94a3b8 !important;
+  color: #0b1120 !important;
+  -webkit-text-fill-color: #0b1120 !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08) !important;
+}
+html.light-theme .header-tv-popover .header-pop-ch-btn span {
+  color: #0b1120 !important;
+  -webkit-text-fill-color: #0b1120 !important;
+}
+html.light-theme .header-tv-popover .header-pop-ch-btn.active-ch,
+html.light-theme .header-tv-popover .header-pop-ch-btn.active-ch span {
+  background: linear-gradient(135deg, #065f46 0%, #0f172a 100%) !important;
+  border-color: #f59e0b !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html.light-theme .header-tv-popover button[onclick*="toggleHeaderMediaPopover"],
+html.light-theme .header-tv-popover button[onclick*="closeHeaderMedia"] {
+  background: #fee2e2 !important;
+  border: 1.5px solid #dc2626 !important;
+  color: #991b1b !important;
+  -webkit-text-fill-color: #991b1b !important;
+}
+
+/* 5B. Screens Dropdown Menu (#screens-dropdown-menu) */
+html.light-theme #screens-dropdown-menu {
+  background: linear-gradient(160deg, #fffdf8 0%, #f4ead6 100%) !important;
+  border: 2.5px solid #6d28d9 !important;
+  color: #0b1120 !important;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.34) !important;
+}
+html.light-theme #screens-dropdown-menu input {
+  background: #ffffff !important;
+  border: 1.5px solid #94a3b8 !important;
+  color: #0b1120 !important;
+  -webkit-text-fill-color: #0b1120 !important;
+}
+html.light-theme #screens-dropdown-menu #sort-btn-default,
+html.light-theme #screens-dropdown-menu #sort-btn-alphabetical,
+html.light-theme #screens-dropdown-menu #sort-btn-category {
+  background: #ffffff !important;
+  border: 1.5px solid #6d28d9 !important;
+  color: #1e1b4b !important;
+  -webkit-text-fill-color: #1e1b4b !important;
+}
+html.light-theme #screens-dropdown-menu button[onclick*="toggleScreensDropdown"],
+html.light-theme #screens-dropdown-menu button[onclick*="toggleScreensDropdown"] span {
+  background: #fee2e2 !important;
+  border: 1.5px solid #dc2626 !important;
+  color: #991b1b !important;
+  -webkit-text-fill-color: #991b1b !important;
+}
+
+/* 5C. Royal Dark Modals (Prayer City, Governance, Omni Search, Lang Pop) — Preserve Luminous Ink */
+html.light-theme #magaiees-prayer-city-modal [style*="color:#fde047"],
+html.light-theme #magaiees-prayer-city-modal [style*="color: #fde047"],
+html.light-theme #magaiees-prayer-city-modal [style*="color:#fef08a"],
+html.light-theme #magaiees-prayer-city-modal [style*="color:#fbbf24"],
+html.light-theme #golden-governance-modal [style*="color:#fde047"],
+html.light-theme #golden-governance-modal [style*="color:#fef08a"],
+html.light-theme #golden-governance-modal [style*="color:#fbbf24"],
+html.light-theme #dash-omni-search-pop [style*="color:#fde047"],
+html.light-theme #dash-omni-search-pop [style*="color:#fef08a"],
+html.light-theme #exec-extra-periods-pop [style*="color:#fde047"],
+html.light-theme #exec-extra-periods-pop [style*="color:#fef08a"] {
+  color: #fde047 !important;
+  -webkit-text-fill-color: #fde047 !important;
+}
+html.light-theme #magaiees-prayer-city-modal [style*="color:#fff"],
+html.light-theme #magaiees-prayer-city-modal [style*="color:#f8fafc"],
+html.light-theme #golden-governance-modal [style*="color:#fff"],
+html.light-theme #golden-governance-modal [style*="color:#f8fafc"],
+html.light-theme #golden-governance-modal a {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html.light-theme #magaiees-prayer-city-modal [style*="color:#38bdf8"],
+html.light-theme #magaiees-prayer-city-modal [style*="color:#7dd3fc"],
+html.light-theme #golden-governance-modal [style*="color:#7dd3fc"],
+html.light-theme #golden-governance-modal [style*="color:#38bdf8"] {
+  color: #7dd3fc !important;
+  -webkit-text-fill-color: #7dd3fc !important;
+}
+html.light-theme #magaiees-prayer-city-modal [style*="color:#34d399"],
+html.light-theme #magaiees-prayer-city-modal [style*="color:#6ee7b7"],
+html.light-theme #golden-governance-modal [style*="color:#6ee7b7"],
+html.light-theme #golden-governance-modal [style*="color:#34d399"] {
+  color: #6ee7b7 !important;
+  -webkit-text-fill-color: #6ee7b7 !important;
+}
+
+/* 5D. Lock Screen Overlay (#mg-quick-vault-lock-ov) — Always Luminous Ink on Deep Security Vault */
+html.light-theme #mg-quick-vault-lock-ov h1,
+html.light-theme #mg-quick-vault-lock-ov h2,
+html.light-theme #mg-quick-vault-lock-ov h3,
+html.light-theme #mg-quick-vault-lock-ov [style*="color:#fde047"],
+html.light-theme #mg-quick-vault-lock-ov [style*="color:#fbbf24"],
+html.light-theme #mg-quick-vault-lock-ov [style*="color:#fef08a"] {
+  color: #fde047 !important;
+  -webkit-text-fill-color: #fde047 !important;
+}
+html.light-theme #mg-quick-vault-lock-ov p,
+html.light-theme #mg-quick-vault-lock-ov label,
+html.light-theme #mg-quick-vault-lock-ov span:not([style*="color:#fde047"]):not([style*="color:#38bdf8"]),
+html.light-theme #mg-quick-vault-lock-ov div:not(:has(input)) {
+  color: #f8fafc !important;
+  -webkit-text-fill-color: #f8fafc !important;
+}
+html.light-theme #mg-quick-vault-lock-ov input {
+  background: #ffffff !important;
+  color: #0b1120 !important;
+  -webkit-text-fill-color: #0b1120 !important;
+}
+html.light-theme #mg-quick-vault-lock-ov button[onclick*="unlock"],
+html.light-theme #mg-quick-vault-lock-ov button[type="submit"] {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+/* 5E. Generic Modals & Popups Across All Inner Screens */
+html.light-theme .modal-content,
+html.light-theme .modal-card {
+  color: #0b1120 !important;
+}
+html:not(.light-theme) .modal-content,
+html:not(.light-theme) .modal-card {
+  color: #f8fafc !important;
+}

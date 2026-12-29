@@ -48,7 +48,7 @@
                 return;
             }
             root.querySelectorAll('[style*="color"]').forEach(el => {
-                if (el.closest('.sl-btn, .sl-badge, .sl-fin-pill, .sl-grand-tot-box, .sl-fc1-dark-pill, #sl-supplier-ledger-btn, #sl-fin-strip-currency-btn')) return;
+                if (el.closest('.sl-btn, .sl-badge, .sl-fin-pill, .sl-grand-tot-box, .sl-fc1-dark-pill, #sl-supplier-ledger-btn, #sl-fin-strip-currency-btn, .m7-solid-badge-guard, .hdr-crown-jewel, .header-flagship-identity-suite, #magaiees-royal-6pod, #dashboard-athkar-container')) return;
                 const st = el.getAttribute('style') || '';
                 if (/#fff|#f8fafc|#e2e8f0|#cbd5e1|#94a3b8|#fde047|#fcd34d|#7dd3fc|#38bdf8/i.test(st)) {
                     if (el.dataset.slOrigInlineColor === undefined) el.dataset.slOrigInlineColor = el.style.color || '';
