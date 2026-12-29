@@ -295,8 +295,8 @@ table.pos-grid tbody td select {
     /* gpu-opt */
     /* gpu-opt */
     z-index: 2147483647 !important;
-    direction: rtl !important;
-    text-align: right !important;
+    direction: inherit !important;
+    text-align: start !important;
     animation: popoverCenterZoom 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 @keyframes popoverCenterZoom {
@@ -513,7 +513,7 @@ html body .header-compact-right-cluster .header-magaiees-emblem-badge span,
         #dashboard-athkar-container { animation: none !important; transform: translateZ(0); contain: layout paint; }
 
 /* --- extracted from includes/header.php L1311-L1324 (Royal Sovereign Crown Jewels 2027) --- */
-.hdr-royal-6pod{width:332px !important;min-width:332px !important;max-width:332px !important;height:84px !important;min-height:84px !important;max-height:84px !important;padding:6px 7px !important;border-radius:13px !important;background:linear-gradient(160deg,#020617 0%,#0b1329 55%,#120d28 100%) !important;border:1.5px solid rgba(251,191,36,0.88) !important;box-shadow:0 7px 20px rgba(0,0,0,0.75),0 0 14px rgba(251,191,36,0.2),inset 0 1px 0 rgba(255,255,255,0.2) !important;display:grid !important;grid-template-columns:repeat(12,minmax(0,1fr)) !important;grid-template-rows:1fr 1fr !important;gap:5px !important;direction:rtl !important;box-sizing:border-box !important;flex-shrink:0 !important;}
+.hdr-royal-6pod{width:332px !important;min-width:332px !important;max-width:332px !important;height:84px !important;min-height:84px !important;max-height:84px !important;padding:6px 7px !important;border-radius:13px !important;background:linear-gradient(160deg,#020617 0%,#0b1329 55%,#120d28 100%) !important;border:1.5px solid rgba(251,191,36,0.88) !important;box-shadow:0 7px 20px rgba(0,0,0,0.75),0 0 14px rgba(251,191,36,0.2),inset 0 1px 0 rgba(255,255,255,0.2) !important;display:grid !important;grid-template-columns:repeat(12,minmax(0,1fr)) !important;grid-template-rows:1fr 1fr !important;gap:5px !important;direction:inherit !important;box-sizing:border-box !important;flex-shrink:0 !important;}
 .hdr-6pod-btn{position:relative !important;width:100% !important;height:100% !important;min-height:30px !important;max-height:32px !important;padding:2px 4px !important;border-radius:8px !important;display:flex !important;align-items:center !important;justify-content:center !important;gap:3px !important;cursor:pointer !important;overflow:hidden !important;box-sizing:border-box !important;font-family:'Cairo','Tajawal',sans-serif !important;box-shadow:inset 0 1px 0 rgba(255,255,255,0.24),0 2px 6px rgba(0,0,0,0.5) !important;}
 .hdr-6pod-btn:disabled{opacity:0.36 !important;filter:grayscale(0.8) !important;cursor:not-allowed !important;pointer-events:none !important;}
 .hdr-6pod-ico{display:none !important;}

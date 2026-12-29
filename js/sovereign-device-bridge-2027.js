@@ -284,13 +284,17 @@
     if (document.body) {
       if (!isFull) {
         document.body.style.setProperty('margin-right', '0px', 'important');
+        document.body.style.setProperty('margin-left', '0px', 'important');
         document.body.style.setProperty('padding-right', '0px', 'important');
+        document.body.style.setProperty('padding-left', '0px', 'important');
         document.body.style.setProperty('width', '100%', 'important');
         document.body.style.setProperty('max-width', '100vw', 'important');
         document.body.style.setProperty('overflow-x', 'clip', 'important');
       } else {
         document.body.style.removeProperty('margin-right');
+        document.body.style.removeProperty('margin-left');
         document.body.style.removeProperty('padding-right');
+        document.body.style.removeProperty('padding-left');
         document.body.style.removeProperty('width');
         document.body.style.removeProperty('max-width');
         document.body.style.removeProperty('overflow-x');
@@ -300,8 +304,13 @@
 
     const btn = document.getElementById('mgDomFitToggleBtn');
     if (btn) {
-      btn.textContent = isFull ? '📐 تنسيق ذكي' : '🖥️ عرض كامل';
-      btn.title = isFull ? 'التبديل للتنسيق المتجاوب المريح للجوال' : 'عرض كامل شاشة اللابتوب مع إمكانية التكبير باللمس';
+      const arLabel = isFull ? '📐 تنسيق ذكي' : '🖥️ عرض كامل';
+      const arTitle = isFull ? 'التبديل للتنسيق المتجاوب المريح للجوال' : 'عرض كامل شاشة اللابتوب مع إمكانية التكبير باللمس';
+      const tr = (typeof window.translateMagaiesText === 'function') ? window.translateMagaiesText : (x => x);
+      btn.textContent = tr(arLabel);
+      if (btn.firstChild && btn.firstChild.nodeType === 3) btn.firstChild.__mgOrigAr = arLabel;
+      btn.setAttribute('data-mg-ar-title', arTitle);
+      btn.title = tr(arTitle);
     }
   }
 
@@ -381,7 +390,7 @@
     root.classList.remove('mg-dom-enabled', 'mg-dom-adaptive', 'mg-dom-full-canvas', 'mg-dom-tablet-pro', 'mg-dom-sidebar-open');
     if (document.body) {
       document.body.classList.remove('sidebar-open');
-      ['margin-right', 'padding-right', 'width', 'max-width', 'overflow-x', 'overflow-y', 'height'].forEach((p) => {
+      ['margin-right', 'margin-left', 'padding-right', 'padding-left', 'width', 'max-width', 'overflow-x', 'overflow-y', 'height'].forEach((p) => {
         document.body.style.removeProperty(p);
       });
     }
@@ -402,8 +411,9 @@
     const vw = t.vw;
     if (vw > 1220 || (vw > 920 && !t.isCoarse)) return 0;
 
-    // Neutralize any late script re-applying desktop sidebar margin, zoom, or double vertical scroll on body/html
+    // Neutralize any late script re-applying desktop sidebar margin (both RTL right & LTR left!), zoom, or double vertical scroll
     document.body.style.setProperty('margin-right', '0px', 'important');
+    document.body.style.setProperty('margin-left', '0px', 'important');
     document.body.style.setProperty('max-width', '100vw', 'important');
     document.body.style.setProperty('overflow-x', 'clip', 'important');
     document.body.style.setProperty('overflow-y', 'visible', 'important');
@@ -777,6 +787,12 @@
         '<button type="button" id="mgDomBackMobileBtn" class="mg-dom-btn mg-dom-btn-mobile" title="العودة الفورية لنسخة الجوال">📱 نسخة الجوال</button>';
 
       document.body.insertBefore(bar, document.body.firstChild);
+      try {
+        const curLg = (localStorage.getItem('erp_lang') || 'ar').toLowerCase();
+        if (curLg !== 'ar' && typeof window.applyMagaiesMultiLang === 'function') {
+          window.applyMagaiesMultiLang(curLg, bar);
+        }
+      } catch (_) {}
 
       bar.querySelector('#mgDomMenuBtn')?.addEventListener('click', () => {
         if (document.querySelector('.global-sidebar, #global-sidebar')) {
@@ -937,4 +953,16 @@
       }
     } catch (_) {}
   }
+  // Re-sync Desktop-on-Mobile bar labels & zero-drift geometry asynchronously on RTL <-> LTR language flip (0ms blocking!)
+  window.addEventListener('languageChanged', () => {
+    try {
+      if (isDesktopErpPage() && document.documentElement.classList.contains('mg-dom-adaptive')) {
+        const raf = window.requestAnimationFrame || (fn => setTimeout(fn, 16));
+        raf(() => {
+          applyFitMode(getFitMode());
+          scheduleZeroDriftSweep(40);
+        });
+      }
+    } catch (_) {}
+  });
 })();

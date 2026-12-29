@@ -145,17 +145,30 @@
         font-size: 15px !important;
         flex-shrink: 0 !important;
       }
+      header.hdr.mg-hdr-compacted {
+        max-width: 100% !important;
+        overflow-x: clip !important;
+      }
       header.hdr.mg-hdr-compacted .mg-hdr-actions-row {
         display: flex !important;
         align-items: center !important;
         gap: 5px !important;
         flex-wrap: nowrap !important;
-        flex-shrink: 0 !important;
+        flex-shrink: 1 !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        overflow-x: auto !important;
+        scrollbar-width: none !important;
+        -webkit-overflow-scrolling: touch !important;
+      }
+      header.hdr.mg-hdr-compacted .mg-hdr-actions-row::-webkit-scrollbar {
+        display: none !important;
       }
       header.hdr.mg-hdr-compacted .ibtn {
         padding: 5px 8px !important;
         font-size: 0.76rem !important;
         white-space: nowrap !important;
+        flex-shrink: 0 !important;
       }
       .mg-switcher-trigger {
         background: linear-gradient(135deg, #0284c7, #2563eb) !important;
@@ -173,7 +186,7 @@
         align-items: flex-end;
         justify-content: center;
         padding: 10px;
-        direction: rtl;
+        direction: inherit;
         font-family: 'Cairo', 'Tajawal', system-ui, sans-serif;
       }
       #mgAppSwitcherOverlay.open, #mgErgoModalOverlay.open, #mgIdleLockOverlay.open {

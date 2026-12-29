@@ -1586,6 +1586,19 @@
         }
     }
 
+    // Clause 4: Re-render or reset open panoramic flyout immediately on language flip (AR <-> EN <-> ZH <-> UR <-> TR <-> HI)
+    window.addEventListener('languageChanged', () => {
+        try {
+            window.__pfDomCache = {};
+            activeHrefKey = '';
+            if (panel && panel.classList.contains('is-visible') && activeSidebarLink && typeof showFlyout === 'function') {
+                showFlyout(activeSidebarLink);
+            } else if (panel && panel.classList.contains('is-visible')) {
+                panel.classList.remove('is-visible');
+            }
+        } catch (_) {}
+    });
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => {
             init();

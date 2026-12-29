@@ -1519,7 +1519,7 @@
             const postingModeKey = window.getTenantKey ? window.getTenantKey('erp_posting_mode') : 'erp_posting_mode';
             localStorage.setItem(postingModeKey, cfg.autoPostGl ? 'auto' : 'manual');
             if (typeof window.getTenantKey === 'function') {
-                const langVal = localStorage.getItem(window.getTenantKey('erp_lang')) || localStorage.getItem('erp_lang');
+                const langVal = localStorage.getItem('erp_lang') || localStorage.getItem(window.getTenantKey('erp_lang'));
                 if (langVal) localStorage.setItem(window.getTenantKey('erp_lang'), langVal);
             }
 

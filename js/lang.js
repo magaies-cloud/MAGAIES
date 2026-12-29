@@ -426,12 +426,17 @@
 
     // ─── Core Functions ────────────────────────────────────────
 
-    const SUPPORTED_LANGS = ['ar', 'en', 'zh'];
-    const RTL_LANGS = ['ar'];
+    const SUPPORTED_LANGS = ['ar', 'en', 'zh', 'zh-tw', 'ur', 'tr', 'hi'];
+    const RTL_LANGS = ['ar', 'ur'];
 
     /** Get current language */
     function getLang() {
-        const saved = localStorage.getItem('erp_lang') || 'ar';
+        let saved = '';
+        try { saved = (localStorage.getItem('erp_lang') || '').toLowerCase(); } catch (e) {}
+        if (!SUPPORTED_LANGS.includes(saved)) {
+            const m = document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh-tw|zh|ur|tr|hi)(?:;|$)/i);
+            if (m) saved = m[1].toLowerCase();
+        }
         return SUPPORTED_LANGS.includes(saved) ? saved : 'ar';
     }
 
@@ -439,14 +444,29 @@
     function t(key, fallback) {
         const lang = getLang();
         const entry = translations[key];
-        if (entry) return entry[lang] || entry[lang === 'ar' ? 'ar' : 'en'] || entry['ar'] || fallback || key;
+        if (entry) return resolveI18nEntry(entry, lang) || fallback || key;
         return fallback || key;
     }
 
-    /** Set language and persist cookie + localStorage */
+    /** Set language and persist cookie + localStorage atomically */
     function setLang(lang) {
-        const valid = SUPPORTED_LANGS.includes(lang) ? lang : 'ar';
-        localStorage.setItem('erp_lang', valid);
+        const norm = String(lang || 'ar').toLowerCase();
+        const valid = SUPPORTED_LANGS.includes(norm) ? norm : 'ar';
+        if (typeof window.setMagaiesSystemLang === 'function') {
+            window.setMagaiesSystemLang(valid, false);
+            applyTranslations();
+            window.dispatchEvent(new CustomEvent('languageChanged', { detail: { lang: valid } }));
+            return;
+        }
+        window.__mgAllowLangWrite = true;
+        try {
+            localStorage.setItem('erp_lang', valid);
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (k && /^tenant_\d+_erp_lang$/.test(k)) localStorage.setItem(k, valid);
+            }
+        } catch (e) {}
+        window.__mgAllowLangWrite = false;
         try { document.cookie = 'erp_lang=' + valid + '; path=/; max-age=31536000; SameSite=Lax'; } catch (e) {}
         applyDirection(valid);
         applyTranslations();
@@ -467,17 +487,17 @@
         if (!entry) return '';
         if (lang === 'ar') return entry.ar || '';
         if (entry[lang]) return entry[lang];
-        if (lang === 'zh' && entry.ar) {
+        if (lang !== 'en' && entry.ar) {
             if (typeof window.translateMagaiesText === 'function') {
-                const zhTr = window.translateMagaiesText(entry.ar, 'zh');
-                if (zhTr && zhTr !== entry.ar) return zhTr;
+                const tr = window.translateMagaiesText(entry.ar, lang);
+                if (tr && tr !== entry.ar) return tr;
             }
-            return entry.ar; // Keep Arabic momentarily so lang-6pack translates it to Chinese (never force English in ZH!)
+            return entry.ar; // Preserve Arabic momentarily so lang-6pack translates accurately into target language
         }
         return entry.en || entry.ar || '';
     }
 
-    /** Scan DOM for data-i18n attributes and apply translations */
+    /** Scan DOM for data-i18n attributes and apply translations (fully reversible AR <-> ANY) */
     function applyTranslations() {
         const lang = getLang();
 
@@ -487,13 +507,18 @@
             if (entry) {
                 const txt = resolveI18nEntry(entry, lang);
                 if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
-                    if (el.getAttribute('placeholder')) {
+                    if (el.hasAttribute('placeholder')) {
+                        if (entry.ar && !el.hasAttribute('data-mg-ar-placeholder')) el.setAttribute('data-mg-ar-placeholder', entry.ar);
                         el.setAttribute('placeholder', txt);
                     } else {
+                        if (entry.ar && !el.hasAttribute('data-mg-ar-val')) el.setAttribute('data-mg-ar-val', entry.ar);
                         el.value = txt;
                     }
                 } else {
                     el.textContent = txt;
+                    if (el.firstChild && el.firstChild.nodeType === 3 && entry.ar) {
+                        el.firstChild.__mgOrigAr = entry.ar;
+                    }
                 }
             }
         });
@@ -502,6 +527,7 @@
             const key = el.getAttribute('data-i18n-placeholder');
             const entry = translations[key];
             if (entry) {
+                if (entry.ar && !el.hasAttribute('data-mg-ar-placeholder')) el.setAttribute('data-mg-ar-placeholder', entry.ar);
                 el.setAttribute('placeholder', resolveI18nEntry(entry, lang));
             }
         });
@@ -510,6 +536,7 @@
             const key = el.getAttribute('data-i18n-title');
             const entry = translations[key];
             if (entry) {
+                if (entry.ar && !el.hasAttribute('data-mg-ar-title')) el.setAttribute('data-mg-ar-title', entry.ar);
                 el.setAttribute('title', resolveI18nEntry(entry, lang));
             }
         });
@@ -523,18 +550,29 @@
             }
         }
 
-        // Zero-Lag Multi-Language Engine: runs ONLY when non-Arabic language is chosen
-        if (lang === 'en' && !window.__magaiesLang6PackV5) {
-            autoTranslatePage();
-        }
-        if (lang !== 'ar') {
+        // Instant reversible Arabic restoration when switching back to Arabic
+        if (lang === 'ar') {
+            if (window.__erpEnLangObserver) {
+                try { window.__erpEnLangObserver.disconnect(); } catch (_) {}
+                window.__erpEnLangObserver = null;
+            }
             if (typeof window.applyMagaiesMultiLang === 'function') {
-                window.applyMagaiesMultiLang(lang);
-            } else if (!document.querySelector('script[src*="lang-6pack.js"]')) {
+                window.applyMagaiesMultiLang('ar');
+            }
+            return;
+        }
+
+        if (typeof window.applyMagaiesMultiLang === 'function') {
+            window.applyMagaiesMultiLang(lang);
+        } else {
+            if (lang === 'en' && !window.__magaiesLang6PackV5) {
+                autoTranslatePage();
+            }
+            if (!document.querySelector('script[src*="lang-6pack.js"]')) {
                 const s = document.createElement('script');
-                s.src = 'js/lang-6pack.js?v=2027_v8_atomic_oxford';
+                s.src = 'js/lang-6pack.js?v=2027_v10_atomic_charter';
                 s.dataset.lang6pack = '1';
-                s.onload = () => { if (window.applyMagaiesMultiLang) window.applyMagaiesMultiLang(lang); };
+                s.onload = () => { if (window.applyMagaiesMultiLang) window.applyMagaiesMultiLang(getLang()); };
                 (document.head || document.documentElement).appendChild(s);
             }
         }
@@ -828,6 +866,9 @@
                 if (tag !== 'script' && tag !== 'style') {
                     if (node.hasAttribute('placeholder')) {
                         const placeholder = node.getAttribute('placeholder');
+                        if (/[\u0600-\u06FF]/.test(placeholder || '') && !node.hasAttribute('data-mg-ar-placeholder')) {
+                            node.setAttribute('data-mg-ar-placeholder', placeholder);
+                        }
                         const translation = translateText(placeholder);
                         if (translation !== null) {
                             node.setAttribute('placeholder', translation);
@@ -835,6 +876,9 @@
                     }
                     if (node.tagName === 'INPUT' && (node.type === 'button' || node.type === 'submit')) {
                         const val = node.value;
+                        if (/[\u0600-\u06FF]/.test(val || '') && !node.hasAttribute('data-mg-ar-val')) {
+                            node.setAttribute('data-mg-ar-val', val);
+                        }
                         const translation = translateText(val);
                         if (translation !== null) {
                             node.value = translation;
@@ -2052,11 +2096,20 @@
         vfs.defer = true;
         (document.head || document.documentElement).appendChild(vfs);
     }
-    if (getLang() !== 'ar' && !window.__magaiesLang6PackV5 && !document.querySelector('script[src*="lang-6pack.js"]')) {
-        var l6 = document.createElement('script');
-        l6.src = 'js/lang-6pack.js?v=2027_v8_atomic_oxford';
-        (document.head || document.documentElement).appendChild(l6);
-    }
+    (function ensureLang6PackLoaded() {
+        var inject = function() {
+            if (window.__magaiesLang6PackV5 || document.querySelector('script[src*="lang-6pack.js"]')) return;
+            var l6 = document.createElement('script');
+            l6.src = 'js/lang-6pack.js?v=2027_v10_atomic_charter';
+            l6.async = true;
+            (document.head || document.documentElement).appendChild(l6);
+        };
+        if (getLang() !== 'ar') {
+            inject();
+        } else {
+            setTimeout(inject, 120);
+        }
+    })();
     // Sovereign Universal Desktop-on-Mobile / Foldable / Tablet Auto-Loader (covers all standalone hdr=0 screens)
     try {
         var _pNow = (location.pathname || '').toLowerCase();

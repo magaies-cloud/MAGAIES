@@ -27,6 +27,59 @@
   'use strict';
   if (window.MgMobileTopChrome) return;
 
+  // ── Sovereign Universal Multi-Language Boot for ALL 20+ Mobile Sub-Screens & Hubs ──
+  (function bootMobileSubScreenLang() {
+    try {
+      const SUP = ['ar', 'en', 'zh', 'zh-tw', 'ur', 'tr', 'hi'];
+      const getLg = () => {
+        const m = document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh-tw|zh|ur|tr|hi)(?:;|$)/i);
+        let lg = (localStorage.getItem('erp_lang') || (m ? m[1] : 'ar') || 'ar').toLowerCase();
+        return SUP.includes(lg) ? lg : 'ar';
+      };
+      const loadPack = (cb) => {
+        if (window.__magaiesLang6PackV5) { if (cb) cb(); return; }
+        const ex = document.querySelector('script[src*="lang-6pack.js"]');
+        if (ex) { if (cb) ex.addEventListener('load', cb, { once: true }); return; }
+        const s = document.createElement('script');
+        s.src = 'js/lang-6pack.js?v=2027_v10_atomic_charter';
+        s.async = true;
+        if (cb) s.onload = cb;
+        (document.head || document.documentElement).appendChild(s);
+      };
+      if (!window.setMagaiesSystemLang) {
+        window.setMagaiesSystemLang = function (l) {
+          const norm = String(l || 'ar').toLowerCase();
+          const valid = SUP.includes(norm) ? norm : 'ar';
+          window.__mgAllowLangWrite = true;
+          try {
+            localStorage.setItem('erp_lang', valid);
+            for (let i = 0; i < localStorage.length; i++) {
+              const k = localStorage.key(i);
+              if (k && /^tenant_\d+_erp_lang$/.test(k)) localStorage.setItem(k, valid);
+            }
+          } catch (_) {}
+          window.__mgAllowLangWrite = false;
+          try { document.cookie = 'erp_lang=' + valid + '; path=/; max-age=31536000; SameSite=Lax'; } catch (_) {}
+          document.documentElement.setAttribute('lang', valid);
+          document.documentElement.setAttribute('dir', (valid === 'ar' || valid === 'ur') ? 'rtl' : 'ltr');
+          if (window.__magaiesLang6PackV5 && window.applyMagaiesMultiLang) {
+            window.applyMagaiesMultiLang(valid);
+            return;
+          }
+          if (valid !== 'ar') loadPack(() => { if (window.applyMagaiesMultiLang) window.applyMagaiesMultiLang(getLg()); });
+        };
+      }
+      const lg = getLg();
+      document.documentElement.setAttribute('lang', lg);
+      document.documentElement.setAttribute('dir', (lg === 'ar' || lg === 'ur') ? 'rtl' : 'ltr');
+      if (lg !== 'ar') {
+        loadPack();
+      } else {
+        setTimeout(() => loadPack(), 120);
+      }
+    } catch (_) {}
+  })();
+
   let showViewportPct = 0.25;          // Universal 25% Deliberate Pull Default: 0.25 | 0.35 | 0.45
   const HIDE_VIEWPORT_PCT = 0.045;     // ~4.5% of viewport height (~32-40px) to smoothly hide on upward swipe
   const ANIM_LOCK_MS = 280;
