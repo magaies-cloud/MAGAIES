@@ -758,19 +758,19 @@ if (!function_exists('convertReportAmount')) {
         // ====== الرسم البياني الرئيسي - خط الاتجاه والتنبؤ ======
         const ctx = document.getElementById('forecastChart').getContext('2d');
 
-        // تحضير بيانات الخطين
-        const numActual = chartData.numActual;
-        const allLabels = chartData.labels;
+        // تحضير بيانات الخطين (مع حماية صفرية عند عدم وجود بيانات فعلية بعد)
+        const actualArr = Array.isArray(chartData.actual) ? chartData.actual : [];
+        const forecastArr = Array.isArray(chartData.forecast) ? chartData.forecast : [];
+        const numActual = Math.max(0, Number(chartData.numActual) || actualArr.length || 0);
+        const allLabels = Array.isArray(chartData.labels) ? chartData.labels : [];
 
         // البيانات الفعلية: القيم + null للتنبؤات
-        const actualData = [...chartData.actual, ...Array(chartData.forecast.length).fill(null)];
+        const actualData = [...actualArr, ...Array(forecastArr.length).fill(null)];
 
         // بيانات التنبؤ: null للسابق + آخر نقطة فعلية + التنبؤات (لربط الخط)
-        const forecastData = [
-            ...Array(numActual - 1).fill(null),
-            chartData.actual[numActual - 1], // نقطة الربط
-            ...chartData.forecast
-        ];
+        const forecastData = numActual > 0
+            ? [...Array(numActual - 1).fill(null), actualArr[numActual - 1], ...forecastArr]
+            : [...forecastArr];
 
         new Chart(ctx, {
             type: 'line',

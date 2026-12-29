@@ -168,12 +168,12 @@
     window.location.href = 'dashboard.php?auto_device=1';
   }
 
-  // ── Desktop-on-Mobile Adaptive Shell (Runs ONLY on Desktop ERP pages, NEVER on Mobile Suite) ──
+  // ── Desktop-on-Mobile Adaptive Shell (Runs on ALL 128 Desktop ERP pages, NEVER on Mobile Suite / Login / Landing) ──
   function isDesktopErpPage() {
     const p = (location.pathname || '').toLowerCase();
-    if (p.includes('mobile-') || p.includes('mobile_')) return false;
+    if (p.includes('mobile-') || p.includes('mobile_') || p.endsWith('/login.php') || p.endsWith('/index.php') || p.endsWith('/dashboard.php') || p.endsWith('/register.php')) return false;
     if (document.getElementById('flagshipTopBar') || document.getElementById('mgMobileTopChrome')) return false;
-    return Boolean(document.querySelector('header.premium-header, #global-sidebar, .global-sidebar, .dash-main'));
+    return Boolean(document.body && document.body.children.length > 0);
   }
 
   function isNarrowOrMobileContext() {
@@ -216,10 +216,14 @@
         document.body.style.setProperty('margin-right', '0px', 'important');
         document.body.style.setProperty('padding-right', '0px', 'important');
         document.body.style.setProperty('width', '100%', 'important');
+        document.body.style.setProperty('max-width', '100vw', 'important');
+        document.body.style.setProperty('overflow-x', 'hidden', 'important');
       } else {
         document.body.style.removeProperty('margin-right');
         document.body.style.removeProperty('padding-right');
         document.body.style.removeProperty('width');
+        document.body.style.removeProperty('max-width');
+        document.body.style.removeProperty('overflow-x');
       }
     }
     setViewportMeta(isFull);
@@ -253,6 +257,260 @@
       wrap.appendChild(tbl);
       tbl.dataset.mgDomWrapped = '1';
     });
+  }
+
+  // ── AI RUNTIME ATOMIC ZERO-DRIFT LAYOUT GOVERNOR (<5ms Batched Read -> Write) ──
+  // Detects & atomically contains ANY overflowing flex row, multi-col grid, wide button,
+  // fixed-width panel, or clipped floating button across ALL 128 Desktop ERP screens!
+  let _zeroDriftTimer = null;
+  function enforceAtomicZeroDriftLayout() {
+    if (!document.documentElement.classList.contains('mg-dom-adaptive')) return 0;
+    if (!document.body) return 0;
+    wrapWideTablesSafely();
+
+    const vw = window.innerWidth || document.documentElement.clientWidth || 375;
+    if (vw > 920) return 0;
+
+    // Neutralize any late script re-applying desktop sidebar margin or zoom on body/root stages
+    document.body.style.setProperty('margin-right', '0px', 'important');
+    document.body.style.setProperty('max-width', '100vw', 'important');
+    document.body.style.setProperty('overflow-x', 'hidden', 'important');
+
+    const all = document.body.querySelectorAll('div, section, header, nav, form, main, article, aside, ul, h1, h2, h3, button, a, input, select, canvas');
+    const flexFixes = [];
+    const gridFixes = [];
+    const clampFixes = [];
+    const btnFixes = [];
+    const fixedFixes = [];
+
+    // Phase 1: Batched geometric & style reads (zero layout thrashing!)
+    const cap = Math.min(all.length, 2600);
+    for (let i = 0; i < cap; i++) {
+      const el = all[i];
+      if (el.id === 'mgDesktopOnMobileBar' || el.id === 'mgDomSidebarBackdrop') continue;
+      if (el.closest('.global-sidebar, #global-sidebar, #mgDesktopOnMobileBar, .mg-dom-table-scroll, .table-responsive, .overflow-x-auto, #dashboard-athkar-container, #market-broker-ticker-track, #global-screens-broker-ticker-track, svg')) continue;
+
+      const cs = window.getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+
+      const r = el.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) continue;
+
+      const isGrid = cs.display === 'grid' || cs.display === 'inline-grid';
+      const isFlex = cs.display === 'flex' || cs.display === 'inline-flex';
+      const isBtnLike = el.tagName === 'BUTTON' || el.tagName === 'A';
+      const gridCols = isGrid ? (cs.gridTemplateColumns || '').trim().split(/\s+/).filter(Boolean).length : 0;
+      const crampedGrid = isGrid && gridCols >= 4 && (r.width / gridCols) < 76;
+      const localOverflow = (el.clientWidth > 20 && el.scrollWidth > el.clientWidth + 4);
+      const overflows = (r.right > vw + 2) || (r.left < -2) || (r.width > vw + 1) || (el.scrollWidth > vw + 4);
+      const squishedBtn = isBtnLike && r.width < 58 && r.height > 62 && (el.innerText || '').trim().length >= 5;
+
+      if (!overflows && !crampedGrid && !squishedBtn && !(isGrid && localOverflow) && !(isFlex && cs.flexWrap === 'nowrap' && el.children.length > 1 && localOverflow)) {
+        continue;
+      }
+
+      // Squished vertical Arabic button inside a narrow flex/grid bar -> unwrap parent & restore readable width!
+      if (squishedBtn) {
+        btnFixes.push(el);
+        el.dataset.mgUnsquish = '1';
+        const par = el.parentElement;
+        if (par) {
+          const pcs = window.getComputedStyle(par);
+          if (pcs.display === 'flex' || pcs.display === 'inline-flex') {
+            flexFixes.push(par);
+          } else if (pcs.display === 'grid' || pcs.display === 'inline-grid') {
+            gridFixes.push({ el: par, cols: 2 });
+          }
+          if (par.parentElement) {
+            const gpcs = window.getComputedStyle(par.parentElement);
+            if ((gpcs.display === 'flex' || gpcs.display === 'inline-flex') && gpcs.flexWrap === 'nowrap') {
+              flexFixes.push(par.parentElement);
+            }
+          }
+        }
+        continue;
+      }
+
+      // Floating fixed buttons/pills escaping viewport edges
+      if (cs.position === 'fixed') {
+        if (r.left < 0 || r.right > vw + 2) {
+          fixedFixes.push(el);
+        }
+        continue;
+      }
+
+      // Flex rows pushing buttons off left/right edges or overflowing container -> wrap cleanly!
+      if (isFlex) {
+        if (cs.flexWrap === 'nowrap' && el.children.length > 1) {
+          flexFixes.push(el);
+        }
+        if (overflows) {
+          clampFixes.push({ el, wide: r.width > vw - 12 });
+        }
+        continue;
+      }
+
+      // Grids overflowing viewport, exceeding container (incl. 1-col minmax(380px,1fr)!), or cramped >=4-col button strips
+      if (isGrid) {
+        if (crampedGrid) {
+          gridFixes.push({ el, cols: 2 });
+        } else {
+          gridFixes.push({ el, cols: (gridCols >= 4 && r.height < 160) ? 2 : 1 });
+        }
+        clampFixes.push({ el, wide: r.width > vw - 12 });
+        continue;
+      }
+
+      // Wide buttons or anchor pills wider than phone screen
+      if (isBtnLike) {
+        btnFixes.push(el);
+        if (el.parentElement) {
+          const pcs = window.getComputedStyle(el.parentElement);
+          if ((pcs.display === 'flex' || pcs.display === 'inline-flex') && pcs.flexWrap === 'nowrap') {
+            flexFixes.push(el.parentElement);
+          }
+        }
+        continue;
+      }
+
+      // Generic wide block/heading/panel/form/input/canvas overflowing viewport
+      clampFixes.push({ el, wide: r.width > vw - 12 });
+    }
+
+    // Phase 2: Batched atomic style writes (1 single reflow!)
+    const seen = new Set();
+    for (let i = 0; i < flexFixes.length; i++) {
+      const el = flexFixes[i];
+      if (seen.has(el)) continue;
+      seen.add(el);
+      el.style.setProperty('flex-wrap', 'wrap', 'important');
+      el.style.setProperty('max-width', '100%', 'important');
+      el.style.setProperty('min-width', '0', 'important');
+      el.style.setProperty('box-sizing', 'border-box', 'important');
+    }
+    for (let i = 0; i < gridFixes.length; i++) {
+      const { el, cols } = gridFixes[i];
+      el.style.setProperty('grid-template-columns', cols === 2 ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', 'important');
+      el.style.setProperty('max-width', '100%', 'important');
+      el.style.setProperty('min-width', '0', 'important');
+      el.style.setProperty('box-sizing', 'border-box', 'important');
+    }
+    for (let i = 0; i < btnFixes.length; i++) {
+      const el = btnFixes[i];
+      el.style.setProperty('max-width', '100%', 'important');
+      el.style.setProperty('white-space', 'normal', 'important');
+      el.style.setProperty('word-break', 'keep-all', 'important');
+      el.style.setProperty('overflow-wrap', 'break-word', 'important');
+      el.style.setProperty('height', 'auto', 'important');
+      el.style.setProperty('box-sizing', 'border-box', 'important');
+      if (el.dataset.mgUnsquish === '1') {
+        el.style.setProperty('flex', '1 1 auto', 'important');
+        el.style.setProperty('min-width', 'max(96px, fit-content)', 'important');
+        el.style.setProperty('width', 'auto', 'important');
+        delete el.dataset.mgUnsquish;
+      }
+    }
+    for (let i = 0; i < fixedFixes.length; i++) {
+      const el = fixedFixes[i];
+      el.style.setProperty('left', '10px', 'important');
+      el.style.setProperty('right', 'auto', 'important');
+      el.style.setProperty('max-width', 'calc(100vw - 20px)', 'important');
+    }
+    for (let i = 0; i < clampFixes.length; i++) {
+      const { el, wide } = clampFixes[i];
+      el.style.setProperty('max-width', '100%', 'important');
+      el.style.setProperty('min-width', '0px', 'important');
+      el.style.setProperty('box-sizing', 'border-box', 'important');
+      if (wide) {
+        el.style.setProperty('width', '100%', 'important');
+      }
+      if (el.style.zoom && el.style.zoom !== '1') {
+        el.style.setProperty('zoom', '1', 'important');
+      }
+    }
+
+    // Clamp global broker ticker cleanly so its track & controls never cause page horizontal drift
+    document.querySelectorAll('#global-screens-broker-ticker, #global-screens-broker-ticker-wrap, #market-broker-ticker-wrap').forEach((tk) => {
+      tk.style.setProperty('width', '100%', 'important');
+      tk.style.setProperty('max-width', '100%', 'important');
+      tk.style.setProperty('min-width', '0px', 'important');
+      tk.style.setProperty('overflow', 'hidden', 'important');
+    });
+
+    // Ensure action-row buttons in general-ledger / report filter bars wrap cleanly into readable 2-column rows
+    document.querySelectorAll('.filter-actions, .gl-actions, .report-actions').forEach((row) => {
+      row.style.setProperty('flex-wrap', 'wrap', 'important');
+    });
+
+    return flexFixes.length + gridFixes.length + btnFixes.length + clampFixes.length + fixedFixes.length;
+  }
+
+  // ── STANDALONE ATOMIC WCAG CONTRAST GOVERNOR (Covers hdr=0 screens without universal-ui JS) ──
+  function enforceStandaloneContrastSweep() {
+    if (typeof window.runSovereignContrastSweep === 'function' && !window.runSovereignContrastSweep.__isBridgeFallback) {
+      try { window.runSovereignContrastSweep(document.body); } catch (_) {}
+      return;
+    }
+    if (!document.body) return;
+    const isLight = document.documentElement.classList.contains('light-theme');
+    const parseRgb = (s) => {
+      const m = String(s || '').match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,/\s]+([\d.]+))?\s*\)/i);
+      if (!m) return null;
+      const a = m[4] === undefined ? 1 : parseFloat(m[4]);
+      return a < 0.25 ? null : [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10), a];
+    };
+    const relLum = (c) => {
+      const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+      return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+    };
+    const ratio = (l1, l2) => (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    const bgLumOf = (el) => {
+      let p = el;
+      while (p && p.nodeType === 1 && p !== document.documentElement) {
+        const pcs = window.getComputedStyle(p);
+        const gi = pcs.backgroundImage || '';
+        if (gi && gi !== 'none' && gi.includes('gradient')) {
+          const gm = gi.match(/rgba?\(\s*\d+[,\s]+\d+[,\s]+\d+(?:[,/\s]+[\d.]+)?\s*\)/gi);
+          if (gm && gm.length) {
+            const c = parseRgb(gm[0]);
+            if (c && c[3] >= 0.55) return relLum(c);
+          }
+        }
+        const bc = parseRgb(pcs.backgroundColor);
+        if (bc && bc[3] >= 0.55) return relLum(bc);
+        p = p.parentElement;
+      }
+      return isLight ? 0.92 : 0.02;
+    };
+    const els = document.body.querySelectorAll('h1, h2, h3, label, button, th, .card-title, .kpi-value');
+    const fixes = [];
+    const cap = Math.min(els.length, 600);
+    for (let i = 0; i < cap; i++) {
+      const el = els[i];
+      if (el.closest('svg, .quran-seamless-track, #mgDesktopOnMobileBar')) continue;
+      const cs = window.getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.35) continue;
+      if (cs.webkitBackgroundClip === 'text' || cs.backgroundClip === 'text') continue;
+      const fg = parseRgb(cs.color);
+      if (!fg) continue;
+      const bl = bgLumOf(el);
+      if (ratio(relLum(fg), bl) >= 4.0) continue;
+      const target = ratio(0.004, bl) >= ratio(1.0, bl) ? '#0B1120' : '#FFFFFF';
+      fixes.push({ el, target });
+    }
+    for (let i = 0; i < fixes.length; i++) {
+      fixes[i].el.style.setProperty('color', fixes[i].target, 'important');
+      fixes[i].el.style.setProperty('-webkit-text-fill-color', fixes[i].target, 'important');
+    }
+  }
+
+  function scheduleZeroDriftSweep(delayMs) {
+    if (_zeroDriftTimer) clearTimeout(_zeroDriftTimer);
+    _zeroDriftTimer = setTimeout(() => {
+      _zeroDriftTimer = null;
+      enforceAtomicZeroDriftLayout();
+      enforceStandaloneContrastSweep();
+    }, delayMs || 110);
   }
 
   function toggleGoldenBarDrawer(forceState) {
@@ -314,10 +572,9 @@
     searchWrap.appendChild(btn);
   }
 
+  let _domObserverAttached = false;
   function mountDesktopOnMobileBar() {
     if (!isDesktopErpPage()) return;
-    if (!isNarrowOrMobileContext() && getSessionMode() !== 'desktop') return;
-    // Only render mobile-on-desktop bar on narrow viewports or real mobile devices
     if (!isNarrowOrMobileContext()) return;
 
     const mode = getFitMode();
@@ -343,13 +600,19 @@
 
       document.body.insertBefore(bar, document.body.firstChild);
 
-      bar.querySelector('#mgDomMenuBtn')?.addEventListener('click', () => toggleSidebarDrawer());
+      bar.querySelector('#mgDomMenuBtn')?.addEventListener('click', () => {
+        if (document.querySelector('.global-sidebar, #global-sidebar')) {
+          toggleSidebarDrawer();
+        } else {
+          window.location.href = 'magaiees_unified_dashboard.php?force_desktop=1';
+        }
+      });
       bar.querySelector('#mgDomFitToggleBtn')?.addEventListener('click', () => {
         const next = getFitMode() === 'adaptive' ? 'full_canvas' : 'adaptive';
         applyFitMode(next);
         if (next === 'adaptive') {
           mountGoldenBarMobileDrawer();
-          wrapWideTablesSafely();
+          enforceAtomicZeroDriftLayout();
         }
         showQuickToast(next === 'adaptive' ? '📐 تم تفعيل التنسيق الذكي المتجاوب للجوال' : '🖥️ تم تفعيل عرض شاشة اللابتوب الكاملة (اسحب وكبّر بإصبعين)');
       });
@@ -363,8 +626,32 @@
       }, true);
     }
 
-    wrapWideTablesSafely();
-    setTimeout(wrapWideTablesSafely, 700);
+    enforceAtomicZeroDriftLayout();
+    enforceStandaloneContrastSweep();
+    setTimeout(() => { enforceAtomicZeroDriftLayout(); enforceStandaloneContrastSweep(); }, 260);
+    setTimeout(() => { enforceAtomicZeroDriftLayout(); enforceStandaloneContrastSweep(); }, 850);
+
+    if (!_domObserverAttached && document.body && typeof MutationObserver === 'function') {
+      _domObserverAttached = true;
+      try {
+        const mo = new MutationObserver((muts) => {
+          if (!document.documentElement.classList.contains('mg-dom-adaptive')) return;
+          for (let i = 0; i < muts.length; i++) {
+            if (muts[i].addedNodes && muts[i].addedNodes.length) {
+              scheduleZeroDriftSweep(140);
+              return;
+            }
+          }
+        });
+        mo.observe(document.body, { childList: true, subtree: true });
+
+        const themeMo = new MutationObserver(() => {
+          setTimeout(enforceStandaloneContrastSweep, 40);
+          setTimeout(enforceStandaloneContrastSweep, 320);
+        });
+        themeMo.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'data-light-tone'] });
+      } catch (_) {}
+    }
   }
 
   // Expose sovereign API globally
@@ -377,8 +664,15 @@
     resetToAutoDevice,
     toggleFitMode: () => applyFitMode(getFitMode() === 'adaptive' ? 'full_canvas' : 'adaptive'),
     toggleSidebarDrawer,
-    toggleGoldenBarDrawer
+    toggleGoldenBarDrawer,
+    enforceAtomicZeroDriftLayout,
+    enforceStandaloneContrastSweep
   };
+  if (typeof window.runSovereignContrastSweep !== 'function') {
+    const _bridgeContrastFallback = () => enforceStandaloneContrastSweep();
+    _bridgeContrastFallback.__isBridgeFallback = true;
+    window.runSovereignContrastSweep = _bridgeContrastFallback;
+  }
 
   // Keep global helper compatible with existing callers
   window.switchToMobileEdition = () => switchToMobile();

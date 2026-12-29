@@ -19,6 +19,9 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>مجلس البروفيسور للقرار 365° — خلوة المصارحة والحلول الاستراتيجية | السيطرة ERP 2027</title>
 <link rel="stylesheet" href="css/local-fonts.css?v=2027">
+<link id="magaies-desktop-on-mobile-pro-css" rel="stylesheet" href="css/desktop-on-mobile-pro-2027.css?v=<?= @filemtime(__DIR__ . '/css/desktop-on-mobile-pro-2027.css') ?: '2027_v190' ?>">
+<link id="magaies-sovereign-theme-contrast-css" rel="stylesheet" href="css/sovereign-theme-contrast-2027.css?v=<?= @filemtime(__DIR__ . '/css/sovereign-theme-contrast-2027.css') ?: '2027_v190' ?>">
+<script src="js/sovereign-device-bridge-2027.js?v=<?= @filemtime(__DIR__ . '/js/sovereign-device-bridge-2027.js') ?: '2027_v190' ?>" defer></script>
 <style>
 :root{
   --bg:#020617;--bg2:#071024;--card:#0b1328;--card2:#131f3a;--inp:#081020;--bdr:#263759;

@@ -166,7 +166,16 @@ html.light-theme #sales-fc2-live-result-summary-text strong {
   -webkit-text-fill-color: #f8fafc !important;
 }
 
-/* Royal 6-Pod ($ Exchange Capsule & All 7 Labels) — Crisp Contrast Always */
+/* Royal 6-Pod ($ Exchange Capsule & All 7 Labels) — Crisp Contrast Always on Button + Inner Labels */
+html body #magaiees-royal-6pod .hdr-6pod-btn,
+html.light-theme body #magaiees-royal-6pod .hdr-6pod-btn,
+:root.light-theme #magaiees-royal-6pod .hdr-6pod-btn,
+html body #magaiees-royal-6pod #global-exchange-rate-box,
+html.light-theme body #magaiees-royal-6pod #global-exchange-rate-box,
+:root.light-theme #magaiees-royal-6pod #global-exchange-rate-box,
+html body header.premium-header #khartoum-next-prayer-pill,
+html.light-theme body header.premium-header #khartoum-next-prayer-pill,
+:root.light-theme header.premium-header #khartoum-next-prayer-pill,
 html body #magaiees-royal-6pod .hdr-6pod-lbl,
 html.light-theme body #magaiees-royal-6pod .hdr-6pod-lbl,
 :root.light-theme #magaiees-royal-6pod .hdr-6pod-lbl {
@@ -185,6 +194,12 @@ html.light-theme body #magaiees-royal-6pod #global-exchange-rate-box #global-exc
 :root.light-theme #magaiees-royal-6pod #global-exchange-rate-box #global-exchange-rate-val {
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
+}
+/* Floating Amber Back Button on Standalone Screens -> High-Contrast Deep Ink (9.3:1 WCAG AAA) */
+html body #magaiees-master-back-btn.magaiees-back-btn,
+html.light-theme body #magaiees-master-back-btn.magaiees-back-btn {
+  color: #0b1120 !important;
+  -webkit-text-fill-color: #0b1120 !important;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -421,3 +436,15 @@ html:not(.light-theme) .modal-content,
 html:not(.light-theme) .modal-card {
   color: #f8fafc !important;
 }
+
+/* 5F. Standalone Toggle Labels & Brand Headings — Atomic Light/Dark Clarity */
+html:not(.light-theme) .elegant-toggle label {
+  color: #f8fafc !important;
+  -webkit-text-fill-color: #f8fafc !important;
+}
+html.light-theme .brand-title,
+html.light-theme .form-label {
+  color: #0b1120 !important;
+  -webkit-text-fill-color: #0b1120 !important;
+}
+

@@ -410,10 +410,10 @@ window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCf
 <link rel="stylesheet" href="css/magaiees-royal-buttons.css?v=<?= file_exists(__DIR__ . '/../css/magaiees-royal-buttons.css') ? filemtime(__DIR__ . '/../css/magaiees-royal-buttons.css') : time() ?>">
 <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=<?= file_exists(__DIR__ . '/../css/ophthalmic-ergonomics-2027.css') ? filemtime(__DIR__ . '/../css/ophthalmic-ergonomics-2027.css') : time() ?>">
 <link id="magaies-featherweight-layers-css" rel="stylesheet" href="css/featherweight-layers-2027.css?v=<?= file_exists(__DIR__ . '/../css/featherweight-layers-2027.css') ? filemtime(__DIR__ . '/../css/featherweight-layers-2027.css') : time() ?>">
-<link id="magaies-desktop-on-mobile-pro-css" rel="stylesheet" href="css/desktop-on-mobile-pro-2027.css?v=<?= @filemtime(__DIR__ . '/../css/desktop-on-mobile-pro-2027.css') ?: '2027_v188' ?>">
-<link id="magaies-sovereign-theme-contrast-css" rel="stylesheet" href="css/sovereign-theme-contrast-2027.css?v=<?= @filemtime(__DIR__ . '/../css/sovereign-theme-contrast-2027.css') ?: '2027_v188' ?>">
+<link id="magaies-desktop-on-mobile-pro-css" rel="stylesheet" href="css/desktop-on-mobile-pro-2027.css?v=<?= @filemtime(__DIR__ . '/../css/desktop-on-mobile-pro-2027.css') ?: '2027_v190' ?>">
+<link id="magaies-sovereign-theme-contrast-css" rel="stylesheet" href="css/sovereign-theme-contrast-2027.css?v=<?= @filemtime(__DIR__ . '/../css/sovereign-theme-contrast-2027.css') ?: '2027_v190' ?>">
 <script src="js/header-core-early-2027.js?v=<?= @filemtime(__DIR__ . '/../js/header-core-early-2027.js') ?: '2027.1' ?>"></script>
-<script src="js/sovereign-device-bridge-2027.js?v=<?= @filemtime(__DIR__ . '/../js/sovereign-device-bridge-2027.js') ?: '2027_v188' ?>" defer></script>
+<script src="js/sovereign-device-bridge-2027.js?v=<?= @filemtime(__DIR__ . '/../js/sovereign-device-bridge-2027.js') ?: '2027_v190' ?>" defer></script>
 <script src="js/saytara-auto-install-2027.js?v=<?= @filemtime(__DIR__ . '/../js/saytara-auto-install-2027.js') ?: '2027_glow10' ?>" defer></script>
 <script defer src="js/sidebar-panoramic-flyout.js?v=<?= file_exists(__DIR__ . '/../js/sidebar-panoramic-flyout.js') ? filemtime(__DIR__ . '/../js/sidebar-panoramic-flyout.js') : '2027_natural_v6' ?>"></script>
 <script defer src="js/system-options-expert-guide.js?v=<?= file_exists(__DIR__ . '/../js/system-options-expert-guide.js') ? filemtime(__DIR__ . '/../js/system-options-expert-guide.js') : '2027_v1' ?>"></script>

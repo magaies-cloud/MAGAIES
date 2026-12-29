@@ -10,6 +10,7 @@ if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && 
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover">
     <title>تسجيل الدخول - السيطرة ERP</title>
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <link rel="stylesheet" href="css/all.min.css?v=2027">

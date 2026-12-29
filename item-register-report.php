@@ -464,7 +464,7 @@ table.irr-tbl th{cursor:pointer}
     const hasInv = rawInv && rawInv !== '—';
     const hasPerm = rawPerm && rawPerm !== '—';
     if (mvType === 'opening') {
-      return itemName ? `items.php?search=${encodeURIComponent(String(itemName).trim())}` : 'items.php';
+      return itemName ? `inventory.php?search=${encodeURIComponent(String(itemName).trim())}` : 'inventory.php';
     }
     if (!hasInv && !hasPerm) return '';
     const encInv = encodeURIComponent(hasInv ? rawInv : rawPerm);
@@ -621,7 +621,7 @@ table.irr-tbl th{cursor:pointer}
       };
       const docLbl = `${TYPE_LABELS[m.mv_type] || m.mv_type} (${permNo !== '—' ? permNo : invNo})`;
       const rowExplain = `حركة رقم ${idx + 1} بتاريخ ${m.mv_date || '—'} لصنف (${itemDispName}) في (${m.warehouse_name || '—'}): نوع الحركة (${TYPE_LABELS[m.mv_type] || m.mv_type})، سند (${permNo !== '—' ? permNo : invNo})، ${inQ > 0 ? 'وارد +' + num(inQ) : 'صادر −' + num(outQ)} ${ui.name}، ليصبح الرصيد التراكمي ${num(runQ)} ${ui.name} بقيمة ${money(valSdg)}، الطرف (${m.party || 'غير محدد'}).`;
-      const fallbackUrl = link || (m.mv_type === 'grn' || m.mv_type === 'pending_in' ? 'smart-logistics.php?mode=purchases' : (m.mv_type === 'gdn' || m.mv_type === 'reserved' ? 'smart-logistics.php?mode=sales' : `items.php?search=${encodeURIComponent(itemDispName)}`));
+      const fallbackUrl = link || (m.mv_type === 'grn' || m.mv_type === 'pending_in' ? 'smart-logistics.php?mode=purchases' : (m.mv_type === 'gdn' || m.mv_type === 'reserved' ? 'smart-logistics.php?mode=sales' : `inventory.php?search=${encodeURIComponent(itemDispName)}`));
       return `<tr data-row-idx="${idx}" data-doc-url="${esc(fallbackUrl)}" data-inv-url="${esc(invLink || '')}" data-doc-lbl="${esc(docLbl)}" data-inv-no="${esc(invNo)}" data-item-id="${esc(m.item_id || '')}" data-item-name="${esc(itemDispName)}" data-wh-id="${esc(m.warehouse_id || '')}" data-explain="${esc(rowExplain)}" data-utip-all="${esc(unitTip || balTip || '')}" style="cursor:context-menu" title="كليك يمين في أي مكان بالسطر للخيارات والانتقال إلى أصل السند">${ordVis.map(([k]) => cellMap[k] || '<td>—</td>').join('')}</tr>`;
     }).join('');
 
@@ -714,7 +714,7 @@ table.irr-tbl th{cursor:pointer}
     if (itId) balQs.set('item', itId);
     if (whId && whId !== 'PENDING_RECEIPT' && whId !== 'UNKNOWN') balQs.set('wh', whId);
     html += `<a class="act" href="item-balances-report.php${balQs.toString() ? '?' + balQs.toString() : ''}" target="_blank" rel="noopener">📊 أرصدة هذا الصنف في المخازن</a>`;
-    if (itNm) html += `<a class="act" href="items.php?search=${encodeURIComponent(itNm)}" target="_blank" rel="noopener">📦 فتح بطاقة الصنف (${esc(itNm)})</a>`;
+    if (itNm) html += `<a class="act" href="inventory.php?search=${encodeURIComponent(itNm)}" target="_blank" rel="noopener">📦 فتح بطاقة الصنف (${esc(itNm)})</a>`;
     html += `<div id="irr-ctx-info" style="display:none;margin-top:6px;padding:9px 11px;border-radius:8px;background:rgba(15,23,42,.92);border:1.5px solid #38bdf8;color:#f8fafc;font-size:.78rem;line-height:1.55;font-weight:800"></div>`;
     if (irrCtxBody) {
       irrCtxBody.innerHTML = html;

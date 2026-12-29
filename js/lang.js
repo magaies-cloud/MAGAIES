@@ -2057,4 +2057,39 @@
         l6.src = 'js/lang-6pack.js?v=2027_v8_atomic_oxford';
         (document.head || document.documentElement).appendChild(l6);
     }
+    // Sovereign Universal Desktop-on-Mobile Auto-Loader (covers all standalone screens without includes/header.php)
+    try {
+        var _pNow = (location.pathname || '').toLowerCase();
+        var _isNonErp = _pNow.includes('mobile-') || _pNow.includes('mobile_') || _pNow.endsWith('/login.php') || _pNow.endsWith('/index.php') || _pNow.endsWith('/dashboard.php') || _pNow.endsWith('/register.php');
+        var _isNarrow = (window.innerWidth || screen.width || 1280) <= 920 || /iPhone|iPod|Android.*Mobile|Mobile|Mobi/i.test(navigator.userAgent || '');
+        if (!_isNonErp && _isNarrow) {
+            var _hd = document.head || document.documentElement;
+            if (!document.querySelector('meta[name="viewport"]')) {
+                var _vp = document.createElement('meta');
+                _vp.name = 'viewport';
+                _vp.content = 'width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover';
+                _hd.appendChild(_vp);
+            }
+            if (!document.getElementById('magaies-desktop-on-mobile-pro-css') && !document.querySelector('link[href*="desktop-on-mobile-pro-2027.css"]')) {
+                var _c1 = document.createElement('link');
+                _c1.id = 'magaies-desktop-on-mobile-pro-css';
+                _c1.rel = 'stylesheet';
+                _c1.href = 'css/desktop-on-mobile-pro-2027.css?v=2027_v190';
+                _hd.appendChild(_c1);
+            }
+            if (!document.getElementById('magaies-sovereign-theme-contrast-css') && !document.querySelector('link[href*="sovereign-theme-contrast-2027.css"]')) {
+                var _c2 = document.createElement('link');
+                _c2.id = 'magaies-sovereign-theme-contrast-css';
+                _c2.rel = 'stylesheet';
+                _c2.href = 'css/sovereign-theme-contrast-2027.css?v=2027_v190';
+                _hd.appendChild(_c2);
+            }
+            if (!window.MgSovereignDeviceBridge && !document.querySelector('script[src*="sovereign-device-bridge-2027.js"]')) {
+                var _sc = document.createElement('script');
+                _sc.src = 'js/sovereign-device-bridge-2027.js?v=2027_v190';
+                _sc.defer = true;
+                _hd.appendChild(_sc);
+            }
+        }
+    } catch (_) {}
 })();

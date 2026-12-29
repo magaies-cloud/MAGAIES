@@ -1848,7 +1848,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
         const box = document.getElementById('saas-sovereign-live-alerts');
         if (!box) return;
         try {
-            const res = await fetch('api/guardian_vault.php?action=status&_t=' + Date.now()).then(r => r.json()).catch(() => null);
+            const res = await fetch('api/guardian_vault_api.php?action=status&_t=' + Date.now()).then(r => r.json()).catch(() => null);
             const cnt = Number(res?.pending_count || res?.alerts_count || 0);
             const items = Array.isArray(res?.alerts) ? res.alerts : (Array.isArray(res?.items) ? res.items : []);
             if (cnt === 0 && !items.length) {

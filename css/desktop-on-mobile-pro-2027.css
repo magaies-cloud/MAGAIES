@@ -108,6 +108,13 @@
     padding: 0 !important;
     box-sizing: border-box !important;
   }
+  html.mg-dom-adaptive body {
+    display: block !important;
+  }
+  html.mg-dom-adaptive #pwaInstallBanner {
+    flex-wrap: wrap !important;
+    max-width: 100% !important;
+  }
 
   /* Neutralize desktop sidebar right margin/padding reservation (beats late header-core-early 62px rule) */
   html.mg-dom-adaptive body,
@@ -635,7 +642,250 @@
     padding: 4px 6px !important;
   }
 
-  /* ── 6. Universal Grids, Forms, Cards & Tables across ALL 50+ Desktop Screens ── */
+  /* ── 6. Universal Grids, Toolbars, Broker Tickers, Forms, Cards & Tables across ALL 128 Desktop Screens ── */
+  /* Clamp ALL 65+ ERP Root Wrappers & Direct Body Containers strictly to 100vw (0px horizontal drift!) */
+  html.mg-dom-adaptive body > :not(.global-sidebar):not(#global-sidebar):not(#mgDomSidebarBackdrop):not(#mgDesktopOnMobileBar):not(.modal):not(.modal-backdrop):not([role="dialog"]):not(#header-media-backdrop):not(.header-tv-popover):not(#screens-dropdown-menu):not(#dash-omni-search-pop):not(#exec-extra-periods-pop):not(#els-universal-tone-popover):not(#magaiees-prayer-city-modal):not(#golden-governance-modal):not(#mg-quick-vault-lock-ov):not(#header-live-mic-btn) {
+    max-width: 100vw !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  html.mg-dom-adaptive .dash-main,
+  html.mg-dom-adaptive .sgl-master-container,
+  html.mg-dom-adaptive .report-master-container,
+  html.mg-dom-adaptive .report-container,
+  html.mg-dom-adaptive .main-container,
+  html.mg-dom-adaptive .page-wrapper,
+  html.mg-dom-adaptive .dashboard-container,
+  html.mg-dom-adaptive .analytics-container,
+  html.mg-dom-adaptive .eng-container,
+  html.mg-dom-adaptive .settings-container,
+  html.mg-dom-adaptive .settings-layout,
+  html.mg-dom-adaptive .alarm-master-wrapper,
+  html.mg-dom-adaptive .audit-page-wrap,
+  html.mg-dom-adaptive .backup-container,
+  html.mg-dom-adaptive .barcode-container,
+  html.mg-dom-adaptive .bs-wrap,
+  html.mg-dom-adaptive .cashflow-container,
+  html.mg-dom-adaptive .checks-wrapper,
+  html.mg-dom-adaptive .crs-wrap,
+  html.mg-dom-adaptive .dr-wrap,
+  html.mg-dom-adaptive .goods-ai-shell,
+  html.mg-dom-adaptive .money-ai-shell,
+  html.mg-dom-adaptive .guardian-shell,
+  html.mg-dom-adaptive .jobs-wrapper,
+  html.mg-dom-adaptive .jv-master-wrap,
+  html.mg-dom-adaptive .md-container,
+  html.mg-dom-adaptive .next-gen-master-wrapper,
+  html.mg-dom-adaptive .price-variance-wrapper,
+  html.mg-dom-adaptive .profitability-container,
+  html.mg-dom-adaptive .sa-wrap,
+  html.mg-dom-adaptive .seasonal-master-wrapper,
+  html.mg-dom-adaptive .split-layout-wrapper,
+  html.mg-dom-adaptive .steel-master-wrapper,
+  html.mg-dom-adaptive .tools-master-wrapper,
+  html.mg-dom-adaptive .transfer-container,
+  html.mg-dom-adaptive .ub-page-container,
+  html.mg-dom-adaptive .verify-wrap,
+  html.mg-dom-adaptive .view-container,
+  html.mg-dom-adaptive .workspace,
+  html.mg-dom-adaptive .br-wrap,
+  html.mg-dom-adaptive .bc-wrap,
+  html.mg-dom-adaptive .ent-wrap,
+  html.mg-dom-adaptive .pkg-shell,
+  html.mg-dom-adaptive .sc-wrap,
+  html.mg-dom-adaptive .gov-wrap,
+  html.mg-dom-adaptive .md-content-area,
+  html.mg-dom-adaptive .dashboard-wrapper,
+  html.mg-dom-adaptive .audit-container,
+  html.mg-dom-adaptive .alarm-main,
+  html.mg-dom-adaptive .statement-container,
+  html.mg-dom-adaptive .report-wrapper,
+  html.mg-dom-adaptive .main-wrapper,
+  html.mg-dom-adaptive #pur-proportional-root,
+  html.mg-dom-adaptive #grn-proportional-root,
+  html.mg-dom-adaptive #scp-proportional-root,
+  html.mg-dom-adaptive #mcp-proportional-root,
+  html.mg-dom-adaptive #pa-proportional-root,
+  html.mg-dom-adaptive #mb-proportional-root,
+  html.mg-dom-adaptive #dmr-proportional-root,
+  html.mg-dom-adaptive #gl-proportional-root,
+  html.mg-dom-adaptive #md-proportional-root,
+  html.mg-dom-adaptive #sl-main-wrapper,
+  html.mg-dom-adaptive #main-content {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100vw !important;
+    margin-right: 0 !important;
+    margin-left: 0 !important;
+    padding-right: 8px !important;
+    padding-left: 8px !important;
+    overflow-x: clip !important;
+    zoom: 1 !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Strictly Contain Global & Dashboard Broker Tickers (Fixes 60+ screens + direct-sales & master-data!) */
+  html.mg-dom-adaptive #global-screens-broker-ticker,
+  html.mg-dom-adaptive #global-screens-broker-ticker-wrap,
+  html.mg-dom-adaptive #market-broker-ticker-wrap,
+  html.mg-dom-adaptive [id*="broker-ticker"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+    contain: layout paint !important;
+  }
+
+  html.mg-dom-adaptive #global-screens-broker-ticker > div,
+  html.mg-dom-adaptive #global-screens-broker-ticker-wrap > div,
+  html.mg-dom-adaptive #market-broker-ticker-wrap > .mkt-broker-row {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    flex-wrap: wrap !important;
+    box-sizing: border-box !important;
+  }
+
+  html.mg-dom-adaptive #global-screens-broker-ticker button,
+  html.mg-dom-adaptive #global-screens-broker-ticker a,
+  html.mg-dom-adaptive #global-screens-broker-ticker-wrap button,
+  html.mg-dom-adaptive #global-screens-broker-ticker-wrap a,
+  html.mg-dom-adaptive #market-broker-ticker-wrap button,
+  html.mg-dom-adaptive #market-broker-ticker-wrap a {
+    min-height: 26px !important;
+    height: 26px !important;
+    padding: 0 6px !important;
+    font-size: 11px !important;
+    flex-shrink: 1 !important;
+  }
+
+  /* Prevent Wide Page Headings (h1/h2/h3 with inline badges) & Branch Cards from Overflowing */
+  html.mg-dom-adaptive h1,
+  html.mg-dom-adaptive h2,
+  html.mg-dom-adaptive h3,
+  html.mg-dom-adaptive .bm-box {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    width: auto !important;
+    flex-wrap: wrap !important;
+    white-space: normal !important;
+    overflow-wrap: break-word !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Auto-Wrap Desktop Action Bars, Filter Bars, Report Headers, Tabs & Button Groups into Clean Mobile Rows */
+  html.mg-dom-adaptive .report-header,
+  html.mg-dom-adaptive .toolbar,
+  html.mg-dom-adaptive .action-bar,
+  html.mg-dom-adaptive .actions-bar,
+  html.mg-dom-adaptive .filter-bar,
+  html.mg-dom-adaptive .filters-bar,
+  html.mg-dom-adaptive .header-actions,
+  html.mg-dom-adaptive .btn-group,
+  html.mg-dom-adaptive .controls-bar,
+  html.mg-dom-adaptive .top-controls,
+  html.mg-dom-adaptive .items-toolbar,
+  html.mg-dom-adaptive .panel-header-row,
+  html.mg-dom-adaptive .tabs-bar,
+  html.mg-dom-adaptive .sub-tabs,
+  html.mg-dom-adaptive .nav-tabs,
+  html.mg-dom-adaptive .page-actions,
+  html.mg-dom-adaptive .summary-actions,
+  html.mg-dom-adaptive .footer-actions,
+  html.mg-dom-adaptive .unified-footer-bar,
+  html.mg-dom-adaptive .ds-top-row,
+  html.mg-dom-adaptive [class*="toolbar"],
+  html.mg-dom-adaptive [class*="action-row"],
+  html.mg-dom-adaptive [class*="filter-row"],
+  html.mg-dom-adaptive [class*="controls-row"] {
+    flex-wrap: wrap !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    gap: 6px !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Prevent Any Long Desktop Button / Badge from Blowing Past Phone Width — WITHOUT Breaking Arabic Letters! */
+  html.mg-dom-adaptive button:not(.mg-dom-btn):not(.hdr-6pod-btn):not(.hdr-crown-jewel):not(.omni-inner-hd-btn):not(#mgDomGoldenDrawerBtn),
+  html.mg-dom-adaptive a.btn,
+  html.mg-dom-adaptive a.modern-btn,
+  html.mg-dom-adaptive a.action-btn,
+  html.mg-dom-adaptive .unified-col-props-btn,
+  html.mg-dom-adaptive #inv-smart-barriers-pill {
+    max-width: 100% !important;
+    white-space: normal !important;
+    word-break: keep-all !important;
+    overflow-wrap: break-word !important;
+    height: auto !important;
+    min-height: 34px !important;
+    line-height: 1.3 !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Multi-cash dock buttons & posting-accounts sticky batch action bar */
+  html.mg-dom-adaptive .btn-dock-btn {
+    min-width: 0 !important;
+    flex: 1 1 calc(33% - 6px) !important;
+    padding: 5px 6px !important;
+    font-size: 0.78rem !important;
+  }
+  html.mg-dom-adaptive .sticky-batch-bar,
+  html.mg-dom-adaptive .sticky-action-bar,
+  html.mg-dom-adaptive [id*="sticky-post"],
+  html.mg-dom-adaptive #sticky-batch-bar,
+  html.mg-dom-adaptive #sticky-bar {
+    left: 6px !important;
+    right: 6px !important;
+    width: auto !important;
+    max-width: calc(100vw - 12px) !important;
+    transform: none !important;
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    box-sizing: border-box !important;
+  }
+  html.mg-dom-adaptive .sticky-action-bar > div,
+  html.mg-dom-adaptive #sticky-bar > div {
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    max-width: 100% !important;
+    gap: 6px !important;
+  }
+
+  /* Convert cramped 8-button / multi-button desktop preset grids into clean 2-column mobile buttons */
+  html.mg-dom-adaptive #presets-container.gl-presets-row-rtl,
+  html.mg-dom-adaptive .gl-presets-row-rtl {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  html.mg-dom-adaptive #presets-container.gl-presets-row-rtl > button {
+    height: auto !important;
+    min-height: 38px !important;
+    padding: 6px 8px !important;
+    font-size: 0.84rem !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  html.mg-dom-adaptive .bm-wrap,
+  html.mg-dom-adaptive .bm-card,
+  html.mg-dom-adaptive .bm-box {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: clip !important;
+    box-sizing: border-box !important;
+  }
+
+  html.mg-dom-adaptive .bm-grid,
   html.mg-dom-adaptive .charts-grid,
   html.mg-dom-adaptive .bottom-section,
   html.mg-dom-adaptive .bento-grid,
@@ -649,6 +899,8 @@
   html.mg-dom-adaptive .grid.md\:grid-cols-3,
   html.mg-dom-adaptive .grid.md\:grid-cols-4 {
     grid-template-columns: minmax(0, 1fr) !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
   }
 
   html.mg-dom-adaptive .kpi-cards,
@@ -662,7 +914,8 @@
   html.mg-dom-adaptive .summary-card,
   html.mg-dom-adaptive .filter-panel,
   html.mg-dom-adaptive .control-panel,
-  html.mg-dom-adaptive .panel {
+  html.mg-dom-adaptive .panel,
+  html.mg-dom-adaptive .card {
     max-width: 100% !important;
     min-width: 0 !important;
     padding: 10px !important;
@@ -679,10 +932,11 @@
     -webkit-overflow-scrolling: touch !important;
     overscroll-behavior-x: contain !important;
     border-radius: 10px !important;
+    box-sizing: border-box !important;
   }
 
   html.mg-dom-adaptive .mg-dom-table-scroll > table {
-    min-width: 560px !important;
+    min-width: 520px !important;
     width: 100% !important;
   }
 
@@ -692,6 +946,7 @@
   html.mg-dom-adaptive textarea {
     font-size: max(15px, 0.94rem) !important;
     max-width: 100% !important;
+    min-width: 0 !important;
     box-sizing: border-box !important;
   }
 
@@ -699,14 +954,15 @@
   html.mg-dom-adaptive #screens-dropdown-menu,
   html.mg-dom-adaptive #category-dropdown-popover,
   html.mg-dom-adaptive .modal-content,
-  html.mg-dom-adaptive .modal-dialog {
-    max-width: calc(100vw - 16px) !important;
+  html.mg-dom-adaptive .modal-dialog,
+  html.mg-dom-adaptive .modal-card {
+    max-width: calc(100vw - 14px) !important;
     max-height: 88dvh !important;
     overflow-y: auto !important;
     box-sizing: border-box !important;
   }
 
-  /* Compact Bottom Protocol Footer & Floating Robot Button */
+  /* Compact Bottom Protocol Footer & Floating Robot Button (Guaranteed Inside Viewport) */
   html.mg-dom-adaptive #magaiees-bottom-protocol-bar {
     height: auto !important;
     min-height: 28px !important;
@@ -714,14 +970,26 @@
     gap: 6px !important;
     padding: 5px 8px !important;
     font-size: 10px !important;
+    max-width: 100vw !important;
   }
 
-  html.mg-dom-adaptive #header-live-mic-btn.mg-floating-robot-chat {
+  html.mg-dom-adaptive #header-live-mic-btn.mg-floating-robot-chat,
+  html.mg-dom-adaptive #header-live-mic-btn {
     bottom: 12px !important;
     left: 10px !important;
+    right: auto !important;
     height: 38px !important;
+    min-height: 38px !important;
     padding: 0 11px !important;
     font-size: 11.5px !important;
+    max-width: calc(100vw - 24px) !important;
+  }
+
+  /* Hide detached offscreen duplicate back buttons outside #magaiees-royal-6pod */
+  html.mg-dom-adaptive body > #magaiees-master-back-btn {
+    left: 10px !important;
+    right: auto !important;
+    max-width: calc(100vw - 20px) !important;
   }
 }
 

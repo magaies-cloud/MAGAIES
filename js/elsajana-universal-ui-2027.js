@@ -226,7 +226,7 @@
             }
         }
         const mainList = root.querySelectorAll(sel);
-        const cap = Math.min(mainList.length, 1500);
+        const cap = Math.min(mainList.length, 2400);
         for (let mi = 0; mi < cap; mi++) candidates.push(mainList[mi]);
         if (!candidates.length) return;
 
@@ -237,9 +237,20 @@
             const el = candidates[i];
             if (seen.has(el)) continue;
             seen.add(el);
-            if (el.children.length > 0) continue;
+            const tag = el.tagName;
+            const isKeyControlOrHeading = (tag === 'H1' || tag === 'H2' || tag === 'H3' || tag === 'BUTTON' || tag === 'LABEL' || tag === 'TH');
+            if (el.children.length > 0 && !isKeyControlOrHeading) {
+                let hasDirectText = false;
+                for (let ci = 0; ci < el.childNodes.length; ci++) {
+                    if (el.childNodes[ci].nodeType === 3 && el.childNodes[ci].nodeValue && el.childNodes[ci].nodeValue.trim().length > 0) {
+                        hasDirectText = true;
+                        break;
+                    }
+                }
+                if (!hasDirectText) continue;
+            }
             const txt = (el.textContent || '').trim();
-            if (!txt || txt.length > 90) continue;
+            if (!txt || txt.length > 120) continue;
             if (el.closest('svg, script, style, .quran-seamless-track, .sb-holo-brand-lockup, #exec-golden-search-box .omni-inner-hd-btn')) continue;
             const cs = window.getComputedStyle(el);
             if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.25) continue;
@@ -252,15 +263,16 @@
             const cr = wcagRatio(fgLum, bgLum);
             if (cr >= 4.2) continue;
 
-            // Surface is clearly LIGHT -> enforce deep high-contrast dark ink (#0B1120)
-            if (bgLum >= 0.42) {
-                if (isProtectedDarkBadge(el) && !el.closest('.header-tv-popover, #screens-dropdown-menu')) continue;
+            // Zero-Dead-Zone Mathematical WCAG Choice: pick dark (#0B1120) vs luminous (#FFFFFF/#FEF08A) with highest contrast (>= 4.58:1 always!)
+            const darkInkRatio = wcagRatio(0.004, bgLum);
+            const lightInkRatio = wcagRatio(0.96, bgLum);
+            if (darkInkRatio >= lightInkRatio) {
+                // Only protect genuine dark capsules whose real computed surface is dark (bgLum < 0.25)
+                if (bgLum < 0.25 && isProtectedDarkBadge(el) && !el.closest('.header-tv-popover, #screens-dropdown-menu')) continue;
                 fixes.push({ el, target: '#0B1120' });
-            }
-            // Surface is clearly DARK -> enforce crisp luminous light ink (#F8FAFC or #FEF08A for dark-browned gold)
-            else if (bgLum <= 0.24) {
+            } else {
                 const isBrownedGold = (fgRgb[0] >= 100 && fgRgb[0] <= 155 && fgRgb[1] >= 40 && fgRgb[1] <= 90 && fgRgb[2] <= 35);
-                fixes.push({ el, target: isBrownedGold ? '#FEF08A' : '#F8FAFC' });
+                fixes.push({ el, target: isBrownedGold ? '#FEF08A' : '#FFFFFF' });
             }
         }
 
@@ -279,6 +291,11 @@
             el.dataset.daylightGuarded = '1';
             el.setAttribute('data-daylight-scanned', '1');
         }
+    };
+
+    window.runSovereignContrastSweep = (root) => {
+        restoreGovernedContrast(root || document.body);
+        runStrictDaylightGuardScan(root || document.body);
     };
 
     // Debounced Preventive Observer: automatically governs newly opened Modals, Popups, Dropdowns & Theme toggles!
