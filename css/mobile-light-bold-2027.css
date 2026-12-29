@@ -298,9 +298,9 @@ html[data-mobile-layout="zen_global"] #flagshipTopBar {
 }
 html[data-mobile-layout="zen_global"] #row2OperationalBar {
   display: grid !important;
-  grid-template-columns: repeat(3, minmax(0, 0.84fr)) minmax(0, 1.38fr) minmax(0, 1.40fr) !important;
+  grid-template-columns: repeat(3, minmax(0, 0.72fr)) minmax(0, 1.24fr) minmax(0, 1.06fr) minmax(0, 0.80fr) !important;
   grid-auto-flow: column !important;
-  gap: 5px !important;
+  gap: 4px !important;
   padding: 0 !important;
 }
 html[data-mobile-layout="zen_global"] #opCategoryTabs {
@@ -489,10 +489,10 @@ html #flagshipTopBar .flagship-tile > span.absolute {
 
 html #row2OperationalBar {
   display: grid !important;
-  grid-template-columns: repeat(3, minmax(0, 0.84fr)) minmax(0, 1.38fr) minmax(0, 1.40fr) !important;
+  grid-template-columns: repeat(3, minmax(0, 0.72fr)) minmax(0, 1.24fr) minmax(0, 1.06fr) minmax(0, 0.80fr) !important;
   grid-auto-flow: column !important;
   align-items: center !important;
-  gap: 5px !important;
+  gap: 4px !important;
   margin-top: 5px !important;
   padding: 0 !important;
   width: 100% !important;
@@ -505,18 +505,18 @@ html #row2OperationalBar .row2-glass-tile {
   min-width: 0 !important;
   max-width: none !important;
   border-radius: 11px !important;
-  padding: 0 4px !important;
+  padding: 0 3px !important;
   box-sizing: border-box !important;
   overflow: visible !important;
 }
-html #row2OperationalBar #quickFxRateHeaderBtn { padding: 0 5px !important; }
+html #row2OperationalBar #quickFxRateHeaderBtn { padding: 0 4px !important; }
 html #row2OperationalBar #quickFxRateHeaderBtn > span,
-html #row2OperationalBar #headerQuickFxRateVal { font-size: 13px !important; font-weight: 900 !important; letter-spacing: -0.2px !important; line-height: 1 !important; white-space: nowrap !important; }
-html #row2OperationalBar #row2BourseHeaderBtn { padding: 0 4px !important; gap: 3px !important; justify-content: center !important; }
+html #row2OperationalBar #headerQuickFxRateVal { font-size: 12.5px !important; font-weight: 900 !important; letter-spacing: -0.25px !important; line-height: 1 !important; white-space: nowrap !important; }
+html #row2OperationalBar #row2BourseHeaderBtn { padding: 0 3px !important; gap: 2px !important; justify-content: center !important; }
 html #row2OperationalBar #row2BourseHeaderBtn .mb-r2-cnt,
-html[data-theme-mode="light"] #row2OperationalBar #row2BourseHeaderBtn .mb-r2-cnt { display: inline-flex !important; align-items: center !important; justify-content: center !important; min-width: 19px !important; height: 19px !important; padding: 0 4px !important; border-radius: 999px !important; font-size: 10.5px !important; font-weight: 900 !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; border: 1.5px solid rgba(255,255,255,.92) !important; line-height: 1 !important; box-shadow: 0 1px 4px rgba(0,0,0,.35) !important; }
+html[data-theme-mode="light"] #row2OperationalBar #row2BourseHeaderBtn .mb-r2-cnt { display: inline-flex !important; align-items: center !important; justify-content: center !important; min-width: 17px !important; height: 17px !important; padding: 0 3px !important; border-radius: 999px !important; font-size: 9.5px !important; font-weight: 900 !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; border: 1.4px solid rgba(255,255,255,.92) !important; line-height: 1 !important; box-shadow: 0 1px 3px rgba(0,0,0,.35) !important; }
 html #row2OperationalBar .row2-glass-tile svg.row2-inner-icon,
-html #row2OperationalBar .row2-glass-tile svg { width: 18px !important; height: 18px !important; min-width: 18px !important; min-height: 18px !important; }
+html #row2OperationalBar .row2-glass-tile svg { width: 17px !important; height: 17px !important; min-width: 17px !important; min-height: 17px !important; }
 
 /* Ultra-Crisp High-Contrast Red Notification Badge (Messages + Critical Alerts) in BOTH Dark & Light Themes */
 html #row2OperationalBar #quickWaTrayHeaderBtn .mg-hdr-wa-badge,
@@ -595,6 +595,7 @@ html[data-theme-mode="light"] #row2OperationalBar .row2-glass-tile.r2-mint { bac
 html[data-theme-mode="light"] #row2OperationalBar .row2-glass-tile.r2-indigo { background: #e0f2fe !important; border-color: #0369a1 !important; color: #0c4a6e !important; }
 html[data-theme-mode="light"] #row2OperationalBar .row2-glass-tile.r2-rose { background: #ffedd5 !important; border-color: #7c2d12 !important; color: #431407 !important; }
 html[data-theme-mode="light"] #row2OperationalBar .row2-glass-tile.r2-emerald { background: #ccfbf1 !important; border-color: #134e4a !important; color: #042f2e !important; }
+html[data-theme-mode="light"] #row2OperationalBar .row2-glass-tile.r2-desktop { background: #dbeafe !important; border-color: #1d4ed8 !important; color: #1e3a8a !important; }
 html[data-theme-mode="light"] #row2OperationalBar #headerQuickFxRateVal { color: #020617 !important; font-weight: 900 !important; }
 html[data-theme-mode="light"] #flagshipTopBar .flagship-tile > span.absolute { border-color: #ffffff !important; }
 html[data-theme-mode="light"] .op-btn,
@@ -615,6 +616,7 @@ html[data-theme-mode="light"] .bottom-dock-tab svg { color: #020617 !important; 
 html[data-theme-mode="dark"] #flagshipTopBar .flagship-tile:not(#headerBrandLogoBadge),
 html[data-theme-mode="dark"] #row2OperationalBar .row2-glass-tile { background: #14223e !important; border: 1.8px solid rgba(125, 211, 252, 0.55) !important; color: #f8fafc !important; }
 html[data-theme-mode="dark"] #flagshipTopBar #quickCalcHeaderBtn { border-color: rgba(251, 191, 36, 0.62) !important; color: #fcd34d !important; }
+html[data-theme-mode="dark"] #row2OperationalBar #row2DesktopSwitchBtn { background: linear-gradient(145deg, #0c254a, #173b6e) !important; border-color: rgba(56, 189, 248, 0.88) !important; color: #7dd3fc !important; }
 html[data-theme-mode="dark"] .op-btn { background: #101d36 !important; border: 1.8px solid rgba(148, 163, 184, 0.38) !important; }
 html[data-theme-mode="dark"] .op-btn span { color: #ffffff !important; font-weight: 900 !important; }
 html[data-theme-mode="dark"] .op-btn > div { background: rgba(56, 189, 248, 0.22) !important; border: 1.5px solid rgba(125, 211, 252, 0.45) !important; }

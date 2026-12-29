@@ -12,58 +12,52 @@ if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && 
  * - Manual Overrides: ?force_desktop=1 | ?force_mobile=1
  */
 
-$userAgent = $_SERVER['HTTP_USER_AGENT'] ?? '';
-$secChUaMobile = $_SERVER['HTTP_SEC_CH_UA_MOBILE'] ?? '';
+require_once __DIR__ . '/includes/sovereign_device_router.php';
+mg_emit_device_client_hints();
 
 $forceDesktop = isset($_GET['force_desktop']) && $_GET['force_desktop'] === '1';
 $forceMobile = isset($_GET['force_mobile']) && $_GET['force_mobile'] === '1';
+$autoDevice = isset($_GET['auto_device']) && $_GET['auto_device'] === '1';
 
-// Preserve all incoming query parameters (such as PWA source, action, filters)
-$queryString = $_SERVER['QUERY_STRING'] ?? '';
-$qPrefix = $queryString ? '?' . $queryString : '';
+// Preserve incoming query parameters cleanly
+$cleanQs = mg_build_clean_query([], ['auto_device']);
 
-// 1. Explicit user URL override takes precedence
+// 1. Explicit 1-tap switch sets SESSION-ONLY override (never traps future visits)
 if ($forceDesktop) {
-    setcookie('magaiees_view_preference', 'desktop', time() + (86400 * 365), '/');
-    header("Location: magaiees_unified_dashboard.php{$qPrefix}");
+    mg_set_session_ui_mode('desktop');
+    header("Location: magaiees_unified_dashboard.php{$cleanQs}");
     exit;
 }
 
 if ($forceMobile) {
-    setcookie('magaiees_view_preference', 'mobile', time() + (86400 * 365), '/');
-    header("Location: mobile-dashboard.php{$qPrefix}");
+    mg_set_session_ui_mode('mobile');
+    header("Location: mobile-dashboard.php{$cleanQs}");
     exit;
 }
 
-// 2. Server-Side Mobile Hardware & Client Hints Detection
-$isExplicitTablet = (bool)preg_match('/(ipad|tablet|playbook|silk)|(android(?!.*mobile))/i', $userAgent)
-    || (preg_match('/macintosh/i', $userAgent) && $secChUaMobile === '?1');
-$isPureMobile = !$isExplicitTablet && (
-    (bool)preg_match('/(android|iphone|ipod|mobile|blackberry|iemobile|opera mini|samsung|huawei|honor|harmonyos|xiaomi|redmi|poco|oppo|vivo|oneplus|pixel|realme|infinix|tecno)/i', $userAgent)
-    || ($secChUaMobile === '?1')
-);
-$isDesktopOrLaptop = !$isPureMobile && !$isExplicitTablet && (
-    (bool)preg_match('/(windows nt|macintosh|x11; linux x86_64|cros)/i', $userAgent)
-);
+// 2. Clean visit to main entry link ALWAYS auto-detects real device hardware dynamically
+mg_set_session_ui_mode('');
+$deviceClass = mg_detect_device_class();
 
-$savedPref = $_COOKIE['magaiees_view_preference'] ?? '';
-
-if ($isExplicitTablet && $savedPref !== 'desktop') {
-    header("Location: mobile-dashboard.php?device=tablet" . ($queryString ? '&' . $queryString : ''));
+if ($deviceClass === 'tablet') {
+    $tabQs = mg_build_clean_query(['device' => 'tablet'], ['auto_device', 'force_desktop', 'force_mobile']);
+    header("Location: mobile-dashboard.php{$tabQs}");
     exit;
 }
 
-if ($isPureMobile && $savedPref !== 'desktop') {
-    header("Location: mobile-dashboard.php{$qPrefix}");
+if ($deviceClass === 'mobile') {
+    $mobQs = mg_build_clean_query([], ['auto_device', 'force_desktop', 'force_mobile']);
+    header("Location: mobile-dashboard.php{$mobQs}");
     exit;
 }
 
-if ($isDesktopOrLaptop && $savedPref !== 'mobile') {
-    header("Location: magaiees_unified_dashboard.php{$qPrefix}");
+if ($deviceClass === 'desktop' && !empty($_SERVER['HTTP_USER_AGENT'])) {
+    $deskQs = mg_build_clean_query([], ['auto_device', 'force_desktop', 'force_mobile']);
+    header("Location: magaiees_unified_dashboard.php{$deskQs}");
     exit;
 }
 
-// 3. Client-Side 0ms Dynamic Viewport Detection (Handles Hybrid Laptops, iPads, Resized Windows)
+// 3. Client-Side 0ms Dynamic Viewport Fallback (Handles Unknown UAs & Hybrid Devices)
 if (!headers_sent()) {
     header('Content-Type: text/html; charset=UTF-8');
 }
@@ -105,30 +99,27 @@ if (!headers_sent()) {
         var isTablet = isAppleTablet || isAndroidTablet || (isTouch && isTouchTabletSize && !/iPhone|Mobile/i.test(ua));
         
         var isLaptop = !isTouch && (/Windows NT|Macintosh|X11; Linux x86_64|CrOS/i.test(ua) || width >= 1024);
-        var isMobile = !isLaptop && !isTablet;
 
         var params = new URLSearchParams(window.location.search);
         var qs = window.location.search;
+        try {
+            localStorage.removeItem('magaiees_view_preference');
+            document.cookie = 'magaiees_view_preference=; path=/; max-age=0; SameSite=Lax';
+        } catch(_) {}
 
         if (params.get('force_desktop') === '1') {
-            localStorage.setItem('magaiees_view_preference', 'desktop');
-            document.cookie = "magaiees_view_preference=desktop; path=/; max-age=31536000; SameSite=Lax";
+            document.cookie = 'mg_session_ui_mode=desktop; path=/; SameSite=Lax';
+            try { sessionStorage.setItem('mg_session_ui_mode', 'desktop'); } catch(_) {}
             window.location.replace('magaiees_unified_dashboard.php' + qs);
         } else if (params.get('force_mobile') === '1') {
-            localStorage.setItem('magaiees_view_preference', 'mobile');
-            document.cookie = "magaiees_view_preference=mobile; path=/; max-age=31536000; SameSite=Lax";
+            document.cookie = 'mg_session_ui_mode=mobile; path=/; SameSite=Lax';
+            try { sessionStorage.setItem('mg_session_ui_mode', 'mobile'); } catch(_) {}
             window.location.replace('mobile-dashboard.php' + qs);
         } else if (isTablet) {
-            localStorage.setItem('magaiees_view_preference', 'tablet');
-            document.cookie = "magaiees_view_preference=tablet; path=/; max-age=31536000; SameSite=Lax";
             window.location.replace('mobile-dashboard.php?device=tablet' + (qs ? '&' + qs.replace(/^\?/, '') : ''));
         } else if (isLaptop) {
-            localStorage.setItem('magaiees_view_preference', 'desktop');
-            document.cookie = "magaiees_view_preference=desktop; path=/; max-age=31536000; SameSite=Lax";
             window.location.replace('magaiees_unified_dashboard.php' + qs);
         } else {
-            localStorage.setItem('magaiees_view_preference', 'mobile');
-            document.cookie = "magaiees_view_preference=mobile; path=/; max-age=31536000; SameSite=Lax";
             window.location.replace('mobile-dashboard.php' + qs);
         }
     })();

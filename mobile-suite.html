@@ -176,10 +176,10 @@
   })();
   </script>
   <!-- External Modular Stylesheet (Split for Fast Caching & Maintainability) -->
-  <link rel="stylesheet" href="css/mobile-suite.css?v=2027_12_28_v185">
+  <link rel="stylesheet" href="css/mobile-suite.css?v=2027_12_29_v186">
     <style id="global-zero-lag-css">.ambient-bg,.ambient-bg .orb,.preset-ribbon-btn::after,.preset-btn::after,.btn-action-hero::after,.btn-run::after,.action-tab.active::before,.sticky-footer::before{display:none!important;content:none!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}button,a,input,select,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button,.btn,.modern-btn,.preset-ribbon-btn,.preset-btn,.btn-action-hero,.btn-run,.action-tab,.fin-card,.pos-grid tbody tr{transition:background-color .08s ease,border-color .08s ease,opacity .08s ease!important}button:hover,.btn:hover,.modern-btn:hover,.preset-ribbon-btn:hover,.preset-btn:hover,.btn-action-hero:hover,.del-btn:hover,.modal-close:hover{transform:none!important}</style>
     <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v15">
-    <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_12_28_v185">
+    <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_12_29_v186">
     <script>(function(){try{var ck=(document.cookie.match(/(?:^|;\s*)magaiees_mobile_theme=([^;]+)/)||[])[1];var t=localStorage.getItem('magaiees_mobile_theme')||(ck?decodeURIComponent(ck):'')||localStorage.getItem('magaiees_global_theme')||'midnight-executive';var aliases={'warm_cream':'warm-alabaster','ivory':'warm-alabaster','paper-ivory':'warm-alabaster','ultra_white':'pure-platinum','light':'pure-platinum','exec_gray':'pearl-platinum','midnight_obsidian':'midnight-executive','dark':'midnight-executive','mocha_brown':'sepia-brown','pure_oled':'obsidian-charcoal','slate_twilight':'twilight-indigo'};if(aliases[t])t=aliases[t];var light=['warm-alabaster','pure-platinum','pearl-platinum'].indexOf(t)!==-1;document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-theme-mode',light?'light':'dark');var lck=(document.cookie.match(/(?:^|;\s*)magaiees_mobile_layout_mode=([^;]+)/)||[])[1];var ulm=(new URLSearchParams(location.search)).get('layout');var lm=(ulm==='classic'||ulm==='zen_global')?ulm:(localStorage.getItem('magaiees_mobile_layout_mode')||(lck?decodeURIComponent(lck):'')||'classic');if(ulm){try{localStorage.setItem('magaiees_mobile_layout_mode',lm);}catch(e){}}document.documentElement.setAttribute('data-mobile-layout',lm);}catch(e){}})();</script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen p-0 md:p-6 flex flex-col justify-start items-center">
@@ -187,7 +187,7 @@
   <!-- Desktop Switcher Banner for Laptop / PC users -->
   <div class="desktop-preview-banner">
     <span>💻 أنت تتصفح نسخة الموبايل الذكية من شاشة كمبيوتر أو لابتوب.</span>
-    <a href="dashboard.php?force_desktop=1" class="px-3 py-1 bg-sky-600 hover:bg-sky-500 text-white rounded-lg font-bold text-xs shadow-md transition flex items-center gap-1.5">
+    <a href="dashboard.php?force_desktop=1" onclick="event.preventDefault(); if(window.MgSovereignDeviceBridge){window.MgSovereignDeviceBridge.switchToDesktop();}else{window.location.href='magaiees_unified_dashboard.php?force_desktop=1';}" class="px-3 py-1 bg-sky-600 hover:bg-sky-500 text-white rounded-lg font-bold text-xs shadow-md transition flex items-center gap-1.5">
       <span>🖥️ الدخول لشاشات اللابتوب والكمبيوتر المكتبي الكاملة</span>
       <span dir="ltr">&rarr;</span>
     </a>
@@ -371,8 +371,8 @@
         </div>
       </div>
 
-      <!-- 💎 الصف الثاني (5 أزرار تشغيلية متوازنة في صف واحد): الكاميرا + الرسائل (ظرف) + جرس التنبيهات + سعر الصرف + البورصة -->
-      <div class="mt-1.5 grid grid-cols-5 gap-1.5 items-center" id="row2OperationalBar">
+      <!-- 💎 الصف الثاني (6 أزرار متوازنة في صف واحد): الكاميرا + الرسائل + التنبيهات + سعر الصرف + البورصة (مدمجة) + التبديل لشاشة اللابتوب -->
+      <div class="mt-1.5 grid grid-cols-6 gap-1 items-center" id="row2OperationalBar">
         <button id="bankOcrQuickBtn" type="button" onclick="openUnifiedSmartCameraModal('ocr'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-mint flex items-center justify-center text-emerald-300 transition relative group active:scale-95 cursor-pointer" title="الكاميرا الذكية المباشرة (مسح إشعارات بنكك + فواتير + باركود)">
           <svg class="row2-inner-icon text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
         </button>
@@ -386,17 +386,25 @@
           <span id="mgSmartAlertsBellBadge" class="mg-hdr-alerts-badge" style="display:none">0</span>
         </button>
 
-        <button id="quickFxRateHeaderBtn" type="button" onclick="if(window.MgMobileGovBourse2027){window.MgMobileGovBourse2027.openFxSettings();}else if(window.SuiteFXManager){SuiteFXManager.openModal();} if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-emerald px-1.5 flex items-center justify-center text-emerald-300 relative active:scale-95 transition cursor-pointer" title="سعر الدولار الحي ومصدره (المنشأة / ساس / البورصة / يدوي)">
-          <span class="flex items-center gap-0.5 font-mono text-[13.5px] font-black whitespace-nowrap">
+        <button id="quickFxRateHeaderBtn" type="button" onclick="if(window.MgMobileGovBourse2027){window.MgMobileGovBourse2027.openFxSettings();}else if(window.SuiteFXManager){SuiteFXManager.openModal();} if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-emerald px-1 flex items-center justify-center text-emerald-300 relative active:scale-95 transition cursor-pointer" title="سعر الدولار الحي ومصدره (المنشأة / ساس / البورصة / يدوي)">
+          <span class="flex items-center gap-0.5 font-mono text-[12.5px] font-black whitespace-nowrap">
             <span class="text-amber-400">$</span>
             <span id="headerQuickFxRateVal">...</span>
           </span>
         </button>
 
-        <button id="row2BourseHeaderBtn" type="button" onclick="if(window.MgMobileGovBourse2027)window.MgMobileGovBourse2027.openBourseDrawer(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-gold flex items-center justify-center gap-1 relative active:scale-95 transition cursor-pointer" title="بورصة السيطرة: طلبات (أحمر) وعروض (أخضر) + التحكم بالشريط">
+        <button id="row2BourseHeaderBtn" type="button" onclick="if(window.MgMobileGovBourse2027)window.MgMobileGovBourse2027.openBourseDrawer(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-gold flex items-center justify-center gap-0.5 relative active:scale-95 transition cursor-pointer" title="بورصة السيطرة: طلبات (أحمر) وعروض (أخضر) + التحكم بالشريط">
           <span id="row2BourseReqCnt" class="mb-r2-cnt" style="background:#dc2626">0</span>
-          <span style="font-size:15px;line-height:1;flex-shrink:0">🏛️</span>
+          <span class="r2-bourse-ico" style="font-size:12.5px;line-height:1;flex-shrink:0">🏛️</span>
           <span id="row2BourseOffCnt" class="mb-r2-cnt" style="background:#059669">0</span>
+        </button>
+
+        <button id="row2DesktopSwitchBtn" type="button" onclick="if(window.MgSovereignDeviceBridge){window.MgSovereignDeviceBridge.switchToDesktop();}else{document.cookie='mg_session_ui_mode=desktop; path=/; SameSite=Lax';window.location.href='magaiees_unified_dashboard.php?force_desktop=1';}" class="row2-glass-tile r2-desktop flex items-center justify-center text-sky-300 relative active:scale-95 transition cursor-pointer" title="التبديل إلى شاشة اللابتوب الكاملة (بتنسيق متجاوب ذكي للجوال)" aria-label="التبديل إلى شاشة اللابتوب">
+          <svg class="row2-inner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <rect x="3" y="4" width="18" height="12" rx="2" stroke-width="2.2"/>
+            <path d="M2 19h20" stroke-width="2.3" stroke-linecap="round"/>
+            <path d="M9 16v3M15 16v3" stroke-width="2.1" stroke-linecap="round"/>
+          </svg>
         </button>
       </div>
     </header>
@@ -7225,6 +7233,7 @@
 <script src="js/mobile-offline-pro-2027.js?v=2027_12_27_v182" defer></script>
 <script src="js/saas-behavior-telemetry-2027.js?v=2027_12_16" defer></script>
 <script src="js/mobile-top-chrome-2027.js?v=2027_12_27_v182" defer></script>
+<script src="js/sovereign-device-bridge-2027.js?v=2027_12_29_v186" defer></script>
 <script>(function(){var mods=['js/mobile-visual-bi-2027.js?v=2027_12_02_v2','js/mobile-gov-bourse-2027.js?v=2027_12_27_gl20','js/voice-field-filter.js?v=2027_ai9'],loaded=false;function loadSec(){if(loaded)return;loaded=true;mods.forEach(function(src){var s=document.createElement('script');s.src=src;s.defer=true;document.body.appendChild(s);});}window.mgLoadSecondaryMobileModules=loadSec;var c=navigator.connection||{};var weak=Boolean(c.saveData||/^(slow-2g|2g)$/i.test(String(c.effectiveType||''))||!navigator.onLine);if(weak){['pointerdown','touchstart','scroll'].forEach(function(ev){window.addEventListener(ev,loadSec,{once:true,passive:true});});}else{if(window.requestIdleCallback)requestIdleCallback(loadSec,{timeout:2500});else setTimeout(loadSec,1200);}})();</script>
 <script>(function(){document.addEventListener('click',function(){var p=document.getElementById('mobileLangPop');if(p&&p.style.display==='flex')p.style.display='none';});window.setMagaiesSystemLang=window.setMagaiesSystemLang||function(l){l=String(l||'ar').toLowerCase();localStorage.setItem('erp_lang',l);for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&/^tenant_\d+_erp_lang$/.test(k))localStorage.setItem(k,l);}document.cookie='erp_lang='+l+';path=/;max-age=31536000;SameSite=Lax';var p=document.getElementById('mobileLangPop');if(p)p.style.display='none';document.documentElement.setAttribute('dir',(l==='ar'||l==='ur')?'rtl':'ltr');document.documentElement.setAttribute('lang',l);if(l==='ar'){if(window.applyMagaiesMultiLang)window.applyMagaiesMultiLang('ar');return;}if(window.__magaiesLang6PackV5&&window.applyMagaiesMultiLang){window.applyMagaiesMultiLang(l);return;}var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v8_atomic_oxford';s.onload=function(){if(window.setMagaiesSystemLang)window.setMagaiesSystemLang(l,false);};document.head.appendChild(s);};var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh-tw|zh|ur|tr|hi)(?:;|$)/i),lg=(localStorage.getItem('erp_lang')||(m?m[1]:'ar')||'ar').toLowerCase();if(lg!=='ar'){document.documentElement.setAttribute('dir',lg==='ur'?'rtl':'ltr');document.documentElement.setAttribute('lang',lg);var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v8_atomic_oxford';document.head.appendChild(s);}})();</script>
 </body>

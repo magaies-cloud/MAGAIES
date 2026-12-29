@@ -213,7 +213,7 @@ if (window.self !== window.top && !(function(){ try { return !!(window.frameElem
     for(var i=0;i<items.length;i++){
         var it=items[i], ac=(p===it[0]?' active':'');
         if (window.__saasIsItemHidden && window.__saasIsItemHidden(it[0], true)) continue;
-        var clk = (it[0] === 'mobile-dashboard.php') ? "try{localStorage.setItem('magaiees_view_preference','mobile');document.cookie='magaiees_view_preference=mobile; path=/; max-age=31536000; SameSite=Lax';}catch(e){}; window.location.href='mobile-dashboard.php?force_mobile=1';" : "window.location.href='"+it[0]+"';";
+        var clk = (it[0] === 'mobile-dashboard.php') ? "event.preventDefault(); if(window.MgSovereignDeviceBridge){window.MgSovereignDeviceBridge.switchToMobile();}else{document.cookie='mg_session_ui_mode=mobile; path=/; SameSite=Lax';try{sessionStorage.setItem('mg_session_ui_mode','mobile');localStorage.removeItem('magaiees_view_preference');}catch(e){} window.location.href='mobile-dashboard.php?force_mobile=1';}" : "window.location.href='"+it[0]+"';";
         nav+='<a href="'+it[0]+'" style="cursor:pointer" data-href="'+it[0]+'" onclick="'+clk+'" class="sidebar-item'+ac+'"><span class="sidebar-icon" style="color:'+it[2]+'">'+mk(it[3],it[2])+'</span><span class="sidebar-text">'+it[1]+'</span></a>';
     }
     // درع السيادة يعمل بصمت كامل في الخلفية لنسخة العميل، وواجهته مدمجة حصراً داخل لوحة SaaS Admin

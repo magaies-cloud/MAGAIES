@@ -16,8 +16,33 @@ if ((isset($_GET['action']) && $_GET['action'] === 'heartbeat_ping') || (isset($
     exit;
 }
 
-// 2. Desktop explicit redirect if requested
-if (isset($_GET['force_desktop']) && $_GET['force_desktop'] === '1') {
+// 2. Sovereign Atomic Device Routing (Phone -> Mobile, Laptop -> Desktop automatically; manual switch honored per session)
+if (file_exists(__DIR__ . '/includes/sovereign_device_router.php')) {
+    require_once __DIR__ . '/includes/sovereign_device_router.php';
+    mg_emit_device_client_hints();
+    $isPublicPortal = (isset($_GET['mode']) && strtolower((string)$_GET['mode']) === 'catalog')
+        || (isset($_GET['customer_qr']) && (string)$_GET['customer_qr'] === '1');
+    $forceDesktop = isset($_GET['force_desktop']) && $_GET['force_desktop'] === '1';
+    $forceMobile  = isset($_GET['force_mobile']) && $_GET['force_mobile'] === '1';
+
+    if ($forceDesktop) {
+        mg_set_session_ui_mode('desktop');
+        $dq = mg_build_clean_query(['force_desktop' => '1'], ['force_mobile']);
+        header("Location: magaiees_unified_dashboard.php{$dq}");
+        exit;
+    }
+    if ($forceMobile) {
+        mg_set_session_ui_mode('mobile');
+    } elseif (!$isPublicPortal) {
+        $devCls = mg_detect_device_class();
+        $sessM  = mg_get_session_ui_mode();
+        if ($devCls === 'desktop' && $sessM !== 'mobile' && !empty($_SERVER['HTTP_USER_AGENT'])) {
+            $dq = mg_build_clean_query([], ['force_mobile', 'force_desktop']);
+            header("Location: magaiees_unified_dashboard.php{$dq}");
+            exit;
+        }
+    }
+} elseif (isset($_GET['force_desktop']) && $_GET['force_desktop'] === '1') {
     header('Location: magaiees_unified_dashboard.php?force_desktop=1');
     exit;
 }

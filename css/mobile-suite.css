@@ -4172,8 +4172,8 @@
     }
     html #row2OperationalBar {
       display: grid !important;
-      grid-template-columns: repeat(3, minmax(0, 0.84fr)) minmax(0, 1.38fr) minmax(0, 1.40fr) !important;
-      gap: 5px !important;
+      grid-template-columns: repeat(3, minmax(0, 0.72fr)) minmax(0, 1.24fr) minmax(0, 1.06fr) minmax(0, 0.80fr) !important;
+      gap: 4px !important;
       align-items: center !important;
       justify-items: stretch !important;
       width: 100% !important;

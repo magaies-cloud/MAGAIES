@@ -1,20 +1,35 @@
 <?php if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() === 0 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); } ?>
 <?php
 // ═════════════════════════════════════════════════════════════════════
-// 🌐 SMART DEVICE ROUTER (Unified Link Architecture)
+// 🌐 SOVEREIGN ATOMIC DEVICE ROUTER (Unified Link Architecture 2027)
 // ═════════════════════════════════════════════════════════════════════
-$userAgent = $_SERVER['HTTP_USER_AGENT'] ?? '';
-$secChUaMobile = $_SERVER['HTTP_SEC_CH_UA_MOBILE'] ?? '';
-$isLaptopOrPC = (bool)preg_match('/(windows nt|macintosh|x11; linux x86_64|cros)/i', $userAgent) && !preg_match('/(android|iphone|ipad|ipod|mobile)/i', $userAgent);
-$isMobileUserAgent = !$isLaptopOrPC && ((bool)preg_match('/(android|iphone|ipad|ipod|mobile|blackberry|iemobile|opera mini|samsung|huawei|honor|harmonyos|xiaomi|redmi|poco|oppo|vivo|oneplus|pixel)/i', $userAgent) || ($secChUaMobile === '?1'));
-$forceDesktop = isset($_GET['force_desktop']) && $_GET['force_desktop'] === '1';
+require_once __DIR__ . '/includes/sovereign_device_router.php';
+mg_emit_device_client_hints();
 
-if ($forceDesktop || $isLaptopOrPC) {
-    setcookie('magaiees_view_preference', 'desktop', time() + (86400 * 365), '/');
-} elseif ($isMobileUserAgent) {
-    header('Location: mobile-dashboard.php');
+$forceDesktop = isset($_GET['force_desktop']) && $_GET['force_desktop'] === '1';
+$forceMobile  = isset($_GET['force_mobile']) && $_GET['force_mobile'] === '1';
+$deviceClass  = mg_detect_device_class();
+$sessionMode  = mg_get_session_ui_mode();
+
+if ($forceMobile) {
+    mg_set_session_ui_mode('mobile');
+    $mq = mg_build_clean_query(['force_mobile' => '1'], ['force_desktop']);
+    header("Location: mobile-dashboard.php{$mq}");
     exit;
 }
+
+if ($forceDesktop) {
+    mg_set_session_ui_mode('desktop');
+} elseif ($deviceClass === 'desktop') {
+    // Real Laptop/Desktop stays cleanly here; clear any stale mobile override
+    if ($sessionMode === 'mobile') mg_set_session_ui_mode('');
+} elseif ($sessionMode !== 'desktop') {
+    // Real Phone/Tablet hitting the main link without explicit desktop switch -> auto mobile!
+    $mq = mg_build_clean_query([], ['force_desktop', 'force_mobile']);
+    header("Location: mobile-dashboard.php{$mq}");
+    exit;
+}
+
 if (!headers_sent()) {
     header('Content-Type: text/html; charset=UTF-8');
     header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
@@ -89,34 +104,38 @@ $page_title = 'لوحة التحكم';
             window.location.replace('login.php');
         }
     }
-    // Check force desktop flag or mobile auto-redirect
+    // Sovereign Atomic Device Check (Session-Only Override — Zero Stale 365-Day Trap)
     var ua = navigator.userAgent || '';
-    var isLaptopOrPC = /Windows NT|Macintosh|X11; Linux x86_64|CrOS/i.test(ua) && !/Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+    var isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    var isLaptopOrPC = !isTouch && /Windows NT|Macintosh|X11; Linux x86_64|CrOS/i.test(ua) && !/Android|iPhone|iPad|iPod|Mobile/i.test(ua);
     var params = new URLSearchParams(window.location.search);
-    if (params.get('force_desktop') === '1' || isLaptopOrPC) {
-        localStorage.setItem('magaiees_view_preference', 'desktop');
-        document.cookie = "magaiees_view_preference=desktop; path=/; max-age=31536000; SameSite=Lax";
+    var sessCookieMatch = document.cookie.match(/(?:^|;\s*)mg_session_ui_mode=(desktop|mobile)(?:;|$)/);
+    var sessMode = (sessCookieMatch ? sessCookieMatch[1] : '') || (function(){ try { return sessionStorage.getItem('mg_session_ui_mode') || ''; } catch(_) { return ''; } })();
+
+    if (params.get('force_desktop') === '1') {
+        document.cookie = 'mg_session_ui_mode=desktop; path=/; SameSite=Lax';
+        try { sessionStorage.setItem('mg_session_ui_mode', 'desktop'); localStorage.removeItem('magaiees_view_preference'); } catch(_) {}
     } else if (params.get('force_mobile') === '1') {
-        localStorage.setItem('magaiees_view_preference', 'mobile');
-        document.cookie = "magaiees_view_preference=mobile; path=/; max-age=31536000; SameSite=Lax";
+        document.cookie = 'mg_session_ui_mode=mobile; path=/; SameSite=Lax';
+        try { sessionStorage.setItem('mg_session_ui_mode', 'mobile'); } catch(_) {}
         window.location.replace('mobile-dashboard.php?force_mobile=1');
-    } else {
+    } else if (!isLaptopOrPC && sessMode !== 'desktop') {
         var screenWidth = window.innerWidth || document.documentElement.clientWidth || screen.width;
-        var isMobile = !isLaptopOrPC && (/Mobile|Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Samsung|Huawei|Honor|HarmonyOS|Xiaomi|POCO|Redmi|OPPO|vivo|OnePlus|Pixel/i.test(ua) || screenWidth < 768);
-        var pref = localStorage.getItem('magaiees_view_preference');
-        if (isMobile && pref !== 'desktop') {
+        var isMobile = /Mobile|Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Samsung|Huawei|Honor|HarmonyOS|Xiaomi|POCO|Redmi|OPPO|vivo|OnePlus|Pixel/i.test(ua) || (isTouch && screenWidth <= 820);
+        if (isMobile) {
             window.location.replace('mobile-dashboard.php');
         }
     }
 })();
 function switchToMobileEdition() {
-    localStorage.setItem('magaiees_view_preference', 'mobile');
-    document.cookie = "magaiees_view_preference=mobile; path=/; max-age=31536000; SameSite=Lax";
+    if (window.MgSovereignDeviceBridge) { window.MgSovereignDeviceBridge.switchToMobile(); return; }
+    document.cookie = 'mg_session_ui_mode=mobile; path=/; SameSite=Lax';
+    try { sessionStorage.setItem('mg_session_ui_mode', 'mobile'); localStorage.removeItem('magaiees_view_preference'); } catch(_) {}
     window.location.href = 'mobile-dashboard.php?force_mobile=1';
 }
 </script>
 
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover">
     
     <!-- PWA & Native Standalone Configuration -->
     <link rel="manifest" href="manifest.json?v=2027_glow10">

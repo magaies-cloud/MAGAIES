@@ -57,6 +57,18 @@ if ($reqSubdomain !== '' && !in_array($reqSubdomain, ['www', 'app', 'portal'], t
     exit;
 }
 
+// Sovereign Dynamic Main-Link Auto-Router: authenticated visitors on main URL go straight to Phone or Laptop view automatically
+if (!isset($_GET['landing']) && file_exists(__DIR__ . '/includes/sovereign_device_router.php')) {
+    require_once __DIR__ . '/includes/sovereign_device_router.php';
+    mg_emit_device_client_hints();
+    if (mg_is_authenticated_cookie_present()) {
+        $devCls = mg_detect_device_class();
+        $target = ($devCls === 'mobile' || $devCls === 'tablet') ? 'mobile-dashboard.php' : 'magaiees_unified_dashboard.php';
+        header("Location: {$target}{$qs}");
+        exit;
+    }
+}
+
 $page_title = 'السيطرة ERP — رصدٌ دقيق لأصغر التفاصيل، وسيطرةٌ كاملة على حسابات شركتك';
 if (!headers_sent()) {
     header('Content-Type: text/html; charset=UTF-8');

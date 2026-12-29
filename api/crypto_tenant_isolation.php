@@ -27,8 +27,18 @@ if (!function_exists('mg_crypto_master_key')) {
                 return trim((string)$sec['hmac_master_key']);
             }
         }
-        // Backward-compatible legacy fallback ONLY if server admin hasn't provisioned .env MAGAIEES_AUTH_HMAC_KEY yet
-        return (function_exists("mg_get_hmac_secret") ? mg_get_hmac_secret() : (function_exists("magaiees_offline_token_hmac_secret") ? magaiees_offline_token_hmac_secret() : (getenv("MAGAIEES_AUTH_HMAC_KEY") ?: hash("sha256", "MG_SOVEREIGN_HMAC_V2|" . (realpath(__DIR__ . (basename(__DIR__) === "api" || basename(__DIR__) === "includes" ? "/.." : "")) ?: __DIR__) . "|" . php_uname("n")))));
+        // Host-bound non-circular fallback ONLY if server admin hasn't provisioned .env MAGAIEES_AUTH_HMAC_KEY yet
+        if (function_exists('mg_get_hmac_secret')) {
+            return mg_get_hmac_secret();
+        }
+        $rootDir = realpath(dirname(__DIR__)) ?: dirname(__DIR__);
+        $hostSeed = implode('|', [
+            $rootDir,
+            php_uname('n'),
+            (string)@fileinode($rootDir . '/mobile_auth_guard.php'),
+            (string)@fileinode($rootDir . '/db_bridge.php'),
+        ]);
+        return hash('sha256', 'MG_SOVEREIGN_HMAC_V2|' . $hostSeed);
     }
 }
 

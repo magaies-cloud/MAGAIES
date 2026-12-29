@@ -1478,15 +1478,19 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                     defaultTarget = 'mobile-dashboard.php';
                 }
 
-                if (ssoForceDesktop || (!ssoForceMobile && dev.isLaptop)) {
-                    localStorage.setItem('magaiees_view_preference', 'desktop');
-                    document.cookie = "magaiees_view_preference=desktop; path=/; max-age=31536000; SameSite=Lax";
-                } else if (dev.isTablet) {
-                    localStorage.setItem('magaiees_view_preference', 'tablet');
-                    document.cookie = "magaiees_view_preference=tablet; path=/; max-age=31536000; SameSite=Lax";
+                try {
+                    localStorage.removeItem('magaiees_view_preference');
+                    document.cookie = 'magaiees_view_preference=; path=/; max-age=0; SameSite=Lax';
+                } catch(_) {}
+                if (ssoForceDesktop) {
+                    document.cookie = 'mg_session_ui_mode=desktop; path=/; SameSite=Lax';
+                    try { sessionStorage.setItem('mg_session_ui_mode', 'desktop'); } catch(_) {}
+                } else if (ssoForceMobile) {
+                    document.cookie = 'mg_session_ui_mode=mobile; path=/; SameSite=Lax';
+                    try { sessionStorage.setItem('mg_session_ui_mode', 'mobile'); } catch(_) {}
                 } else {
-                    localStorage.setItem('magaiees_view_preference', 'mobile');
-                    document.cookie = "magaiees_view_preference=mobile; path=/; max-age=31536000; SameSite=Lax";
+                    document.cookie = 'mg_session_ui_mode=; path=/; max-age=0; SameSite=Lax';
+                    try { sessionStorage.removeItem('mg_session_ui_mode'); } catch(_) {}
                 }
 
                 window.location.replace(ssoParams.get('redirect') || defaultTarget);
@@ -2256,16 +2260,20 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 }
             }
 
-            // Save adaptive view preference
-            if (explicitForceDesktop || (!explicitForceMobile && dev.isLaptop)) {
-                localStorage.setItem('magaiees_view_preference', 'desktop');
-                document.cookie = "magaiees_view_preference=desktop; path=/; max-age=31536000; SameSite=Lax";
-            } else if (dev.isTablet) {
-                localStorage.setItem('magaiees_view_preference', 'tablet');
-                document.cookie = "magaiees_view_preference=tablet; path=/; max-age=31536000; SameSite=Lax";
+            // Sovereign session-only device mode (never traps future fresh visits with a 1-year cookie)
+            try {
+                localStorage.removeItem('magaiees_view_preference');
+                document.cookie = 'magaiees_view_preference=; path=/; max-age=0; SameSite=Lax';
+            } catch(_) {}
+            if (explicitForceDesktop) {
+                document.cookie = 'mg_session_ui_mode=desktop; path=/; SameSite=Lax';
+                try { sessionStorage.setItem('mg_session_ui_mode', 'desktop'); } catch(_) {}
+            } else if (explicitForceMobile) {
+                document.cookie = 'mg_session_ui_mode=mobile; path=/; SameSite=Lax';
+                try { sessionStorage.setItem('mg_session_ui_mode', 'mobile'); } catch(_) {}
             } else {
-                localStorage.setItem('magaiees_view_preference', 'mobile');
-                document.cookie = "magaiees_view_preference=mobile; path=/; max-age=31536000; SameSite=Lax";
+                document.cookie = 'mg_session_ui_mode=; path=/; max-age=0; SameSite=Lax';
+                try { sessionStorage.removeItem('mg_session_ui_mode'); } catch(_) {}
             }
 
             // Only redirect to elsajana.com subdomain if NOT inside an installed PWA standalone app (cross-origin redirect forces Chrome Custom Tab X/URL/⋮ bar!)
