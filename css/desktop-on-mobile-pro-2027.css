@@ -102,11 +102,16 @@
   html.mg-dom-adaptive body {
     max-width: 100vw !important;
     width: 100% !important;
-    overflow-x: hidden !important;
+    overflow-x: clip !important;
+    overflow-y: visible !important;
     overscroll-behavior-x: none !important;
+    height: auto !important;
     margin: 0 !important;
     padding: 0 !important;
     box-sizing: border-box !important;
+  }
+  html.mg-dom-adaptive {
+    overflow-y: auto !important;
   }
   html.mg-dom-adaptive body {
     display: block !important;
@@ -128,10 +133,14 @@
     margin-right: 0 !important;
     margin-left: 0 !important;
     padding: 0 !important;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important;
     width: 100% !important;
     min-width: 100% !important;
     max-width: 100vw !important;
-    overflow-x: hidden !important;
+    height: auto !important;
+    overflow-x: clip !important;
+    overflow-y: visible !important;
+    zoom: 1 !important;
     box-sizing: border-box !important;
   }
 
@@ -154,11 +163,25 @@
     width: 100% !important;
     min-width: 0 !important;
     max-width: 100vw !important;
-    overflow-x: hidden !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow-x: clip !important;
+    overflow-y: visible !important;
     box-sizing: border-box !important;
   }
 
-  /* Transform Desktop Sidebar into Slide-Over Mobile Drawer (starts cleanly below sticky top switcher bar) */
+  /* Auto-Hidden Desktop Sidebar: takes 0px space and stays completely absent until user taps ☰ القائمة */
+  html.mg-dom-adaptive:not(.mg-dom-sidebar-open) .global-sidebar,
+  html.mg-dom-adaptive:not(.mg-dom-sidebar-open) #global-sidebar,
+  html.mg-dom-adaptive:not(.mg-dom-sidebar-open) .sidebar-panoramic-flyout {
+    display: none !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
   html.mg-dom-adaptive .global-sidebar,
   html.mg-dom-adaptive #global-sidebar {
     position: fixed !important;
@@ -177,6 +200,7 @@
 
   html.mg-dom-adaptive.mg-dom-sidebar-open .global-sidebar,
   html.mg-dom-adaptive.mg-dom-sidebar-open #global-sidebar {
+    display: flex !important;
     transform: translateX(0) !important;
     visibility: visible !important;
     pointer-events: auto !important;
@@ -372,6 +396,9 @@
 
   html.mg-dom-adaptive body #magaiees-royal-6pod.hdr-royal-6pod,
   html.mg-dom-adaptive .hdr-royal-6pod {
+    display: grid !important;
+    grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+    grid-template-rows: 1fr 1fr !important;
     width: 100% !important;
     min-width: 0 !important;
     max-width: 100% !important;
@@ -1066,12 +1093,38 @@
     box-sizing: border-box !important;
   }
 
-  /* Isolated Touch-Scroll Table Containers (Never break viewport width) */
-  html.mg-dom-adaptive .mg-dom-table-scroll {
+  /* Unified Single-Page Smooth Vertical Scroll: ZERO inner vertical scroll traps in Sales, Purchases, Vouchers & Reports */
+  html.mg-dom-adaptive .split-layout-wrapper,
+  html.mg-dom-adaptive .master-pane,
+  html.mg-dom-adaptive .detail-pane,
+  html.mg-dom-adaptive #sales-hub-view,
+  html.mg-dom-adaptive #invoice-editor-view,
+  html.mg-dom-adaptive #sales-editor-view,
+  html.mg-dom-adaptive #purchase-hub-view,
+  html.mg-dom-adaptive #purchase-editor-view,
+  html.mg-dom-adaptive #items-panel,
+  html.mg-dom-adaptive #payment-methods-row,
+  html.mg-dom-adaptive #unified-sales-table-card,
+  html.mg-dom-adaptive .pa-twin-header-row,
+  html.mg-dom-adaptive .pa-twin-tabs-row,
+  html.mg-dom-adaptive #sale-type-tabs {
+    height: auto !important;
+    max-height: none !important;
+    overflow-y: visible !important;
+    overflow-x: clip !important;
+  }
+
+  /* Isolated Horizontal-Only Table Scroll Containers (Never trap vertical page scrolling!) */
+  html.mg-dom-adaptive .mg-dom-table-scroll,
+  html.mg-dom-adaptive .grid-scroll-wrap,
+  html.mg-dom-adaptive .table-scroll {
     display: block !important;
     width: 100% !important;
     max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
     overflow-x: auto !important;
+    overflow-y: hidden !important;
     -webkit-overflow-scrolling: touch !important;
     overscroll-behavior-x: contain !important;
     border-radius: 10px !important;
@@ -1128,11 +1181,12 @@
     max-width: calc(100vw - 24px) !important;
   }
 
-  /* Hide detached offscreen duplicate back buttons outside #magaiees-royal-6pod */
-  html.mg-dom-adaptive body > #magaiees-master-back-btn {
-    left: 10px !important;
-    right: auto !important;
-    max-width: calc(100vw - 20px) !important;
+  /* Permanently hide any floating/detached Back button outside #magaiees-royal-6pod (Back is docked in the 8-Pod & top bar!) */
+  html.mg-dom-adaptive body > #magaiees-master-back-btn,
+  html.mg-dom-adaptive .magaiees-back-btn.floating-docked {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
   }
 }
 

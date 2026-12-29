@@ -359,53 +359,43 @@
         return btn;
     }
 
-    // 6. Mount or Ensure Button in DOM
+    // 6. Mount or Ensure Button in DOM (Docked in #magaiees-royal-6pod — NEVER floating at top-left on scroll!)
     function ensureBackButton() {
         injectStyles();
 
         let existingBtn = document.getElementById('magaiees-master-back-btn');
-        if (!existingBtn) {
-            const slot = document.getElementById('magaies-quartet-header-slot');
-            const header = document.querySelector('header.premium-header, .magical-glass-header');
-            if (slot) {
-                const btn = createBackButtonElement();
-                slot.appendChild(btn);
-                existingBtn = btn;
-            } else if (header) {
-                let controlsWrap = header.querySelector('.header-controls, div[style*="justify-content:flex-end"], div[style*="justify-content: flex-end"]');
-                if (controlsWrap) {
-                    const btn = createBackButtonElement();
-                    controlsWrap.appendChild(btn);
-                    existingBtn = btn;
-                } else {
-                    const btn = createBackButtonElement();
-                    header.appendChild(btn);
-                    existingBtn = btn;
-                }
-            } else {
-                const btn = createBackButtonElement();
-                btn.classList.add('floating-docked');
-                document.body.appendChild(btn);
-                existingBtn = btn;
-            }
+        const pod = document.getElementById('magaiees-royal-6pod');
+
+        // If #magaiees-royal-6pod exists, back button belongs strictly inside it — remove any detached duplicate & never float
+        if (existingBtn && pod && !existingBtn.closest('#magaiees-royal-6pod')) {
+            try { existingBtn.remove(); } catch (_) {}
+            existingBtn = pod.querySelector('#magaiees-master-back-btn');
+        }
+        if (existingBtn) {
+            existingBtn.classList.remove('floating-docked');
+            return;
         }
 
-        // Scroll listener: if page has scrolled past header, float the button (EXCEPT when docked in #magaiees-royal-6pod where it must stay in its exact slot)
-        if (existingBtn && !existingBtn.closest('#magaiees-royal-6pod') && !existingBtn.classList.contains('floating-docked')) {
-            const header = document.querySelector('header.premium-header, .magical-glass-header');
-            if (header) {
-                let isFloating = false;
-                window.addEventListener('scroll', function () {
-                    const scrollY = window.scrollY || window.pageYOffset || 0;
-                    if (scrollY > 110 && !isFloating) {
-                        isFloating = true;
-                        existingBtn.classList.add('floating-docked');
-                    } else if (scrollY <= 110 && isFloating) {
-                        isFloating = false;
-                        existingBtn.classList.remove('floating-docked');
-                    }
-                }, { passive: true });
-            }
+        // On Desktop-on-Mobile standalone screens (no header.php), #mgDesktopOnMobileBar hosts the docked back button cleanly
+        const isNarrowMobile = (window.innerWidth || screen.width || 1280) <= 920 || document.documentElement.classList.contains('mg-dom-adaptive');
+        if (isNarrowMobile && !pod && document.getElementById('mgDesktopOnMobileBar')) {
+            return;
+        }
+
+        const slot = document.getElementById('magaies-quartet-header-slot');
+        const header = document.querySelector('header.premium-header, .magical-glass-header');
+        if (slot) {
+            const btn = createBackButtonElement();
+            slot.appendChild(btn);
+        } else if (header) {
+            let controlsWrap = header.querySelector('.header-controls, div[style*="justify-content:flex-end"], div[style*="justify-content: flex-end"]');
+            const btn = createBackButtonElement();
+            if (controlsWrap) controlsWrap.appendChild(btn);
+            else header.appendChild(btn);
+        } else if (!isNarrowMobile) {
+            const btn = createBackButtonElement();
+            btn.classList.add('floating-docked');
+            document.body.appendChild(btn);
         }
     }
 

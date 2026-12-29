@@ -410,10 +410,10 @@ window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCf
 <link rel="stylesheet" href="css/magaiees-royal-buttons.css?v=<?= file_exists(__DIR__ . '/../css/magaiees-royal-buttons.css') ? filemtime(__DIR__ . '/../css/magaiees-royal-buttons.css') : time() ?>">
 <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=<?= file_exists(__DIR__ . '/../css/ophthalmic-ergonomics-2027.css') ? filemtime(__DIR__ . '/../css/ophthalmic-ergonomics-2027.css') : time() ?>">
 <link id="magaies-featherweight-layers-css" rel="stylesheet" href="css/featherweight-layers-2027.css?v=<?= file_exists(__DIR__ . '/../css/featherweight-layers-2027.css') ? filemtime(__DIR__ . '/../css/featherweight-layers-2027.css') : time() ?>">
-<link id="magaies-desktop-on-mobile-pro-css" rel="stylesheet" href="css/desktop-on-mobile-pro-2027.css?v=<?= @filemtime(__DIR__ . '/../css/desktop-on-mobile-pro-2027.css') ?: '2027_v191' ?>">
-<link id="magaies-sovereign-theme-contrast-css" rel="stylesheet" href="css/sovereign-theme-contrast-2027.css?v=<?= @filemtime(__DIR__ . '/../css/sovereign-theme-contrast-2027.css') ?: '2027_v191' ?>">
+<link id="magaies-desktop-on-mobile-pro-css" rel="stylesheet" href="css/desktop-on-mobile-pro-2027.css?v=<?= @filemtime(__DIR__ . '/../css/desktop-on-mobile-pro-2027.css') ?: '2027_v192' ?>">
+<link id="magaies-sovereign-theme-contrast-css" rel="stylesheet" href="css/sovereign-theme-contrast-2027.css?v=<?= @filemtime(__DIR__ . '/../css/sovereign-theme-contrast-2027.css') ?: '2027_v192' ?>">
 <script src="js/header-core-early-2027.js?v=<?= @filemtime(__DIR__ . '/../js/header-core-early-2027.js') ?: '2027.1' ?>"></script>
-<script src="js/sovereign-device-bridge-2027.js?v=<?= @filemtime(__DIR__ . '/../js/sovereign-device-bridge-2027.js') ?: '2027_v191' ?>" defer></script>
+<script src="js/sovereign-device-bridge-2027.js?v=<?= @filemtime(__DIR__ . '/../js/sovereign-device-bridge-2027.js') ?: '2027_v192' ?>" defer></script>
 <script src="js/saytara-auto-install-2027.js?v=<?= @filemtime(__DIR__ . '/../js/saytara-auto-install-2027.js') ?: '2027_glow10' ?>" defer></script>
 <script defer src="js/sidebar-panoramic-flyout.js?v=<?= file_exists(__DIR__ . '/../js/sidebar-panoramic-flyout.js') ? filemtime(__DIR__ . '/../js/sidebar-panoramic-flyout.js') : '2027_natural_v6' ?>"></script>
 <script defer src="js/system-options-expert-guide.js?v=<?= file_exists(__DIR__ . '/../js/system-options-expert-guide.js') ? filemtime(__DIR__ . '/../js/system-options-expert-guide.js') : '2027_v1' ?>"></script>
@@ -526,14 +526,14 @@ window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCf
         ?>
         <?php $is_home_root_screen = in_array($current_page_name, ['magaiees_unified_dashboard.php', 'index.php'], true); ?>
         <div id="magaiees-royal-6pod" class="hdr-royal-6pod">
-            <!-- الصف 1 (3 أزرار متساوية تماماً 4+4+4): اللغة | الدولار | تثبيت أو رجوع -->
-            <div style="grid-row:1;grid-column:1 / span 4;position:relative;width:100%;height:100%;display:inline-flex;align-items:center;">
+            <!-- الصف 1 (4 أزرار متوازنة تماماً 3+3+3+3): اللغة/الإنترنت | الدولار | تثبيت | رجوع -->
+            <div style="grid-row:1;grid-column:1 / span 3;position:relative;width:100%;height:100%;display:inline-flex;align-items:center;">
                 <button id="header-ext-lang-btn" type="button" data-keep-arabic="1" data-active-face="lang" onmouseenter="if(!window.__magaiesLang6PackV5&&!document.querySelector('script[src*=&quot;lang-6pack.js&quot;]')){var s=document.createElement('script');s.src='js/lang-6pack.js?v=<?= @filemtime(__DIR__ . "/../js/lang-6pack.js") ?: "2027_v8_atomic_oxford" ?>';(document.head||document.documentElement).appendChild(s);}" class="hdr-6pod-btn hdr-6pod-lang hdr-crown-jewel m7-solid-badge-guard" onclick="if(window.handleLangNetCapsuleClick){window.handleLangNetCapsuleClick(event);}else{event.stopPropagation();var p=document.getElementById('header-ext-lang-pop');if(p){if(p.parentElement!==document.body)document.body.appendChild(p);var r=this.getBoundingClientRect();p.style.top=(r.bottom+6)+'px';p.style.left=Math.max(8,r.left)+'px';p.style.display=(p.style.display==='flex'?'none':'flex');}}" title="اللغة ⇄ سرعة الإنترنت الحية (اضغط للتفاصيل)">
                     <span id="hdr-lang-face-lang" style="display:inline-flex;align-items:center;justify-content:center;width:100%;">
                         <span id="hdr-mini-lang-code" class="hdr-6pod-lbl m7-solid-badge-guard"><script>document.write(({ar:'العربية',en:'English',zh:'简体中文','zh-tw':'繁體中文',ur:'اردو',tr:'Türkçe',hi:'हिन्दी'})[(localStorage.getItem('erp_lang')||'ar').toLowerCase()]||'العربية')</script></span>
                     </span>
                     <span id="hdr-lang-face-net" style="display:none;align-items:center;justify-content:center;width:100%;">
-                        <span id="hdr-net-speed-val" class="hdr-6pod-lbl m7-solid-badge-guard" style="font-family:'Outfit','Cairo',sans-serif !important;font-size:12px !important;direction:ltr;">-- Mb/s</span>
+                        <span id="hdr-net-speed-val" class="hdr-6pod-lbl m7-solid-badge-guard" style="font-family:'Outfit','Cairo',sans-serif !important;font-size:11px !important;direction:ltr;">-- Mb/s</span>
                     </span>
                 </button>
                 <div id="header-ext-lang-pop" data-keep-arabic="1" onclick="event.stopPropagation()" style="display:none;position:fixed;top:56px;left:185px;z-index:2147483647;background:linear-gradient(160deg,#060d1f,#0f172a);border:1.8px solid #fbbf24;border-radius:12px;padding:7px;gap:5px;flex-direction:column;min-width:162px;box-shadow:0 16px 36px rgba(0,0,0,0.88);">
@@ -548,22 +548,19 @@ window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCf
                     <button type="button" onclick="if(window.openHeaderNetSpeedPopover)window.openHeaderNetSpeedPopover();" style="padding:5px 8px;border-radius:7px;background:#022c22;border:1px solid #fde047;color:#fde047;font-weight:900;font-size:11px;cursor:pointer;text-align:center;">⚡ عرض وفحص سرعة الإنترنت</button>
                 </div>
             </div>
-            <button type="button" id="global-exchange-rate-box" style="grid-row:1;grid-column:5 / span 4;" class="enterprise-fx-pill hdr-6pod-btn hdr-6pod-fx hdr-crown-jewel m7-solid-badge-guard" onclick="if(typeof openGlobalExchangeRateModal==='function'){openGlobalExchangeRateModal();}else if(typeof toggleExchangeHistory==='function'){toggleExchangeHistory(event);}" title="سعر الصرف — اضغط للتعديل أو سجل الأسعار">
-                <span class="fx-pill-inner m7-solid-badge-guard" style="display:inline-flex; align-items:center; justify-content:center; gap:3px; white-space:nowrap; width:100%;">
-                    <span style="color:#fde047;font-weight:900;font-size:12.5px;font-family:'Outfit',sans-serif;">$</span>
+            <button type="button" id="global-exchange-rate-box" style="grid-row:1;grid-column:4 / span 3;" class="enterprise-fx-pill hdr-6pod-btn hdr-6pod-fx hdr-crown-jewel m7-solid-badge-guard" onclick="if(typeof openGlobalExchangeRateModal==='function'){openGlobalExchangeRateModal();}else if(typeof toggleExchangeHistory==='function'){toggleExchangeHistory(event);}" title="سعر الصرف — اضغط للتعديل أو سجل الأسعار">
+                <span class="fx-pill-inner m7-solid-badge-guard" style="display:inline-flex; align-items:center; justify-content:center; gap:2px; white-space:nowrap; width:100%;">
+                    <span style="color:#fde047;font-weight:900;font-size:11.5px;font-family:'Outfit',sans-serif;">$</span>
                     <span id="global-exchange-rate-trend" style="display:none;"></span>
                     <span id="global-exchange-rate-val" class="m7-solid-badge-guard"><?php echo number_format((float)$systemUsdRate, 0); ?></span>
                 </span>
             </button>
-            <?php if ($is_home_root_screen): ?>
-            <button id="magaiees-master-install-btn" type="button" style="grid-row:1;grid-column:9 / span 4;" class="hdr-6pod-btn hdr-6pod-install hdr-crown-jewel m7-solid-badge-guard" onclick="window.openMagaieesSmartInstallModal && window.openMagaieesSmartInstallModal();" title="تثبيت أيقونة برنامج السيطرة على اللابتوب وسطح المكتب">
+            <button id="magaiees-master-install-btn" type="button" style="grid-row:1;grid-column:7 / span 3;" class="hdr-6pod-btn hdr-6pod-install hdr-crown-jewel m7-solid-badge-guard" onclick="window.openMagaieesSmartInstallModal && window.openMagaieesSmartInstallModal();" title="تثبيت أيقونة برنامج السيطرة على الجوال وسطح المكتب">
                 <span class="hdr-6pod-lbl m7-solid-badge-guard">تثبيت</span>
             </button>
-            <?php else: ?>
-            <button id="magaiees-master-back-btn" type="button" style="grid-row:1;grid-column:9 / span 4;" class="hdr-6pod-btn hdr-6pod-back hdr-crown-jewel m7-solid-badge-guard" onclick="if(typeof window.magaiesGoBackStepLIFO==='function'){window.magaiesGoBackStepLIFO();}else{magaieesGoBack();}" title="الرجوع للشاشة السابقة">
+            <button id="magaiees-master-back-btn" type="button" style="grid-row:1;grid-column:10 / span 3;" class="hdr-6pod-btn hdr-6pod-back hdr-crown-jewel m7-solid-badge-guard" onclick="if(typeof window.magaiesGoBackStepLIFO==='function'){window.magaiesGoBackStepLIFO();}else if(typeof window.magaieesGoBack==='function'){window.magaieesGoBack();}else{history.back();}" title="الرجوع للشاشة السابقة">
                 <span class="hdr-6pod-lbl m7-solid-badge-guard">رجوع</span>
             </button>
-            <?php endif; ?>
             <!-- الصف 2 (4 أزرار متساوية تماماً 3+3+3+3): السمات | المرشد | قفل | خروج -->
             <button id="magaiees-master-themes-btn" type="button" style="grid-row:2;grid-column:1 / span 3;" class="hdr-6pod-btn hdr-6pod-themes hdr-crown-jewel m7-solid-badge-guard" onclick="if(typeof window.openUniversalErpTonePopover==='function'){window.openUniversalErpTonePopover(this);}else{openMaster7ThemesModal();}" title="السمات ونغمات النظام المعتمدة والموحدة">
                 <span class="hdr-6pod-lbl m7-solid-badge-guard">السمات</span>

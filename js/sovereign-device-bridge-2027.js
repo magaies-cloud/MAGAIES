@@ -271,10 +271,12 @@
     const vw = window.innerWidth || document.documentElement.clientWidth || 375;
     if (vw > 920) return 0;
 
-    // Neutralize any late script re-applying desktop sidebar margin or zoom on body/root stages
+    // Neutralize any late script re-applying desktop sidebar margin, zoom, or double vertical scroll on body/html
     document.body.style.setProperty('margin-right', '0px', 'important');
     document.body.style.setProperty('max-width', '100vw', 'important');
-    document.body.style.setProperty('overflow-x', 'hidden', 'important');
+    document.body.style.setProperty('overflow-x', 'clip', 'important');
+    document.body.style.setProperty('overflow-y', 'visible', 'important');
+    document.body.style.setProperty('height', 'auto', 'important');
 
     const all = document.body.querySelectorAll('div, section, header, nav, form, main, article, aside, ul, h1, h2, h3, button, a, input, select, canvas');
     const flexFixes = [];
@@ -282,16 +284,23 @@
     const clampFixes = [];
     const btnFixes = [];
     const fixedFixes = [];
+    const scrollUnlockFixes = [];
+    const nestedScrollExemptSel = '.global-sidebar, #global-sidebar, .modal, .modal-content, .modal-card, .modal-dialog, [role="dialog"], [id*="modal"], [id*="-pop"], [id*="popover"], [id*="dropdown"], #screens-dropdown-menu, #category-dropdown-popover, .header-tv-popover, #chatbot-container, .chatbot-window, #mg-ai-chat-panel, .custom-dropdown-list, #m7-themes-modal, #mg-quick-vault-lock-ov, #ai-hub-menu, #els-universal-tone-popover, .mg-dom-table-scroll, .grid-scroll-wrap, .table-scroll, .table-responsive';
 
     // Phase 1: Batched geometric & style reads (zero layout thrashing!)
     const cap = Math.min(all.length, 2600);
     for (let i = 0; i < cap; i++) {
       const el = all[i];
       if (el.id === 'mgDesktopOnMobileBar' || el.id === 'mgDomSidebarBackdrop') continue;
-      if (el.closest('.global-sidebar, #global-sidebar, #mgDesktopOnMobileBar, .mg-dom-table-scroll, .table-responsive, .overflow-x-auto, #dashboard-athkar-container, #market-broker-ticker-wrap, #market-broker-ticker-track, #market-broker-orders-track, #global-screens-broker-ticker, #global-screens-broker-ticker-track, svg')) continue;
+      if (el.closest('.global-sidebar, #global-sidebar, #mgDesktopOnMobileBar, #magaiees-royal-6pod, .hdr-royal-6pod, header.premium-header, .mg-dom-table-scroll, .table-responsive, .overflow-x-auto, #dashboard-athkar-container, #market-broker-ticker-wrap, #market-broker-ticker-track, #market-broker-orders-track, #global-screens-broker-ticker, #global-screens-broker-ticker-track, svg')) continue;
 
       const cs = window.getComputedStyle(el);
       if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+
+      // AI Unified Single-Page Scroll Governor: eliminate inner nested vertical scroll boxes inside normal page sections (sales items, payment area, operations panes, etc.)
+      if ((cs.overflowY === 'auto' || cs.overflowY === 'scroll') && el.tagName !== 'TEXTAREA' && el.tagName !== 'SELECT' && cs.position !== 'fixed' && cs.position !== 'absolute' && !el.closest(nestedScrollExemptSel)) {
+        scrollUnlockFixes.push({ el, keepHorizScroll: cs.overflowX === 'auto' || cs.overflowX === 'scroll' });
+      }
 
       const r = el.getBoundingClientRect();
       if (r.width < 4 || r.height < 4) continue;
@@ -379,6 +388,17 @@
 
     // Phase 2: Batched atomic style writes (1 single reflow!)
     const seen = new Set();
+    for (let i = 0; i < scrollUnlockFixes.length; i++) {
+      const { el, keepHorizScroll } = scrollUnlockFixes[i];
+      el.style.setProperty('height', 'auto', 'important');
+      el.style.setProperty('max-height', 'none', 'important');
+      if (keepHorizScroll) {
+        el.style.setProperty('overflow-y', 'hidden', 'important');
+      } else {
+        el.style.setProperty('overflow-y', 'visible', 'important');
+        el.style.setProperty('overflow-x', 'clip', 'important');
+      }
+    }
     for (let i = 0; i < flexFixes.length; i++) {
       const el = flexFixes[i];
       if (seen.has(el)) continue;
@@ -429,6 +449,13 @@
       }
     }
 
+    // Remove any stray floating back button outside #magaiees-royal-6pod on mobile
+    document.querySelectorAll('body > #magaiees-master-back-btn, .magaiees-back-btn.floating-docked').forEach((fb) => {
+      if (!fb.closest('#magaiees-royal-6pod')) {
+        fb.style.setProperty('display', 'none', 'important');
+      }
+    });
+
     // Clamp global broker ticker cleanly so its track & controls never cause page horizontal drift
     document.querySelectorAll('#global-screens-broker-ticker, #global-screens-broker-ticker-wrap, #market-broker-ticker-wrap').forEach((tk) => {
       tk.style.setProperty('width', '100%', 'important');
@@ -442,7 +469,7 @@
       row.style.setProperty('flex-wrap', 'wrap', 'important');
     });
 
-    return flexFixes.length + gridFixes.length + btnFixes.length + clampFixes.length + fixedFixes.length;
+    return flexFixes.length + gridFixes.length + btnFixes.length + clampFixes.length + fixedFixes.length + scrollUnlockFixes.length;
   }
 
   // ── STANDALONE ATOMIC WCAG CONTRAST GOVERNOR (Covers hdr=0 screens without universal-ui JS) ──
@@ -577,6 +604,9 @@
     if (!isDesktopErpPage()) return;
     if (!isNarrowOrMobileContext()) return;
 
+    // Auto-hide sidebar completely whenever a screen opens (takes 0px space until toggled from top button)
+    toggleSidebarDrawer(false);
+
     const mode = getFitMode();
     applyFitMode(mode);
     mountGoldenBarMobileDrawer();
@@ -589,12 +619,14 @@
     }
 
     if (!document.getElementById('mgDesktopOnMobileBar')) {
+      const hasRoyalPod = !!document.getElementById('magaiees-royal-6pod');
       const bar = document.createElement('div');
       bar.id = 'mgDesktopOnMobileBar';
       bar.setAttribute('role', 'region');
       bar.setAttribute('aria-label', 'شريط التحكم الذكي بنسخة اللابتوب على الجوال');
       bar.innerHTML =
         '<button type="button" id="mgDomMenuBtn" class="mg-dom-btn mg-dom-btn-menu" title="فتح قائمة شاشات اللابتوب">☰ القائمة</button>' +
+        (!hasRoyalPod ? '<button type="button" id="mgDomStandaloneBackBtn" class="mg-dom-btn mg-dom-btn-fit" style="max-width:74px!important;background:linear-gradient(135deg,#0f766e,#14b8a6)!important;border-color:#99f6e4!important;color:#fff!important;" title="الرجوع للشاشة السابقة">↩️ رجوع</button>' : '') +
         '<button type="button" id="mgDomFitToggleBtn" class="mg-dom-btn mg-dom-btn-fit">' + (mode === 'full_canvas' ? '📐 تنسيق ذكي' : '🖥️ عرض كامل') + '</button>' +
         '<button type="button" id="mgDomBackMobileBtn" class="mg-dom-btn mg-dom-btn-mobile" title="العودة الفورية لنسخة الجوال">📱 نسخة الجوال</button>';
 
@@ -606,6 +638,12 @@
         } else {
           window.location.href = 'magaiees_unified_dashboard.php?force_desktop=1';
         }
+      });
+      bar.querySelector('#mgDomStandaloneBackBtn')?.addEventListener('click', () => {
+        if (typeof window.magaiesGoBackStepLIFO === 'function') window.magaiesGoBackStepLIFO();
+        else if (typeof window.magaieesGoBack === 'function') window.magaieesGoBack();
+        else if (window.history.length > 1) window.history.back();
+        else window.location.href = 'magaiees_unified_dashboard.php?force_desktop=1';
       });
       bar.querySelector('#mgDomFitToggleBtn')?.addEventListener('click', () => {
         const next = getFitMode() === 'adaptive' ? 'full_canvas' : 'adaptive';

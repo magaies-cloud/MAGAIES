@@ -2074,19 +2074,19 @@
                 var _c1 = document.createElement('link');
                 _c1.id = 'magaies-desktop-on-mobile-pro-css';
                 _c1.rel = 'stylesheet';
-                _c1.href = 'css/desktop-on-mobile-pro-2027.css?v=2027_v191';
+                _c1.href = 'css/desktop-on-mobile-pro-2027.css?v=2027_v192';
                 _hd.appendChild(_c1);
             }
             if (!document.getElementById('magaies-sovereign-theme-contrast-css') && !document.querySelector('link[href*="sovereign-theme-contrast-2027.css"]')) {
                 var _c2 = document.createElement('link');
                 _c2.id = 'magaies-sovereign-theme-contrast-css';
                 _c2.rel = 'stylesheet';
-                _c2.href = 'css/sovereign-theme-contrast-2027.css?v=2027_v191';
+                _c2.href = 'css/sovereign-theme-contrast-2027.css?v=2027_v192';
                 _hd.appendChild(_c2);
             }
             if (!window.MgSovereignDeviceBridge && !document.querySelector('script[src*="sovereign-device-bridge-2027.js"]')) {
                 var _sc = document.createElement('script');
-                _sc.src = 'js/sovereign-device-bridge-2027.js?v=2027_v191';
+                _sc.src = 'js/sovereign-device-bridge-2027.js?v=2027_v192';
                 _sc.defer = true;
                 _hd.appendChild(_sc);
             }
