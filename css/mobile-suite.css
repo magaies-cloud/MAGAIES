@@ -4388,3 +4388,40 @@ html[data-mobile-font="almarai"]:not([data-mg-master-weight]) body nav.app-botto
   color: #0F172A !important;
   font-weight: 600 !important;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   8. SOVEREIGN 7-PILLAR PIXEL-RULER GOVERNANCE FOR NATIVE MOBILE SUITE (v196)
+   ═══════════════════════════════════════════════════════════════════════════ */
+html body.mg-mobile-suite-body,
+html body:has(> nav.app-bottom-nav),
+html body:has(.app-bottom-nav),
+html body {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+}
+#opCategoryTabs {
+  align-items: stretch !important;
+}
+#opCategoryTabs > button.op-cat-btn {
+  min-height: 38px !important;
+  height: 38px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+}
+#operationsGrid {
+  align-items: stretch !important;
+}
+#operationsGrid .op-btn {
+  min-height: 76px !important;
+  box-sizing: border-box !important;
+}
+nav.app-bottom-nav {
+  align-items: stretch !important;
+}
+nav.app-bottom-nav > button,
+nav.app-bottom-nav > a {
+  min-height: 48px !important;
+  box-sizing: border-box !important;
+}
+

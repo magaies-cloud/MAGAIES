@@ -632,23 +632,30 @@
     min-width: 0 !important;
   }
 
-  /* ── 5. Unified Dashboard Quick Matrix (3 Buttons Per Row + User-Controlled Persistent Row Stepper) ── */
+  /* ── 5. Unified Dashboard Quick Matrix (3 Buttons Per Row + Edge-Docked 22px Micro-Handle Pill) ── */
+  html.mg-dom-adaptive #new-unified-dashboard-design {
+    gap: 8px !important;
+    padding-bottom: 18px !important;
+  }
+
   html.mg-dom-adaptive #qa-bar-container,
   html.mg-dom-adaptive.light-theme #qa-bar-container,
   html.mg-dom-adaptive[data-theme] #qa-bar-container {
     display: grid !important;
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     gap: 5px !important;
-    padding: 7px !important;
+    padding: 6px 6px 12px 6px !important;
     border-radius: 13px !important;
-    margin-bottom: 10px !important;
+    margin-bottom: 6px !important;
+    overflow: visible !important;
+    position: relative !important;
   }
 
   html.mg-dom-adaptive #qa-bar-container .qa-ribbon-btn,
   html.mg-dom-adaptive .qa-master-btn {
-    height: 42px !important;
-    min-height: 42px !important;
-    max-height: 42px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    max-height: 40px !important;
     padding: 3px 5px !important;
     border-radius: 10px !important;
     gap: 3px !important;
@@ -686,78 +693,87 @@
     flex-shrink: 0 !important;
   }
 
-  /* Sovereign Persistent Row Controller Bar (3 / 6 / 9 / 12 / All — Only on Desktop-on-Mobile) */
+  /* Zero-Space Edge-Docked Micro-Handle Pill on Bottom Rim of #qa-bar-container (Saves ~24px!) */
   #mgDomQaRowCtrl {
     display: none !important;
   }
   html.mg-dom-adaptive #qa-bar-container #mgDomQaRowCtrl {
-    grid-column: 1 / -1 !important;
-    display: flex !important;
+    position: absolute !important;
+    left: 50% !important;
+    bottom: -11px !important;
+    transform: translateX(-50%) !important;
+    z-index: 12 !important;
+    display: inline-flex !important;
     align-items: center !important;
-    justify-content: space-between !important;
-    gap: 5px !important;
-    min-height: 30px !important;
-    padding: 3px 6px !important;
-    margin-top: 2px !important;
-    border-radius: 9px !important;
-    background: rgba(15, 23, 42, 0.72) !important;
-    border: 1px solid rgba(251, 191, 36, 0.32) !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    height: 22px !important;
+    min-height: 22px !important;
+    max-height: 22px !important;
+    padding: 0 7px !important;
+    margin: 0 !important;
+    border-radius: 999px !important;
+    background: linear-gradient(135deg, #0b1326 0%, #172554 100%) !important;
+    border: 1.5px solid #fbbf24 !important;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55) !important;
     box-sizing: border-box !important;
-    width: 100% !important;
-    max-width: 100% !important;
+    width: max-content !important;
+    max-width: calc(100% - 12px) !important;
+    white-space: nowrap !important;
   }
   html.mg-dom-adaptive.light-theme #qa-bar-container #mgDomQaRowCtrl {
-    background: rgba(255, 250, 240, 0.96) !important;
-    border: 1.5px solid rgba(92, 40, 8, 0.36) !important;
+    background: linear-gradient(135deg, #fffdf7 0%, #fef3c7 100%) !important;
+    border: 1.5px solid #78350f !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.22) !important;
   }
   html.mg-dom-adaptive #mgDomQaRowCtrl .mg-qa-ctrl-info {
-    font-size: 10.5px !important;
+    font-size: 9.5px !important;
     font-weight: 900 !important;
     color: #fde68a !important;
     -webkit-text-fill-color: #fde68a !important;
     white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-    min-width: 0 !important;
+    padding-inline: 2px !important;
+    line-height: 1 !important;
   }
   html.mg-dom-adaptive.light-theme #mgDomQaRowCtrl .mg-qa-ctrl-info {
-    color: #1e293b !important;
-    -webkit-text-fill-color: #1e293b !important;
+    color: #451a03 !important;
+    -webkit-text-fill-color: #451a03 !important;
   }
   html.mg-dom-adaptive #mgDomQaRowCtrl .mg-qa-ctrl-actions {
     display: inline-flex !important;
     align-items: center !important;
-    gap: 3px !important;
+    gap: 2px !important;
     flex-shrink: 0 !important;
   }
   html.mg-dom-adaptive #mgDomQaRowCtrl .mg-qa-step-btn,
   html.mg-dom-adaptive #mgDomQaRowCtrl .mg-qa-chip-btn {
-    min-width: 24px !important;
-    height: 24px !important;
-    padding: 0 6px !important;
-    border-radius: 7px !important;
-    border: 1px solid rgba(148, 163, 184, 0.38) !important;
+    min-width: 18px !important;
+    height: 17px !important;
+    min-height: 17px !important;
+    max-height: 17px !important;
+    padding: 0 4.5px !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(148, 163, 184, 0.42) !important;
     background: rgba(30, 41, 59, 0.92) !important;
     color: #f8fafc !important;
     -webkit-text-fill-color: #f8fafc !important;
-    font-size: 10.5px !important;
+    font-size: 9.5px !important;
     font-weight: 900 !important;
     line-height: 1 !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
     cursor: pointer !important;
-    transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease !important;
     font-family: inherit !important;
   }
   html.mg-dom-adaptive #mgDomQaRowCtrl .mg-qa-step-btn {
     background: linear-gradient(135deg, #0284c7, #1d4ed8) !important;
-    border-color: rgba(125, 211, 252, 0.6) !important;
-    font-size: 13px !important;
-    padding: 0 7px !important;
+    border-color: rgba(125, 211, 252, 0.7) !important;
+    font-size: 11px !important;
+    padding: 0 5px !important;
   }
   html.mg-dom-adaptive #mgDomQaRowCtrl .mg-qa-step-btn:disabled {
-    opacity: 0.36 !important;
+    opacity: 0.35 !important;
     cursor: not-allowed !important;
   }
   html.mg-dom-adaptive #mgDomQaRowCtrl .mg-qa-chip-btn.active {
@@ -765,11 +781,10 @@
     border-color: #fef08a !important;
     color: #0f172a !important;
     -webkit-text-fill-color: #0f172a !important;
-    box-shadow: 0 0 8px rgba(245, 158, 11, 0.45) !important;
   }
   html.mg-dom-adaptive.light-theme #mgDomQaRowCtrl .mg-qa-chip-btn:not(.active) {
     background: #ffffff !important;
-    border-color: rgba(92, 40, 8, 0.32) !important;
+    border-color: rgba(92, 40, 8, 0.34) !important;
     color: #0f172a !important;
     -webkit-text-fill-color: #0f172a !important;
   }
@@ -902,13 +917,15 @@
     contain: layout paint !important;
   }
 
-  /* Dashboard 2-Row Bourse Strip (Offers Row + Orders Row) -> Sleek Single-Line Scrolling Rows */
+  /* Dashboard 2-Row Bourse Strip: Distinct Royal Sapphire (Offers) vs Vivid Emerald (Orders) + Gold Divider */
   html.mg-dom-adaptive #market-broker-ticker-wrap {
     display: flex !important;
     flex-direction: column !important;
-    gap: 3px !important;
+    gap: 0 !important;
     border-radius: 10px !important;
-    margin: 4px 0 6px 0 !important;
+    margin: 3px 0 5px 0 !important;
+    border: 1.5px solid rgba(251, 191, 36, 0.45) !important;
+    background: #0f172a !important;
   }
   html.mg-dom-adaptive #market-broker-ticker-wrap > .mkt-broker-row {
     display: flex !important;
@@ -918,19 +935,31 @@
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
-    height: 34px !important;
-    min-height: 34px !important;
-    max-height: 34px !important;
+    height: 33px !important;
+    min-height: 33px !important;
+    max-height: 33px !important;
     padding: 0 4px !important;
     gap: 4px !important;
     overflow: hidden !important;
     box-sizing: border-box !important;
   }
+  html.mg-dom-adaptive #market-broker-ticker-wrap > #market-broker-offers-row,
+  html.mg-dom-adaptive #market-broker-ticker-wrap > .mkt-broker-row:first-child {
+    background: linear-gradient(135deg, #17326e 0%, #1d4ed8 55%, #1e3a8a 100%) !important;
+    border-bottom: 1.5px solid rgba(251, 191, 36, 0.65) !important;
+  }
+  html.mg-dom-adaptive #market-broker-ticker-wrap > #market-broker-orders-row,
+  html.mg-dom-adaptive #market-broker-ticker-wrap > .mkt-broker-row:last-child {
+    background: linear-gradient(135deg, #065f46 0%, #047857 55%, #064e3b 100%) !important;
+  }
+  html.mg-dom-adaptive #market-broker-orders-track .brk-ord-bg-green {
+    background: linear-gradient(135deg, #047857 0%, #059669 100%) !important;
+  }
   html.mg-dom-adaptive #market-broker-ticker-wrap > .mkt-broker-row > div {
     flex: 1 1 0% !important;
     min-width: 0 !important;
     max-width: 100% !important;
-    height: 34px !important;
+    height: 33px !important;
     display: flex !important;
     align-items: center !important;
     overflow: hidden !important;
@@ -1323,6 +1352,714 @@
     display: none !important;
     visibility: hidden !important;
     pointer-events: none !important;
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════════
+     SECTION 10: SOVEREIGN 7-PILLAR PIXEL-RULER ATOMIC ENGINEERING ENGINE (v196)
+     Zero-Collision • Uniform Row Heights • Ergonomic Targets • Zero Dead Voids
+     Covers Dashboard, ALL 10 Core Operational Screens & ALL Master Data Tabs
+     ═══════════════════════════════════════════════════════════════════════════ */
+
+  /* P0: Tighten Dashboard QA -> Golden Search Bar Gap (<= 16px), Lock Crisp 22px Pill Chips & Harvest/Liquidity Mini Pills (>= 28px) */
+  html.mg-dom-adaptive body .dash-main {
+    gap: 4px !important;
+  }
+  html.mg-dom-adaptive body #new-unified-dashboard-design#new-unified-dashboard-design {
+    gap: 4px !important;
+    padding-top: 0 !important;
+    margin-top: 0 !important;
+  }
+  html.mg-dom-adaptive body #new-unified-dashboard-design#new-unified-dashboard-design > * {
+    margin-top: 0 !important;
+  }
+  html.mg-dom-adaptive body #qa-bar-container#qa-bar-container {
+    margin-bottom: 8px !important;
+    padding-bottom: 11px !important;
+  }
+  html.mg-dom-adaptive body #qa-bar-container#qa-bar-container #mgDomQaRowCtrl#mgDomQaRowCtrl {
+    bottom: -11px !important;
+    height: 22px !important;
+    min-height: 22px !important;
+    max-height: 22px !important;
+    padding: 0 7px !important;
+  }
+  html.mg-dom-adaptive body #qa-bar-container#qa-bar-container #mgDomQaRowCtrl#mgDomQaRowCtrl .mg-qa-step-btn,
+  html.mg-dom-adaptive body #qa-bar-container#qa-bar-container #mgDomQaRowCtrl#mgDomQaRowCtrl .mg-qa-chip-btn {
+    height: 17px !important;
+    min-height: 17px !important;
+    max-height: 17px !important;
+    min-width: 18px !important;
+    padding: 0 4.5px !important;
+    font-size: 9.5px !important;
+    line-height: 1 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
+  }
+  html.mg-dom-adaptive body #exec-sticky-command-bar#exec-sticky-command-bar {
+    margin-top: 0 !important;
+  }
+  html.mg-dom-adaptive body #dash-today-harvest-strip button,
+  html.mg-dom-adaptive body #dash-liq-period-btn#dash-liq-period-btn {
+    min-height: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+    padding: 0 8px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  /* P0-B: Posting Accounts Date Strip (.pa-date-compact) & Main Balances Filter Row (#mb-proportional-root) — Zero Visual Crushing */
+  html.mg-dom-adaptive body .pa-date-compact {
+    display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr) !important;
+    align-items: center !important;
+    gap: 5px 6px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 6px 8px !important;
+    box-sizing: border-box !important;
+  }
+  html.mg-dom-adaptive body .pa-date-compact > input.date-input {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    font-size: 12px !important;
+  }
+  html.mg-dom-adaptive body .pa-pending-sum-pill {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-height: 34px !important;
+    padding: 4px 10px !important;
+    white-space: nowrap !important;
+  }
+  html.mg-dom-adaptive body #mb-proportional-root .report-header .filter-row:has(> .filter-group) {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+    align-items: end !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  html.mg-dom-adaptive body #mb-proportional-root .report-header .filter-row:has(> .filter-group) > .filter-group {
+    flex: none !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+  }
+  html.mg-dom-adaptive body #mb-proportional-root .report-header .filter-row:has(> .filter-group) > .filter-group:first-child {
+    grid-column: 1 / -1 !important;
+  }
+  html.mg-dom-adaptive body #mb-proportional-root .report-header .filter-row:has(> .filter-group) select,
+  html.mg-dom-adaptive body #mb-proportional-root .report-header .filter-row:has(> .filter-group) input,
+  html.mg-dom-adaptive body #mb-proportional-root .report-header .filter-row:has(> .filter-group) button {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+    font-size: 12px !important;
+    box-sizing: border-box !important;
+  }
+  html.mg-dom-adaptive body #main-presets-container {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: visible !important;
+    padding: 6px !important;
+    box-sizing: border-box !important;
+  }
+  html.mg-dom-adaptive body #main-presets-container > button {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    padding: 0 5px !important;
+    font-size: 11px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  /* P1-A: Global Non-Dashboard Broker Ticker Mini-Controls (Double-ID specificity beats :not(#id) -> EXACT 26px ruler height!) */
+  html.mg-dom-adaptive body #global-screens-broker-ticker#global-screens-broker-ticker > div:last-child {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 3px !important;
+  }
+  html.mg-dom-adaptive body #global-screens-broker-ticker#global-screens-broker-ticker button,
+  html.mg-dom-adaptive body #global-screens-broker-ticker#global-screens-broker-ticker a[href="bourse-control.php"]:not(:first-child) {
+    height: 26px !important;
+    min-height: 26px !important;
+    max-height: 26px !important;
+    min-width: 26px !important;
+    padding: 0 5px !important;
+    font-size: 10px !important;
+    line-height: 1 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    white-space: nowrap !important;
+    box-sizing: border-box !important;
+  }
+
+  /* P1-B: Dashboard Partner/Radar Cards & Executive Mini Controls */
+  html.mg-dom-adaptive #new-unified-dashboard-design .flex.items-center.gap-1\.5.shrink-0 {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+  }
+  html.mg-dom-adaptive #new-unified-dashboard-design .flex.items-center.gap-1\.5.shrink-0 > button {
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    padding: 0 8px !important;
+    font-size: 11px !important;
+    line-height: 1 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    white-space: nowrap !important;
+    box-sizing: border-box !important;
+  }
+  html.mg-dom-adaptive #new-unified-dashboard-design .flex.items-center.gap-1\.5.shrink-0 > button.wa-svg-btn {
+    width: 34px !important;
+    min-width: 34px !important;
+    max-width: 34px !important;
+    padding: 0 !important;
+  }
+  html.mg-dom-adaptive #new-unified-dashboard-design button:not(.qa-ribbon-btn):not(.mg-qa-step-btn):not(.mg-qa-chip-btn):not([onclick*="openMarketBrokerQuickPostModal"]):not([onclick*="deleteBrokerTicker"]) {
+    min-width: 28px !important;
+    min-height: 26px !important;
+  }
+
+  /* P2-A: Single Financial Voucher (single-cash-payment.php) — Zero Overlaps, Crisp Rate & Stacked Beneficiary Row */
+  html.mg-dom-adaptive #scp-proportional-root,
+  html.mg-dom-adaptive #scp-proportional-root .single-unified-form,
+  html.mg-dom-adaptive #scp-proportional-root .scp-beneficiary-row,
+  html.mg-dom-adaptive #scp-proportional-root #payment-panel {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    position: relative !important;
+  }
+  html.mg-dom-adaptive body #scp-proportional-root #exchange-rate {
+    font-size: 1.25rem !important;
+    height: 46px !important;
+    min-height: 46px !important;
+    padding: 0 6px !important;
+    letter-spacing: 0.4px !important;
+  }
+  html.mg-dom-adaptive body #scp-proportional-root .scp-beneficiary-row {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+    padding: 8px !important;
+  }
+  html.mg-dom-adaptive body #scp-proportional-root .scp-beneficiary-row > div {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  html.mg-dom-adaptive #scp-clean-footer,
+  html.mg-dom-adaptive #scp-proportional-root .sticky-footer {
+    position: relative !important;
+    top: auto !important;
+    bottom: auto !important;
+    left: auto !important;
+    right: auto !important;
+    margin-top: 10px !important;
+    z-index: 4 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 8px !important;
+    box-sizing: border-box !important;
+  }
+  html.mg-dom-adaptive #scp-clean-footer .footer-actions.unified-footer-bar {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    align-items: stretch !important;
+    width: 100% !important;
+  }
+  html.mg-dom-adaptive #scp-clean-footer .footer-actions.unified-footer-bar > button,
+  html.mg-dom-adaptive #scp-clean-footer .footer-actions.unified-footer-bar > a {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+    padding: 0 8px !important;
+    font-size: 11.5px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  html.mg-dom-adaptive #auto-send-control-wrapper,
+  html.mg-dom-adaptive .footer-actions #auto-send-control-wrapper {
+    grid-column: 1 / -1 !important;
+    display: flex !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    height: 38px !important;
+  }
+  html.mg-dom-adaptive #btn-toggle-auto-send,
+  html.mg-dom-adaptive .footer-actions #btn-toggle-auto-send {
+    flex: 1 1 0% !important;
+    min-width: 0 !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+    font-size: 11px !important;
+    padding: 0 10px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  html.mg-dom-adaptive #btn-auto-send-options,
+  html.mg-dom-adaptive .footer-actions #btn-auto-send-options {
+    flex: 0 0 38px !important;
+    width: 38px !important;
+    min-width: 38px !important;
+    max-width: 38px !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+    padding: 0 !important;
+  }
+
+  /* P2-B: Batch Financial Voucher (multi-cash-payment.php) — Clean Vertical Flow + Symmetrical 2x2 Grids (ZERO Overlaps!) */
+  html.mg-dom-adaptive .crystal-unified-dock {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  html.mg-dom-adaptive .crystal-unified-dock > div {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    align-items: stretch !important;
+    width: 100% !important;
+  }
+  html.mg-dom-adaptive .crystal-unified-dock .btn-dock-btn,
+  html.mg-dom-adaptive .btn-dock-btn {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+    padding: 0 6px !important;
+    font-size: 11px !important;
+    line-height: 1.15 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  html.mg-dom-adaptive div:has(> #btn-inbound-receipts-drawer) {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 7px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+  html.mg-dom-adaptive div:has(> #btn-inbound-receipts-drawer) > div {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    margin-right: 0 !important;
+    box-sizing: border-box !important;
+  }
+  html.mg-dom-adaptive div:has(> #btn-payment) {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+  html.mg-dom-adaptive #btn-payment,
+  html.mg-dom-adaptive #btn-receipt {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+    padding: 0 6px !important;
+    font-size: 11.5px !important;
+    white-space: nowrap !important;
+  }
+  html.mg-dom-adaptive div:has(> #btn-inbound-receipts-drawer) > button,
+  html.mg-dom-adaptive div:has(> #btn-inbound-receipts-drawer) > a {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+    justify-content: center !important;
+    font-size: 12px !important;
+  }
+  html.mg-dom-adaptive div:has(> #btn-mcp-draft-restore) {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    align-items: stretch !important;
+    width: 100% !important;
+  }
+  html.mg-dom-adaptive div:has(> #btn-mcp-draft-restore) > button {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    max-height: 36px !important;
+    padding: 0 6px !important;
+    font-size: 11px !important;
+    white-space: nowrap !important;
+    justify-content: center !important;
+  }
+  html.mg-dom-adaptive div:has(> #voucher-no-display),
+  html.mg-dom-adaptive div:has(> #voucher-date),
+  html.mg-dom-adaptive div:has(> #voucher-ref) {
+    min-height: 40px !important;
+    padding: 4px 10px !important;
+  }
+  html.mg-dom-adaptive #voucher-no-display,
+  html.mg-dom-adaptive #voucher-date,
+  html.mg-dom-adaptive #voucher-ref {
+    flex: 1 1 0% !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 34px !important;
+    font-size: 13px !important;
+  }
+  html.mg-dom-adaptive #primary-inputs-container > div > div {
+    flex: 1 1 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  html.mg-dom-adaptive body #main-account-search#main-account-search {
+    font-size: 13px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 0 8px !important;
+  }
+  html.mg-dom-adaptive body .btn-quick-add-acc {
+    flex: 0 0 34px !important;
+    width: 34px !important;
+    min-width: 34px !important;
+    padding: 0 !important;
+    height: 40px !important;
+    min-height: 40px !important;
+  }
+  html.mg-dom-adaptive body .btn-statement-glow {
+    flex: 0 0 auto !important;
+    padding: 0 8px !important;
+    font-size: 11px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    white-space: nowrap !important;
+  }
+
+  /* P2-C: General Ledger (general-ledger.php) — Zero Search Overlap & Equal 38px Search/Ribbon Bar */
+  html.mg-dom-adaptive body #account-search-wrap#account-search-wrap {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+    gap: 5px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  html.mg-dom-adaptive body #account-search-wrap#account-search-wrap #account-search-input#account-search-input {
+    flex: 1 1 0% !important;
+    min-width: 0 !important;
+    width: auto !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+    padding: 0 10px !important;
+    font-size: 13px !important;
+  }
+  html.mg-dom-adaptive body #account-search-wrap#account-search-wrap button#gl-voice-mic-btn#gl-voice-mic-btn,
+  html.mg-dom-adaptive body #account-search-wrap#account-search-wrap button#gl-voice-mic-btn#gl-voice-mic-btn:hover,
+  html.mg-dom-adaptive body #account-search-wrap#account-search-wrap button#gl-voice-mic-btn#gl-voice-mic-btn:focus,
+  html.mg-dom-adaptive body #account-search-wrap#account-search-wrap button#gl-voice-mic-btn#gl-voice-mic-btn:active,
+  html.mg-dom-adaptive body #account-search-wrap#account-search-wrap #search-transfer-btn#search-transfer-btn,
+  html.mg-dom-adaptive body #account-search-wrap#account-search-wrap #search-clear-btn#search-clear-btn {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: none !important;
+    flex: 0 0 38px !important;
+    width: 38px !important;
+    min-width: 38px !important;
+    max-width: 38px !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+    padding: 0 !important;
+    border-radius: 9px !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  html.mg-dom-adaptive body #account-search-wrap#account-search-wrap button#gl-voice-mic-btn#gl-voice-mic-btn,
+  html.mg-dom-adaptive body #account-search-wrap#account-search-wrap #search-transfer-btn#search-transfer-btn {
+    display: inline-flex !important;
+  }
+  html.mg-dom-adaptive .gl-ribbon-actions-left {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    width: 100% !important;
+    border-right: none !important;
+    padding-right: 0 !important;
+    align-items: stretch !important;
+  }
+  html.mg-dom-adaptive .gl-ribbon-actions-left > button,
+  html.mg-dom-adaptive .gl-ribbon-actions-left > a {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    max-height: 36px !important;
+    padding: 0 6px !important;
+    font-size: 11px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  html.mg-dom-adaptive #autocomplete-list,
+  html.mg-dom-adaptive ul.autocomplete-list {
+    min-width: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* P2-D: Master Data (master-data.php — ALL 10 Tabs, Bulk WA Policy, Entity Seg Groups, Form Footers & Auto-Height Field Cards) */
+  html.mg-dom-adaptive .md-tabs-sidebar {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+    padding: 7px !important;
+    border-radius: 13px !important;
+    margin-bottom: 8px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  html.mg-dom-adaptive .md-tabs-sidebar .md-tab-btn {
+    height: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+    padding: 0 5px !important;
+    gap: 4px !important;
+    border-width: 2px !important;
+    border-radius: 10px !important;
+    font-size: 11px !important;
+    line-height: 1.15 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  html.mg-dom-adaptive .md-tabs-sidebar .md-tab-btn .md-tab-icon {
+    font-size: 0.92rem !important;
+  }
+  html.mg-dom-adaptive .md-content-area,
+  html.mg-dom-adaptive .md-tab-pane,
+  html.mg-dom-adaptive .md-panel-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    padding: 8px !important;
+    box-sizing: border-box !important;
+  }
+  html.mg-dom-adaptive [id^="admin-wa-policy-panel"] > div:first-child {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+    align-items: stretch !important;
+    width: 100% !important;
+  }
+  html.mg-dom-adaptive [id^="admin-wa-policy-panel"] > div:first-child > button {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    max-height: 36px !important;
+    padding: 0 6px !important;
+    font-size: 10.5px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  html.mg-dom-adaptive body *:has(> .md-entity-seg-group) {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+    height: auto !important;
+    max-height: none !important;
+    width: 100% !important;
+  }
+  html.mg-dom-adaptive body .md-entity-seg-group {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    padding: 4px !important;
+  }
+  html.mg-dom-adaptive body .md-entity-seg-group > button {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    padding: 0 5px !important;
+    font-size: 10.5px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  html.mg-dom-adaptive .md-c3-form-footer {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    align-items: stretch !important;
+    width: 100% !important;
+  }
+  html.mg-dom-adaptive .md-c3-form-footer > button {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+    padding: 0 8px !important;
+    font-size: 11.5px !important;
+    white-space: nowrap !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  html.mg-dom-adaptive body *:has(> .pro-field-card),
+  html.mg-dom-adaptive body .pro-entity-grid,
+  html.mg-dom-adaptive body .form-grid,
+  html.mg-dom-adaptive body .pro-form-grid,
+  html.mg-dom-adaptive body .md-form-grid {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-auto-rows: auto !important;
+    gap: 8px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+  html.mg-dom-adaptive body *:has(> .pro-field-card) > *,
+  html.mg-dom-adaptive body .pro-entity-grid > *,
+  html.mg-dom-adaptive body .form-grid > *,
+  html.mg-dom-adaptive body .pro-form-grid > *,
+  html.mg-dom-adaptive body .md-form-grid > * {
+    grid-column: 1 / -1 !important;
+  }
+  html.mg-dom-adaptive body .pro-field-card,
+  html.mg-dom-adaptive body .input-group {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 66px !important;
+    max-height: none !important;
+    gap: 5px !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+  }
+  html.mg-dom-adaptive body .pro-field-card > div[style*="display: flex"],
+  html.mg-dom-adaptive body .pro-field-card > div[style*="display:flex"] {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+    gap: 5px !important;
+    width: 100% !important;
+  }
+  html.mg-dom-adaptive .md-toolbar,
+  html.mg-dom-adaptive .md-actions-bar,
+  html.mg-dom-adaptive .md-panel-header {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+  html.mg-dom-adaptive .md-toolbar > button,
+  html.mg-dom-adaptive .md-actions-bar > button,
+  html.mg-dom-adaptive .md-panel-header > button {
+    height: 36px !important;
+    min-height: 36px !important;
+    max-height: 36px !important;
+    padding: 0 10px !important;
+    font-size: 11.5px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  /* P2-E: Universal Row-Ruler Law for All Operational Toolbars & Form Action Groups */
+  html.mg-dom-adaptive .page-actions,
+  html.mg-dom-adaptive .summary-actions,
+  html.mg-dom-adaptive .sl-toolbar,
+  html.mg-dom-adaptive .pa-toolbar,
+  html.mg-dom-adaptive .ds-top-row,
+  html.mg-dom-adaptive .btn-group {
+    align-items: stretch !important;
+  }
+  html.mg-dom-adaptive .page-actions > button,
+  html.mg-dom-adaptive .page-actions > a.btn,
+  html.mg-dom-adaptive .summary-actions > button,
+  html.mg-dom-adaptive .sl-toolbar > button,
+  html.mg-dom-adaptive .pa-toolbar > button {
+    min-height: 36px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 11.5px !important;
+    padding: 5px 9px !important;
   }
 }
 

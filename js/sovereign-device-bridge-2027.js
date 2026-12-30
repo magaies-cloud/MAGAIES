@@ -945,7 +945,7 @@
     } else {
       rowTxt = visRows === 1 ? t.row1 : (visRows === 2 ? t.row2 : `${visRows} ${t.rows}`);
     }
-    return { info: `${rowTxt} (${shownCount}/${totalCount})`, all: t.all, dec: t.dec, inc: t.inc };
+    return { info: `${shownCount}/${totalCount}`, fullInfo: `${rowTxt} (${shownCount}/${totalCount})`, all: t.all, dec: t.dec, inc: t.inc };
   }
 
   function syncQARows() {
