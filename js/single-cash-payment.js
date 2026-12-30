@@ -627,21 +627,24 @@ window.hydrateInboundQueueInSingleVoucher = function() {
     const sups = [...(window.SERVER_SUPPLIERS || []), ...readArr('erp_suppliers_v1')];
     const banks = [...(window.SERVER_BANKS || []), ...readArr('erp_banks_v1')];
     const safes = [...(window.SERVER_SAFES || []), ...readArr('erp_safes_v1')];
-    let fromId = String(grp.customerId || '').trim(), fromName = String(grp.customerName || grp.displayName || '').replace(/^👤\s*/, '').trim();
-    if (fromId && !/^(cust|supp|bank|safe|exp|emp|wh)-/i.test(fromId)) fromId = 'cust-' + fromId;
-    if (!fromId && fromName) {
-        const fnLow = fromName.toLowerCase();
+    const isOutboundGrp = String(grp.direction || '').toLowerCase() === 'outbound'
+        || grp.items.some(x => String(x?.direction || '').toLowerCase() === 'outbound');
+    window._activeInboundQueueDirection = isOutboundGrp ? 'outbound' : 'inbound';
+    let partyId = String(grp.customerId || '').trim(), partyName = String(grp.customerName || grp.displayName || '').replace(/^👤\s*/, '').trim();
+    if (partyId && !/^(cust|supp|bank|safe|exp|emp|wh)-/i.test(partyId)) partyId = 'cust-' + partyId;
+    if (!partyId && partyName) {
+        const fnLow = partyName.toLowerCase();
         const ha = (ACCOUNTS || []).find(a => a && a.id && String(a.name || '').trim().toLowerCase() === fnLow);
         const hc = !ha ? custs.find(x => x && !x.deleted && String(x.name || '').trim().toLowerCase() === fnLow) : null;
         const hs = (!ha && !hc) ? sups.find(x => x && !x.deleted && String(x.name || '').trim().toLowerCase() === fnLow) : null;
-        if (ha) { fromId = String(ha.id); fromName = ha.name || fromName; }
-        else if (hc) { fromId = String(hc.id).startsWith('cust-') ? hc.id : ('cust-' + hc.id); fromName = hc.name || fromName; }
-        else if (hs) { fromId = String(hs.id).startsWith('supp-') ? hs.id : ('supp-' + hs.id); fromName = hs.name || fromName; }
+        if (ha) { partyId = String(ha.id); partyName = ha.name || partyName; }
+        else if (hc) { partyId = String(hc.id).startsWith('cust-') ? hc.id : ('cust-' + hc.id); partyName = hc.name || partyName; }
+        else if (hs) { partyId = String(hs.id).startsWith('supp-') ? hs.id : ('supp-' + hs.id); partyName = hs.name || partyName; }
     }
-    if (fromId && !fromName) {
-        const rawC = fromId.replace(/^(cust|supp|bank|safe|exp|emp|wh)-/i, '');
-        const hit = [...(ACCOUNTS || []), ...custs, ...sups].find(x => x && (String(x.id) === fromId || String(x.id) === rawC));
-        if (hit) fromName = hit.name || '';
+    if (partyId && !partyName) {
+        const rawC = partyId.replace(/^(cust|supp|bank|safe|exp|emp|wh)-/i, '');
+        const hit = [...(ACCOUNTS || []), ...custs, ...sups].find(x => x && (String(x.id) === partyId || String(x.id) === rawC));
+        if (hit) partyName = hit.name || '';
     }
     const resolveBankObj = (bIdRaw, bNameRaw) => {
         let tid = String(bIdRaw || '').trim(), tnm = String(bNameRaw || '').replace(/^[🏦🚚👥🗄️🏬💸👔🔍]\s*/, '').trim();
@@ -666,7 +669,12 @@ window.hydrateInboundQueueInSingleVoucher = function() {
     const distinctBankIds = Array.from(new Set(rowBanks.map(b => b.id || b.name).filter(Boolean)));
     const isMultiToBank = distinctBankIds.length > 1 && rowBanks.every(b => /^bank-/i.test(b.id));
     const hdrBank = isMultiToBank ? { id: 'bank-group', name: 'بنوكي (مجموعة بنوك)' } : (rowBanks[0] || resolveBankObj(grp.bankId, grp.bankName));
-    const toId = hdrBank.id, toName = hdrBank.name;
+    const bankId = hdrBank.id, bankName = hdrBank.name;
+    // Double-entry direction: Inbound => from=party (CR), to=bank (DR); Outbound => from=bank (CR), to=party (DR -> deducts from client/supplier)
+    const fromId = isOutboundGrp ? bankId : partyId;
+    const fromName = isOutboundGrp ? bankName : partyName;
+    const toId = isOutboundGrp ? partyId : bankId;
+    const toName = isOutboundGrp ? partyName : bankName;
     const fHid = document.getElementById('from-account'), fSrch = document.getElementById('from-account-search');
     const tHid = document.getElementById('to-account'), tSrch = document.getElementById('to-account-search');
     if (fHid) { if (fHid.tagName === 'SELECT' && fromId && !Array.from(fHid.options).some(o => o.value === String(fromId))) fHid.add(new Option(fromName || fromId, String(fromId))); fHid.value = fromId || ''; }
@@ -677,7 +685,7 @@ window.hydrateInboundQueueInSingleVoucher = function() {
     if (typeof window.syncCashSafeGovernance === 'function') window.syncCashSafeGovernance(true);
     if (typeof window.syncScpTransferAndChequeBankColumns === 'function') window.syncScpTransferAndChequeBankColumns();
     const benEl = document.getElementById('beneficiary-name');
-    if (benEl && fromName) benEl.value = fromName;
+    if (benEl && partyName) benEl.value = partyName;
     if (typeof updateLedgerButtons === 'function') updateLedgerButtons();
     if (typeof updateBalances === 'function') setTimeout(() => updateBalances(false), 30);
 
@@ -710,7 +718,9 @@ window.hydrateInboundQueueInSingleVoucher = function() {
         totAmt += amt;
         const rb = rowBanks[rIdx] || hdrBank;
         const rowDt = String(it.receipt_date || '').trim() || ([firstDate, firstTime].filter(Boolean).join(' '));
-        const stmt = `إشعار تحويل (${rb.name || it.bank_name || 'بنك'}) رقم ${it.transfer_no || ''}${rowDt ? ' [' + rowDt + ']' : ''}${fromName ? ' - ' + fromName : ''}`;
+        const stmt = isOutboundGrp
+            ? `إشعار تحويل صادر (خصم) من (${rb.name || it.bank_name || 'بنك'}) رقم ${it.transfer_no || ''}${rowDt ? ' [' + rowDt + ']' : ''}${partyName ? ' - إلى ' + partyName : ''}`
+            : `إشعار تحويل (${rb.name || it.bank_name || 'بنك'}) رقم ${it.transfer_no || ''}${rowDt ? ' [' + rowDt + ']' : ''}${partyName ? ' - ' + partyName : ''}`;
         const toArg = isMultiToBank ? (rb.id || rb.name || '') : (rb.name || it.bank_name || '');
         if (typeof window.addTransferRow === 'function') window.addTransferRow(it.transfer_no || '', it.from_bank || '', amt, stmt, toArg, rowDt);
     });
@@ -719,7 +729,9 @@ window.hydrateInboundQueueInSingleVoucher = function() {
         amtLocEl.value = Math.round(totAmt).toLocaleString('en-US');
         amtLocEl.dispatchEvent(new Event('input', { bubbles: true }));
     }
-    const stmtTxt = `سداد إشعارات محولة (${grp.items.length}) - ${fromName || 'عميل'} إلى ${toName || 'البنك'}`;
+    const stmtTxt = isOutboundGrp
+        ? `صرف إشعارات صادرة مخصومة (${grp.items.length}) - من ${bankName || 'البنك'} إلى ${partyName || 'العميل'}`
+        : `سداد إشعارات محولة (${grp.items.length}) - ${partyName || 'عميل'} إلى ${bankName || 'البنك'}`;
     ['voucher-desc', 'statement', 'from-statement', 'to-statement'].forEach(id => { const el = document.getElementById(id); if (el) el.value = stmtTxt; });
     if (window.MagaiesSettlementEngine && typeof window.MagaiesSettlementEngine.scanAndBind === 'function') setTimeout(() => window.MagaiesSettlementEngine.scanAndBind(), 40);
     if (typeof window.recalcPaymentSummary === 'function') setTimeout(() => window.recalcPaymentSummary(), 60);
@@ -734,21 +746,44 @@ window.hydrateInboundQueueInSingleVoucher = function() {
         const anchor = document.getElementById('transfers-container')?.parentElement || document.body;
         anchor.insertBefore(banner, anchor.firstChild);
     }
+    banner.style.background = isOutboundGrp
+        ? 'linear-gradient(135deg,rgba(234,88,12,0.28),rgba(220,38,38,0.24))'
+        : 'linear-gradient(135deg,rgba(16,185,129,0.22),rgba(2,132,199,0.22))';
+    banner.style.borderColor = isOutboundGrp ? '#fb923c' : '#34d399';
     banner.style.display = 'flex';
-    banner.innerHTML = `<span>📥 ترحيل الإشعارات إلى الحركة المالية (${qObj.groups.length > 1 ? `العميل ${step + 1} من ${qObj.groups.length}: ` : ''}${fromName || 'اختر العميل'} — ${grp.items.length} تحويلة) • عدّل سعر الصرف أمام أي تحويلة إن لزم ثم اضغط <b>حفظ</b>.</span><button type="button" onclick="sessionStorage.removeItem('magaies_scp_inbound_queue_v1');window._activeInboundQueueIds=null;this.parentElement.style.display='none';" style="background:rgba(239,68,68,0.25);border:1px solid #f87171;color:#fff;border-radius:6px;padding:2px 9px;font-family:inherit;font-size:0.76rem;font-weight:900;cursor:pointer;">إلغاء الطابور</button>`;
+    const bannerPrefix = isOutboundGrp ? '📤 ترحيل إشعارات صادرة (خصم من الحساب)' : '📥 ترحيل الإشعارات إلى الحركة المالية';
+    banner.innerHTML = `<span>${bannerPrefix} (${qObj.groups.length > 1 ? `الطرف ${step + 1} من ${qObj.groups.length}: ` : ''}${partyName || 'اختر الحساب'} — ${grp.items.length} تحويلة) • عدّل سعر الصرف أمام أي تحويلة إن لزم ثم اضغط <b>حفظ</b>.</span><button type="button" onclick="sessionStorage.removeItem('magaies_scp_inbound_queue_v1');window._activeInboundQueueIds=null;window._activeInboundQueueDirection=null;this.parentElement.style.display='none';" style="background:rgba(239,68,68,0.25);border:1px solid #f87171;color:#fff;border-radius:6px;padding:2px 9px;font-family:inherit;font-size:0.76rem;font-weight:900;cursor:pointer;">إلغاء الطابور</button>`;
     return true;
 };
 
 window._onInboundQueueVoucherSaved = async function(voucherData) {
     const ids = Array.isArray(window._activeInboundQueueIds) ? window._activeInboundQueueIds.slice() : [];
+    const activeDir = window._activeInboundQueueDirection || 'inbound';
     window._activeInboundQueueIds = null;
+    window._activeInboundQueueDirection = null;
     if (ids.length > 0 && voucherData && voucherData.id) {
         try {
             const uObj = JSON.parse(localStorage.getItem('user') || '{}');
             const tId = String((window.SERVER_TENANT && window.SERVER_TENANT.id) || uObj.tenant_id || localStorage.getItem('currentTenantId') || '');
+            const isOut = activeDir === 'outbound' || (/^(bank|safe)-/i.test(String(voucherData.fromAccount || '')) && /^(cust|supp)-/i.test(String(voucherData.toAccount || '')));
+            const rawPartyAcc = String(isOut ? (voucherData.toAccount || '') : (voucherData.fromAccount || '')).trim();
+            // Preserve supp- prefix so backend links & notifies suppliers cleanly; strip only cust-
+            const cleanPartyId = /^supp-/i.test(rawPartyAcc) ? rawPartyAcc : rawPartyAcc.replace(/^cust-/i, '');
+            const cleanPartyName = isOut ? (voucherData.toAccountName || '') : (voucherData.fromAccountName || '');
+            const rawBankAcc = String(isOut ? (voucherData.fromAccount || '') : (voucherData.toAccount || '')).trim();
+            const cleanBankId = rawBankAcc.replace(/^bank-/i, '');
+            const cleanBankName = isOut ? (voucherData.fromAccountName || '') : (voucherData.toAccountName || '');
             await fetch('api/inbound_receipts.php?action=link_saved_voucher&tenant_id=' + encodeURIComponent(tId), {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ids, voucher_no: voucherData.id, customer_id: String(voucherData.fromAccount || '').replace(/^cust-/i, ''), customer_name: voucherData.fromAccountName || '', bank_id: String(voucherData.toAccount || '').replace(/^bank-/i, ''), bank_name: voucherData.toAccountName || '' })
+                body: JSON.stringify({
+                    ids,
+                    voucher_no: voucherData.id,
+                    direction: isOut ? 'outbound' : 'inbound',
+                    customer_id: cleanPartyId,
+                    customer_name: cleanPartyName,
+                    bank_id: cleanBankId,
+                    bank_name: cleanBankName
+                })
             });
             if (window.MagaiesGlobalBadges) window.MagaiesGlobalBadges.applyBadges();
         } catch (_) {}

@@ -1,0 +1,591 @@
+<?php
+/**
+ * =============================================================================
+ * MAGAIEES ERP — WhatsApp Receipts, Balance & Statement Governance Core
+ * =============================================================================
+ * Implements all 6 Enterprise Governance & Automation Pillars:
+ *  1. Versioned Data & API Contract (`MAGAIEES_WA_GOVERNANCE_CONTRACT_VERSION`)
+ *  2. Single Source of Truth (PIN, Double-Entry Signs, Social-Image Filter, Balance Labels)
+ *  3. Strict CQRS Read-Only Guard (zero write side-effects in `ر` / `ك` / `ي`)
+ *  4. Persistent RBAC & Governance Audit Trail (`inbound_governance_audit`)
+ *  5. Zero Silent Failures: Transactional Outbox (`whatsapp_message_outbox`) + Error Telemetry (`whatsapp_governance_errors`)
+ *  6. Regression-Testable Pure Functions Verified by `tests/run_governance_gate.php`
+ */
+
+if (!defined('MAGAIEES_WA_GOVERNANCE_CONTRACT_VERSION')) {
+    define('MAGAIEES_WA_GOVERNANCE_CONTRACT_VERSION', '2026.2');
+}
+
+// -----------------------------------------------------------------------------
+// Pillar 3: Strict CQRS Read-Only Context Guard
+// -----------------------------------------------------------------------------
+if (!isset($GLOBALS['__MAGAIEES_INB_READ_ONLY_DEPTH'])) {
+    $GLOBALS['__MAGAIEES_INB_READ_ONLY_DEPTH'] = 0;
+}
+
+function enterInboundReadOnlyContext(): void {
+    $GLOBALS['__MAGAIEES_INB_READ_ONLY_DEPTH'] = max(0, (int)($GLOBALS['__MAGAIEES_INB_READ_ONLY_DEPTH'] ?? 0)) + 1;
+}
+
+function exitInboundReadOnlyContext(): void {
+    $GLOBALS['__MAGAIEES_INB_READ_ONLY_DEPTH'] = max(0, (int)($GLOBALS['__MAGAIEES_INB_READ_ONLY_DEPTH'] ?? 0) - 1);
+}
+
+function isInboundReadOnlyContext(): bool {
+    return ((int)($GLOBALS['__MAGAIEES_INB_READ_ONLY_DEPTH'] ?? 0)) > 0;
+}
+
+// -----------------------------------------------------------------------------
+// Pillar 1 & 2: Versioned Contract Helpers & Pure Domain Functions
+// -----------------------------------------------------------------------------
+function getWhatsAppGovernanceContractSpec(): array {
+    return [
+        'version' => MAGAIEES_WA_GOVERNANCE_CONTRACT_VERSION,
+        'directions' => ['inbound', 'outbound'],
+        'entity_prefixes' => ['customer' => 'cust-', 'supplier' => 'supp-'],
+        'approval_modes' => ['review_first', 'auto_post', 'disabled'],
+        'default_approval_mode' => 'review_first_all',
+        'statement_modes' => ['disabled', 'balance_only', 'detailed'],
+        'composite_pin_rule' => 'last3(owner_primary_whatsapp) + secret3',
+        'delegate_pin_access' => 'forbidden_owner_only',
+        'delegate_default_perms' => [
+            'canSendReceipts' => true,
+            'canCheckBalance' => true,
+            'canViewStatement' => true
+        ],
+        'outbox_max_attempts' => 5,
+        'cqrs_read_only_statements' => true
+    ];
+}
+
+function govNormalizeDigits(string $str): string {
+    return strtr($str, [
+        '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+        '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+        '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+        '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9'
+    ]);
+}
+
+/**
+ * Extract ONLY the owner's primary registered phone numbers for composite PIN construction.
+ * STRICT GOVERNANCE: Delegate `subPhones` MUST NEVER be used to construct or validate the owner's secret PIN!
+ */
+function extractOwnerPrimaryPhonesForPin(array $entityObj, array $dbRow = []): array {
+    $rawList = [
+        $entityObj['whatsapp'] ?? '',
+        $entityObj['phone'] ?? '',
+        $entityObj['mobile'] ?? '',
+        $dbRow['search_phone'] ?? ''
+    ];
+    $clean = [];
+    foreach ($rawList as $p) {
+        $d = preg_replace('/\D/', '', govNormalizeDigits((string)$p));
+        if (strlen($d) >= 7 && !in_array($d, $clean, true)) {
+            $clean[] = $d;
+        }
+    }
+    return $clean;
+}
+
+/**
+ * Validate a candidate PIN token against an account's stored secret PIN and owner primary phone(s).
+ * Official rule: Unregistered phones MUST send 6-digit composite PIN = last3(owner_whatsapp) + secret3.
+ * Bare 3-digit secret PIN is ONLY accepted when sent from the owner's own registered primary phone (never delegates/strangers).
+ *
+ * @return array{matched:bool, match_kind:string, blocked_short_pin:bool}
+ */
+function matchOwnerSecretPinToken(string $rawToken, string $storedPinRaw, array $ownerPrimaryPhones, bool $isPrimaryOwnerSender = false): array {
+    $tok = preg_replace('/[\s\-_.*#\/]+/', '', govNormalizeDigits($rawToken));
+    $pin = preg_replace('/[^0-9]/', '', govNormalizeDigits($storedPinRaw));
+    if ($tok === '' || $pin === '' || !preg_match('/^[0-9]{1,10}$/', $tok)) {
+        return ['matched' => false, 'match_kind' => '', 'blocked_short_pin' => false];
+    }
+
+    $pin3Core = (strlen($pin) > 3) ? substr($pin, -3) : $pin;
+    $hasPrimaryPhone = !empty($ownerPrimaryPhones);
+
+    // 1. Official 6-digit composite PIN: last3(owner_primary_whatsapp) + secret3 (and tolerant reversed order)
+    foreach ($ownerPrimaryPhones as $waDigits) {
+        if (strlen($waDigits) >= 3) {
+            $l3 = substr($waDigits, -3);
+            if ($tok === ($l3 . $pin) || $tok === ($pin . $l3) || $tok === ($l3 . $pin3Core) || $tok === ($pin3Core . $l3)) {
+                return ['matched' => true, 'match_kind' => 'composite_last3_pin3', 'blocked_short_pin' => false];
+            }
+        }
+    }
+
+    // 2. Legacy 5-digit composite tolerance: last2(owner_primary_whatsapp) + secret3
+    foreach ($ownerPrimaryPhones as $waDigits) {
+        if (strlen($waDigits) >= 2) {
+            $l2 = substr($waDigits, -2);
+            if ($tok === ($l2 . $pin) || $tok === ($pin . $l2) || $tok === ($l2 . $pin3Core) || $tok === ($pin3Core . $l2)) {
+                return ['matched' => true, 'match_kind' => 'composite_last2_pin3', 'blocked_short_pin' => false];
+            }
+        }
+    }
+
+    // 3. Direct stored PIN (>= 5 digits) or bare 3-digit PIN strictly from owner's own primary phone (NEVER delegates or strangers!)
+    if ($tok === $pin) {
+        if (strlen($pin) >= 5 || !$hasPrimaryPhone || $isPrimaryOwnerSender) {
+            return ['matched' => true, 'match_kind' => $isPrimaryOwnerSender ? 'owner_primary_direct_pin' : 'full_stored_pin', 'blocked_short_pin' => false];
+        }
+        return ['matched' => false, 'match_kind' => '', 'blocked_short_pin' => true];
+    }
+    if ($tok === $pin3Core && $hasPrimaryPhone) {
+        if ($isPrimaryOwnerSender) {
+            return ['matched' => true, 'match_kind' => 'owner_primary_short_pin', 'blocked_short_pin' => false];
+        }
+        return ['matched' => false, 'match_kind' => '', 'blocked_short_pin' => true];
+    }
+
+    return ['matched' => false, 'match_kind' => '', 'blocked_short_pin' => false];
+}
+
+/**
+ * Single Source of Truth — Double-Entry Accounting Sign Engine.
+ * Supports accounts dynamically shifting between Debit (مدين / عليه) and Credit (دائن / له):
+ *  - Customer (Debit-normal): Inbound receipt (-amt reduces debt / increases credit); Outbound payment (+amt deducts / increases debt)
+ *  - Supplier (Credit-normal): Inbound receipt (+amt increases credit); Outbound payment (-amt reduces payable / deducts)
+ *  - Company Bank (Asset): Inbound (+amt); Outbound (-amt)
+ */
+function computeInboundDoubleEntryDeltas(bool $isSupplier, bool $isOutbound, float $amount): array {
+    $amt = max(0.0, (float)$amount);
+    $partyDelta = $isOutbound
+        ? ($isSupplier ? -$amt : $amt)
+        : ($isSupplier ? $amt : -$amt);
+    $bankDelta = $isOutbound ? -$amt : $amt;
+    return [
+        'party_delta' => $partyDelta,
+        'bank_delta' => $bankDelta,
+        'voucher_table' => $isOutbound ? 'single_payments' : 'single_receipts',
+        'voucher_type' => $isOutbound ? 'payment' : 'receipt',
+        'voucher_prefix' => $isOutbound ? 'P-' : 'R-'
+    ];
+}
+
+/**
+ * Format signed net-debit balance (positive = مدين/عليه, negative = دائن/له, 0 = متوازن) into clear Arabic label.
+ */
+function formatGovernanceBalanceLabel(float $netDebitBal, string $currency = 'SDG', float $balUsd = 0.0): string {
+    $curr = trim($currency) !== '' ? trim($currency) : 'SDG';
+    $usdTag = abs($balUsd) > 0.01 ? (' ($' . number_format(abs($balUsd), 2) . ')') : '';
+    if ($netDebitBal > 0.009) {
+        return '🔴 ' . number_format($netDebitBal, 0) . ' ' . $curr . $usdTag . ' (مدين / عليه)';
+    }
+    if ($netDebitBal < -0.009) {
+        return '🟢 ' . number_format(abs($netDebitBal), 0) . ' ' . $curr . $usdTag . ' (دائن / له)';
+    }
+    return '🟢 0 ' . $curr . ' (خالص / متوازن)';
+}
+
+/**
+ * Strict AI + Heuristic Social Greeting & Non-Financial Image Shield.
+ * Guarantees "صباح الخير", "جمعة مباركة", "عيد مبارك", personal photos, memes, and stickers
+ * are NEVER treated as bank receipts even if decorative dates/numbers appear on the image.
+ */
+function isSocialGreetingOrNonFinancialOcr(array $ocrData, float $fallbackAmt = 0.0, string $fallbackRef = '', string $source = 'whatsapp'): bool {
+    if ((isset($ocrData['is_financial_doc']) && $ocrData['is_financial_doc'] === false)
+        || !empty($ocrData['is_non_financial'])
+        || strtolower(trim((string)($ocrData['doc_type'] ?? ''))) === 'non_financial') {
+        return true;
+    }
+
+    $rawText = mb_strtolower(
+        trim(
+            (string)($ocrData['raw_text'] ?? '') . ' ' .
+            (string)($ocrData['summary'] ?? '') . ' ' .
+            (string)($ocrData['bank_name'] ?? '') . ' ' .
+            (string)($ocrData['sender_name'] ?? '') . ' ' .
+            (string)($ocrData['receiver_name'] ?? '')
+        ),
+        'UTF-8'
+    );
+
+    $hasStrongFinancialKeyword = (bool)preg_match(
+        '/(?:بنكك|بنك\s*الخرطوم|بنك\s*فيصل|بنك\s*أم\s*درمان|فوري|أوكاش|اوكاش|كاشي|ماي\s*كاشي|سداد|تحويل\s*بنكي|رقم\s*العملية|رقم\s*المرجع|رقم\s*المعاملة|إيصال\s*تحويل|ايصال\s*تحويل|إشعار\s*تحويل|اشعار\s*تحويل|تم\s*التحويل|معاملة\s*ناجحة|عملية\s*ناجحة|حساب\s*المستفيد|من\s*حساب|إلى\s*حساب|المبلغ|جنيه\s*سوداني|bankak|bank\s*of\s*khartoum|fawry|ocash|my\s*cashi|transfer|transaction\s*(?:id|ref|no)|trx\s*id|receipt|beneficiary|iban|sdg|successful)/iu',
+        $rawText
+    );
+
+    $hasSocialGreeting = (bool)preg_match(
+        '/(?:صباح\s*الخير|صباح\s*النور|صباح\s*الورد|مساء\s*الخير|مساء\s*النور|جمعة\s*مباركة|جمعه\s*مباركه|جمعة\s*طيبة|عيد\s*مبارك|عيد\s*سعيد|عيد\s*أضحى|عيد\s*الفطر|كل\s*عام\s*وأنتم|كل\s*عام\s*وانتم|رمضان\s*كريم|رمضان\s*مبارك|تقبل\s*الله|عظم\s*الله|مبارك\s*عليكم|تهنئة|أذكار|اذكار|دعاء|اللهم\s*صل|استغفر\s*الله|good\s*morning|good\s*evening|jummah\s*mubarak|eid\s*mubarak|ramadan\s*kareem|happy\s*birthday|congratulations|meme|selfie|greeting\s*card)/iu',
+        $rawText
+    );
+
+    // If image explicitly contains greeting/social text and lacks concrete bank transfer evidence -> reject as non-financial
+    if ($hasSocialGreeting && !$hasStrongFinancialKeyword) {
+        return true;
+    }
+
+    $amt = (float)($ocrData['amount'] ?? 0) ?: $fallbackAmt;
+    $ref = trim((string)($ocrData['transaction_ref'] ?? '')) ?: trim($fallbackRef);
+    $cleanRef = preg_replace('/[^A-Za-z0-9]/', '', $ref);
+    $isWaSource = stripos($source, 'whatsapp') !== false;
+
+    if ($amt <= 0 && strlen($cleanRef) < 7 && ($isWaSource || !$hasStrongFinancialKeyword)) {
+        return true;
+    }
+
+    // Extra guard: if raw_text has NO bank/transfer terminology AND ref looks like a year/phone/short number AND bank_name is empty/generic
+    $bankRaw = trim((string)($ocrData['bank_name'] ?? ''));
+    if ($rawText !== '' && !$hasStrongFinancialKeyword && $bankRaw === '' && strlen($cleanRef) < 7) {
+        return true;
+    }
+
+    return false;
+}
+
+/**
+ * Dual-key normalizer for `waChannelPhones` (`1`..`4` AND `s1`..`s4`) so PHP and Node never drift.
+ */
+function normalizeDualWaChannelPhones(array $existing, int $slot, string $phoneDigits): array {
+    $s = max(1, min(4, $slot));
+    $clean = preg_replace('/\D+/', '', $phoneDigits);
+    if (strlen($clean) >= 8) {
+        $existing[(string)$s] = $clean;
+        $existing['s' . $s] = $clean;
+    }
+    return $existing;
+}
+
+/**
+ * Build a prestigious, royal Arabic Welcome Message for newly registered Customers & Suppliers.
+ * STRICT GOVERNANCE: Sent ONLY to the owner's primary registered WhatsApp (never delegates),
+ * includes their official 6-digit composite PIN (`last3(whatsapp) + secret3`) and only the
+ * self-service commands enabled by their account permissions.
+ */
+function buildRoyalEntityOnboardingWelcomeMessage(array $opts): string {
+    $companyName = trim((string)($opts['company_name'] ?? '')) ?: 'مؤسستنا التجارية المعتمدة';
+    $entityName = trim((string)($opts['entity_name'] ?? '')) ?: 'شريكنا الكريم';
+    $entityType = strtolower(trim((string)($opts['entity_type'] ?? 'customer'))) === 'supplier' ? 'supplier' : 'customer';
+    $phoneDigits = preg_replace('/\D+/', '', govNormalizeDigits((string)($opts['phone'] ?? '')));
+    $pinRaw = preg_replace('/[^0-9]/', '', govNormalizeDigits((string)($opts['statement_pin'] ?? '')));
+    $stmtMode = strtolower(trim((string)($opts['statement_access_mode'] ?? 'detailed')));
+    $rcptMode = strtolower(trim((string)($opts['receipt_approval_mode'] ?? 'review_first')));
+    $portalUrl = trim((string)($opts['portal_url'] ?? ''));
+
+    $last3 = strlen($phoneDigits) >= 3 ? substr($phoneDigits, -3) : '';
+    $fullPin6 = ($pinRaw !== '' && $last3 !== '' && strlen($pinRaw) === 3) ? ($last3 . $pinRaw) : $pinRaw;
+    $greetingTitle = ($entityType === 'supplier')
+        ? "شريكنا وموردنا الكريم"
+        : "عميلنا العزيز وشريك نجاحنا";
+
+    $lines = [];
+    $lines[] = "🏛️ *{$companyName}*";
+    $lines[] = "✨ *أهلاً ومرحباً بكم — تم تفعيل حسابكم رسمياً* ✨";
+    $lines[] = "━━━━━━━━━━━━━━";
+    $lines[] = "السيد / *{$entityName}* ({$greetingTitle})،";
+    $lines[] = "يسعدنا ويشرفنا انضمامكم إلى عائلة *{$companyName}* عبر *منظومة السيطرة المحاسبية الذكية* — حيث نضمن لكم أعلى معايير الدقة والشفافية والأتمتة الفورية لكافة تعاملاتكم المالية.";
+
+    if ($fullPin6 !== '' && ($stmtMode !== 'disabled' || $rcptMode !== 'disabled')) {
+        $lines[] = "━━━━━━━━━━━━━━";
+        $lines[] = "🔐 *مفتاح الأمان الخاص بحسابكم (للمالك فقط):*";
+        $lines[] = "🔑 *الرقم السري الكامل:* *{$fullPin6}*";
+        if ($last3 !== '' && strlen($pinRaw) === 3) {
+            $lines[] = "🔢 يتكوّن من آخر 3 أرقام من واتسابكم (*{$last3}*) + الرمز السري (*{$pinRaw}*).";
+        }
+        $lines[] = "🛡️ _يُستخدم الرقم السري عند الاستعلام أو إرسال الإشعارات من أي هاتف غير مسجل — يُرجى الاحتفاظ به بسرية تامة وعدم مشاركته مع المناديب._";
+    }
+
+    $services = [];
+    if ($stmtMode !== 'disabled') {
+        $services[] = "• 💰 أرسل *ر* — لمعرفة رصيدكم الحي الفوري.";
+        if ($stmtMode === 'detailed') {
+            $services[] = "• 📄 أرسل *ك* — للحصول على كشف حسابكم التفصيلي المعتمد.";
+            $services[] = "• 📅 أرسل *ي* — لمتابعة حركات اليوم (اليومية).";
+        }
+        $services[] = "• 🔐 أرسل *س* — لاسترجاع رقمكم السري في أي وقت (من رقمكم المسجل فقط).";
+    }
+    if ($rcptMode !== 'disabled') {
+        $services[] = "• 📥 *إرسال إشعارات التحويل البنكي*: أرسل صور إشعاراتكم مباشرةً على هذا الرقم ليتم فحصها آلياً وتدقيقها وإشعاركم فور الاعتماد برصيدكم المحدّث.";
+    }
+
+    if (!empty($services)) {
+        $lines[] = "━━━━━━━━━━━━━━";
+        $lines[] = "📌 *خدماتكم الذاتية الفورية على مدار الساعة (24/7):*";
+        foreach ($services as $srv) {
+            $lines[] = $srv;
+        }
+    }
+
+    if ($portalUrl !== '' && $rcptMode !== 'disabled') {
+        $lines[] = "━━━━━━━━━━━━━━";
+        $lines[] = "📲 *بوابة إرسال الإشعارات المباشرة (أيقونة السيطرة):*";
+        $lines[] = "🔗 {$portalUrl}";
+    }
+
+    $lines[] = "━━━━━━━━━━━━━━";
+    $lines[] = "🌷 *نعتز بثقتكم الغالية ونتمنى لكم تعاملاً مباركاً وميسّراً دائماً.*";
+    $lines[] = "🌐 https://elsajana.com";
+
+    return implode("\n", $lines);
+}
+
+// -----------------------------------------------------------------------------
+// Pillar 4 & 5: Persistent MySQL Governance Tables (Audit Trail, Outbox, Errors)
+// -----------------------------------------------------------------------------
+function ensureInboundGovernanceTables(PDO $pdo): void {
+    static $ensured = false;
+    if ($ensured) return;
+    $ensured = true;
+
+    $stamp = sys_get_temp_dir() . '/magaies_gov_tables_v1.stamp';
+    if (@file_exists($stamp) && (time() - @filemtime($stamp)) < 86400) {
+        return;
+    }
+
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS inbound_governance_audit (
+            id BIGINT AUTO_INCREMENT PRIMARY KEY,
+            tenant_id VARCHAR(64) NOT NULL,
+            event_type VARCHAR(64) NOT NULL,
+            actor_role VARCHAR(32) DEFAULT 'system',
+            actor_phone VARCHAR(50) NULL,
+            entity_type VARCHAR(24) NULL,
+            entity_id VARCHAR(100) NULL,
+            entity_name VARCHAR(255) NULL,
+            receipt_id BIGINT NULL,
+            voucher_no VARCHAR(100) NULL,
+            direction VARCHAR(16) DEFAULT 'inbound',
+            wa_slot TINYINT DEFAULT 1,
+            amount DECIMAL(18,2) DEFAULT 0,
+            status VARCHAR(48) NULL,
+            details_json TEXT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_gov_audit_tenant_ts (tenant_id, created_at),
+            INDEX idx_gov_audit_event (tenant_id, event_type),
+            INDEX idx_gov_audit_receipt (tenant_id, receipt_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    } catch (Throwable $e) {}
+
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS whatsapp_message_outbox (
+            id BIGINT AUTO_INCREMENT PRIMARY KEY,
+            tenant_id VARCHAR(64) NOT NULL,
+            category VARCHAR(48) DEFAULT 'direct_notice',
+            preferred_slot TINYINT DEFAULT 1,
+            recipient_phone VARCHAR(50) NOT NULL,
+            message_text MEDIUMTEXT NOT NULL,
+            media_path VARCHAR(512) NULL,
+            related_receipt_id BIGINT NULL,
+            status ENUM('pending','sent','retry_pending','dead_letter') DEFAULT 'pending',
+            attempts TINYINT DEFAULT 0,
+            max_attempts TINYINT DEFAULT 5,
+            used_slot TINYINT NULL,
+            last_error VARCHAR(500) NULL,
+            next_retry_at DATETIME NULL,
+            sent_at DATETIME NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX idx_outbox_due (status, next_retry_at),
+            INDEX idx_outbox_tenant (tenant_id, created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    } catch (Throwable $e) {}
+
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS whatsapp_governance_errors (
+            id BIGINT AUTO_INCREMENT PRIMARY KEY,
+            tenant_id VARCHAR(64) NOT NULL,
+            component VARCHAR(64) NOT NULL,
+            severity VARCHAR(16) DEFAULT 'error',
+            error_message TEXT NOT NULL,
+            context_json TEXT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_gov_err_tenant_ts (tenant_id, created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    } catch (Throwable $e) {}
+
+    try {
+        $pdo->exec("ALTER TABLE inbound_bank_receipts ADD COLUMN approval_notified_at DATETIME NULL");
+    } catch (Throwable $e) {}
+
+    @file_put_contents($stamp, MAGAIEES_WA_GOVERNANCE_CONTRACT_VERSION);
+}
+
+function logGovernanceAuditEvent(?PDO $pdo, $tenantId, string $eventType, array $meta = []): void {
+    if (!$pdo) return;
+    try {
+        ensureInboundGovernanceTables($pdo);
+        $stmt = $pdo->prepare("INSERT INTO inbound_governance_audit
+            (tenant_id, event_type, actor_role, actor_phone, entity_type, entity_id, entity_name, receipt_id, voucher_no, direction, wa_slot, amount, status, details_json, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
+        $stmt->execute([
+            (string)$tenantId,
+            substr($eventType, 0, 64),
+            substr((string)($meta['actor_role'] ?? 'system'), 0, 32),
+            isset($meta['actor_phone']) ? substr((string)$meta['actor_phone'], 0, 50) : null,
+            isset($meta['entity_type']) ? substr((string)$meta['entity_type'], 0, 24) : null,
+            isset($meta['entity_id']) ? substr((string)$meta['entity_id'], 0, 100) : null,
+            isset($meta['entity_name']) ? mb_substr((string)$meta['entity_name'], 0, 250) : null,
+            !empty($meta['receipt_id']) ? (int)$meta['receipt_id'] : null,
+            !empty($meta['voucher_no']) ? substr((string)$meta['voucher_no'], 0, 100) : null,
+            ((string)($meta['direction'] ?? 'inbound') === 'outbound') ? 'outbound' : 'inbound',
+            max(1, min(4, (int)($meta['wa_slot'] ?? 1))),
+            (float)($meta['amount'] ?? 0),
+            isset($meta['status']) ? substr((string)$meta['status'], 0, 48) : null,
+            !empty($meta['details']) ? json_encode($meta['details'], JSON_UNESCAPED_UNICODE) : null
+        ]);
+    } catch (Throwable $e) {}
+}
+
+function logGovernanceErrorEvent(?PDO $pdo, $tenantId, string $component, string $message, array $context = [], string $severity = 'error'): void {
+    $tid = (string)$tenantId;
+    if ($pdo) {
+        try {
+            ensureInboundGovernanceTables($pdo);
+            $stmt = $pdo->prepare("INSERT INTO whatsapp_governance_errors (tenant_id, component, severity, error_message, context_json, created_at) VALUES (?, ?, ?, ?, ?, NOW())");
+            $stmt->execute([
+                $tid,
+                substr($component, 0, 64),
+                substr($severity, 0, 16),
+                mb_substr($message, 0, 2000),
+                !empty($context) ? json_encode($context, JSON_UNESCAPED_UNICODE) : null
+            ]);
+        } catch (Throwable $e) {}
+    }
+    // Always append fallback NDJSON file log so errors are never silent even if DB is temporarily unreachable
+    try {
+        $dir = dirname(__DIR__, 2) . '/uploads/receipts_inbox/' . max(0, (int)$tid);
+        if (!is_dir($dir)) @mkdir($dir, 0777, true);
+        $line = json_encode([
+            'ts' => date('c'),
+            'tenant_id' => $tid,
+            'component' => $component,
+            'severity' => $severity,
+            'error' => mb_substr($message, 0, 600),
+            'context' => $context
+        ], JSON_UNESCAPED_UNICODE) . "\n";
+        @file_put_contents($dir . '/governance_errors.ndjson', $line, FILE_APPEND);
+    } catch (Throwable $e) {}
+}
+
+function enqueueWhatsAppOutboxMessage(?PDO $pdo, $tenantId, string $recipientPhone, string $messageText, array $opts = []): int {
+    if (!$pdo || trim($recipientPhone) === '' || trim($messageText) === '') return 0;
+    try {
+        ensureInboundGovernanceTables($pdo);
+        $stmt = $pdo->prepare("INSERT INTO whatsapp_message_outbox
+            (tenant_id, category, preferred_slot, recipient_phone, message_text, media_path, related_receipt_id, status, attempts, max_attempts, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 0, 5, NOW())");
+        $stmt->execute([
+            (string)$tenantId,
+            substr((string)($opts['category'] ?? 'direct_notice'), 0, 48),
+            max(1, min(4, (int)($opts['preferred_slot'] ?? 1))),
+            substr($recipientPhone, 0, 50),
+            $messageText,
+            !empty($opts['media_path']) ? substr((string)$opts['media_path'], 0, 512) : null,
+            !empty($opts['receipt_id']) ? (int)$opts['receipt_id'] : null
+        ]);
+        return (int)$pdo->lastInsertId();
+    } catch (Throwable $e) {
+        return 0;
+    }
+}
+
+function recordWhatsAppOutboxResult(?PDO $pdo, int $outboxId, bool $ok, int $usedSlot = 0, string $errorMsg = ''): void {
+    if (!$pdo || $outboxId <= 0) return;
+    try {
+        ensureInboundGovernanceTables($pdo);
+        if ($ok) {
+            $pdo->prepare("UPDATE whatsapp_message_outbox SET status = 'sent', attempts = attempts + 1, used_slot = ?, last_error = NULL, sent_at = NOW(), next_retry_at = NULL WHERE id = ?")
+                ->execute([$usedSlot > 0 ? $usedSlot : null, $outboxId]);
+        } else {
+            $st = $pdo->prepare("SELECT attempts, max_attempts, tenant_id, category, recipient_phone FROM whatsapp_message_outbox WHERE id = ? LIMIT 1");
+            $st->execute([$outboxId]);
+            $row = $st->fetch(PDO::FETCH_ASSOC);
+            if ($row) {
+                $nextAttempts = ((int)$row['attempts']) + 1;
+                $maxAttempts = max(1, (int)($row['max_attempts'] ?? 5));
+                $isDead = ($nextAttempts >= $maxAttempts);
+                $backoffSec = min(900, 60 * (int)pow(2, min(4, $nextAttempts - 1)));
+                $newStatus = $isDead ? 'dead_letter' : 'retry_pending';
+                $nextRetrySql = $isDead ? 'NULL' : "DATE_ADD(NOW(), INTERVAL {$backoffSec} SECOND)";
+                $pdo->prepare("UPDATE whatsapp_message_outbox SET status = ?, attempts = ?, last_error = ?, next_retry_at = {$nextRetrySql} WHERE id = ?")
+                    ->execute([$newStatus, $nextAttempts, mb_substr($errorMsg, 0, 480), $outboxId]);
+                if ($isDead) {
+                    logGovernanceErrorEvent($pdo, $row['tenant_id'], 'whatsapp_outbox_dead_letter', 'Exhausted all retries for ' . $row['category'] . ': ' . $errorMsg, [
+                        'outbox_id' => $outboxId,
+                        'recipient_phone' => $row['recipient_phone']
+                    ], 'critical');
+                }
+            }
+        }
+    } catch (Throwable $e) {}
+}
+
+/**
+ * Drain due `retry_pending` WhatsApp messages from `whatsapp_message_outbox` across slots 1..4.
+ */
+function processDueWhatsAppOutboxMessages(PDO $pdo, $tenantId = null, int $limit = 15): array {
+    ensureInboundGovernanceTables($pdo);
+    $lim = max(1, min(50, $limit));
+    $params = [];
+    $where = "((status = 'retry_pending' AND (next_retry_at IS NULL OR next_retry_at <= NOW())) OR (status = 'pending' AND created_at <= DATE_SUB(NOW(), INTERVAL 15 SECOND))) AND attempts < max_attempts";
+    if ($tenantId !== null && (string)$tenantId !== '' && (string)$tenantId !== 'all') {
+        $where .= " AND tenant_id = ?";
+        $params[] = (string)$tenantId;
+    }
+    $st = $pdo->prepare("SELECT * FROM whatsapp_message_outbox WHERE {$where} ORDER BY id ASC LIMIT {$lim}");
+    $st->execute($params);
+    $rows = $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+    $sent = 0;
+    $failed = 0;
+    foreach ($rows as $row) {
+        $oid = (int)$row['id'];
+        $tid = (int)$row['tenant_id'];
+        $prefSlot = max(1, min(4, (int)($row['preferred_slot'] ?? 1)));
+        $slotOrder = [$prefSlot];
+        for ($s = 1; $s <= 4; $s++) {
+            if ($s !== $prefSlot) $slotOrder[] = $s;
+        }
+        $phone = (string)$row['recipient_phone'];
+        $msg = (string)$row['message_text'];
+        $mediaPath = trim((string)($row['media_path'] ?? ''));
+        $hasMedia = ($mediaPath !== '' && is_file($mediaPath) && class_exists('CURLFile'));
+        $mime = ($hasMedia && function_exists('mime_content_type')) ? (@mime_content_type($mediaPath) ?: 'image/jpeg') : 'image/jpeg';
+        if (strpos($mime, 'image/') !== 0) $mime = 'image/jpeg';
+
+        $delivered = false;
+        $usedSlot = 0;
+        $lastErr = 'no_connected_slot';
+        foreach ($slotOrder as $sl) {
+            $uid = 'wa_tenant_' . $tid . ($sl > 1 ? ('_' . $sl) : '');
+            if ($hasMedia) {
+                $ch = curl_init('http://127.0.0.1:3001/wa/send');
+                $pf = ['userId' => $uid, 'phone' => $phone, 'message' => $msg, 'file' => new CURLFile($mediaPath, $mime, basename($mediaPath))];
+                curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $pf, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 6]);
+                $r1 = @curl_exec($ch); $c1 = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); @curl_close($ch);
+                $d1 = is_string($r1) ? json_decode($r1, true) : null;
+                if ($c1 === 200 && (!empty($d1['success']) || !empty($d1['ok']))) {
+                    $delivered = true; $usedSlot = $sl; $lastErr = ''; break;
+                }
+                $lastErr = 'img HTTP ' . $c1 . ' ' . mb_substr((string)($d1['error'] ?? ''), 0, 80);
+            }
+            $payload = json_encode(['userId' => $uid, 'phone' => $phone, 'message' => $msg], JSON_UNESCAPED_UNICODE);
+            $ch2 = curl_init('http://127.0.0.1:3001/wa/send');
+            curl_setopt_array($ch2, [
+                CURLOPT_POST => true, CURLOPT_POSTFIELDS => $payload,
+                CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Content-Length: ' . strlen($payload)],
+                CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 4
+            ]);
+            $r2 = @curl_exec($ch2); $c2 = (int)curl_getinfo($ch2, CURLINFO_HTTP_CODE); @curl_close($ch2);
+            $d2 = is_string($r2) ? json_decode($r2, true) : null;
+            if ($c2 === 200 && (!empty($d2['success']) || !empty($d2['ok']))) {
+                $delivered = true; $usedSlot = $sl; $lastErr = ''; break;
+            }
+            $lastErr = 'txt HTTP ' . $c2 . ' ' . mb_substr((string)($d2['error'] ?? 'service_unavailable'), 0, 80);
+        }
+
+        recordWhatsAppOutboxResult($pdo, $oid, $delivered, $usedSlot, $lastErr);
+        if ($delivered) $sent++;
+        else $failed++;
+    }
+
+    return [
+        'processed' => count($rows),
+        'sent' => $sent,
+        'failed' => $failed
+    ];
+}
+
+

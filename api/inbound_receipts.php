@@ -4,6 +4,7 @@
 // منظومة استقبال وفحص إشعارات بنكك والتحصيلات المصرفية الواردة
 // =============================================================
 @ini_set('display_errors', '0');
+require_once __DIR__ . '/inbound/governance_core.php';
 if (!defined('INBOUND_RECEIPTS_LIB_ONLY')) {
 header('Content-Type: application/json; charset=utf-8');
 
@@ -31,6 +32,7 @@ if (!$pdo) {
     echo json_encode(['success' => false, 'error' => 'تعذر الاتصال بقاعدة البيانات']);
     exit;
 }
+ensureInboundGovernanceTables($pdo);
 
 // 1. Read Request & Parse Payload
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -79,7 +81,7 @@ if (session_status() === PHP_SESSION_ACTIVE) {
 }
 
 // 2. Ensure Table Exists (Cached via stamp file to avoid DDL lock on every poll)
-$__inbStamp = sys_get_temp_dir() . '/magaies_inb_table_v4.stamp';
+$__inbStamp = sys_get_temp_dir() . '/magaies_inb_table_v5.stamp';
 if (!file_exists($__inbStamp)) {
     try {
         $pdo->exec("CREATE TABLE IF NOT EXISTS inbound_bank_receipts (
@@ -88,6 +90,8 @@ if (!file_exists($__inbStamp)) {
             customer_id VARCHAR(50) NULL,
             customer_name VARCHAR(255) NOT NULL,
             customer_phone VARCHAR(50) NULL,
+            sender_phone VARCHAR(50) NULL,
+            delegate_label VARCHAR(120) NULL,
             receipt_image VARCHAR(500) NULL,
             bank_name VARCHAR(255) DEFAULT 'بنك الخرطوم (بنكك)',
             bank_code VARCHAR(100) DEFAULT '170',
@@ -95,10 +99,12 @@ if (!file_exists($__inbStamp)) {
             receipt_date VARCHAR(30) NULL,
             amount DECIMAL(15,2) DEFAULT 0.00,
             currency VARCHAR(10) DEFAULT 'SDG',
-            status ENUM('pending', 'verified', 'duplicate_rejected', 'reconciled') DEFAULT 'pending',
+            status ENUM('pending', 'verified', 'duplicate_rejected', 'reconciled', 'rejected') DEFAULT 'pending',
             issue_reason VARCHAR(255) NULL,
             voucher_no VARCHAR(50) NULL,
             source VARCHAR(50) DEFAULT 'whatsapp',
+            direction ENUM('inbound', 'outbound') DEFAULT 'inbound',
+            wa_slot TINYINT DEFAULT 1,
             notes TEXT NULL,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -109,6 +115,11 @@ if (!file_exists($__inbStamp)) {
         try { $pdo->exec("ALTER TABLE inbound_bank_receipts ADD COLUMN receipt_date VARCHAR(30) NULL AFTER transfer_no"); } catch (Exception $eCol) {}
         try { $pdo->exec("ALTER TABLE inbound_bank_receipts MODIFY COLUMN receipt_date VARCHAR(30) NULL"); } catch (Exception $eCol) {}
         try { $pdo->exec("ALTER TABLE inbound_bank_receipts MODIFY COLUMN bank_code VARCHAR(100) DEFAULT '170', MODIFY COLUMN bank_name VARCHAR(255) DEFAULT 'بنك الخرطوم (بنكك)'"); } catch (Exception $eCol2) {}
+        try { $pdo->exec("ALTER TABLE inbound_bank_receipts MODIFY COLUMN status ENUM('pending', 'verified', 'duplicate_rejected', 'reconciled', 'rejected') DEFAULT 'pending'"); } catch (Exception $eCol3) {}
+        try { $pdo->exec("ALTER TABLE inbound_bank_receipts ADD COLUMN direction ENUM('inbound', 'outbound') DEFAULT 'inbound' AFTER source"); } catch (Exception $eCol4) {}
+        try { $pdo->exec("ALTER TABLE inbound_bank_receipts ADD COLUMN wa_slot TINYINT DEFAULT 1 AFTER direction"); } catch (Exception $eCol5) {}
+        try { $pdo->exec("ALTER TABLE inbound_bank_receipts ADD COLUMN sender_phone VARCHAR(50) NULL AFTER customer_phone"); } catch (Exception $eCol6) {}
+        try { $pdo->exec("ALTER TABLE inbound_bank_receipts ADD COLUMN delegate_label VARCHAR(120) NULL AFTER sender_phone"); } catch (Exception $eCol7) {}
         // ONLY purge non-financial personal/greeting photos for the active tenant; ALWAYS preserve real bank receipts
         try { $pdo->prepare("DELETE FROM inbound_bank_receipts WHERE tenant_id = ? AND issue_reason = 'non_financial_image'")->execute([$activeTenantId]); } catch (Exception $eDel) {}
         @file_put_contents($__inbStamp, (string)time());
@@ -141,7 +152,7 @@ if (!defined('INBOUND_RECEIPTS_LIB_ONLY') && getenv('MAGAIEES_ALLOW_LOCAL_CLOUD_
     $__cloudSyncActions = [
         'upload', 'save_inbound', 'assign_customer_by_code', 'assign_batch_by_code',
         'post_to_accounts', 'reconcile_receipt', 'approve_batch', 'change_target_bank', 'bulk_change_target_bank', 'unpost_to_pending',
-        'update_status', 'dismiss', 'delete', 'save_statement_policy',
+        'update_status', 'update_receipt', 'dismiss', 'delete', 'save_statement_policy',
         'update_customer_statement_settings', 'save_customer_pin', 'assign_customer'
     ];
     if (in_array($action, $__cloudSyncActions, true)) {
@@ -973,14 +984,22 @@ switch ($action) {
     case 'check_registered_sender':
         $chkPhone = trim((string)($jsonData['phone'] ?? $jsonData['sender_phone'] ?? $_REQUEST['phone'] ?? $_REQUEST['sender_phone'] ?? ''));
         $chkCaption = trim((string)($jsonData['caption'] ?? $_REQUEST['caption'] ?? ''));
+        $chkPurpose = strtolower(trim((string)($jsonData['purpose'] ?? $_REQUEST['purpose'] ?? 'receipt')));
+        if (!in_array($chkPurpose, ['receipt', 'statement', 'any'], true)) {
+            $chkPurpose = 'receipt';
+        }
         $allowed = false;
         $matchVia = '';
         $matchedName = '';
         $matchedId = '';
+        $matchedEntityType = '';
+        $isDelegateMatch = false;
+        $delegateLabelMatch = '';
+        $delegatePermsMatch = ['canSendReceipts' => true, 'canCheckBalance' => true, 'canViewStatement' => true];
         $aiPatternEnabled = false;
         $cleanChkP = preg_replace('/\D+/', '', normalizeInboundDigits($chkPhone));
         $last9Chk = strlen($cleanChkP) >= 9 ? substr($cleanChkP, -9) : $cleanChkP;
-        // 1. Check active desktop QR session ONLY when the sender's phone explicitly matches the session's bound phone (strict zero-stranger governance!)
+        // 1a. Check active desktop QR session bound phone (strict zero-stranger governance)
         $bridgeDirChk = dirname(__DIR__) . '/uploads/qr_bridge/';
         $actSessChk = $bridgeDirChk . 'active_tenant_session_' . intval($activeTenantId) . '.json';
         if (strlen($last9Chk) >= 8 && is_file($actSessChk)) {
@@ -995,6 +1014,24 @@ switch ($action) {
                     if (empty($bsChk['disconnected']) && $chkAge <= 7200 && strlen($boundPh9) >= 8 && $boundPh9 === $last9Chk) {
                         $allowed = true;
                         $matchVia = 'active_session_bound_phone';
+                        $matchedName = trim((string)($asObj['customer_name'] ?? 'جلسة واتساب مربوطة'));
+                    }
+                }
+            }
+        }
+        // 1b. Check active QR sender map (`wa_sender_map_<tid>.json`) within 2 hours while not disconnected
+        if (!$allowed && strlen($last9Chk) >= 8) {
+            $mapFileReg = $bridgeDirChk . 'wa_sender_map_' . intval($activeTenantId) . '.json';
+            if (is_file($mapFileReg)) {
+                $sMapReg = json_decode((string)@file_get_contents($mapFileReg), true) ?: [];
+                $mReg = $sMapReg[$last9Chk] ?? null;
+                if (is_array($mReg) && !empty($mReg['channel']) && (time() - intval($mReg['ts'] ?? 0)) <= 7200) {
+                    $bfReg = $bridgeDirChk . 'bridge_' . preg_replace('/[^a-zA-Z0-9_-]/', '', (string)$mReg['channel']) . '.json';
+                    $bsReg = is_file($bfReg) ? (json_decode((string)@file_get_contents($bfReg), true) ?: []) : [];
+                    if (empty($bsReg['disconnected'])) {
+                        $allowed = true;
+                        $matchVia = 'qr_sender_map';
+                        $matchedName = trim((string)($mReg['customer_name'] ?? 'جلسة واتساب مربوطة'));
                     }
                 }
             }
@@ -1044,10 +1081,23 @@ switch ($action) {
             $resSender = resolveInboundCustomer($pdo, $activeTenantId, '', '', $chkPhone, $chkCaption);
             if (!empty($resSender['row']) && !empty($resSender['id'])) {
                 $rParsed = json_decode($resSender['row']['data'] ?? '{}', true) ?: [];
-                if (empty($rParsed['disableWaReceipts']) && empty($rParsed['whatsappReceiptsDisabled']) && (($rParsed['receiptApprovalMode'] ?? '') !== 'disabled')) {
+                $matchedEntityType = (($resSender['row']['_entity_type'] ?? '') === 'supplier') ? 'supplier' : 'customer';
+                $isDelegateMatch = (($resSender['matched_by'] ?? '') === 'sub_phone');
+                $delegateLabelMatch = trim((string)($resSender['delegate_label'] ?? ''));
+                if (!empty($resSender['delegate_perms']) && is_array($resSender['delegate_perms'])) {
+                    $delegatePermsMatch = $resSender['delegate_perms'];
+                }
+                $receiptsDisabledForAcct = !empty($rParsed['disableWaReceipts']) || !empty($rParsed['whatsappReceiptsDisabled']) || (($rParsed['receiptApprovalMode'] ?? '') === 'disabled');
+                $delegateBlockedReceipt = $isDelegateMatch && array_key_exists('canSendReceipts', $delegatePermsMatch) && !$delegatePermsMatch['canSendReceipts'];
+                $purposePermitted = ($chkPurpose === 'statement' || $chkPurpose === 'any')
+                    ? true
+                    : (!$receiptsDisabledForAcct && !$delegateBlockedReceipt);
+                if ($purposePermitted) {
                     $allowed = true;
                     $matchVia = !empty($resSender['matched_by']) ? $resSender['matched_by'] : 'registered_customer';
-                    $matchedId = (string)$resSender['id'];
+                    $matchedId = ($matchedEntityType === 'supplier')
+                        ? ('supp-' . preg_replace('/^(cust|supp)-/', '', (string)$resSender['id']))
+                        : (string)$resSender['id'];
                     $matchedName = (string)($resSender['name'] ?? '');
                     $aiPatternEnabled = !empty($rParsed['aiAutoPatternEnabled']);
                     if (!$aiPatternEnabled) {
@@ -1065,8 +1115,13 @@ switch ($action) {
             'allowed' => $allowed,
             'registered' => $allowed,
             'via' => $matchVia,
+            'purpose' => $chkPurpose,
+            'entity_type' => $matchedEntityType,
             'customer_id' => $matchedId,
             'customer_name' => $matchedName,
+            'is_delegate' => $isDelegateMatch,
+            'delegate_label' => $delegateLabelMatch,
+            'delegate_perms' => $delegatePermsMatch,
             'ai_pattern_enabled' => $aiPatternEnabled
         ], JSON_UNESCAPED_UNICODE);
         break;
@@ -1077,6 +1132,12 @@ switch ($action) {
             $custName = trim($_POST['customer_name'] ?? $jsonData['customer_name'] ?? 'زبون مباشر');
             $custId = trim($_POST['customer_id'] ?? $jsonData['customer_id'] ?? '');
             $custPhone = trim($_POST['customer_phone'] ?? $jsonData['customer_phone'] ?? '');
+            $rawSenderPhone = trim((string)($_POST['sender_phone'] ?? $jsonData['sender_phone'] ?? $custPhone));
+            $source = trim((string)($_POST['source'] ?? $jsonData['source'] ?? 'whatsapp')) ?: 'whatsapp';
+            $directionRaw = strtolower(trim((string)($_POST['direction'] ?? $jsonData['direction'] ?? '')));
+            $fromMeFlag = !empty($_POST['from_me']) || !empty($jsonData['from_me']);
+            $direction = ($directionRaw === 'outbound' || $fromMeFlag) ? 'outbound' : 'inbound';
+            $inWaSlot = max(1, min(4, intval($_POST['wa_slot'] ?? $jsonData['wa_slot'] ?? 1)));
             $bankName = trim($_POST['bank_name'] ?? $jsonData['bank_name'] ?? '');
             $bankCode = trim($_POST['bank_code'] ?? $jsonData['bank_code'] ?? '');
             $targetBankId = trim($_POST['target_bank_id'] ?? $jsonData['target_bank_id'] ?? '');
@@ -1114,15 +1175,31 @@ switch ($action) {
                 }
             }
 
-            // Auto-Match Customer from DB by Receipt Code / Secret PIN, WhatsApp phone / Delegate SubPhone, LID, or Name
+            // Auto-Match Customer/Supplier from DB by Receipt Code / Secret PIN, WhatsApp phone / Delegate SubPhone, LID, or Name
             $routingHint = trim($customerCodeHint . ' ' . $caption . ' ' . $notes);
             $resolvedCust = resolveInboundCustomer($pdo, $activeTenantId, $custId, $custName, $custPhone, $routingHint);
+            $delegateLabel = trim((string)($resolvedCust['delegate_label'] ?? ''));
+            $delegatePerms = is_array($resolvedCust['delegate_perms'] ?? null) ? $resolvedCust['delegate_perms'] : ['canSendReceipts' => true];
             if (!empty($resolvedCust['id'])) {
-                $custId = $resolvedCust['id'];
+                $isResolvedSupp = (($resolvedCust['row']['_entity_type'] ?? '') === 'supplier');
+                $custId = $isResolvedSupp
+                    ? ('supp-' . preg_replace('/^(cust|supp)-/', '', (string)$resolvedCust['id']))
+                    : (string)$resolvedCust['id'];
                 $custName = $resolvedCust['name'] ?: $custName;
                 if (!empty($resolvedCust['phone'])) {
                     $custPhone = $resolvedCust['phone'];
                 }
+            }
+            if ($direction === 'inbound' && ($resolvedCust['matched_by'] ?? '') === 'sub_phone' && array_key_exists('canSendReceipts', $delegatePerms) && !$delegatePerms['canSendReceipts']) {
+                echo json_encode([
+                    'success' => true,
+                    'id' => 0,
+                    'rejected_deleted' => true,
+                    'status' => 'rejected',
+                    'issue_reason' => 'delegate_receipts_disabled',
+                    'message' => 'صلاحية إرسال الإشعارات غير مفعّلة لهذا المندوب.'
+                ], JSON_UNESCAPED_UNICODE);
+                exit;
             }
 
             // Handle file upload
@@ -1388,7 +1465,7 @@ switch ($action) {
                 $issueReason = 'invalid_transfer_no_under_6_digits';
                 $notes = '⚠️ رقم التحويل يجب ألا يقل عن 7 أرقام/رموز (' . $transferNo . ')';
             } elseif (!empty($cleanTnoAlnum) && strlen($cleanTnoAlnum) >= 7) {
-                $dupCheck = checkTransferConflictInDB($pdo, $activeTenantId, $transferNo);
+                $dupCheck = checkTransferConflictInDB($pdo, $activeTenantId, $transferNo, 0, $direction);
                 if ($dupCheck['is_duplicate']) {
                     $initialStatus = 'duplicate_rejected';
                     $issueReason = 'duplicate_voucher_' . ($dupCheck['conflicting_voucher'] ?? '');
@@ -1398,12 +1475,22 @@ switch ($action) {
                 }
             }
 
-            $stmt = $pdo->prepare("INSERT INTO inbound_bank_receipts 
-                (tenant_id, customer_id, customer_name, customer_phone, receipt_image, bank_name, bank_code, transfer_no, amount, currency, receipt_date, status, issue_reason, notes, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
-            $stmt->execute([
-                $activeTenantId, $custId, $custName, $custPhone, $imagePath, $bankName ?: 'بنك الخرطوم (بنكك)', $bankCode ?: '170', $transferNo, $amount, $currency, $normalizedUpDate, $initialStatus, $issueReason, $notes
-            ]);
+            try {
+                $stmt = $pdo->prepare("INSERT INTO inbound_bank_receipts 
+                    (tenant_id, customer_id, customer_name, customer_phone, sender_phone, delegate_label, receipt_image, bank_name, bank_code, transfer_no, amount, currency, receipt_date, status, issue_reason, source, direction, wa_slot, notes, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
+                $stmt->execute([
+                    $activeTenantId, $custId, $custName, $custPhone, ($rawSenderPhone ?: $custPhone), ($delegateLabel !== '' ? $delegateLabel : null), $imagePath, $bankName ?: 'بنك الخرطوم (بنكك)', $bankCode ?: '170', $transferNo, $amount, $currency, $normalizedUpDate, $initialStatus, $issueReason, $source, $direction, $inWaSlot, $notes
+                ]);
+            } catch (Throwable $insColErr) {
+                // Backward-compatible fallback if older DB schema has not run ALTER yet
+                $stmt = $pdo->prepare("INSERT INTO inbound_bank_receipts 
+                    (tenant_id, customer_id, customer_name, customer_phone, receipt_image, bank_name, bank_code, transfer_no, amount, currency, receipt_date, status, issue_reason, source, notes, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
+                $stmt->execute([
+                    $activeTenantId, $custId, $custName, $custPhone, $imagePath, $bankName ?: 'بنك الخرطوم (بنكك)', $bankCode ?: '170', $transferNo, $amount, $currency, $normalizedUpDate, $initialStatus, $issueReason, $source, $notes
+                ]);
+            }
             $newId = (int)$pdo->lastInsertId();
 
             // Automatic Backend OCR (WITHOUT forgery check — fraud_check = false) if amount, transfer_no, or receipt_date is missing and image exists
@@ -1430,34 +1517,37 @@ switch ($action) {
             $isWaUploadSource = stripos((string)$source, 'whatsapp') !== false;
             if ($isWaUploadSource && empty($custId)) {
                 $senderIsRegistered = false;
-                $upPh9 = substr(preg_replace('/\D+/', '', normalizeInboundDigits((string)$custPhone)), -9);
-                if (strlen($upPh9) >= 8) {
-                    $mFileG = $uploadDir . 'manager_alerts_' . intval($activeTenantId) . '.json';
-                    if (is_file($mFileG)) {
-                        $mCfgG = json_decode((string)@file_get_contents($mFileG), true) ?: [];
-                        foreach ((array)($mCfgG['recipients'] ?? []) as $mrG) {
-                            $mpG = preg_replace('/\D+/', '', (string)($mrG['phone'] ?? ''));
-                            if (strlen($mpG) >= 8 && substr($mpG, -9) === $upPh9) { $senderIsRegistered = true; break; }
+                // Outbound receipts from company WhatsApp MUST match a registered customer/supplier (never log personal outgoing photos)
+                if ($direction !== 'outbound') {
+                    $upPh9 = substr(preg_replace('/\D+/', '', normalizeInboundDigits((string)($rawSenderPhone ?: $custPhone))), -9);
+                    if (strlen($upPh9) >= 8) {
+                        $mFileG = $uploadDir . 'manager_alerts_' . intval($activeTenantId) . '.json';
+                        if (is_file($mFileG)) {
+                            $mCfgG = json_decode((string)@file_get_contents($mFileG), true) ?: [];
+                            foreach ((array)($mCfgG['recipients'] ?? []) as $mrG) {
+                                $mpG = preg_replace('/\D+/', '', (string)($mrG['phone'] ?? ''));
+                                if (strlen($mpG) >= 8 && substr($mpG, -9) === $upPh9) { $senderIsRegistered = true; break; }
+                            }
+                            if (!$senderIsRegistered) {
+                                foreach ((array)($mCfgG['waChannelPhones'] ?? []) as $cpG) {
+                                    $cpDigits = preg_replace('/\D+/', '', (string)$cpG);
+                                    if (strlen($cpDigits) >= 8 && substr($cpDigits, -9) === $upPh9) { $senderIsRegistered = true; break; }
+                                }
+                            }
                         }
                         if (!$senderIsRegistered) {
-                            foreach ((array)($mCfgG['waChannelPhones'] ?? []) as $cpG) {
-                                $cpDigits = preg_replace('/\D+/', '', (string)$cpG);
-                                if (strlen($cpDigits) >= 8 && substr($cpDigits, -9) === $upPh9) { $senderIsRegistered = true; break; }
-                            }
+                            $inChanPh9 = substr(preg_replace('/\D+/', '', (string)($_POST['wa_channel_phone'] ?? $jsonData['wa_channel_phone'] ?? '')), -9);
+                            if (strlen($inChanPh9) >= 8 && $inChanPh9 === $upPh9) $senderIsRegistered = true;
                         }
-                    }
-                    if (!$senderIsRegistered) {
-                        $inChanPh9 = substr(preg_replace('/\D+/', '', (string)($_POST['wa_channel_phone'] ?? $jsonData['wa_channel_phone'] ?? '')), -9);
-                        if (strlen($inChanPh9) >= 8 && $inChanPh9 === $upPh9) $senderIsRegistered = true;
-                    }
-                    if (!$senderIsRegistered) {
-                        try {
-                            $polG = loadWhatsAppStatementPolicy($pdo, $activeTenantId);
-                            foreach (array_merge([(string)($polG['owner_vip_phone'] ?? '')], (array)($polG['owner_vip_phones'] ?? [])) as $vpG) {
-                                $vp9 = substr(preg_replace('/\D+/', '', (string)$vpG), -9);
-                                if (strlen($vp9) >= 8 && $vp9 === $upPh9) { $senderIsRegistered = true; break; }
-                            }
-                        } catch (Throwable $ignore) {}
+                        if (!$senderIsRegistered) {
+                            try {
+                                $polG = loadWhatsAppStatementPolicy($pdo, $activeTenantId);
+                                foreach (array_merge([(string)($polG['owner_vip_phone'] ?? '')], (array)($polG['owner_vip_phones'] ?? [])) as $vpG) {
+                                    $vp9 = substr(preg_replace('/\D+/', '', (string)$vpG), -9);
+                                    if (strlen($vp9) >= 8 && $vp9 === $upPh9) { $senderIsRegistered = true; break; }
+                                }
+                            } catch (Throwable $ignore) {}
+                        }
                     }
                 }
                 if (!$senderIsRegistered) {
@@ -1469,7 +1559,7 @@ switch ($action) {
             if ($issueReason === 'non_financial_image' || $issueReason === 'unregistered_sender_blocked') {
                 logRejectedInboundReceiptAudit($pdo, $activeTenantId, [
                     'customer_name' => $custName,
-                    'customer_phone' => $custPhone,
+                    'customer_phone' => $rawSenderPhone ?: $custPhone,
                     'transfer_no' => $transferNo,
                     'amount' => $amount,
                     'status' => $initialStatus,
@@ -1519,20 +1609,21 @@ switch ($action) {
             $finalBankName = $postingResult['bank_name'] ?? ($finalRow['bank_name'] ?? ($bankName ?: 'بنك الخرطوم'));
             $finalBankId = $postingResult['bank_id'] ?? ($finalRow['bank_code'] ?? '');
             $finalIssueReason = $finalRow['issue_reason'] ?? ($postingResult['issue_reason'] ?? $issueReason);
+            $finalDirection = strtolower(trim((string)($finalRow['direction'] ?? $direction))) === 'outbound' ? 'outbound' : 'inbound';
             $finalRequiresPin = !empty($postingResult['requires_pin']) || $finalIssueReason === 'unmatched_sender_requires_pin' || $finalIssueReason === 'invalid_pin';
             $finalInvalidPin = !empty($postingResult['invalid_pin']) || $finalIssueReason === 'invalid_pin';
             $finalApprovalMode = $postingResult['approval_mode'] ?? ($finalRequiresPin ? 'requires_pin' : ($finalIssueReason === 'awaiting_posting_approval' ? 'review_first' : 'auto_post'));
 
             $adminNotificationText = $postingResult['admin_notification'] ?? null;
 
-            // توجيه فوري لكل إشعار مالي وارد (سليم / معلق / مكرر / مقطوع / غير واضح / تزوير) لأرقام المدراء والموظفين المؤشّرين (1..28) + عكس فوري لقنوات واتساب المؤسسة الأربعة (1..4)
-            $inWaSlot = max(1, min(4, intval($_POST['wa_slot'] ?? $jsonData['wa_slot'] ?? 1)));
+            // توجيه فوري لكل إشعار مالي وارد/صادر (سليم / معلق / مكرر / مقطوع / غير واضح / تزوير) لأرقام المدراء والموظفين المؤشّرين (1..28) + عكس فوري لقنوات واتساب المؤسسة الأربعة (1..4)
             $inWaChanPhone = preg_replace('/\D+/', '', (string)($_POST['wa_channel_phone'] ?? $jsonData['wa_channel_phone'] ?? ''));
             if (strlen($inWaChanPhone) >= 8) {
                 $chCfgFile = $uploadDir . 'manager_alerts_' . intval($activeTenantId) . '.json';
                 $chCfg = is_file($chCfgFile) ? (json_decode((string)@file_get_contents($chCfgFile), true) ?: []) : [];
-                if (($chCfg['waChannelPhones'][(string)$inWaSlot] ?? '') !== $inWaChanPhone) {
+                if (($chCfg['waChannelPhones'][(string)$inWaSlot] ?? '') !== $inWaChanPhone || ($chCfg['waChannelPhones']['s' . $inWaSlot] ?? '') !== $inWaChanPhone) {
                     $chCfg['waChannelPhones'][(string)$inWaSlot] = $inWaChanPhone;
+                    $chCfg['waChannelPhones']['s' . $inWaSlot] = $inWaChanPhone;
                     @file_put_contents($chCfgFile, json_encode($chCfg, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
                 }
             }
@@ -1540,7 +1631,8 @@ switch ($action) {
                 try {
                     notifyRegisteredManagersForReceipt($pdo, $activeTenantId, [
                         'customer_name' => $finalCustName,
-                        'sender_phone' => $custPhone,
+                        'sender_phone' => $rawSenderPhone ?: $custPhone,
+                        'delegate_label' => $finalRow['delegate_label'] ?? $delegateLabel,
                         'amount' => $finalAmount,
                         'currency' => $currency ?: 'SDG',
                         'transfer_no' => $finalTransferNo,
@@ -1551,7 +1643,8 @@ switch ($action) {
                         'issue_reason' => $finalIssueReason,
                         'receipt_image' => $imagePath,
                         'wa_slot' => $inWaSlot,
-                        'event' => 'inbound_upload'
+                        'direction' => $finalDirection,
+                        'event' => $finalDirection === 'outbound' ? 'outbound_upload' : 'inbound_upload'
                     ]);
                 } catch (Throwable $mErr) {}
             }
@@ -1562,6 +1655,8 @@ switch ($action) {
                 'status' => $finalRow['status'] ?? $initialStatus,
                 'issue_reason' => $finalIssueReason,
                 'approval_mode' => $finalApprovalMode,
+                'direction' => $finalDirection,
+                'wa_slot' => $inWaSlot,
                 'requires_pin' => $finalRequiresPin,
                 'invalid_pin' => $finalInvalidPin,
                 'posted' => !empty($finalVoucherNo) && ($postingResult['is_posted'] ?? true),
@@ -1570,6 +1665,8 @@ switch ($action) {
                 'customer_id' => $finalRow['customer_id'] ?? $custId,
                 'customer_name' => $finalCustName,
                 'customer_phone' => $finalRow['customer_phone'] ?? $custPhone,
+                'sender_phone' => $finalRow['sender_phone'] ?? ($rawSenderPhone ?: $custPhone),
+                'delegate_label' => $finalRow['delegate_label'] ?? $delegateLabel,
                 'bank_id' => $finalBankId,
                 'bank_name' => $finalBankName,
                 'voucher_no' => $finalVoucherNo,
@@ -1582,14 +1679,16 @@ switch ($action) {
                 'receipt' => $finalRow,
                 'admin_notification' => $adminNotificationText,
                 'message' => $finalInvalidPin
-                    ? 'الرقم السري (الباسورد) المدخل غير صحيح. يرجى إرسال الباسورد الخماسي الصحيح (آخر رقمين من واتساب العميل + الرقم السري).'
+                    ? 'الرقم السري (الباسورد) المدخل غير صحيح. يرجى إرسال الرقم السري الصحيح (آخر 3 أرقام من واتساب العميل + الرمز السري).'
                     : ($finalRequiresPin
-                        ? 'الرقم المرسل غير مسجل في الحسابات. يرجى إرسال الرقم السري الخماسي للحساب (آخر رقمين من واتساب العميل + الباسورد).'
+                        ? 'الرقم المرسل غير مسجل في الحسابات. يرجى إرسال الرقم السري للحساب (آخر 3 أرقام من واتساب العميل + الرمز السري).'
                         : (($finalApprovalMode === 'review_first')
-                            ? ('تم استلام وفحص إشعار (' . $finalCustName . ') وحفظه بانتظار التمرير والترحيل في حساب (' . $finalBankName . ')')
+                            ? ('تم استلام وفحص إشعار (' . $finalCustName . ') وحفظه بانتظار المراجعة والاعتماد في حساب (' . $finalBankName . ')')
                             : (!empty($finalVoucherNo)
-                                ? ('تم فحص إشعار البنك وتنزيله في حساب (' . $finalCustName . ') إلى (' . $finalBankName . ') بالسند رقم ' . $finalVoucherNo)
-                                : 'تم استلام وحفظ وفحص إشعار بنكك بنجاح')))
+                                ? ($finalDirection === 'outbound'
+                                    ? ('تم فحص الإشعار الصادر وخصمه من حساب (' . $finalCustName . ') من (' . $finalBankName . ') بالسند رقم ' . $finalVoucherNo)
+                                    : ('تم فحص إشعار البنك وتنزيله في حساب (' . $finalCustName . ') إلى (' . $finalBankName . ') بالسند رقم ' . $finalVoucherNo))
+                                : 'تم استلام وحفظ وفحص إشعار التحويل البنكي بنجاح')))
             ]);
         } catch (Throwable $e) {
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);
@@ -1616,12 +1715,10 @@ switch ($action) {
                 'target_bank_name' => $preRow['bank_name'] ?? '',
                 'ocr_raw_lines' => $jsonData['ocr_raw_lines'] ?? null
             ]);
-            // If receipt was already posted and OCR corrected the amount, update the saved voucher + GL amount cleanly
+            // If receipt was already posted and OCR corrected the amount, atomically reverse old voucher + balances & re-post cleanly
             $newAmtVal = (float)($ocrRes['data']['amount'] ?? 0);
             if ($hadPostedV && $newAmtVal > 0 && abs($newAmtVal - $prevAmtVal) > 0.01) {
-                $oldVNo = trim((string)$preRow['voucher_no']);
-                $pdo->prepare("DELETE FROM receipts WHERE tenant_id = ? AND (frontend_id = ? OR receipt_no = ?)")->execute([$activeTenantId, $oldVNo, $oldVNo]);
-                $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND data LIKE ?")->execute([$activeTenantId, '%' . $oldVNo . '%']);
+                reverseInboundVoucherEffects($pdo, $activeTenantId, $preRow);
                 $pdo->prepare("UPDATE inbound_bank_receipts SET voucher_no = NULL WHERE id = ? AND tenant_id = ?")->execute([$id, $activeTenantId]);
                 $ocrRes['data']['posting'] = postInboundReceiptToAccounts($pdo, $id, [
                     'force_post' => true,
@@ -1766,6 +1863,7 @@ switch ($action) {
                 exit;
             }
             $postedResults = [];
+            $approvedReceiptIds = [];
             $skippedCount = 0;
             $errors = [];
             foreach ($ids as $rawId) {
@@ -1780,11 +1878,14 @@ switch ($action) {
                         '_ocr_retried' => true,
                         'target_bank_id' => $rowBankId,
                         'target_bank_name' => $rowBankName,
-                        'notify_customer_whatsapp' => true
+                        'suppress_whatsapp_notify' => true
                     ]);
                     if (!empty($res['success'])) {
                         $res['receipt_id'] = $res['receipt_id'] ?? $rid;
                         $postedResults[] = $res;
+                        if (empty($res['already_posted'])) {
+                            $approvedReceiptIds[] = $rid;
+                        }
                     } else {
                         $skippedCount++;
                         $errors[] = '#' . $rid . ': ' . ($res['error'] ?? 'غير مكتمل');
@@ -1794,11 +1895,18 @@ switch ($action) {
                     $errors[] = '#' . $rid . ': ' . $rowErr->getMessage();
                 }
             }
+            $waNotifiedParties = 0;
+            if (!empty($approvedReceiptIds)) {
+                try {
+                    $waNotifiedParties = sendConsolidatedApprovalWhatsAppNotification($pdo, $activeTenantId, $approvedReceiptIds);
+                } catch (Throwable $waBatchErr) {}
+            }
             if (ob_get_level() > 0) @ob_clean();
             echo json_encode([
                 'success' => true,
                 'approved_count' => count($postedResults),
                 'skipped_count' => $skippedCount,
+                'whatsapp_notified_parties' => $waNotifiedParties,
                 'errors' => array_slice($errors, 0, 5),
                 'results' => $postedResults,
                 'message' => '✅ تم ترحيل (' . count($postedResults) . ') إشعار في الحسابات بنجاح!'
@@ -1838,69 +1946,7 @@ switch ($action) {
             if (!$recRow) { echo json_encode(['success' => false, 'error' => 'الإشعار غير موجود']); exit; }
             $oldVoucherNo = trim((string)($recRow['voucher_no'] ?? ''));
             if (!empty($oldVoucherNo)) {
-                $vChk = $pdo->prepare("SELECT data FROM single_receipts WHERE tenant_id = ? AND frontend_id = ? LIMIT 1");
-                $vChk->execute([$activeTenantId, $oldVoucherNo]);
-                $oldVJson = $vChk->fetchColumn();
-                if (!$oldVJson) {
-                    $vChk2 = $pdo->prepare("SELECT data FROM receipts WHERE tenant_id = ? AND (frontend_id = ? OR receipt_no = ?) LIMIT 1");
-                    $vChk2->execute([$activeTenantId, $oldVoucherNo, $oldVoucherNo]);
-                    $oldVJson = $vChk2->fetchColumn();
-                }
-                if ($oldVJson) {
-                    $oldVObj = json_decode($oldVJson, true) ?: [];
-                    if (!empty($oldVObj['isPosted'])) {
-                        $oldToRaw = (string)($oldVObj['toAccount'] ?? $oldVObj['mainAccount'] ?? '');
-                        $oldAmt = (float)($recRow['amount'] ?? 0);
-                        if ($oldAmt > 0 && !empty($oldToRaw)) {
-                            if (preg_match('/^(safe|supp|cust|exp)-(.+)$/', $oldToRaw, $mOldNonBank)) {
-                                $tblMapRev = ['safe' => 'safes', 'supp' => 'suppliers', 'cust' => 'customers', 'exp' => 'accounts'];
-                                $revTbl = $tblMapRev[$mOldNonBank[1]] ?? '';
-                                if ($revTbl !== '') {
-                                    try {
-                                        $rRowsStmt = $pdo->prepare("SELECT id, data FROM {$revTbl} WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-                                        $rRowsStmt->execute([$activeTenantId]);
-                                        while ($rr = $rRowsStmt->fetch(PDO::FETCH_ASSOC)) {
-                                            $rObj = json_decode($rr['data'], true) ?: [];
-                                            if ((string)($rObj['id'] ?? '') === $mOldNonBank[2]) {
-                                                $rObj['currentBalance'] = (float)($rObj['currentBalance'] ?? 0) + (($mOldNonBank[1] === 'supp') ? $oldAmt : -$oldAmt);
-                                                $pdo->prepare("UPDATE {$revTbl} SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($rObj, JSON_UNESCAPED_UNICODE), $rr['id'], $activeTenantId]);
-                                                break;
-                                            }
-                                        }
-                                    } catch (Throwable $revErr) {}
-                                }
-                            } else {
-                                $oldBankId = preg_replace('/^bank-/', '', $oldToRaw);
-                                $bRowsStmt = $pdo->prepare("SELECT id, data FROM banks WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-                                $bRowsStmt->execute([$activeTenantId]);
-                                while ($br = $bRowsStmt->fetch(PDO::FETCH_ASSOC)) {
-                                    $bObj = json_decode($br['data'], true) ?: [];
-                                    if (($bObj['id'] ?? '') === $oldBankId) {
-                                        $bObj['currentBalance'] = (float)($bObj['currentBalance'] ?? 0) - $oldAmt;
-                                        $pdo->prepare("UPDATE banks SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($bObj, JSON_UNESCAPED_UNICODE), $br['id'], $activeTenantId]);
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                        $oldCustId = preg_replace('/^cust-/', '', (string)($recRow['customer_id'] ?? ''));
-                        if ($oldAmt > 0 && !empty($oldCustId)) {
-                            $cRowsStmt = $pdo->prepare("SELECT id, data FROM customers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-                            $cRowsStmt->execute([$activeTenantId]);
-                            while ($cr = $cRowsStmt->fetch(PDO::FETCH_ASSOC)) {
-                                $cObj = json_decode($cr['data'], true) ?: [];
-                                if (($cObj['id'] ?? '') === $oldCustId) {
-                                    $cObj['currentBalance'] = (float)($cObj['currentBalance'] ?? 0) + $oldAmt;
-                                    $pdo->prepare("UPDATE customers SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($cObj, JSON_UNESCAPED_UNICODE), $cr['id'], $activeTenantId]);
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                }
-                $pdo->prepare("DELETE FROM single_receipts WHERE tenant_id = ? AND frontend_id = ?")->execute([$activeTenantId, $oldVoucherNo]);
-                $pdo->prepare("DELETE FROM receipts WHERE tenant_id = ? AND (frontend_id = ? OR receipt_no = ?)")->execute([$activeTenantId, $oldVoucherNo, $oldVoucherNo]);
-                $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND data LIKE ?")->execute([$activeTenantId, '%' . $oldVoucherNo . '%']);
+                reverseInboundVoucherEffects($pdo, $activeTenantId, $recRow);
             }
             $pdo->prepare("UPDATE inbound_bank_receipts SET status = 'pending', issue_reason = 'manual_edit_pending', voucher_no = NULL WHERE id = ? AND tenant_id = ?")->execute([$id, $activeTenantId]);
             echo json_encode(['success' => true, 'id' => $id, 'old_voucher_no' => $oldVoucherNo, 'status' => 'pending', 'issue_reason' => 'manual_edit_pending']);
@@ -1926,81 +1972,20 @@ switch ($action) {
                 exit;
             }
 
-            // If receipt had a voucher, reverse old bank balance if it was already posted
+            // If receipt had a voucher, atomically reverse old bank/party balances across single_receipts, single_payments, and receipts
             $oldVoucherNo = trim((string)($recRow['voucher_no'] ?? ''));
             $wasAlreadyPosted = ($recRow['status'] === 'verified' || $recRow['status'] === 'reconciled');
             if (!empty($oldVoucherNo)) {
-                $vChk = $pdo->prepare("SELECT data FROM single_receipts WHERE tenant_id = ? AND frontend_id = ? LIMIT 1");
-                $vChk->execute([$activeTenantId, $oldVoucherNo]);
-                $oldVJson = $vChk->fetchColumn();
-                if (!$oldVJson) {
-                    $vChk2 = $pdo->prepare("SELECT data FROM receipts WHERE tenant_id = ? AND (frontend_id = ? OR receipt_no = ?) LIMIT 1");
-                    $vChk2->execute([$activeTenantId, $oldVoucherNo, $oldVoucherNo]);
-                    $oldVJson = $vChk2->fetchColumn();
+                $revInfo = reverseInboundVoucherEffects($pdo, $activeTenantId, $recRow);
+                if (isset($revInfo['was_posted'])) {
+                    $wasAlreadyPosted = (bool)$revInfo['was_posted'];
                 }
-                if ($oldVJson) {
-                    $oldVObj = json_decode($oldVJson, true) ?: [];
-                    $wasAlreadyPosted = !empty($oldVObj['isPosted']);
-                    if ($wasAlreadyPosted) {
-                        // Reverse old receiving account (bank, supplier, safe, customer, or expense account) and customer balance before re-posting
-                        $oldToRaw = (string)($oldVObj['toAccount'] ?? $oldVObj['mainAccount'] ?? '');
-                        $oldAmt = (float)($recRow['amount'] ?? 0);
-                        if ($oldAmt > 0 && !empty($oldToRaw)) {
-                            if (preg_match('/^(safe|supp|cust|exp)-(.+)$/', $oldToRaw, $mOldNonBank)) {
-                                $tblMapRev = ['safe' => 'safes', 'supp' => 'suppliers', 'cust' => 'customers', 'exp' => 'accounts'];
-                                $revTbl = $tblMapRev[$mOldNonBank[1]] ?? '';
-                                $revId = $mOldNonBank[2];
-                                if ($revTbl !== '') {
-                                    $rRowsStmt = $pdo->prepare("SELECT id, data FROM {$revTbl} WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-                                    $rRowsStmt->execute([$activeTenantId]);
-                                    while ($rr = $rRowsStmt->fetch(PDO::FETCH_ASSOC)) {
-                                        $rObj = json_decode($rr['data'], true) ?: [];
-                                        if ((string)($rObj['id'] ?? '') === $revId) {
-                                            $revDelta = ($mOldNonBank[1] === 'supp') ? $oldAmt : -$oldAmt;
-                                            $rObj['currentBalance'] = (float)($rObj['currentBalance'] ?? 0) + $revDelta;
-                                            $pdo->prepare("UPDATE {$revTbl} SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($rObj, JSON_UNESCAPED_UNICODE), $rr['id'], $activeTenantId]);
-                                            break;
-                                        }
-                                    }
-                                }
-                            } else {
-                                $oldBankId = preg_replace('/^bank-/', '', $oldToRaw);
-                                $bRowsStmt = $pdo->prepare("SELECT id, data FROM banks WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-                                $bRowsStmt->execute([$activeTenantId]);
-                                while ($br = $bRowsStmt->fetch(PDO::FETCH_ASSOC)) {
-                                    $bObj = json_decode($br['data'], true) ?: [];
-                                    if (($bObj['id'] ?? '') === $oldBankId) {
-                                        $bObj['currentBalance'] = (float)($bObj['currentBalance'] ?? 0) - $oldAmt;
-                                        $pdo->prepare("UPDATE banks SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($bObj, JSON_UNESCAPED_UNICODE), $br['id'], $activeTenantId]);
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                        $oldCustId = preg_replace('/^cust-/', '', (string)($recRow['customer_id'] ?? ''));
-                        if ($oldAmt > 0 && !empty($oldCustId)) {
-                            $cRowsStmt = $pdo->prepare("SELECT id, data FROM customers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-                            $cRowsStmt->execute([$activeTenantId]);
-                            while ($cr = $cRowsStmt->fetch(PDO::FETCH_ASSOC)) {
-                                $cObj = json_decode($cr['data'], true) ?: [];
-                                if (($cObj['id'] ?? '') === $oldCustId) {
-                                    $cObj['currentBalance'] = (float)($cObj['currentBalance'] ?? 0) + $oldAmt;
-                                    $pdo->prepare("UPDATE customers SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($cObj, JSON_UNESCAPED_UNICODE), $cr['id'], $activeTenantId]);
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                }
-                $pdo->prepare("DELETE FROM single_receipts WHERE tenant_id = ? AND frontend_id = ?")->execute([$activeTenantId, $oldVoucherNo]);
-                $pdo->prepare("DELETE FROM receipts WHERE tenant_id = ? AND (frontend_id = ? OR receipt_no = ?)")->execute([$activeTenantId, $oldVoucherNo, $oldVoucherNo]);
-                $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND data LIKE ?")->execute([$activeTenantId, '%' . $oldVoucherNo . '%']);
             }
 
             $keepPending = !empty($jsonData['keep_pending']) || !empty($_POST['keep_pending']) || !$wasAlreadyPosted || in_array((string)($recRow['issue_reason'] ?? ''), ['manual_edit_pending', 'awaiting_posting_approval'], true);
             if ($keepPending) {
-                $uStmt = $pdo->prepare("UPDATE inbound_bank_receipts SET bank_code = ?, bank_name = ?, status = 'pending', issue_reason = 'manual_edit_pending', voucher_no = NULL WHERE id = ?");
-                $uStmt->execute([$targetBankId ?: '170', $targetBankName ?: 'بنك الخرطوم', $id]);
+                $uStmt = $pdo->prepare("UPDATE inbound_bank_receipts SET bank_code = ?, bank_name = ?, status = 'pending', issue_reason = 'manual_edit_pending', voucher_no = NULL WHERE id = ? AND tenant_id = ?");
+                $uStmt->execute([$targetBankId ?: '170', $targetBankName ?: 'بنك الخرطوم', $id, $activeTenantId]);
                 $postRes = null;
             } else {
                 $uStmt = $pdo->prepare("UPDATE inbound_bank_receipts SET bank_code = ?, bank_name = ?, voucher_no = NULL WHERE id = ? AND tenant_id = ?");
@@ -2033,13 +2018,14 @@ switch ($action) {
         try {
             $transferNo = trim($_GET['transfer_no'] ?? $_POST['transfer_no'] ?? $jsonData['transfer_no'] ?? '');
             $excludeId = intval($_GET['receipt_id'] ?? $_POST['receipt_id'] ?? $jsonData['receipt_id'] ?? 0);
+            $dirCheck = strtolower(trim((string)($_GET['direction'] ?? $_POST['direction'] ?? $jsonData['direction'] ?? 'inbound')));
             
             if (empty($transferNo) || strlen(preg_replace('/\D/', '', $transferNo)) < 7) {
                 echo json_encode(['success' => true, 'is_duplicate' => false, 'invalid_length' => true, 'message' => 'رقم المعاملة يجب ألا يقل عن 7 أرقام']);
                 exit;
             }
 
-            $result = checkTransferConflictInDB($pdo, $activeTenantId, $transferNo, $excludeId);
+            $result = checkTransferConflictInDB($pdo, $activeTenantId, $transferNo, $excludeId, $dirCheck);
             echo json_encode(array_merge(['success' => true], $result));
         } catch (Throwable $e) {
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);
@@ -2069,6 +2055,60 @@ switch ($action) {
         }
         break;
 
+    case 'update_receipt':
+        try {
+            $id = intval($_POST['id'] ?? $jsonData['id'] ?? 0);
+            if (!$id) {
+                echo json_encode(['success' => false, 'error' => 'معرّف الإشعار مطلوب'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $rChk = $pdo->prepare("SELECT * FROM inbound_bank_receipts WHERE id = ? AND tenant_id = ? LIMIT 1");
+            $rChk->execute([$id, $activeTenantId]);
+            $curRow = $rChk->fetch(PDO::FETCH_ASSOC);
+            if (!$curRow) {
+                echo json_encode(['success' => false, 'error' => 'الإشعار غير موجود'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $fields = [];
+            $params = [];
+            $hasAmt = isset($_POST['amount']) || isset($jsonData['amount']);
+            if ($hasAmt) {
+                $fields[] = 'amount = ?';
+                $params[] = floatval($_POST['amount'] ?? $jsonData['amount']);
+            }
+            foreach ([
+                'transfer_no' => 'transfer_no',
+                'bank_name' => 'bank_name',
+                'bank_code' => 'bank_code',
+                'receipt_date' => 'receipt_date',
+                'customer_id' => 'customer_id',
+                'customer_name' => 'customer_name',
+                'notes' => 'notes'
+            ] as $reqKey => $colName) {
+                if (array_key_exists($reqKey, $_POST) || array_key_exists($reqKey, $jsonData)) {
+                    $fields[] = "{$colName} = ?";
+                    $params[] = trim((string)($_POST[$reqKey] ?? $jsonData[$reqKey] ?? ''));
+                }
+            }
+            if (array_key_exists('bank_id', $_POST) || array_key_exists('bank_id', $jsonData)) {
+                $fields[] = 'bank_code = ?';
+                $params[] = preg_replace('/^bank-/i', '', trim((string)($_POST['bank_id'] ?? $jsonData['bank_id'] ?? '')));
+            }
+            if (!empty($fields)) {
+                $fields[] = 'updated_at = NOW()';
+                $params[] = $id;
+                $params[] = $activeTenantId;
+                $pdo->prepare("UPDATE inbound_bank_receipts SET " . implode(', ', $fields) . " WHERE id = ? AND tenant_id = ?")->execute($params);
+            }
+            $afterStmt = $pdo->prepare("SELECT * FROM inbound_bank_receipts WHERE id = ? AND tenant_id = ? LIMIT 1");
+            $afterStmt->execute([$id, $activeTenantId]);
+            $updatedRow = $afterStmt->fetch(PDO::FETCH_ASSOC);
+            echo json_encode(['success' => true, 'id' => $id, 'receipt' => $updatedRow, 'message' => 'تم تحديث بيانات الإشعار بنجاح'], JSON_UNESCAPED_UNICODE);
+        } catch (Throwable $e) {
+            echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+        }
+        break;
+
     case 'dismiss':
     case 'delete':
         try {
@@ -2083,62 +2123,8 @@ switch ($action) {
             $oldVoucherNo = '';
             if ($recRow) {
                 $oldVoucherNo = trim((string)($recRow['voucher_no'] ?? ''));
-                $oldCustId = preg_replace('/^cust-/', '', (string)($recRow['customer_id'] ?? ''));
-                $oldAmt = (float)($recRow['amount'] ?? 0);
                 if (!empty($oldVoucherNo)) {
-                    $vChk = $pdo->prepare("SELECT data FROM receipts WHERE tenant_id = ? AND (frontend_id = ? OR receipt_no = ?) LIMIT 1");
-                    $vChk->execute([$activeTenantId, $oldVoucherNo, $oldVoucherNo]);
-                    $oldVJson = $vChk->fetchColumn();
-                    if ($oldVJson) {
-                        $oldVObj = json_decode($oldVJson, true) ?: [];
-                        if (!empty($oldVObj['isPosted']) && $oldAmt > 0) {
-                            if (!empty($oldCustId)) {
-                                $cRowsStmt = $pdo->prepare("SELECT id, data FROM customers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-                                $cRowsStmt->execute([$activeTenantId]);
-                                while ($cr = $cRowsStmt->fetch(PDO::FETCH_ASSOC)) {
-                                    $cObj = json_decode($cr['data'], true) ?: [];
-                                    if (($cObj['id'] ?? '') === $oldCustId) {
-                                        $cObj['currentBalance'] = (float)($cObj['currentBalance'] ?? 0) + $oldAmt;
-                                        $pdo->prepare("UPDATE customers SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($cObj, JSON_UNESCAPED_UNICODE), $cr['id'], $activeTenantId]);
-                                        break;
-                                    }
-                                }
-                            }
-                            $oldToRawDel = (string)($oldVObj['toAccount'] ?? $oldVObj['mainAccount'] ?? '');
-                            if (!empty($oldToRawDel)) {
-                                if (preg_match('/^(safe|supp|cust|exp)-(.+)$/', $oldToRawDel, $mDelNonBank)) {
-                                    $tblMapDel = ['safe' => 'safes', 'supp' => 'suppliers', 'cust' => 'customers', 'exp' => 'accounts'];
-                                    $delTbl = $tblMapDel[$mDelNonBank[1]] ?? '';
-                                    if ($delTbl !== '') {
-                                        $dRowsStmt = $pdo->prepare("SELECT id, data FROM {$delTbl} WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-                                        $dRowsStmt->execute([$activeTenantId]);
-                                        while ($dr = $dRowsStmt->fetch(PDO::FETCH_ASSOC)) {
-                                            $dObj = json_decode($dr['data'], true) ?: [];
-                                            if ((string)($dObj['id'] ?? '') === $mDelNonBank[2]) {
-                                                $dObj['currentBalance'] = (float)($dObj['currentBalance'] ?? 0) + (($mDelNonBank[1] === 'supp') ? $oldAmt : -$oldAmt);
-                                                $pdo->prepare("UPDATE {$delTbl} SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($dObj, JSON_UNESCAPED_UNICODE), $dr['id'], $activeTenantId]);
-                                                break;
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    $oldBankId = preg_replace('/^bank-/', '', $oldToRawDel);
-                                    $bRowsStmt = $pdo->prepare("SELECT id, data FROM banks WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-                                    $bRowsStmt->execute([$activeTenantId]);
-                                    while ($br = $bRowsStmt->fetch(PDO::FETCH_ASSOC)) {
-                                        $bObj = json_decode($br['data'], true) ?: [];
-                                        if (($bObj['id'] ?? '') === $oldBankId) {
-                                            $bObj['currentBalance'] = (float)($bObj['currentBalance'] ?? 0) - $oldAmt;
-                                            $pdo->prepare("UPDATE banks SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($bObj, JSON_UNESCAPED_UNICODE), $br['id'], $activeTenantId]);
-                                            break;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    $pdo->prepare("DELETE FROM receipts WHERE tenant_id = ? AND (frontend_id = ? OR receipt_no = ?)")->execute([$activeTenantId, $oldVoucherNo, $oldVoucherNo]);
-                    $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND data LIKE ?")->execute([$activeTenantId, '%' . $oldVoucherNo . '%']);
+                    reverseInboundVoucherEffects($pdo, $activeTenantId, $recRow);
                 }
                 // Record permanent local tombstone so Cloud Sync NEVER re-imports this deleted receipt
                 try {
@@ -2151,8 +2137,12 @@ switch ($action) {
                     if ($oldVoucherNo !== '') $insTmb->execute(['v:' . $oldVoucherNo]);
                 } catch (Exception $eTmbIns) {}
             }
-            // Also delete any receipts or gl_entries referencing this inboundReceiptId
-            $pdo->prepare("DELETE FROM receipts WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.inboundReceiptId')) = ?")->execute([$activeTenantId, (string)$id]);
+            // Also delete any receipts / single_receipts / single_payments referencing this inboundReceiptId
+            foreach (['receipts', 'single_receipts', 'single_payments'] as $delRefTbl) {
+                try {
+                    $pdo->prepare("DELETE FROM {$delRefTbl} WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.inboundReceiptId')) = ?")->execute([$activeTenantId, (string)$id]);
+                } catch (Throwable $ignoreDel) {}
+            }
 
             $stmt = $pdo->prepare("DELETE FROM inbound_bank_receipts WHERE id = ? AND tenant_id = ?");
             $stmt->execute([$id, $activeTenantId]);
@@ -2186,14 +2176,14 @@ switch ($action) {
                 exit;
             }
 
-            $senderPhone = trim((string)($recRow['customer_phone'] ?? ''));
+            $senderPhone = trim((string)($recRow['sender_phone'] ?? $recRow['customer_phone'] ?? ''));
             $resolved = resolveInboundCustomer($pdo, $activeTenantId, $codeOrName, $codeOrName, '', $codeOrName);
             if (empty($resolved['row']) || empty($resolved['id'])) {
                 echo json_encode([
                     'success' => false,
                     'invalid_pin' => !empty($resolved['invalid_pin']),
                     'error' => !empty($resolved['invalid_pin'])
-                        ? 'الرقم السري (الباسورد) غير صحيح. يرجى إدخال الباسورد الخماسي الصحيح (آخر رقمين من واتساب العميل + الرقم السري).'
+                        ? 'الرقم السري (الباسورد) غير صحيح. يرجى إدخال الرقم السري الصحيح (آخر 3 أرقام من واتساب العميل + الرمز السري).'
                         : ('لم يتم العثور على عميل مسجل بهذا الكود أو الاسم: ' . $codeOrName)
                 ]);
                 exit;
@@ -2201,12 +2191,13 @@ switch ($action) {
 
             $targetCustRow = $resolved['row'];
             $targetCustObj = json_decode($targetCustRow['data'], true) ?: [];
-            $targetCustId = (($resolved['row']['_entity_type'] ?? '') === 'supplier')
+            $isTargetSupplier = (($resolved['row']['_entity_type'] ?? '') === 'supplier');
+            $targetCustId = $isTargetSupplier
                 ? ('supp-' . preg_replace('/^(cust|supp)-/', '', (string)$resolved['id']))
                 : $resolved['id'];
             $targetCustName = $resolved['name'];
 
-            // If user provided/updated customer's WhatsApp phone number, save it immediately to customer's record in DB
+            // If user provided/updated customer's WhatsApp phone number, save it immediately to customer/supplier record in DB
             $custUpdatedInDb = false;
             if (!empty($customWaPhone) && strlen(preg_replace('/\D/', '', $customWaPhone)) >= 7) {
                 $targetCustObj['whatsapp'] = $customWaPhone;
@@ -2216,7 +2207,7 @@ switch ($action) {
                 $custUpdatedInDb = true;
             }
 
-            // Optionally link sender's phone to customer's subPhones so future receipts from this phone route automatically
+            // Optionally link sender's phone to customer/supplier subPhones so future receipts from this phone route automatically
             $linkedPhoneMsg = '';
             if ($linkSenderPhone && !empty($senderPhone) && strlen(preg_replace('/\D/', '', $senderPhone)) >= 7) {
                 $cleanSender = preg_replace('/\D/', '', $senderPhone);
@@ -2234,65 +2225,26 @@ switch ($action) {
                 if (!$alreadyLinked) {
                     $subPhones[] = [
                         'phone' => $senderPhone,
-                        'label' => 'مرسل إشعار #' . $id
+                        'label' => 'مرسل إشعار #' . $id,
+                        'canSendReceipts' => true,
+                        'canCheckBalance' => true,
+                        'canViewStatement' => true
                     ];
                     $targetCustObj['subPhones'] = $subPhones;
                     $custUpdatedInDb = true;
-                    $linkedPhoneMsg = ' + تم ربط رقم المرسل (' . $senderPhone . ') بحساب العميل تلقائياً';
+                    $linkedPhoneMsg = ' + تم ربط رقم المرسل (' . $senderPhone . ') بحساب ' . ($isTargetSupplier ? 'المورد' : 'العميل') . ' تلقائياً';
                 }
             }
             if ($custUpdatedInDb) {
-                $updSub = $pdo->prepare("UPDATE customers SET data = ? WHERE id = ? AND tenant_id = ?");
+                $targetPartyTbl = $isTargetSupplier ? 'suppliers' : 'customers';
+                $updSub = $pdo->prepare("UPDATE {$targetPartyTbl} SET data = ? WHERE id = ? AND tenant_id = ?");
                 $updSub->execute([json_encode($targetCustObj, JSON_UNESCAPED_UNICODE), $targetCustRow['id'], $activeTenantId]);
             }
 
-            // Reverse old customer balance & old bank balance if it was previously posted to another customer
+            // Reverse old customer/supplier balance & old bank balance atomically across single_receipts, single_payments, and receipts
             $oldVoucherNo = trim((string)($recRow['voucher_no'] ?? ''));
-            $oldCustId = preg_replace('/^cust-/', '', (string)($recRow['customer_id'] ?? ''));
-            $oldAmt = (float)($recRow['amount'] ?? 0);
             if (!empty($oldVoucherNo)) {
-                $vChk = $pdo->prepare("SELECT data FROM single_receipts WHERE tenant_id = ? AND frontend_id = ? LIMIT 1");
-                $vChk->execute([$activeTenantId, $oldVoucherNo]);
-                $oldVJson = $vChk->fetchColumn();
-                if (!$oldVJson) {
-                    $vChk2 = $pdo->prepare("SELECT data FROM receipts WHERE tenant_id = ? AND (frontend_id = ? OR receipt_no = ?) LIMIT 1");
-                    $vChk2->execute([$activeTenantId, $oldVoucherNo, $oldVoucherNo]);
-                    $oldVJson = $vChk2->fetchColumn();
-                }
-                if ($oldVJson) {
-                    $oldVObj = json_decode($oldVJson, true) ?: [];
-                    if (!empty($oldVObj['isPosted']) && $oldAmt > 0) {
-                        if (!empty($oldCustId)) {
-                            $cRowsStmt = $pdo->prepare("SELECT id, data FROM customers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-                            $cRowsStmt->execute([$activeTenantId]);
-                            while ($cr = $cRowsStmt->fetch(PDO::FETCH_ASSOC)) {
-                                $cObj = json_decode($cr['data'], true) ?: [];
-                                if (($cObj['id'] ?? '') === $oldCustId) {
-                                    $cObj['currentBalance'] = (float)($cObj['currentBalance'] ?? 0) + $oldAmt;
-                                    $pdo->prepare("UPDATE customers SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($cObj, JSON_UNESCAPED_UNICODE), $cr['id'], $activeTenantId]);
-                                    break;
-                                }
-                            }
-                        }
-                        $oldBankId = preg_replace('/^bank-/', '', (string)($oldVObj['toAccount'] ?? $oldVObj['mainAccount'] ?? ''));
-                        if (!empty($oldBankId)) {
-                            $bRowsStmt = $pdo->prepare("SELECT id, data FROM banks WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-                            $bRowsStmt->execute([$activeTenantId]);
-                            while ($br = $bRowsStmt->fetch(PDO::FETCH_ASSOC)) {
-                                $bObj = json_decode($br['data'], true) ?: [];
-                                if (($bObj['id'] ?? '') === $oldBankId) {
-                                    $bObj['currentBalance'] = (float)($bObj['currentBalance'] ?? 0) - $oldAmt;
-                                    $pdo->prepare("UPDATE banks SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($bObj, JSON_UNESCAPED_UNICODE), $br['id'], $activeTenantId]);
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                }
-                $delOldRec = $pdo->prepare("DELETE FROM receipts WHERE tenant_id = ? AND (frontend_id = ? OR receipt_no = ?)");
-                $delOldRec->execute([$activeTenantId, $oldVoucherNo, $oldVoucherNo]);
-                $delOldGl = $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND data LIKE ?");
-                $delOldGl->execute([$activeTenantId, '%' . $oldVoucherNo . '%']);
+                reverseInboundVoucherEffects($pdo, $activeTenantId, $recRow);
             }
 
             $effectiveStatus = $recRow['status'];
@@ -2323,7 +2275,7 @@ switch ($action) {
             ]);
             notifyRegisteredManagersForReceipt($pdo, $activeTenantId, [
                 'customer_name' => $targetCustName,
-                'sender_phone' => $effectivePhone,
+                'sender_phone' => $senderPhone ?: $effectivePhone,
                 'amount' => (float)($recRow['amount'] ?? 0),
                 'currency' => $recRow['currency'] ?? 'SDG',
                 'transfer_no' => $recRow['transfer_no'] ?? '',
@@ -2331,6 +2283,8 @@ switch ($action) {
                 'voucher_no' => $postRes['voucher_no'] ?? '',
                 'approval_mode' => $postRes['approval_mode'] ?? 'auto_post',
                 'receipt_image' => $recRow['receipt_image'] ?? '',
+                'wa_slot' => intval($recRow['wa_slot'] ?? 1),
+                'direction' => $recRow['direction'] ?? 'inbound',
                 'event' => 'assign_customer_by_code'
             ]);
             $waNotifNote = !empty($postRes['whatsapp_notified']) ? ' + 📲 تم إرسال إشعار واتساب للعميل' : '';
@@ -2364,7 +2318,7 @@ switch ($action) {
                     'success' => false,
                     'invalid_pin' => !empty($resolved['invalid_pin']),
                     'error' => !empty($resolved['invalid_pin'])
-                        ? 'الرقم السري (الباسورد) غير صحيح. يرجى إرسال الباسورد الخماسي الصحيح (آخر رقمين من واتساب العميل + الرقم السري).'
+                        ? 'الرقم السري (الباسورد) غير صحيح. يرجى إرسال الرقم السري الصحيح (آخر 3 أرقام من واتساب العميل + الرمز السري).'
                         : ('لم يتم العثور على حساب بهذا الباسورد أو الكود: ' . $codeOrName)
                 ]);
                 exit;
@@ -2388,51 +2342,11 @@ switch ($action) {
                 $recRow = $rStmt->fetch(PDO::FETCH_ASSOC);
                 if (!$recRow) continue;
 
-                // Reverse old customer balance if it was already posted to a different customer
+                // Reverse old party & bank balance atomically if it was already posted
                 $oldVoucherNo = trim((string)($recRow['voucher_no'] ?? ''));
-                $oldCustId = preg_replace('/^cust-/', '', (string)($recRow['customer_id'] ?? ''));
                 $oldAmt = (float)($recRow['amount'] ?? 0);
                 if (!empty($oldVoucherNo)) {
-                    $vChk = $pdo->prepare("SELECT data FROM receipts WHERE tenant_id = ? AND (frontend_id = ? OR receipt_no = ?) LIMIT 1");
-                    $vChk->execute([$activeTenantId, $oldVoucherNo, $oldVoucherNo]);
-                    $oldVJson = $vChk->fetchColumn();
-                    if ($oldVJson) {
-                        $oldVObj = json_decode($oldVJson, true) ?: [];
-                        if (!empty($oldVObj['isPosted']) && $oldAmt > 0) {
-                            // Reverse old party (customer or supplier) balance and old bank balance before re-posting
-                            $wasOldSupplier = str_starts_with((string)($recRow['customer_id'] ?? ''), 'supp-');
-                            $oldPartyCleanId = preg_replace('/^(cust|supp)-/', '', (string)($recRow['customer_id'] ?? ''));
-                            if (!empty($oldPartyCleanId)) {
-                                $pTbl = $wasOldSupplier ? 'suppliers' : 'customers';
-                                $cRowsStmt = $pdo->prepare("SELECT id, data FROM {$pTbl} WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-                                $cRowsStmt->execute([$activeTenantId]);
-                                while ($cr = $cRowsStmt->fetch(PDO::FETCH_ASSOC)) {
-                                    $cObj = json_decode($cr['data'], true) ?: [];
-                                    if (($cObj['id'] ?? '') === $oldPartyCleanId) {
-                                        $cObj['currentBalance'] = (float)($cObj['currentBalance'] ?? 0) + ($wasOldSupplier ? -$oldAmt : $oldAmt);
-                                        $cObj['balance'] = $cObj['currentBalance'];
-                                        $pdo->prepare("UPDATE {$pTbl} SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($cObj, JSON_UNESCAPED_UNICODE), $cr['id'], $activeTenantId]);
-                                        break;
-                                    }
-                                }
-                            }
-                            $oldBankId = preg_replace('/^bank-/', '', (string)($oldVObj['toAccount'] ?? $oldVObj['mainAccount'] ?? ''));
-                            if (!empty($oldBankId)) {
-                                $bRowsStmt = $pdo->prepare("SELECT id, data FROM banks WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-                                $bRowsStmt->execute([$activeTenantId]);
-                                while ($br = $bRowsStmt->fetch(PDO::FETCH_ASSOC)) {
-                                    $bObj = json_decode($br['data'], true) ?: [];
-                                    if (($bObj['id'] ?? '') === $oldBankId) {
-                                        $bObj['currentBalance'] = (float)($bObj['currentBalance'] ?? 0) - $oldAmt;
-                                        $pdo->prepare("UPDATE banks SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($bObj, JSON_UNESCAPED_UNICODE), $br['id'], $activeTenantId]);
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    $pdo->prepare("DELETE FROM receipts WHERE tenant_id = ? AND (frontend_id = ? OR receipt_no = ?)")->execute([$activeTenantId, $oldVoucherNo, $oldVoucherNo]);
-                    $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND data LIKE ?")->execute([$activeTenantId, '%' . $oldVoucherNo . '%']);
+                    reverseInboundVoucherEffects($pdo, $activeTenantId, $recRow);
                 }
 
                 // If this receipt was marked duplicate_rejected because of an earlier misrouted receipt on a DIFFERENT customer, reassign it now!
@@ -2468,7 +2382,7 @@ switch ($action) {
                     }
                     notifyRegisteredManagersForReceipt($pdo, $activeTenantId, [
                         'customer_name' => $targetCustName,
-                        'sender_phone' => $recRow['customer_phone'] ?? '',
+                        'sender_phone' => $recRow['sender_phone'] ?? $recRow['customer_phone'] ?? '',
                         'amount' => $oldAmt,
                         'currency' => $recRow['currency'] ?? 'SDG',
                         'transfer_no' => $recRow['transfer_no'] ?? '',
@@ -2476,6 +2390,8 @@ switch ($action) {
                         'voucher_no' => $postRes['voucher_no'] ?? '',
                         'approval_mode' => $postRes['approval_mode'] ?? 'auto_post',
                         'receipt_image' => $recRow['receipt_image'] ?? '',
+                        'wa_slot' => intval($recRow['wa_slot'] ?? 1),
+                        'direction' => $recRow['direction'] ?? 'inbound',
                         'event' => 'assign_batch_by_code'
                     ]);
                 }
@@ -2581,113 +2497,6 @@ switch ($action) {
         echo json_encode(['success' => true, 'wa_phone' => $waPhone, 'session' => $sessMeta]);
         break;
 
-    case 'check_registered_sender':
-        try {
-            $sPhone = trim((string)($_GET['sender_phone'] ?? $_POST['sender_phone'] ?? $jsonData['sender_phone'] ?? ''));
-            $sCap = trim((string)($_GET['caption'] ?? $_POST['caption'] ?? $jsonData['caption'] ?? ''));
-            $normTail = substr(preg_replace('/\D+/', '', normalizeInboundDigits($sPhone)), -9);
-            $registered = false;
-            $matchedName = '';
-            $matchedId = '';
-            // Allow sender actively bound to a live QR WhatsApp session (`wa_sender_map_<tid>.json`) within 2 hours while not disconnected
-            if (strlen($normTail) >= 8) {
-                $bridgeDirReg = dirname(__DIR__) . '/uploads/qr_bridge/';
-                $mapFileReg = $bridgeDirReg . 'wa_sender_map_' . intval($activeTenantId) . '.json';
-                if (is_file($mapFileReg)) {
-                    $sMapReg = json_decode((string)@file_get_contents($mapFileReg), true) ?: [];
-                    $mReg = $sMapReg[$normTail] ?? null;
-                    if (is_array($mReg) && !empty($mReg['channel']) && (time() - intval($mReg['ts'] ?? 0)) <= 7200) {
-                        $bfReg = $bridgeDirReg . 'bridge_' . preg_replace('/[^a-zA-Z0-9_-]/', '', (string)$mReg['channel']) . '.json';
-                        $bsReg = is_file($bfReg) ? (json_decode((string)@file_get_contents($bfReg), true) ?: []) : [];
-                        if (empty($bsReg['disconnected'])) {
-                            $registered = true;
-                            $matchedName = trim((string)($mReg['customer_name'] ?? 'جلسة واتساب مربوطة'));
-                        }
-                    }
-                }
-            }
-            if (!$registered && (strlen($normTail) >= 8 || $sCap !== '')) {
-                $custRows = fetchAndEnsureCustomerCodes($pdo, $activeTenantId);
-                $suppRows = fetchAndEnsureSupplierCodes($pdo, $activeTenantId, $custRows);
-                $allRows = array_merge($custRows, $suppRows);
-                $capTokens = [];
-                if ($sCap !== '') {
-                    preg_match_all('/[A-Za-z0-9]{2,16}/', normalizeInboundDigits($sCap), $tm);
-                    $capTokens = array_map('strtolower', $tm[0] ?? []);
-                }
-                foreach ($allRows as $row) {
-                    $obj = $row['_parsed'] ?? (json_decode($row['data'] ?? '', true) ?: []);
-                    if (empty($obj) || !empty($obj['deleted'])) continue;
-                    // 1) Check registered phone/whatsapp numbers
-                    if (strlen($normTail) >= 8) {
-                        $phones = [
-                            $obj['phone'] ?? '', $obj['whatsapp'] ?? '', $obj['mobile'] ?? '',
-                            $obj['phone2'] ?? '', $obj['altPhone'] ?? '', $obj['whatsappNumber'] ?? ''
-                        ];
-                        if (!empty($obj['phones']) && is_array($obj['phones'])) {
-                            foreach ($obj['phones'] as $ep) { $phones[] = is_array($ep) ? ($ep['number'] ?? '') : $ep; }
-                        }
-                        foreach ($phones as $ph) {
-                            $pTail = substr(preg_replace('/\D+/', '', normalizeInboundDigits((string)$ph)), -9);
-                            if (strlen($pTail) >= 8 && $pTail === $normTail) {
-                                $registered = true;
-                                $matchedName = trim((string)($obj['name'] ?? ''));
-                                $matchedId = (string)($obj['id'] ?? $row['frontend_id'] ?? $row['id'] ?? '');
-                                break 2;
-                            }
-                        }
-                    }
-                    // 2) Check valid registered secret PIN / composite 5-6 digit PIN / code in caption or text
-                    if (!empty($capTokens)) {
-                        $cPinRaw = preg_replace('/[^0-9]/', '', normalizeInboundDigits((string)($obj['statementPin'] ?? '')));
-                        $pin3Core = (strlen($cPinRaw) > 3) ? substr($cPinRaw, -3) : $cPinRaw;
-                        $pinPool = [
-                            strtolower(trim((string)($obj['statementPin'] ?? ''))),
-                            strtolower($cPinRaw),
-                            strtolower(trim((string)($obj['secretPin'] ?? ''))),
-                            strtolower(trim((string)($obj['receiptCodeNum'] ?? ''))),
-                            strtolower(trim((string)($obj['receiptCodeWord'] ?? '')))
-                        ];
-                        if ($cPinRaw !== '') {
-                            $candPhForPin = [$obj['whatsapp'] ?? '', $obj['phone'] ?? '', $obj['mobile'] ?? '', $obj['phone2'] ?? '', $obj['altPhone'] ?? '', $obj['whatsappNumber'] ?? '', $row['search_phone'] ?? ''];
-                            if (!empty($obj['subPhones']) && is_array($obj['subPhones'])) {
-                                foreach ($obj['subPhones'] as $sp) { $candPhForPin[] = is_array($sp) ? ($sp['phone'] ?? '') : (string)$sp; }
-                            }
-                            if (!empty($obj['phones']) && is_array($obj['phones'])) {
-                                foreach ($obj['phones'] as $ep) { $candPhForPin[] = is_array($ep) ? ($ep['number'] ?? '') : (string)$ep; }
-                            }
-                            foreach ($candPhForPin as $cPhP) {
-                                $wDig = preg_replace('/\D+/', '', normalizeInboundDigits((string)$cPhP));
-                                if (strlen($wDig) >= 2) {
-                                    $l2 = substr($wDig, -2);
-                                    $pinPool[] = $l2 . $cPinRaw; $pinPool[] = $cPinRaw . $l2;
-                                    $pinPool[] = $l2 . $pin3Core; $pinPool[] = $pin3Core . $l2;
-                                }
-                                if (strlen($wDig) >= 3) {
-                                    $l3 = substr($wDig, -3);
-                                    $pinPool[] = $l3 . $cPinRaw; $pinPool[] = $cPinRaw . $l3;
-                                    $pinPool[] = $l3 . $pin3Core; $pinPool[] = $pin3Core . $l3;
-                                }
-                            }
-                        }
-                        $pins = array_unique(array_filter($pinPool, fn($v) => strlen((string)$v) >= 3));
-                        foreach ($pins as $pin) {
-                            if (in_array((string)$pin, $capTokens, true)) {
-                                $registered = true;
-                                $matchedName = trim((string)($obj['name'] ?? ''));
-                                $matchedId = (string)($obj['id'] ?? $row['frontend_id'] ?? $row['id'] ?? '');
-                                break 2;
-                            }
-                        }
-                    }
-                }
-            }
-            echo json_encode(['success' => true, 'registered' => $registered, 'customer_name' => $matchedName, 'customer_id' => $matchedId], JSON_UNESCAPED_UNICODE);
-        } catch (Throwable $e) {
-            echo json_encode(['success' => true, 'registered' => false], JSON_UNESCAPED_UNICODE);
-        }
-        break;
-
     case 'whatsapp_statement_request':
         try {
             $msgText = trim((string)($_GET['message_text'] ?? $_POST['message_text'] ?? $jsonData['message_text'] ?? $_GET['message'] ?? $_POST['message'] ?? $jsonData['message'] ?? $_GET['text'] ?? $_POST['text'] ?? $jsonData['text'] ?? ''));
@@ -2731,17 +2540,39 @@ switch ($action) {
             $cNmLink = trim((string)($_POST['customer_name'] ?? $jsonData['customer_name'] ?? ''));
             $bIdLink = preg_replace('/^bank-/i', '', trim((string)($_POST['bank_id'] ?? $jsonData['bank_id'] ?? '')));
             $bNmLink = trim((string)($_POST['bank_name'] ?? $jsonData['bank_name'] ?? ''));
+            $dirLink = strtolower(trim((string)($_POST['direction'] ?? $jsonData['direction'] ?? '')));
+            $suppressLinkNotify = !empty($_POST['suppress_whatsapp_notify']) || !empty($jsonData['suppress_whatsapp_notify']);
+            $waNotifiedParties = 0;
             if (!empty($ids) && $vNoLink !== '') {
+                // Only notify rows that were not already verified with the same voucher_no (idempotent notification)
                 $ph = implode(',', array_fill(0, count($ids), '?'));
-                $sqlL = "UPDATE inbound_bank_receipts SET status = 'verified', issue_reason = NULL, voucher_no = ?"
-                    . ($cIdLink !== '' ? ", customer_id = " . $pdo->quote($cIdLink) : "")
-                    . ($cNmLink !== '' ? ", customer_name = " . $pdo->quote($cNmLink) : "")
-                    . ($bIdLink !== '' ? ", bank_code = " . $pdo->quote($bIdLink) : "")
-                    . ($bNmLink !== '' ? ", bank_name = " . $pdo->quote($bNmLink) : "")
-                    . ", updated_at = NOW() WHERE tenant_id = ? AND id IN ($ph)";
-                $pdo->prepare($sqlL)->execute(array_merge([$vNoLink, (string)$activeTenantId], $ids));
+                $preChk = $pdo->prepare("SELECT id FROM inbound_bank_receipts WHERE tenant_id = ? AND id IN ($ph) AND (status != 'verified' OR voucher_no IS NULL OR voucher_no = '' OR voucher_no != ?)");
+                $preChk->execute(array_merge([(string)$activeTenantId], $ids, [$vNoLink]));
+                $newlyApprovedIds = array_map('intval', $preChk->fetchAll(PDO::FETCH_COLUMN) ?: []);
+
+                $setClauses = ["status = 'verified'", "issue_reason = NULL", "voucher_no = ?"];
+                $updParams = [$vNoLink];
+                if ($cIdLink !== '') { $setClauses[] = "customer_id = ?"; $updParams[] = $cIdLink; }
+                if ($cNmLink !== '') { $setClauses[] = "customer_name = ?"; $updParams[] = $cNmLink; }
+                if ($bIdLink !== '') { $setClauses[] = "bank_code = ?"; $updParams[] = $bIdLink; }
+                if ($bNmLink !== '') { $setClauses[] = "bank_name = ?"; $updParams[] = $bNmLink; }
+                if (in_array($dirLink, ['inbound', 'outbound'], true)) { $setClauses[] = "direction = ?"; $updParams[] = $dirLink; }
+                $setClauses[] = "updated_at = NOW()";
+                $sqlL = "UPDATE inbound_bank_receipts SET " . implode(', ', $setClauses) . " WHERE tenant_id = ? AND id IN ($ph)";
+                $pdo->prepare($sqlL)->execute(array_merge($updParams, [(string)$activeTenantId], $ids));
+
+                if (!$suppressLinkNotify && !empty($newlyApprovedIds)) {
+                    try {
+                        $waNotifiedParties = sendConsolidatedApprovalWhatsAppNotification($pdo, $activeTenantId, $newlyApprovedIds);
+                    } catch (Throwable $notifyErr) {}
+                }
             }
-            echo json_encode(['success' => true, 'linked_count' => count($ids), 'voucher_no' => $vNoLink], JSON_UNESCAPED_UNICODE);
+            echo json_encode([
+                'success' => true,
+                'linked_count' => count($ids),
+                'voucher_no' => $vNoLink,
+                'whatsapp_notified_parties' => $waNotifiedParties
+            ], JSON_UNESCAPED_UNICODE);
         } catch (Exception $e) {
             echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
         }
@@ -2753,6 +2584,306 @@ switch ($action) {
             $items = getRejectedInboundReceiptAudit($pdo, $activeTenantId, $limit);
             echo json_encode(['success' => true, 'count' => count($items), 'items' => $items], JSON_UNESCAPED_UNICODE);
         } catch (Exception $e) {
+            echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+        }
+        break;
+
+    case 'reject_receipt':
+        try {
+            $rawIds = $_POST['ids'] ?? $jsonData['ids'] ?? [];
+            $singleId = intval($_POST['id'] ?? $jsonData['id'] ?? 0);
+            if (!is_array($rawIds)) $rawIds = array_filter(array_map('intval', explode(',', (string)$rawIds)));
+            if ($singleId > 0) $rawIds[] = $singleId;
+            $rejIds = array_values(array_unique(array_filter(array_map('intval', $rawIds), fn($v) => $v > 0)));
+            if (empty($rejIds)) {
+                echo json_encode(['success' => false, 'error' => 'معرّف الإشعار مطلوب للرفض'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $reason = trim((string)($_POST['reason'] ?? $jsonData['reason'] ?? 'لم يطابق شروط الاعتماد المالي'));
+            if ($reason === '') $reason = 'لم يطابق شروط الاعتماد المالي';
+            $notifyCust = !isset($jsonData['notify_customer']) ? true : (bool)$jsonData['notify_customer'];
+            $rejectedDone = [];
+            foreach ($rejIds as $rid) {
+                $rStmt = $pdo->prepare("SELECT * FROM inbound_bank_receipts WHERE id = ? AND tenant_id = ? LIMIT 1");
+                $rStmt->execute([$rid, $activeTenantId]);
+                $recRow = $rStmt->fetch(PDO::FETCH_ASSOC);
+                if (!$recRow) continue;
+                if (!empty($recRow['voucher_no'])) {
+                    reverseInboundVoucherEffects($pdo, $activeTenantId, $recRow);
+                }
+                $oldNotes = trim((string)($recRow['notes'] ?? ''));
+                $rejTag = '🚫 مرفوض من الإدارة: ' . $reason;
+                $newNotes = $oldNotes !== '' ? ($oldNotes . ' | ' . $rejTag) : $rejTag;
+                $pdo->prepare("UPDATE inbound_bank_receipts SET status = 'rejected', issue_reason = 'rejected_by_management', voucher_no = NULL, notes = ?, approval_notified_at = NULL, updated_at = NOW() WHERE id = ? AND tenant_id = ?")
+                    ->execute([$newNotes, $rid, $activeTenantId]);
+                logGovernanceAuditEvent($pdo, $activeTenantId, 'receipt_rejected', [
+                    'actor_role' => 'admin',
+                    'actor_phone' => (string)($recRow['sender_phone'] ?? $recRow['customer_phone'] ?? ''),
+                    'entity_id' => (string)($recRow['customer_id'] ?? ''),
+                    'entity_name' => (string)($recRow['customer_name'] ?? ''),
+                    'receipt_id' => $rid,
+                    'direction' => (string)($recRow['direction'] ?? 'inbound'),
+                    'wa_slot' => intval($recRow['wa_slot'] ?? 1),
+                    'amount' => (float)($recRow['amount'] ?? 0),
+                    'status' => 'rejected',
+                    'details' => ['reason' => $reason, 'transfer_no' => $recRow['transfer_no'] ?? '']
+                ]);
+                $rejectedDone[] = $rid;
+            }
+            $waNotified = 0;
+            if ($notifyCust && !empty($rejectedDone)) {
+                try {
+                    $waNotified = sendConsolidatedApprovalWhatsAppNotification($pdo, $activeTenantId, [], $rejectedDone);
+                } catch (Throwable $rejWaErr) {
+                    logGovernanceErrorEvent($pdo, $activeTenantId, 'reject_receipt_notify', $rejWaErr->getMessage(), ['ids' => $rejectedDone]);
+                }
+            }
+            echo json_encode([
+                'success' => true,
+                'rejected_count' => count($rejectedDone),
+                'rejected_ids' => $rejectedDone,
+                'whatsapp_notified_parties' => $waNotified,
+                'message' => '🚫 تم رفض (' . count($rejectedDone) . ') إشعار وتحديث السجل بنجاح'
+            ], JSON_UNESCAPED_UNICODE);
+        } catch (Throwable $e) {
+            logGovernanceErrorEvent($pdo, $activeTenantId, 'reject_receipt', $e->getMessage());
+            echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+        }
+        break;
+
+    case 'process_wa_outbox':
+        try {
+            $scopeTid = ($_GET['all_tenants'] ?? $jsonData['all_tenants'] ?? '') === '1' ? 'all' : $activeTenantId;
+            $limit = max(1, min(50, intval($_GET['limit'] ?? $jsonData['limit'] ?? 15)));
+            $res = processDueWhatsAppOutboxMessages($pdo, $scopeTid, $limit);
+            echo json_encode(array_merge(['success' => true, 'contract_version' => MAGAIEES_WA_GOVERNANCE_CONTRACT_VERSION], $res), JSON_UNESCAPED_UNICODE);
+        } catch (Throwable $e) {
+            logGovernanceErrorEvent($pdo, $activeTenantId, 'process_wa_outbox', $e->getMessage());
+            echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+        }
+        break;
+
+    case 'governance_audit_log':
+        try {
+            ensureInboundGovernanceTables($pdo);
+            $limit = max(1, min(200, intval($_GET['limit'] ?? 50)));
+            $stA = $pdo->prepare("SELECT * FROM inbound_governance_audit WHERE tenant_id = ? ORDER BY id DESC LIMIT {$limit}");
+            $stA->execute([(string)$activeTenantId]);
+            $rowsA = $stA->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            echo json_encode(['success' => true, 'contract_version' => MAGAIEES_WA_GOVERNANCE_CONTRACT_VERSION, 'count' => count($rowsA), 'items' => $rowsA], JSON_UNESCAPED_UNICODE);
+        } catch (Throwable $e) {
+            echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+        }
+        break;
+
+    case 'governance_health':
+        try {
+            ensureInboundGovernanceTables($pdo);
+            $tidInt = (int)$activeTenantId;
+            $roleFilter = trim((string)($_GET['actor_role'] ?? ''));
+            $eventFilter = trim((string)($_GET['event_type'] ?? ''));
+
+            // 1. Live 4-Channel WhatsApp Health Probe (local Baileys + creds.json fallback)
+            $channels = [];
+            for ($sl = 1; $sl <= 4; $sl++) {
+                $uid = 'wa_tenant_' . $tidInt . ($sl > 1 ? ('_' . $sl) : '');
+                $chState = ['slot' => $sl, 'userId' => $uid, 'connected' => false, 'status' => 'DISCONNECTED', 'phoneNumber' => ''];
+                $chS = @curl_init('http://127.0.0.1:3001/wa/status?userId=' . urlencode($uid));
+                if ($chS) {
+                    curl_setopt_array($chS, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 2]);
+                    $resS = @curl_exec($chS); @curl_close($chS);
+                    $jsS = is_string($resS) ? json_decode($resS, true) : null;
+                    if (is_array($jsS)) {
+                        $stUp = strtoupper((string)($jsS['status'] ?? 'DISCONNECTED'));
+                        $chState['status'] = $stUp;
+                        $chState['connected'] = (!empty($jsS['connected']) || !empty($jsS['isConnected']) || $stUp === 'CONNECTED' || $stUp === 'AUTHENTICATED');
+                        $chState['phoneNumber'] = preg_replace('/\D+/', '', (string)($jsS['phoneNumber'] ?? ''));
+                    }
+                }
+                if ($chState['phoneNumber'] === '') {
+                    $credFile = dirname(__DIR__) . '/baileys_auth_' . $uid . '/creds.json';
+                    if (is_file($credFile)) {
+                        $cj = json_decode((string)@file_get_contents($credFile), true);
+                        if (!empty($cj['me']['id'])) {
+                            $chState['phoneNumber'] = preg_replace('/\D+/', '', explode(':', explode('@', (string)$cj['me']['id'])[0])[0]);
+                        }
+                    }
+                }
+                $channels[] = $chState;
+            }
+
+            // 2. Live Mirror Stats & Today's Financial Receipts Governance KPIs
+            $mirrorStatsFile = dirname(__DIR__) . '/uploads/receipts_inbox/' . $tidInt . '/mirror_stats_' . $tidInt . '.json';
+            $mirrorStats = is_file($mirrorStatsFile) ? (json_decode((string)@file_get_contents($mirrorStatsFile), true) ?: ['received' => 0, 'mirrored' => 0]) : ['received' => 0, 'mirrored' => 0];
+            $todayStats = [
+                'total_today' => 0, 'verified_today' => 0, 'awaiting_today' => 0,
+                'rejected_today' => 0, 'duplicate_today' => 0,
+                'inbound_sum_today' => 0.0, 'outbound_count_today' => 0, 'outbound_sum_today' => 0.0
+            ];
+            try {
+                $stT = $pdo->prepare("SELECT
+                    COUNT(*) AS total_today,
+                    SUM(CASE WHEN status IN ('verified','reconciled') AND voucher_no IS NOT NULL AND voucher_no != '' THEN 1 ELSE 0 END) AS verified_today,
+                    SUM(CASE WHEN status = 'pending' OR issue_reason = 'awaiting_posting_approval' THEN 1 ELSE 0 END) AS awaiting_today,
+                    SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected_today,
+                    SUM(CASE WHEN status = 'duplicate_rejected' THEN 1 ELSE 0 END) AS duplicate_today,
+                    SUM(CASE WHEN COALESCE(direction,'inbound') = 'inbound' AND status IN ('verified','reconciled') THEN COALESCE(amount,0) ELSE 0 END) AS inbound_sum_today,
+                    SUM(CASE WHEN COALESCE(direction,'inbound') = 'outbound' THEN 1 ELSE 0 END) AS outbound_count_today,
+                    SUM(CASE WHEN COALESCE(direction,'inbound') = 'outbound' AND status IN ('verified','reconciled') THEN COALESCE(amount,0) ELSE 0 END) AS outbound_sum_today
+                    FROM inbound_bank_receipts WHERE tenant_id = ? AND DATE(created_at) = CURDATE()");
+                $stT->execute([(string)$activeTenantId]);
+                $tRow = $stT->fetch(PDO::FETCH_ASSOC);
+                if (is_array($tRow)) {
+                    foreach ($todayStats as $k => $def) {
+                        $todayStats[$k] = is_float($def) ? (float)($tRow[$k] ?? 0) : (int)($tRow[$k] ?? 0);
+                    }
+                }
+            } catch (Throwable $eToday) {}
+
+            // 3. Outbox Counters + Latest 30 Outbox Rows
+            $outboxStats = ['sent' => 0, 'pending' => 0, 'retry_pending' => 0, 'dead_letter' => 0];
+            $stO = $pdo->prepare("SELECT status, COUNT(*) AS cnt FROM whatsapp_message_outbox WHERE tenant_id = ? GROUP BY status");
+            $stO->execute([(string)$activeTenantId]);
+            foreach ($stO->fetchAll(PDO::FETCH_ASSOC) ?: [] as $or) {
+                $outboxStats[(string)$or['status']] = (int)$or['cnt'];
+            }
+            $stOI = $pdo->prepare("SELECT id, category, preferred_slot, used_slot, recipient_phone, LEFT(message_text, 160) AS message_preview, status, attempts, max_attempts, last_error, next_retry_at, sent_at, created_at FROM whatsapp_message_outbox WHERE tenant_id = ? ORDER BY id DESC LIMIT 30");
+            $stOI->execute([(string)$activeTenantId]);
+            $outboxItems = $stOI->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+            // 4. Recent Governance Errors + Audit Trail (Filterable)
+            $stE = $pdo->prepare("SELECT id, component, severity, error_message, context_json, created_at FROM whatsapp_governance_errors WHERE tenant_id = ? ORDER BY id DESC LIMIT 25");
+            $stE->execute([(string)$activeTenantId]);
+            $recentErrors = $stE->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+            $auditWhere = "tenant_id = ?";
+            $auditParams = [(string)$activeTenantId];
+            if ($roleFilter !== '') { $auditWhere .= " AND actor_role = ?"; $auditParams[] = $roleFilter; }
+            if ($eventFilter !== '') { $auditWhere .= " AND event_type = ?"; $auditParams[] = $eventFilter; }
+            $stL = $pdo->prepare("SELECT id, event_type, actor_role, actor_phone, entity_type, entity_id, entity_name, receipt_id, voucher_no, direction, wa_slot, amount, status, details_json, created_at FROM inbound_governance_audit WHERE {$auditWhere} ORDER BY id DESC LIMIT 40");
+            $stL->execute($auditParams);
+            $recentAudit = $stL->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+            echo json_encode([
+                'success' => true,
+                'server_time' => date('Y-m-d H:i:s'),
+                'contract' => getWhatsAppGovernanceContractSpec(),
+                'channels' => $channels,
+                'mirror_stats' => $mirrorStats,
+                'today_stats' => $todayStats,
+                'outbox' => $outboxStats,
+                'outbox_items' => $outboxItems,
+                'recent_errors' => $recentErrors,
+                'recent_audit' => $recentAudit
+            ], JSON_UNESCAPED_UNICODE);
+        } catch (Throwable $e) {
+            echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+        }
+        break;
+
+    case 'retry_outbox_item':
+        try {
+            ensureInboundGovernanceTables($pdo);
+            $oid = intval($_POST['id'] ?? $jsonData['id'] ?? 0);
+            if ($oid <= 0) {
+                echo json_encode(['success' => false, 'error' => 'معرّف الرسالة مطلوب'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $pdo->prepare("UPDATE whatsapp_message_outbox SET status = 'retry_pending', attempts = 0, next_retry_at = NOW(), last_error = NULL WHERE id = ? AND tenant_id = ?")
+                ->execute([$oid, (string)$activeTenantId]);
+            $res = processDueWhatsAppOutboxMessages($pdo, (string)$activeTenantId, 5);
+            echo json_encode(array_merge(['success' => true, 'outbox_id' => $oid], $res), JSON_UNESCAPED_UNICODE);
+        } catch (Throwable $e) {
+            echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+        }
+        break;
+
+    case 'send_entity_welcome':
+        try {
+            ensureInboundGovernanceTables($pdo);
+            $entType = strtolower(trim((string)($_POST['entity_type'] ?? $jsonData['entity_type'] ?? 'customer'))) === 'supplier' ? 'supplier' : 'customer';
+            $entId = trim((string)($_POST['entity_id'] ?? $jsonData['entity_id'] ?? ''));
+            $entName = trim((string)($_POST['name'] ?? $jsonData['name'] ?? ''));
+            $entPhone = trim((string)($_POST['phone'] ?? $jsonData['phone'] ?? ''));
+            $entPin = trim((string)($_POST['statement_pin'] ?? $jsonData['statement_pin'] ?? ''));
+            $stmtMode = trim((string)($_POST['statement_access_mode'] ?? $jsonData['statement_access_mode'] ?? 'detailed'));
+            $rcptMode = trim((string)($_POST['receipt_approval_mode'] ?? $jsonData['receipt_approval_mode'] ?? 'review_first'));
+            $portalUrl = trim((string)($_POST['portal_url'] ?? $jsonData['portal_url'] ?? ''));
+            $forceResend = !empty($_POST['force_resend']) || !empty($jsonData['force_resend']);
+
+            $cleanPhone = normalizePhoneNumber($entPhone);
+            if (strlen(preg_replace('/\D+/', '', $cleanPhone)) < 8) {
+                echo json_encode(['success' => false, 'error' => 'رقم الواتساب غير صالح لإرسال رسالة الترحيب'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+
+            // Idempotency guard: prevent duplicate welcome messages on repeated saves unless force_resend is explicit
+            if (!$forceResend && $entId !== '') {
+                try {
+                    $chkW = $pdo->prepare("SELECT id FROM inbound_governance_audit WHERE tenant_id = ? AND event_type = 'entity_registered_welcome' AND entity_id = ? AND created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR) LIMIT 1");
+                    $chkW->execute([(string)$activeTenantId, $entId]);
+                    if ($chkW->fetchColumn()) {
+                        echo json_encode(['success' => true, 'already_sent' => true, 'message' => 'تم إرسال رسالة الترحيب لهذا الحساب مسبقاً'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                } catch (Throwable $eChkW) {}
+            }
+
+            // Resolve authoritative company name from tenants table
+            $compTitle = trim((string)($_POST['company_name'] ?? $jsonData['company_name'] ?? ''));
+            try {
+                $tQ = $pdo->prepare("SELECT COALESCE(NULLIF(company_name, ''), name) FROM tenants WHERE id = ? LIMIT 1");
+                $tQ->execute([(int)$activeTenantId]);
+                $dbComp = trim((string)($tQ->fetchColumn() ?: ''));
+                if ($dbComp !== '') $compTitle = $dbComp;
+            } catch (Throwable $eTc) {
+                try {
+                    $tQ2 = $pdo->prepare("SELECT company_name FROM tenants WHERE id = ? LIMIT 1");
+                    $tQ2->execute([(int)$activeTenantId]);
+                    $dbComp2 = trim((string)($tQ2->fetchColumn() ?: ''));
+                    if ($dbComp2 !== '') $compTitle = $dbComp2;
+                } catch (Throwable $eTc2) {}
+            }
+
+            if ($portalUrl === '') {
+                $portalUrl = 'https://elsajana.com/send-receipt.php?t=' . urlencode((string)$activeTenantId) . '&name=' . urlencode($entName) . '&phone=' . urlencode($cleanPhone);
+            }
+
+            $welcomeMsg = buildRoyalEntityOnboardingWelcomeMessage([
+                'company_name' => $compTitle,
+                'entity_name' => $entName,
+                'entity_type' => $entType,
+                'phone' => $cleanPhone,
+                'statement_pin' => $entPin,
+                'statement_access_mode' => $stmtMode,
+                'receipt_approval_mode' => $rcptMode,
+                'portal_url' => $portalUrl
+            ]);
+
+            $queued = sendInboundWhatsAppNotification($activeTenantId, $cleanPhone, $welcomeMsg, 1, [
+                'pdo' => $pdo,
+                'category' => 'entity_welcome'
+            ]);
+
+            logGovernanceAuditEvent($pdo, $activeTenantId, 'entity_registered_welcome', [
+                'actor_role' => 'admin',
+                'actor_phone' => $cleanPhone,
+                'entity_type' => $entType,
+                'entity_id' => $entId ?: null,
+                'entity_name' => $entName,
+                'status' => $queued ? 'dispatched' : 'skipped',
+                'details' => ['statement_mode' => $stmtMode, 'receipt_mode' => $rcptMode, 'force_resend' => $forceResend]
+            ]);
+
+            echo json_encode([
+                'success' => (bool)$queued,
+                'dispatched' => (bool)$queued,
+                'phone' => $cleanPhone,
+                'company_name' => $compTitle,
+                'message' => '✨ تم إرسال رسالة الترحيب الملكية بنجاح عبر بوابة الحوكمة الموثوقة'
+            ], JSON_UNESCAPED_UNICODE);
+        } catch (Throwable $e) {
+            logGovernanceErrorEvent($pdo, $activeTenantId, 'send_entity_welcome', $e->getMessage());
             echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
         }
         break;
@@ -2995,10 +3126,10 @@ function resolveInboundCustomer($pdo, $tenantId, $custId = '', $custName = '', $
             if (preg_match('/إشعار تحويل وارد من واتساب\s*\(([^)]+)\)/u', $userHintOnly, $mWaCap)) {
                 $waCap = trim($mWaCap[1]);
                 $extractedWaCaptionText = $waCap;
-                if (preg_match('/^\s*#?([0-9]{1,6})\s*$/u', $waCap, $mPureCap)) {
+                if (preg_match('/^\s*#?([0-9]{1,10})\s*$/u', $waCap, $mPureCap)) {
                     $candidateTokens[] = $mPureCap[1];
                     $explicitTokens[$mPureCap[1]] = true;
-                } elseif (preg_match_all('/(?<!مبلغ\s)(?<!قيمة\s)(?<!عملية\s)(?<![0-9.,\/\-])#?([0-9]{1,6})(?![0-9.,\/\-])/u', $waCap, $mCapNums)) {
+                } elseif (preg_match_all('/(?<!مبلغ\s)(?<!قيمة\s)(?<!عملية\s)(?<![0-9.,\/\-])#?([0-9]{1,10})(?![0-9.,\/\-])/u', $waCap, $mCapNums)) {
                     foreach ($mCapNums[1] as $tStr) {
                         $candidateTokens[] = $tStr;
                         $explicitTokens[$tStr] = true;
@@ -3006,74 +3137,54 @@ function resolveInboundCustomer($pdo, $tenantId, $custId = '', $custName = '', $
                 }
             }
             // Explicit prefix like: باسورد 532 / سري 532 / الرقم السري 532 / كود 532 / #532
-            if (preg_match_all('/(?:باسورد|الباسورد|سري|السري|الرقم\s*السري|رمز|كود|الكود|حساب|pin|#)\s*[:\-]?\s*([0-9]{1,6})(?![0-9.,\/\-])/ui', $userHintOnly, $mExplicit)) {
+            if (preg_match_all('/(?:باسورد|الباسورد|سري|السري|الرقم\s*السري|رمز|كود|الكود|حساب|pin|#)\s*[:\-]?\s*([0-9]{1,10})(?![0-9.,\/\-])/ui', $userHintOnly, $mExplicit)) {
                 foreach ($mExplicit[1] as $numStr) {
                     $candidateTokens[] = $numStr;
                     $explicitTokens[$numStr] = true;
                 }
             }
-            // Standalone number in caption/notes (1 to 6 digits, NEVER adjacent to commas/dots/slashes/hyphens)
+            // Standalone number in caption/notes (1 to 10 digits, NEVER adjacent to commas/dots/slashes/hyphens)
             $cleanUserHint = str_replace(['إشعار تحويل وارد من واتساب', 'إشعار تحويل وارد تلقائياً عبر محادثة واتساب', '(', ')'], ' ', $userHintOnly);
             $trimmedCleanHint = trim($cleanUserHint);
-            if (preg_match('/^#?([0-9]{1,6})$/u', $trimmedCleanHint, $mPureHint)) {
+            if (preg_match('/^#?([0-9]{1,10})$/u', $trimmedCleanHint, $mPureHint)) {
                 $candidateTokens[] = $mPureHint[1];
                 $explicitTokens[$mPureHint[1]] = true;
-            } elseif (preg_match_all('/(?<!مبلغ\s)(?<!قيمة\s)(?<!عملية\s)(?<![0-9.,\/\-])#?([0-9]{1,6})(?![0-9.,\/\-])/u', $trimmedCleanHint, $mStandalone)) {
+            } elseif (preg_match_all('/(?<!مبلغ\s)(?<!قيمة\s)(?<!عملية\s)(?<![0-9.,\/\-])#?([0-9]{1,10})(?![0-9.,\/\-])/u', $trimmedCleanHint, $mStandalone)) {
                 foreach ($mStandalone[1] as $numStr) {
                     $candidateTokens[] = $numStr;
                 }
             }
         }
 
+        // Also normalize space-separated 6-digit PINs like "892 417" -> "892417"
+        if (preg_match_all('/(?<!\d)([0-9]{3})\s+([0-9]{3})(?!\d)/', $rawTextHint, $mSpaced6)) {
+            foreach ($mSpaced6[1] as $idxSp => $pA) {
+                $candidateTokens[] = $pA . $mSpaced6[2][$idxSp];
+            }
+        }
         $candidateTokens = array_values(array_unique($candidateTokens));
 
-        // 0a. Match by Customer Password / PIN (`statementPin`) FIRST!
+        // 0a. Match by Owner Secret Password / 6-Digit Composite PIN (`last3(owner_primary_whatsapp) + secret3`) FIRST!
+        // STRICT GOVERNANCE: Delegate `subPhones` are NEVER used to build or match the owner's PIN — PIN is owner-exclusive!
         if (!empty($candidateTokens)) {
+            $senderDigitsCheck = preg_replace('/\D/', '', normalizeInboundDigits((string)$custPhone));
+            $senderLast9Check = strlen($senderDigitsCheck) >= 9 ? substr($senderDigitsCheck, -9) : '';
             foreach ($candidateTokens as $tok) {
                 foreach ($allCusts as $cRow) {
                     $cObj = $cRow['_parsed'] ?? (json_decode($cRow['data'], true) ?: []);
                     if (!empty($cObj['deleted'])) continue;
                     $cPin = preg_replace('/[^0-9]/', '', normalizeInboundDigits((string)($cObj['statementPin'] ?? '')));
                     if ($cPin === '') continue;
-                    $candPhList = [$cObj['whatsapp'] ?? '', $cObj['phone'] ?? '', $cObj['mobile'] ?? '', $cRow['search_phone'] ?? ''];
-                    if (!empty($cObj['subPhones']) && is_array($cObj['subPhones'])) {
-                        foreach ($cObj['subPhones'] as $sp) {
-                            $candPhList[] = is_array($sp) ? ($sp['phone'] ?? '') : (string)$sp;
+                    $ownerPrimaryPhones = extractOwnerPrimaryPhonesForPin($cObj, $cRow);
+                    $isPrimaryOwnerSender = false;
+                    foreach ($ownerPrimaryPhones as $waDigits) {
+                        if ($senderDigitsCheck !== '' && ($waDigits === $senderDigitsCheck || ($senderLast9Check !== '' && strlen($waDigits) >= 9 && substr($waDigits, -9) === $senderLast9Check))) {
+                            $isPrimaryOwnerSender = true;
+                            break;
                         }
                     }
-                    $senderDigitsCheck = preg_replace('/\D/', '', normalizeInboundDigits((string)$custPhone));
-                    $senderLast9Check = strlen($senderDigitsCheck) >= 9 ? substr($senderDigitsCheck, -9) : '';
-                    $isSenderRegistered = false;
-                    $hasAnyRegPhone = false;
-                    $pin3Core = (strlen($cPin) > 3) ? substr($cPin, -3) : $cPin;
-                    $matchedPin5 = false;
-                    foreach ($candPhList as $cPh) {
-                        $waDigits = preg_replace('/\D/', '', normalizeInboundDigits((string)$cPh));
-                        if (strlen($waDigits) >= 7) {
-                            $hasAnyRegPhone = true;
-                            if ($senderDigitsCheck !== '' && ($waDigits === $senderDigitsCheck || ($senderLast9Check !== '' && strlen($waDigits) >= 9 && substr($waDigits, -9) === $senderLast9Check))) {
-                                $isSenderRegistered = true;
-                            }
-                        }
-                        if (strlen($waDigits) >= 3) {
-                            $waLast3 = substr($waDigits, -3);
-                            if ((string)$tok === ($waLast3 . $cPin) || (string)$tok === ($cPin . $waLast3) || (string)$tok === ($waLast3 . $pin3Core) || (string)$tok === ($pin3Core . $waLast3)) {
-                                $matchedPin5 = true;
-                                break;
-                            }
-                        }
-                        if (strlen($waDigits) >= 2) {
-                            $waLast2 = substr($waDigits, -2);
-                            if ((string)$tok === ($waLast2 . $cPin) || (string)$tok === ($cPin . $waLast2) || (string)$tok === ($waLast2 . $pin3Core) || (string)$tok === ($pin3Core . $waLast2)) {
-                                $matchedPin5 = true;
-                                break;
-                            }
-                        }
-                    }
-                    if (!$matchedPin5 && ((string)$tok === $cPin) && ($isSenderRegistered || (!$hasAnyRegPhone && strlen($cPin) >= 5))) {
-                        $matchedPin5 = true;
-                    }
-                    if ($matchedPin5) {
+                    $pinMatch = matchOwnerSecretPinToken((string)$tok, $cPin, $ownerPrimaryPhones, $isPrimaryOwnerSender);
+                    if (!empty($pinMatch['matched'])) {
                         $fId = $cRow['frontend_id'] ?: ($cObj['id'] ?? '');
                         return [
                             'row' => $cRow,
@@ -3081,6 +3192,7 @@ function resolveInboundCustomer($pdo, $tenantId, $custId = '', $custName = '', $
                             'name' => $cObj['name'] ?? $cRow['search_name'] ?? $custName,
                             'phone' => $cObj['whatsapp'] ?: ($cObj['phone'] ?: $custPhone),
                             'matched_by' => 'statement_pin',
+                            'pin_match_kind' => $pinMatch['match_kind'],
                             'matched_code' => '🔐 باسورد ' . $cPin,
                             'sender_phone' => $custPhone
                         ];
@@ -3098,7 +3210,7 @@ function resolveInboundCustomer($pdo, $tenantId, $custId = '', $custName = '', $
                     $cNum = isset($cObj['receiptCodeNum']) ? (int)$cObj['receiptCodeNum'] : 0;
                     $cPin = preg_replace('/[^0-9]/', '', normalizeInboundDigits((string)($cObj['statementPin'] ?? '')));
                     $isCombinedMatch = ($cPin !== '' && $cNum >= 1 && ($tok === ($cPin . $cNum) || $tok === ($cNum . $cPin)));
-                    $isBareCodeMatch = false; // Unregistered senders must provide the 5-digit PIN (last2_whatsapp + 3-digit PIN), never bare code number
+                    $isBareCodeMatch = false; // Unregistered senders must provide the composite PIN (last3/last2_whatsapp + PIN), never bare code number
                     if ($isCombinedMatch || $isBareCodeMatch) {
                         $fId = $cRow['frontend_id'] ?: ($cObj['id'] ?? '');
                         return [
@@ -3178,9 +3290,23 @@ function resolveInboundCustomer($pdo, $tenantId, $custId = '', $custName = '', $
             foreach ($cObj['subPhones'] as $sp) {
                 $spPhone = is_array($sp) ? ($sp['phone'] ?? '') : (string)$sp;
                 $spLabel = is_array($sp) ? ($sp['label'] ?? '') : '';
+                $spPerms = [
+                    'canSendReceipts' => is_array($sp) && array_key_exists('canSendReceipts', $sp) ? (bool)$sp['canSendReceipts'] : true,
+                    'canCheckBalance' => is_array($sp) && array_key_exists('canCheckBalance', $sp) ? (bool)$sp['canCheckBalance'] : true,
+                    'canViewStatement' => is_array($sp) && array_key_exists('canViewStatement', $sp) ? (bool)$sp['canViewStatement'] : true
+                ];
                 $spDigits = preg_replace('/\D/', '', normalizeInboundDigits((string)$spPhone));
                 if ($spDigits !== '' && ($spDigits === $cleanPhone || (strlen($spDigits) >= 9 && substr($spDigits, -9) === $last9))) {
-                    return ['row' => $cRow, 'id' => ($cRow['frontend_id'] ?: ($cObj['id'] ?? '')), 'name' => ($cObj['name'] ?? $cRow['search_name'] ?? $custName), 'phone' => ($cObj['whatsapp'] ?: ($cObj['phone'] ?: $custPhone)), 'matched_by' => 'sub_phone', 'delegate_label' => $spLabel, 'sender_phone' => $custPhone];
+                    return [
+                        'row' => $cRow,
+                        'id' => ($cRow['frontend_id'] ?: ($cObj['id'] ?? '')),
+                        'name' => ($cObj['name'] ?? $cRow['search_name'] ?? $custName),
+                        'phone' => ($cObj['whatsapp'] ?: ($cObj['phone'] ?: $custPhone)),
+                        'matched_by' => 'sub_phone',
+                        'delegate_label' => $spLabel,
+                        'delegate_perms' => $spPerms,
+                        'sender_phone' => $custPhone
+                    ];
                 }
             }
         }
@@ -3269,6 +3395,476 @@ function resolveInboundCustomer($pdo, $tenantId, $custId = '', $custName = '', $
 }
 
 // -------------------------------------------------------------
+// Helper: Check if a Voucher Number still actively exists across `single_receipts`, `single_payments`, and `receipts`
+// -------------------------------------------------------------
+function isInboundVoucherActiveInDB($pdo, $tenantId, $voucherNo, $direction = 'inbound') {
+    $vNo = trim((string)$voucherNo);
+    if ($vNo === '') return false;
+    $tables = (strtolower((string)$direction) === 'outbound')
+        ? ['single_payments', 'payments', 'single_receipts', 'receipts']
+        : ['single_receipts', 'receipts', 'single_payments', 'payments'];
+    foreach ($tables as $tbl) {
+        try {
+            if ($tbl === 'receipts') {
+                $st = $pdo->prepare("SELECT data FROM receipts WHERE tenant_id = ? AND (frontend_id = ? OR receipt_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.voucherNo')) = ?) AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $st->execute([$tenantId, $vNo, $vNo, $vNo, $vNo]);
+            } elseif ($tbl === 'payments') {
+                $st = $pdo->prepare("SELECT data FROM payments WHERE tenant_id = ? AND (frontend_id = ? OR payment_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.voucherNo')) = ?) AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $st->execute([$tenantId, $vNo, $vNo, $vNo, $vNo]);
+            } else {
+                $st = $pdo->prepare("SELECT data FROM {$tbl} WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.voucherNo')) = ?) AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $st->execute([$tenantId, $vNo, $vNo, $vNo]);
+            }
+            while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
+                $dec = json_decode($r['data'] ?? '{}', true);
+                if (is_array($dec) && (empty($dec['deleted']) || $dec['deleted'] === 'false' || $dec['deleted'] === '0')) {
+                    return true;
+                }
+            }
+        } catch (Throwable $e) {}
+    }
+    return false;
+}
+
+// -------------------------------------------------------------
+// Helper: Single Source of Truth — Atomically Reverse Posted Voucher Balances & Delete Voucher + GL Entries
+// Handles BOTH `inbound` (`single_receipts` / `receipts`) AND `outbound` (`single_payments` / `payments`),
+// AND BOTH `customers` AND `suppliers`!
+// -------------------------------------------------------------
+function reverseInboundVoucherEffects($pdo, $tenantId, $recRow) {
+    $oldVoucherNo = trim((string)($recRow['voucher_no'] ?? ''));
+    if ($oldVoucherNo === '') {
+        return ['reversed' => false, 'was_posted' => false];
+    }
+    $direction = (strtolower(trim((string)($recRow['direction'] ?? 'inbound'))) === 'outbound') ? 'outbound' : 'inbound';
+    $oldAmt = (float)($recRow['amount'] ?? 0);
+
+    $foundTbl = '';
+    $oldVObj = null;
+    $searchOrder = ($direction === 'outbound')
+        ? ['single_payments', 'payments', 'single_receipts', 'receipts']
+        : ['single_receipts', 'receipts', 'single_payments', 'payments'];
+
+    foreach ($searchOrder as $tbl) {
+        try {
+            if ($tbl === 'receipts') {
+                $st = $pdo->prepare("SELECT data FROM receipts WHERE tenant_id = ? AND (frontend_id = ? OR receipt_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+                $st->execute([$tenantId, $oldVoucherNo, $oldVoucherNo, $oldVoucherNo]);
+            } elseif ($tbl === 'payments') {
+                $st = $pdo->prepare("SELECT data FROM payments WHERE tenant_id = ? AND (frontend_id = ? OR payment_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+                $st->execute([$tenantId, $oldVoucherNo, $oldVoucherNo, $oldVoucherNo]);
+            } else {
+                $st = $pdo->prepare("SELECT data FROM {$tbl} WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+                $st->execute([$tenantId, $oldVoucherNo, $oldVoucherNo]);
+            }
+            $json = $st->fetchColumn();
+            if ($json) {
+                $dec = json_decode((string)$json, true);
+                if (is_array($dec)) {
+                    $foundTbl = $tbl;
+                    $oldVObj = $dec;
+                    break;
+                }
+            }
+        } catch (Throwable $e) {}
+    }
+
+    $wasPosted = is_array($oldVObj) && !empty($oldVObj['isPosted']);
+    if ($wasPosted) {
+        $isPaymentVoucher = in_array($foundTbl, ['single_payments', 'payments'], true)
+            || strtolower((string)($oldVObj['type'] ?? '')) === 'payment'
+            || $direction === 'outbound';
+        $effAmt = $oldAmt > 0 ? $oldAmt : (float)($oldVObj['amountLocal'] ?? $oldVObj['totalAmount'] ?? $oldVObj['amount'] ?? 0);
+
+        if ($effAmt > 0) {
+            // 1. Reverse Bank / Treasury / Counter-Account leg
+            $treasuryRaw = $isPaymentVoucher
+                ? (string)($oldVObj['fromAccount'] ?? $oldVObj['mainAccount'] ?? '')
+                : (string)($oldVObj['toAccount'] ?? $oldVObj['mainAccount'] ?? '');
+            if ($treasuryRaw !== '') {
+                if (preg_match('/^(safe|supp|cust|exp)-(.+)$/', $treasuryRaw, $mNb)) {
+                    $tblMapRev = ['safe' => 'safes', 'supp' => 'suppliers', 'cust' => 'customers', 'exp' => 'accounts'];
+                    $revTbl = $tblMapRev[$mNb[1]] ?? '';
+                    if ($revTbl !== '') {
+                        try {
+                            $stR = $pdo->prepare("SELECT id, data FROM {$revTbl} WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                            $stR->execute([$tenantId]);
+                            while ($rr = $stR->fetch(PDO::FETCH_ASSOC)) {
+                                $rObj = json_decode($rr['data'], true) ?: [];
+                                if ((string)($rObj['id'] ?? '') === $mNb[2]) {
+                                    // Inbound DR treasury (supp:-amt, others:+amt) => reverse: supp:+amt, others:-amt
+                                    // Outbound CR treasury (supp:+amt, others:-amt) => reverse: supp:-amt, others:+amt
+                                    $delta = $isPaymentVoucher
+                                        ? (($mNb[1] === 'supp') ? -$effAmt : $effAmt)
+                                        : (($mNb[1] === 'supp') ? $effAmt : -$effAmt);
+                                    $rObj['currentBalance'] = (float)($rObj['currentBalance'] ?? 0) + $delta;
+                                    $rObj['balance'] = $rObj['currentBalance'];
+                                    $pdo->prepare("UPDATE {$revTbl} SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($rObj, JSON_UNESCAPED_UNICODE), $rr['id'], $tenantId]);
+                                    break;
+                                }
+                            }
+                        } catch (Throwable $eRev) {}
+                    }
+                } else {
+                    $oldBankId = preg_replace('/^bank-/', '', $treasuryRaw);
+                    try {
+                        $bStmt = $pdo->prepare("SELECT id, data FROM banks WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                        $bStmt->execute([$tenantId]);
+                        while ($br = $bStmt->fetch(PDO::FETCH_ASSOC)) {
+                            $bObj = json_decode($br['data'], true) ?: [];
+                            if ((string)($bObj['id'] ?? '') === $oldBankId) {
+                                $bObj['currentBalance'] = (float)($bObj['currentBalance'] ?? 0) + ($isPaymentVoucher ? $effAmt : -$effAmt);
+                                $pdo->prepare("UPDATE banks SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($bObj, JSON_UNESCAPED_UNICODE), $br['id'], $tenantId]);
+                                break;
+                            }
+                        }
+                    } catch (Throwable $eBRev) {}
+                }
+            }
+
+            // 2. Reverse Customer / Supplier party leg
+            $partyRaw = trim((string)($recRow['customer_id'] ?? ''));
+            if ($partyRaw === '') {
+                $partyRaw = $isPaymentVoucher
+                    ? (string)($oldVObj['toAccount'] ?? '')
+                    : (string)($oldVObj['fromAccount'] ?? ($oldVObj['items'][0]['account'] ?? ''));
+            }
+            $isOldSupp = str_starts_with($partyRaw, 'supp-')
+                || str_starts_with((string)($isPaymentVoucher ? ($oldVObj['toAccount'] ?? '') : ($oldVObj['fromAccount'] ?? '')), 'supp-');
+            $cleanPartyId = preg_replace('/^(cust|supp?)-/i', '', $partyRaw);
+            if ($cleanPartyId !== '') {
+                $pTbl = $isOldSupp ? 'suppliers' : 'customers';
+                try {
+                    $pStmt = $pdo->prepare("SELECT id, data FROM {$pTbl} WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                    $pStmt->execute([$tenantId]);
+                    while ($pr = $pStmt->fetch(PDO::FETCH_ASSOC)) {
+                        $pObj = json_decode($pr['data'], true) ?: [];
+                        if (preg_replace('/^(cust|supp?)-/i', '', (string)($pObj['id'] ?? '')) === $cleanPartyId) {
+                            // Inbound receipt: customer -= amt (reverse += amt), supplier += amt (reverse -= amt)
+                            // Outbound payment: customer += amt (reverse -= amt), supplier -= amt (reverse += amt)
+                            $pDelta = $isPaymentVoucher
+                                ? ($isOldSupp ? $effAmt : -$effAmt)
+                                : ($isOldSupp ? -$effAmt : $effAmt);
+                            $pObj['currentBalance'] = (float)($pObj['currentBalance'] ?? 0) + $pDelta;
+                            $pObj['balance'] = $pObj['currentBalance'];
+                            $pdo->prepare("UPDATE {$pTbl} SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($pObj, JSON_UNESCAPED_UNICODE), $pr['id'], $tenantId]);
+                            break;
+                        }
+                    }
+                } catch (Throwable $ePRev) {}
+            }
+        }
+    }
+
+    // 3. Delete voucher rows from all voucher tables + GL entries
+    foreach (['single_receipts', 'single_payments'] as $sTbl) {
+        try { $pdo->prepare("DELETE FROM {$sTbl} WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?)")->execute([$tenantId, $oldVoucherNo, $oldVoucherNo]); } catch (Throwable $e) {}
+    }
+    try { $pdo->prepare("DELETE FROM receipts WHERE tenant_id = ? AND (frontend_id = ? OR receipt_no = ?)")->execute([$tenantId, $oldVoucherNo, $oldVoucherNo]); } catch (Throwable $e) {}
+    try { $pdo->prepare("DELETE FROM payments WHERE tenant_id = ? AND (frontend_id = ? OR payment_no = ?)")->execute([$tenantId, $oldVoucherNo, $oldVoucherNo]); } catch (Throwable $e) {}
+    try { $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND data LIKE ?")->execute([$tenantId, '%' . $oldVoucherNo . '%']); } catch (Throwable $e) {}
+
+    return ['reversed' => true, 'was_posted' => $wasPosted, 'voucher_no' => $oldVoucherNo];
+}
+
+// -------------------------------------------------------------
+// Helper: Send ONE Consolidated WhatsApp Approval/Rejection + Updated Live Balance Notification per Customer/Supplier
+// Used by `approve_batch`, `link_saved_voucher`, and `reject_receipt`
+// Reports BOTH approved receipts AND any rejected/duplicate/failed receipts in the same batch + updated live balance!
+// -------------------------------------------------------------
+function sendConsolidatedApprovalWhatsAppNotification($pdo, $tenantId, $receiptIds, $explicitRejectedIds = []) {
+    $appIds = array_values(array_unique(array_filter(array_map('intval', is_array($receiptIds) ? $receiptIds : []), fn($v) => $v > 0)));
+    $rejIds = array_values(array_unique(array_filter(array_map('intval', is_array($explicitRejectedIds) ? $explicitRejectedIds : []), fn($v) => $v > 0)));
+    $allIds = array_values(array_unique(array_merge($appIds, $rejIds)));
+    if (empty($allIds)) return 0;
+
+    $ph = implode(',', array_fill(0, count($allIds), '?'));
+    $stmt = $pdo->prepare("SELECT * FROM inbound_bank_receipts WHERE tenant_id = ? AND id IN ($ph) ORDER BY id ASC");
+    $stmt->execute(array_merge([(string)$tenantId], $allIds));
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    if (empty($rows)) return 0;
+
+    $rejIdSet = array_flip($rejIds);
+    $tenantTitle = '';
+    try {
+        $tSt = $pdo->prepare("SELECT COALESCE(NULLIF(company_name, ''), name) FROM tenants WHERE id = ? LIMIT 1");
+        $tSt->execute([(int)$tenantId]);
+        $tenantTitle = trim((string)($tSt->fetchColumn() ?: ''));
+    } catch (Throwable $e) {
+        try {
+            $tSt2 = $pdo->prepare("SELECT company_name FROM tenants WHERE id = ? LIMIT 1");
+            $tSt2->execute([(int)$tenantId]);
+            $tenantTitle = trim((string)($tSt2->fetchColumn() ?: ''));
+        } catch (Throwable $e2) {}
+    }
+
+    $groups = [];
+    foreach ($rows as $row) {
+        $dir = (strtolower(trim((string)($row['direction'] ?? 'inbound'))) === 'outbound') ? 'outbound' : 'inbound';
+        $cKey = trim((string)($row['customer_id'] ?? '')) ?: ('name:' . trim((string)($row['customer_name'] ?? '')));
+        $gKey = $cKey . '|' . $dir;
+        if (!isset($groups[$gKey])) {
+            $groups[$gKey] = [
+                'direction' => $dir,
+                'customer_id' => trim((string)($row['customer_id'] ?? '')),
+                'customer_name' => trim((string)($row['customer_name'] ?? 'عميل')),
+                'customer_phone' => trim((string)($row['customer_phone'] ?? '')),
+                'wa_slot' => max(1, min(4, intval($row['wa_slot'] ?? 1))),
+                'currency' => trim((string)($row['currency'] ?? 'SDG')) ?: 'SDG',
+                'approved_rows' => [],
+                'rejected_rows' => []
+            ];
+        }
+        $rIdInt = (int)$row['id'];
+        $isRejRow = isset($rejIdSet[$rIdInt]) || in_array((string)($row['status'] ?? ''), ['rejected', 'duplicate_rejected'], true);
+        if ($isRejRow) {
+            $groups[$gKey]['rejected_rows'][$rIdInt] = $row;
+        } else {
+            $groups[$gKey]['approved_rows'][$rIdInt] = $row;
+        }
+    }
+
+    // Auto-attach unreported rejected/duplicate/failed receipts from the same customer batch window (last 12 hours)
+    foreach ($groups as $gKey => &$grpRef) {
+        if (!empty($grpRef['approved_rows']) && !empty($grpRef['customer_id'])) {
+            try {
+                $rBatchSt = $pdo->prepare("SELECT * FROM inbound_bank_receipts
+                    WHERE tenant_id = ? AND customer_id = ? AND COALESCE(direction, 'inbound') = ?
+                      AND status IN ('rejected', 'duplicate_rejected')
+                      AND (approval_notified_at IS NULL)
+                      AND created_at >= DATE_SUB(NOW(), INTERVAL 12 HOUR)
+                    ORDER BY id ASC LIMIT 25");
+                $rBatchSt->execute([(string)$tenantId, $grpRef['customer_id'], $grpRef['direction']]);
+                foreach ($rBatchSt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $rr) {
+                    $rrId = (int)$rr['id'];
+                    if (!isset($grpRef['rejected_rows'][$rrId]) && !isset($grpRef['approved_rows'][$rrId])) {
+                        $grpRef['rejected_rows'][$rrId] = $rr;
+                    }
+                }
+            } catch (Throwable $eRejScan) {}
+        }
+    }
+    unset($grpRef);
+
+    $describeRejectReason = function (array $rr): string {
+        $ir = strtolower(trim((string)($rr['issue_reason'] ?? '')));
+        $notes = trim((string)($rr['notes'] ?? ''));
+        if (preg_match('/مرفوض من الإدارة:\s*([^|]+)/u', $notes, $mR)) {
+            return trim($mR[1]);
+        }
+        if ((string)($rr['status'] ?? '') === 'duplicate_rejected' || $ir === 'duplicate') return 'إشعار مكرر مسبقاً';
+        if ($ir === 'failed_bank_transaction') return 'عملية بنكية فاشلة/غير مكتملة';
+        if ($ir === 'suspicious_forgery') return 'اشتباه تعديل في الصورة';
+        if ($ir === 'cropped_missing_ref' || $ir === 'invalid_transfer_no_under_6_digits') return 'إشعار مقطوع / رقم العملية ناقص';
+        return 'لم يُعتمد من الإدارة المالية';
+    };
+
+    $notifiedCount = 0;
+    $notifiedRowIds = [];
+    foreach ($groups as $grp) {
+        $appRows = array_values($grp['approved_rows']);
+        $rejRows = array_values($grp['rejected_rows']);
+        if (empty($appRows) && empty($rejRows)) continue;
+
+        $isOutbound = ($grp['direction'] === 'outbound');
+        $resolved = resolveInboundCustomer($pdo, $tenantId, $grp['customer_id'], $grp['customer_name'], $grp['customer_phone'], '');
+        $partyRow = $resolved['row'] ?? null;
+        $isSupplier = (($partyRow['_entity_type'] ?? '') === 'supplier') || str_starts_with($grp['customer_id'], 'supp-');
+        $partyObj = $partyRow ? (json_decode($partyRow['data'] ?? '{}', true) ?: []) : [];
+        $partyName = trim((string)($partyObj['name'] ?? $resolved['name'] ?? $grp['customer_name']));
+        $ownerWa = trim((string)($partyObj['whatsapp'] ?? $partyObj['phone'] ?? $partyObj['whatsappLid'] ?? $grp['customer_phone']));
+
+        $totalAmt = 0.0;
+        $vouchers = [];
+        $banks = [];
+        $transfers = [];
+        $distinctSenders = [];
+        $delegateBadges = [];
+        foreach ($appRows as $r) {
+            $notifiedRowIds[] = (int)$r['id'];
+            $totalAmt += (float)($r['amount'] ?? 0);
+            if (!empty($r['voucher_no'])) $vouchers[] = '#' . trim((string)$r['voucher_no']);
+            if (!empty($r['bank_name'])) $banks[] = trim((string)$r['bank_name']);
+            if (!empty($r['transfer_no'])) $transfers[] = trim((string)$r['transfer_no']);
+            $sp = trim((string)($r['sender_phone'] ?? ''));
+            if ($sp !== '') $distinctSenders[$sp] = true;
+            if (!empty($r['delegate_label'])) $delegateBadges[] = trim((string)$r['delegate_label']);
+        }
+        $rejTotalAmt = 0.0;
+        $rejLines = [];
+        foreach ($rejRows as $idxR => $rr) {
+            $notifiedRowIds[] = (int)$rr['id'];
+            $rAmt = (float)($rr['amount'] ?? 0);
+            $rejTotalAmt += $rAmt;
+            $rRef = trim((string)($rr['transfer_no'] ?? '')) ?: 'بدون رقم';
+            $rReason = $describeRejectReason($rr);
+            $rAmtTxt = $rAmt > 0 ? (' — ' . number_format($rAmt, 0) . ' ' . $grp['currency']) : '';
+            $rejLines[] = ($idxR + 1) . ". `{$rRef}`{$rAmtTxt} ({$rReason})";
+            $sp = trim((string)($rr['sender_phone'] ?? ''));
+            if ($sp !== '') $distinctSenders[$sp] = true;
+            if (!empty($rr['delegate_label'])) $delegateBadges[] = trim((string)$rr['delegate_label']);
+        }
+        $vouchers = array_values(array_unique($vouchers));
+        $banks = array_values(array_unique($banks));
+        $delegateBadges = array_values(array_unique($delegateBadges));
+        $appCount = count($appRows);
+        $rejCount = count($rejRows);
+        $currency = $grp['currency'];
+
+        // Compute exact live updated balance (strictly read-only via CQRS)
+        $curBal = (float)($partyObj['currentBalance'] ?? 0);
+        if ($isSupplier) {
+            $curBal = -$curBal; // Normalize to net-debit sign (+debit / -credit)
+        }
+        $balUsd = 0.0;
+        if (!empty($partyObj) && function_exists('buildDetailedAccountStatementForWhatsApp')) {
+            try {
+                $balCheck = buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $isSupplier ? 'supplier' : 'customer', $partyObj, [
+                    'mode' => 'balance_only',
+                    'returnStructured' => true,
+                    '_inside_statement_build' => true
+                ]);
+                if (is_array($balCheck) && isset($balCheck['voucher_data']['net_balance_local'])) {
+                    $netAbs = (float)$balCheck['voucher_data']['net_balance_local'];
+                    $netUsdAbs = (float)($balCheck['voucher_data']['net_balance_usd'] ?? $balCheck['voucher_data']['net_balance_foreign'] ?? 0);
+                    $stType = $balCheck['voucher_data']['status_type'] ?? 'settled';
+                    $curBal = ($stType === 'debit') ? $netAbs : (($stType === 'credit') ? -$netAbs : 0.0);
+                    $balUsd = ($stType === 'debit') ? $netUsdAbs : (($stType === 'credit') ? -$netUsdAbs : 0.0);
+                    if ($tenantTitle === '' && !empty($balCheck['voucher_data']['company_name'])) {
+                        $tenantTitle = trim((string)$balCheck['voucher_data']['company_name']);
+                    }
+                }
+            } catch (Throwable $bErr) {
+                logGovernanceErrorEvent($pdo, $tenantId, 'approval_balance_lookup', $bErr->getMessage(), ['customer_id' => $grp['customer_id']]);
+            }
+        }
+
+        $balLabel = formatGovernanceBalanceLabel($curBal, $currency, $balUsd);
+        $prevBal = $appCount > 0 ? ($isOutbound ? ($curBal - $totalAmt) : ($curBal + $totalAmt)) : $curBal;
+        $prevBalFmt = number_format(abs($prevBal), 0) . ' ' . $currency . ($prevBal > 0.009 ? ' (عليه)' : ($prevBal < -0.009 ? ' (له)' : ''));
+        $hdrOrg = $tenantTitle !== '' ? $tenantTitle : 'الإدارة المالية المعتمدة';
+        $nowStamp = date('Y-m-d H:i');
+        $vouchersStr = !empty($vouchers) ? implode('، ', array_slice($vouchers, 0, 5)) : '---';
+        $banksStr = !empty($banks) ? implode(' / ', array_slice($banks, 0, 3)) : 'البنك';
+        $delegateLine = !empty($delegateBadges)
+            ? ("👤 *عبر المندوب:* " . implode('، ', $delegateBadges) . "\n")
+            : "";
+
+        if ($appCount > 0 && $rejCount > 0) {
+            $titleLine = $isOutbound
+                ? "📋 *إشعار اعتماد وفرز التحويلات الصادرة (خصم)* | 🕒 {$nowStamp}"
+                : "✨ *إشعار نتيجة مراجعة واعتماد إشعاراتكم* | 🕒 {$nowStamp}";
+        } elseif ($appCount > 0) {
+            $titleLine = $isOutbound
+                ? "📤 *تم الترحيل والاعتماد والخصم من حسابكم* | 🕒 {$nowStamp}"
+                : "✅ *تم الترحيل والاعتماد والإضافة لحسابكم* | 🕒 {$nowStamp}";
+        } else {
+            $titleLine = "🚫 *إشعار تعذّر اعتماد إشعار بنكي* | 🕒 {$nowStamp}";
+        }
+
+        $approvedSection = '';
+        if ($appCount > 0) {
+            $txLine = $appCount === 1 && !empty($transfers[0])
+                ? "🔢 *رقم العملية:* `{$transfers[0]}`\n"
+                : "📊 *عدد الإشعارات المعتمدة:* *{$appCount}* إشعار\n";
+            $amtLine = $isOutbound
+                ? ("🔴 *إجمالي المخصوم المعتمد:* *" . number_format($totalAmt, 0) . " {$currency}*")
+                : ("🟢 *إجمالي المضاف المعتمد:* *" . number_format($totalAmt, 0) . " {$currency}*");
+            $approvedSection = "🧾 *رقم السند:* {$vouchersStr} | 🏦 *{$banksStr}*\n"
+                . $txLine
+                . "{$amtLine}\n";
+        }
+
+        $rejectedSection = '';
+        if ($rejCount > 0) {
+            $rejSumTag = $rejTotalAmt > 0 ? (' بمجموع *' . number_format($rejTotalAmt, 0) . " {$currency}*") : '';
+            $rejectedSection = "━━━━━━━━━━━━━━\n"
+                . "❌ *تم رفض / استبعاد ({$rejCount}) إشعار{$rejSumTag}:*\n"
+                . implode("\n", array_slice($rejLines, 0, 8)) . "\n"
+                . ($rejCount > 8 ? ("• + (" . ($rejCount - 8) . ") إشعارات أخرى مستبعدة\n") : '');
+        }
+
+        $balanceSectionOwner = "━━━━━━━━━━━━━━\n"
+            . ($appCount > 0 ? "▫️ *الرصيد السابق:* {$prevBalFmt}\n" : '')
+            . "⚖️ *رصيدكم الحالي المحدّث الآن:* *{$balLabel}*\n";
+
+        $politeFooter = $appCount > 0
+            ? "🌷 *شكراً لتعاملكم الكريم وثقتكم بنا — تم تحديث حسابكم بنجاح.*\n"
+            : "🌷 *نأمل مراجعة الملاحظات أعلاه وإعادة إرسال الإشعار الصحيح عند اللزوم.*\n";
+
+        $ownerMsg = "🏛️ *{$hdrOrg}*\n"
+            . "{$titleLine}\n"
+            . "━━━━━━━━━━━━━━\n"
+            . "👤 *صاحب الحساب:* {$partyName}\n"
+            . $delegateLine
+            . $approvedSection
+            . $rejectedSection
+            . $balanceSectionOwner
+            . "━━━━━━━━━━━━━━\n"
+            . $politeFooter
+            . "📌 *الخدمة الذاتية:* *ر* (الرصيد) | *ك* (كشف الحساب) | *ي* (اليومية)";
+
+        $outboxCat = $appCount > 0 ? 'approval_notice' : 'rejection_notice';
+        $firstRecId = !empty($appRows[0]['id']) ? (int)$appRows[0]['id'] : (!empty($rejRows[0]['id']) ? (int)$rejRows[0]['id'] : 0);
+        $ownerTail9 = substr(preg_replace('/\D+/', '', $ownerWa), -9);
+        if ($ownerWa !== '' && strlen(preg_replace('/\D+/', '', $ownerWa)) >= 7) {
+            if (sendInboundWhatsAppNotification($tenantId, $ownerWa, $ownerMsg, $grp['wa_slot'], ['pdo' => $pdo, 'category' => $outboxCat, 'receipt_id' => $firstRecId])) {
+                $notifiedCount++;
+            }
+        }
+
+        // Also notify distinct delegate / unregistered-PIN sender who submitted the receipt (respecting balance privacy!)
+        foreach (array_keys($distinctSenders) as $sPh) {
+            $sTail9 = substr(preg_replace('/\D+/', '', $sPh), -9);
+            if (strlen($sTail9) < 8 || $sTail9 === $ownerTail9) continue;
+            $senderCanSeeBalance = true;
+            if (!empty($partyObj['subPhones']) && is_array($partyObj['subPhones'])) {
+                foreach ($partyObj['subPhones'] as $sp) {
+                    $spD = preg_replace('/\D+/', '', normalizeInboundDigits(is_array($sp) ? (string)($sp['phone'] ?? '') : (string)$sp));
+                    if (strlen($spD) >= 8 && substr($spD, -9) === $sTail9) {
+                        if (is_array($sp) && array_key_exists('canCheckBalance', $sp) && !$sp['canCheckBalance']) {
+                            $senderCanSeeBalance = false;
+                        }
+                        break;
+                    }
+                }
+            }
+            $senderMsg = $senderCanSeeBalance
+                ? $ownerMsg
+                : ("🏛️ *{$hdrOrg}*\n{$titleLine}\n━━━━━━━━━━━━━━\n👤 *الحساب:* {$partyName}\n{$approvedSection}{$rejectedSection}━━━━━━━━━━━━━━\n✅ *تم تحديث حالة الإشعارات بنجاح وإخطار صاحب الحساب بالرصيد المحدّث.*");
+            sendInboundWhatsAppNotification($tenantId, $sPh, $senderMsg, $grp['wa_slot'], ['pdo' => $pdo, 'category' => $outboxCat . '_delegate', 'receipt_id' => $firstRecId]);
+        }
+
+        logGovernanceAuditEvent($pdo, $tenantId, $appCount > 0 ? 'receipt_approved_notified' : 'receipt_rejected_notified', [
+            'actor_role' => 'admin',
+            'actor_phone' => $ownerWa,
+            'entity_type' => $isSupplier ? 'supplier' : 'customer',
+            'entity_id' => $grp['customer_id'],
+            'entity_name' => $partyName,
+            'receipt_id' => $firstRecId,
+            'voucher_no' => !empty($vouchers) ? implode(',', array_slice($vouchers, 0, 3)) : null,
+            'direction' => $grp['direction'],
+            'wa_slot' => $grp['wa_slot'],
+            'amount' => $totalAmt,
+            'status' => $appCount > 0 ? 'approved' : 'rejected',
+            'details' => ['approved_count' => $appCount, 'rejected_count' => $rejCount, 'rejected_total' => $rejTotalAmt, 'live_balance' => $curBal]
+        ]);
+    }
+
+    // Mark reported rows so rejected items aren't reported twice in a later approval
+    $notifiedRowIds = array_values(array_unique(array_filter($notifiedRowIds, fn($v) => $v > 0)));
+    if (!empty($notifiedRowIds)) {
+        try {
+            $phN = implode(',', array_fill(0, count($notifiedRowIds), '?'));
+            $pdo->prepare("UPDATE inbound_bank_receipts SET approval_notified_at = NOW() WHERE tenant_id = ? AND id IN ($phN)")
+                ->execute(array_merge([(string)$tenantId], $notifiedRowIds));
+        } catch (Throwable $eMark) {}
+    }
+
+    return $notifiedCount;
+}
+
+// -------------------------------------------------------------
 // Helper: Reassign a previously misrouted receipt if it was recorded under a different customer
 // -------------------------------------------------------------
 function reassignMisroutedInboundConflictIfDifferentCustomer($pdo, $tenantId, $transferNo, $excludeReceiptId, $targetCustId, $targetCustName) {
@@ -3287,12 +3883,10 @@ function reassignMisroutedInboundConflictIfDifferentCustomer($pdo, $tenantId, $t
     foreach ($rows as $oldRow) {
         $oldCustId = preg_replace('/^(cust|supp?)-/i', '', trim((string)($oldRow['customer_id'] ?? '')));
         $oldVNo = trim((string)($oldRow['voucher_no'] ?? ''));
+        $oldDir = (strtolower(trim((string)($oldRow['direction'] ?? 'inbound'))) === 'outbound') ? 'outbound' : 'inbound';
         if ($oldCustId !== '' && $oldCustId === $cleanTargetId && (!empty($oldVNo) || in_array($oldRow['status'] ?? '', ['verified', 'reconciled'], true))) {
-            // Verify that the voucher actually still exists in receipts table
             if (!empty($oldVNo)) {
-                $vChkSame = $pdo->prepare("SELECT COUNT(*) FROM receipts WHERE tenant_id = ? AND (frontend_id = ? OR receipt_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) AND (is_deleted = 0 OR is_deleted IS NULL)");
-                $vChkSame->execute([$tenantId, $oldVNo, $oldVNo, $oldVNo]);
-                if ((int)$vChkSame->fetchColumn() > 0) {
+                if (isInboundVoucherActiveInDB($pdo, $tenantId, $oldVNo, $oldDir)) {
                     return false;
                 }
             } else {
@@ -3305,97 +3899,38 @@ function reassignMisroutedInboundConflictIfDifferentCustomer($pdo, $tenantId, $t
     foreach ($rows as $oldRow) {
         $oldId = (int)$oldRow['id'];
         $oldVoucherNo = trim((string)($oldRow['voucher_no'] ?? ''));
-        $oldCustId = preg_replace('/^(cust|supp?)-/i', '', trim((string)($oldRow['customer_id'] ?? '')));
-        $oldAmt = (float)($oldRow['amount'] ?? 0);
-
         if (!empty($oldVoucherNo)) {
-            $vChk = $pdo->prepare("SELECT id, data FROM receipts WHERE tenant_id = ? AND (frontend_id = ? OR receipt_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
-            $vChk->execute([$tenantId, $oldVoucherNo, $oldVoucherNo, $oldVoucherNo]);
-            $oldVRow = $vChk->fetch(PDO::FETCH_ASSOC);
-            if ($oldVRow && !empty($oldVRow['data'])) {
-                $oldVObj = json_decode($oldVRow['data'], true) ?: [];
-                if (!empty($oldVObj['isPosted']) && $oldAmt > 0) {
-                    if (!empty($oldCustId)) {
-                        $cRowsStmt = $pdo->prepare("SELECT id, data FROM customers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-                        $cRowsStmt->execute([$tenantId]);
-                        while ($cr = $cRowsStmt->fetch(PDO::FETCH_ASSOC)) {
-                            $cObj = json_decode($cr['data'], true) ?: [];
-                            if (preg_replace('/^(cust|supp?)-/i', '', (string)($cObj['id'] ?? '')) === $oldCustId) {
-                                $cObj['currentBalance'] = (float)($cObj['currentBalance'] ?? 0) + $oldAmt;
-                                $pdo->prepare("UPDATE customers SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($cObj, JSON_UNESCAPED_UNICODE), $cr['id'], $tenantId]);
-                                break;
-                            }
-                        }
-                    }
-                    $oldBankId = preg_replace('/^bank-/', '', (string)($oldVObj['toAccount'] ?? $oldVObj['mainAccount'] ?? ''));
-                    if (!empty($oldBankId)) {
-                        $bRowsStmt = $pdo->prepare("SELECT id, data FROM banks WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-                        $bRowsStmt->execute([$tenantId]);
-                        while ($br = $bRowsStmt->fetch(PDO::FETCH_ASSOC)) {
-                            $bObj = json_decode($br['data'], true) ?: [];
-                            if (($bObj['id'] ?? '') === $oldBankId) {
-                                $bObj['currentBalance'] = (float)($bObj['currentBalance'] ?? 0) - $oldAmt;
-                                $pdo->prepare("UPDATE banks SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($bObj, JSON_UNESCAPED_UNICODE), $br['id'], $tenantId]);
-                                break;
-                            }
-                        }
-                    }
-                }
-                $pdo->prepare("DELETE FROM receipts WHERE id = ? AND tenant_id = ?")->execute([$oldVRow['id'], $tenantId]);
-            }
-            $pdo->prepare("DELETE FROM receipts WHERE tenant_id = ? AND (frontend_id = ? OR receipt_no = ?)")->execute([$tenantId, $oldVoucherNo, $oldVoucherNo]);
-            $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND data LIKE ?")->execute([$tenantId, '%' . $oldVoucherNo . '%']);
+            reverseInboundVoucherEffects($pdo, $tenantId, $oldRow);
             $reassignedAny = true;
         }
         $pdo->prepare("DELETE FROM inbound_bank_receipts WHERE id = ? AND tenant_id = ?")->execute([$oldId, $tenantId]);
         $reassignedAny = true;
     }
 
-    // Also check `receipts` table directly for any voucher with this transferNo that was recorded under a DIFFERENT customer
-    try {
-        $vDirectStmt = $pdo->prepare("SELECT id, data FROM receipts WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND data LIKE ?");
-        $vDirectStmt->execute([$tenantId, '%' . $suffix . '%']);
-        while ($vDirectRow = $vDirectStmt->fetch(PDO::FETCH_ASSOC)) {
-            $vd = json_decode($vDirectRow['data'], true);
-            if (!is_array($vd) || !empty($vd['deleted'])) continue;
-            $vCustRaw = $vd['items'][0]['account'] ?? $vd['items'][0]['accountId'] ?? $vd['fromAccount'] ?? '';
-            $vCustClean = preg_replace('/^(cust|supp?)-/i', '', trim((string)$vCustRaw));
-            if ($vCustClean !== '' && $vCustClean !== $cleanTargetId) {
-                $vNo = $vd['voucherNo'] ?? $vd['id'] ?? '';
-                $vAmt = (float)($vd['totalAmount'] ?? $vd['amountLocal'] ?? 0);
-                if (!empty($vd['isPosted']) && $vAmt > 0) {
-                    $cRowsStmt = $pdo->prepare("SELECT id, data FROM customers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-                    $cRowsStmt->execute([$tenantId]);
-                    while ($cr = $cRowsStmt->fetch(PDO::FETCH_ASSOC)) {
-                        $cObj = json_decode($cr['data'], true) ?: [];
-                        if (preg_replace('/^(cust|supp?)-/i', '', (string)($cObj['id'] ?? '')) === $vCustClean) {
-                            $cObj['currentBalance'] = (float)($cObj['currentBalance'] ?? 0) + $vAmt;
-                            $pdo->prepare("UPDATE customers SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($cObj, JSON_UNESCAPED_UNICODE), $cr['id'], $tenantId]);
-                            break;
-                        }
-                    }
-                    $oldBankId = preg_replace('/^bank-/', '', (string)($vd['toAccount'] ?? $vd['mainAccount'] ?? ''));
-                    if (!empty($oldBankId)) {
-                        $bRowsStmt = $pdo->prepare("SELECT id, data FROM banks WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-                        $bRowsStmt->execute([$tenantId]);
-                        while ($br = $bRowsStmt->fetch(PDO::FETCH_ASSOC)) {
-                            $bObj = json_decode($br['data'], true) ?: [];
-                            if (($bObj['id'] ?? '') === $oldBankId) {
-                                $bObj['currentBalance'] = (float)($bObj['currentBalance'] ?? 0) - $vAmt;
-                                $pdo->prepare("UPDATE banks SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($bObj, JSON_UNESCAPED_UNICODE), $br['id'], $tenantId]);
-                                break;
-                            }
-                        }
-                    }
+    // Also check `single_receipts` and `receipts` tables directly for any voucher with this transferNo recorded under a DIFFERENT customer
+    foreach (['single_receipts', 'receipts'] as $directTbl) {
+        try {
+            $vDirectStmt = $pdo->prepare("SELECT id, data FROM {$directTbl} WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND data LIKE ?");
+            $vDirectStmt->execute([$tenantId, '%' . $suffix . '%']);
+            while ($vDirectRow = $vDirectStmt->fetch(PDO::FETCH_ASSOC)) {
+                $vd = json_decode($vDirectRow['data'], true);
+                if (!is_array($vd) || !empty($vd['deleted'])) continue;
+                $vCustRaw = $vd['fromAccount'] ?? $vd['items'][0]['account'] ?? $vd['items'][0]['accountId'] ?? '';
+                $vCustClean = preg_replace('/^(cust|supp?)-/i', '', trim((string)$vCustRaw));
+                if ($vCustClean !== '' && $vCustClean !== $cleanTargetId) {
+                    $vNo = $vd['voucherNo'] ?? $vd['id'] ?? '';
+                    $vAmt = (float)($vd['totalAmount'] ?? $vd['amountLocal'] ?? $vd['amount'] ?? 0);
+                    reverseInboundVoucherEffects($pdo, $tenantId, [
+                        'voucher_no' => $vNo,
+                        'customer_id' => $vCustRaw,
+                        'amount' => $vAmt,
+                        'direction' => 'inbound'
+                    ]);
+                    $reassignedAny = true;
                 }
-                $pdo->prepare("DELETE FROM receipts WHERE id = ? AND tenant_id = ?")->execute([$vDirectRow['id'], $tenantId]);
-                if (!empty($vNo)) {
-                    $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND data LIKE ?")->execute([$tenantId, '%' . $vNo . '%']);
-                }
-                $reassignedAny = true;
             }
-        }
-    } catch (Exception $e) {}
+        } catch (Exception $e) {}
+    }
 
     return $reassignedAny;
 }
@@ -3430,9 +3965,10 @@ function recordAdminInboundNotification($pdo, $tenantId, $notifItem) {
 }
 
 // -------------------------------------------------------------
-// Helper: Check duplicate transfer number across existing data
+// Helper: Check duplicate transfer number across existing data (supports BOTH inbound & outbound directions)
 // -------------------------------------------------------------
-function checkTransferConflictInDB($pdo, $tenantId, $transferNo, $excludeReceiptId = 0) {
+function checkTransferConflictInDB($pdo, $tenantId, $transferNo, $excludeReceiptId = 0, $direction = 'inbound') {
+    $normDir = (strtolower(trim((string)$direction)) === 'outbound') ? 'outbound' : 'inbound';
     $normRef = function($val) {
         $s = trim(normalizeInboundDigits((string)$val));
         if ($s === '' || preg_match('/^(OUT-OFF-|IN-OFF-|OFF-|WA\d|AUTO-|TEMP-|null|none|n\/a)/i', $s)) return '';
@@ -3468,15 +4004,26 @@ function checkTransferConflictInDB($pdo, $tenantId, $transferNo, $excludeReceipt
             $ownVoucherNo = (string)($ownStmt->fetchColumn() ?: '');
         } catch (Exception $e) {}
     }
-    
-    // 1. Check existing inbound receipts (including pending batch rows so 2nd duplicate is flagged immediately!)
-    $sql1 = "SELECT id, customer_id, customer_name, voucher_no, amount, created_at, transfer_no, status, issue_reason 
-             FROM inbound_bank_receipts 
-             WHERE tenant_id = ? AND id != ? AND transfer_no LIKE ? AND (status IN ('verified', 'reconciled', 'pending') OR issue_reason = 'awaiting_posting_approval' OR (voucher_no IS NOT NULL AND voucher_no != ''))
-             ORDER BY id ASC";
-    $stmt1 = $pdo->prepare($sql1);
-    $stmt1->execute([$tenantId, $excludeReceiptId, '%' . $suffix]);
-    $hits = $stmt1->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+    // 1. Check existing inbound_bank_receipts of the SAME direction (including pending batch rows so 2nd duplicate is flagged immediately!)
+    $hits = [];
+    try {
+        $sql1 = "SELECT id, customer_id, customer_name, voucher_no, amount, created_at, transfer_no, status, issue_reason, COALESCE(direction, 'inbound') AS direction
+                 FROM inbound_bank_receipts 
+                 WHERE tenant_id = ? AND id != ? AND COALESCE(direction, 'inbound') = ? AND transfer_no LIKE ? AND (status IN ('verified', 'reconciled', 'pending') OR issue_reason = 'awaiting_posting_approval' OR (voucher_no IS NOT NULL AND voucher_no != ''))
+                 ORDER BY id ASC";
+        $stmt1 = $pdo->prepare($sql1);
+        $stmt1->execute([$tenantId, $excludeReceiptId, $normDir, '%' . $suffix]);
+        $hits = $stmt1->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    } catch (Throwable $dirColErr) {
+        $sql1 = "SELECT id, customer_id, customer_name, voucher_no, amount, created_at, transfer_no, status, issue_reason
+                 FROM inbound_bank_receipts 
+                 WHERE tenant_id = ? AND id != ? AND transfer_no LIKE ? AND (status IN ('verified', 'reconciled', 'pending') OR issue_reason = 'awaiting_posting_approval' OR (voucher_no IS NOT NULL AND voucher_no != ''))
+                 ORDER BY id ASC";
+        $stmt1 = $pdo->prepare($sql1);
+        $stmt1->execute([$tenantId, $excludeReceiptId, '%' . $suffix]);
+        $hits = $stmt1->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
 
     foreach ($hits as $hit) {
         if (!$areEqual($cleanDigits, $hit['transfer_no'] ?? '')) {
@@ -3484,19 +4031,10 @@ function checkTransferConflictInDB($pdo, $tenantId, $transferNo, $excludeReceipt
         }
         $hitVNo = trim((string)($hit['voucher_no'] ?? ''));
         if ($hitVNo !== '') {
-            // Check that the voucher was not deleted from `receipts` (checking both is_deleted column and $.deleted in JSON)
-            $chkV = $pdo->prepare("SELECT data FROM receipts WHERE tenant_id = ? AND (frontend_id = ? OR receipt_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.voucherNo')) = ?) AND (is_deleted = 0 OR is_deleted IS NULL)");
-            $chkV->execute([$tenantId, $hitVNo, $hitVNo, $hitVNo, $hitVNo]);
-            $activeFound = false;
-            while ($rRow = $chkV->fetch(PDO::FETCH_ASSOC)) {
-                $rDec = json_decode($rRow['data'] ?? '{}', true);
-                if (is_array($rDec) && (empty($rDec['deleted']) || $rDec['deleted'] === 'false' || $rDec['deleted'] === '0')) {
-                    $activeFound = true;
-                    break;
-                }
-            }
+            // CRITICAL FIX: Check ALL voucher tables (`single_receipts`, `single_payments`, `receipts`, `payments`) before treating as orphaned!
+            $activeFound = isInboundVoucherActiveInDB($pdo, $tenantId, $hitVNo, $hit['direction'] ?? $normDir);
             if (!$activeFound) {
-                // Voucher was deleted from receipts — clean up orphan inbound_bank_receipts record so it never blocks re-upload!
+                // Voucher was genuinely deleted from ALL accounting voucher tables — clean up orphan inbound_bank_receipts record so it never blocks re-upload!
                 $pdo->prepare("DELETE FROM inbound_bank_receipts WHERE id = ? AND tenant_id = ?")->execute([$hit['id'], $tenantId]);
                 continue;
             }
@@ -3512,8 +4050,8 @@ function checkTransferConflictInDB($pdo, $tenantId, $transferNo, $excludeReceipt
         ];
     }
 
-    // 2. Check actual receipt voucher tables in MySQL (`receipts` and `single_receipts` only — never block an inbound receipt on a payment voucher!)
-    $voucherTables = ['receipts', 'single_receipts'];
+    // 2. Check actual voucher tables in MySQL matching direction (`receipts`/`single_receipts` for inbound, `payments`/`single_payments` for outbound)
+    $voucherTables = ($normDir === 'outbound') ? ['payments', 'single_payments'] : ['receipts', 'single_receipts'];
     foreach ($voucherTables as $tbl) {
         try {
             $vStmt = $pdo->prepare("SELECT id, data FROM `$tbl` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND data LIKE ? LIMIT 20");
@@ -3530,7 +4068,7 @@ function checkTransferConflictInDB($pdo, $tenantId, $transferNo, $excludeReceipt
                     continue;
                 }
 
-                // Verify the reference actually belongs to a transfer number field inside the receipt voucher (not an account number)
+                // Verify the reference actually belongs to a transfer number field inside the voucher (not an account number)
                 $matchedTransfer = false;
                 $checkCandidates = [
                     $vData['transferNo'] ?? '',
@@ -3593,6 +4131,10 @@ function checkTransferConflictInDB($pdo, $tenantId, $transferNo, $excludeReceipt
 // Supports Target Bank Selection & Per-Account/Global Approval Mode (`auto_post` vs `review_first`)
 // -------------------------------------------------------------
 function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
+    if (isInboundReadOnlyContext()) {
+        logGovernanceErrorEvent($pdo, $options['tenant_id'] ?? ($GLOBALS['activeTenantId'] ?? 0), 'cqrs_guard', 'Blocked attempt to post receipt inside read-only statement/balance context', ['receipt_id' => $receiptId], 'critical');
+        return ['success' => false, 'error' => 'CQRS_READ_ONLY_VIOLATION: لا يُسمح بالترحيل أثناء الاستعلام'];
+    }
     $expectedTid = (int)($options['tenant_id'] ?? ($GLOBALS['activeTenantId'] ?? 0));
     if ($expectedTid <= 0 && PHP_SAPI !== 'cli') {
         return ['success' => false, 'error' => 'Unauthorized: Tenant context required'];
@@ -3619,6 +4161,11 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
     $custName = trim((string)($receipt['customer_name'] ?? 'عميل بنكك'));
     $custId = trim((string)($receipt['customer_id'] ?? ''));
     $custPhone = trim((string)($receipt['customer_phone'] ?? ''));
+    $storedSenderPhone = trim((string)($receipt['sender_phone'] ?? ''));
+    $storedDelegateLabel = trim((string)($receipt['delegate_label'] ?? ''));
+    $direction = (strtolower(trim((string)($receipt['direction'] ?? 'inbound'))) === 'outbound') ? 'outbound' : 'inbound';
+    $isOutbound = ($direction === 'outbound');
+    $waSlot = max(1, min(4, intval($receipt['wa_slot'] ?? 1)));
     $bankName = trim((string)($receipt['bank_name'] ?? 'بنك الخرطوم (بنكك)'));
     $bankCode = trim((string)($receipt['bank_code'] ?? ''));
     $currency = trim((string)($receipt['currency'] ?? 'SDG')) ?: 'SDG';
@@ -3663,9 +4210,10 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
 
     $policy = loadWhatsAppStatementPolicy($pdo, $tenantId);
 
-    // Atomic Preventive Idempotency Guard: Check BOTH `single_receipts` and `receipts` by voucher_no, inboundReceiptId, OR 6+ digit transferNo
+    // Atomic Preventive Idempotency Guard: Check direction-matched voucher tables by voucher_no, inboundReceiptId, OR 7+ digit transferNo
     $existingVoucherNo = trim((string)($receipt['voucher_no'] ?? ''));
-    foreach (['single_receipts', 'receipts'] as $idempTbl) {
+    $idempTables = $isOutbound ? ['single_payments', 'payments'] : ['single_receipts', 'receipts'];
+    foreach ($idempTables as $idempTbl) {
         try {
             if (!empty($existingVoucherNo)) {
                 $chkV = $pdo->prepare("SELECT data, is_deleted FROM {$idempTbl} WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.voucherNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
@@ -3675,10 +4223,11 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
                     $existingVObj = json_decode($existingVRow['data'], true);
                     $alreadyPostedFlag = (!isset($existingVObj['isPosted']) || !empty($existingVObj['isPosted'])) && empty($existingVObj['deleted']);
                     if ($alreadyPostedFlag && empty($overrideBankId)) {
+                        $exBankRaw = $isOutbound ? ($existingVObj['fromAccount'] ?? '') : ($existingVObj['toAccount'] ?? '');
                         return [
-                            'success' => true, 'already_posted' => true, 'approval_mode' => 'auto_post',
+                            'success' => true, 'already_posted' => true, 'approval_mode' => 'auto_post', 'direction' => $direction,
                             'voucher_no' => $existingVoucherNo, 'customer_id' => $custId, 'customer_name' => $custName,
-                            'bank_id' => preg_replace('/^bank-/', '', (string)($existingVObj['toAccount'] ?? '')),
+                            'bank_id' => preg_replace('/^bank-/', '', (string)$exBankRaw),
                             'bank_name' => $existingVObj['bankName'] ?? ($existingVObj['items'][0]['bankName'] ?? $bankName),
                             'voucher' => $existingVObj,
                             'message' => 'الإشعار منزل مسبقاً في الحسابات بالسند رقم ' . $existingVoucherNo
@@ -3698,10 +4247,11 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
                             if ($existingVoucherNo !== $foundVNo) {
                                 $pdo->prepare("UPDATE inbound_bank_receipts SET voucher_no = ?, status = 'verified', issue_reason = NULL WHERE id = ? AND tenant_id = ?")->execute([$foundVNo, $receiptId, (string)$tenantId]);
                             }
+                            $trBankRaw = $isOutbound ? ($trVObj['fromAccount'] ?? '') : ($trVObj['toAccount'] ?? '');
                             return [
-                                'success' => true, 'already_posted' => true, 'approval_mode' => 'auto_post',
+                                'success' => true, 'already_posted' => true, 'approval_mode' => 'auto_post', 'direction' => $direction,
                                 'voucher_no' => $foundVNo, 'customer_id' => $custId, 'customer_name' => $custName,
-                                'bank_id' => preg_replace('/^bank-/', '', (string)($trVObj['toAccount'] ?? '')),
+                                'bank_id' => preg_replace('/^bank-/', '', (string)$trBankRaw),
                                 'bank_name' => $trVObj['bankName'] ?? ($trVObj['items'][0]['bankName'] ?? $bankName),
                                 'voucher' => $trVObj,
                                 'message' => 'الإشعار منزل مسبقاً في الحسابات بالسند رقم ' . $foundVNo
@@ -3713,14 +4263,15 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
         } catch (Exception $e) {}
     }
 
-    // 1. Resolve or Auto-Create Party in `customers` or `suppliers` table
-    $originalSenderPhone = $custPhone;
-    $resolvedCust = resolveInboundCustomer($pdo, $tenantId, $custId, $custName, $custPhone, $receipt['notes'] ?? '');
+    // 1. Resolve Party in `customers` or `suppliers` table (preserving actual WhatsApp sender phone!)
+    $originalSenderPhone = $storedSenderPhone !== '' ? $storedSenderPhone : $custPhone;
+    $resolvedCust = resolveInboundCustomer($pdo, $tenantId, $custId, $custName, $originalSenderPhone ?: $custPhone, $receipt['notes'] ?? '');
     $matchedCustomerRow = $resolvedCust['row'] ?? null;
     $isSupplierParty = (($matchedCustomerRow['_entity_type'] ?? '') === 'supplier') || str_starts_with(trim((string)$custId), 'supp-');
     $partyPrefix = $isSupplierParty ? 'supp-' : 'cust-';
     $partyLabelAr = $isSupplierParty ? 'المورد' : 'العميل';
     $cleanCustId = $resolvedCust['id'] ?: preg_replace('/^(cust|supp)-/', '', $custId);
+    $effectiveDelegateLabel = $storedDelegateLabel !== '' ? $storedDelegateLabel : trim((string)($resolvedCust['delegate_label'] ?? ''));
     if (!empty($resolvedCust['name'])) {
         $custName = $resolvedCust['name'];
     }
@@ -3735,8 +4286,8 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
         if (mb_strpos($pinNotes, $pinTag) === false) {
             $pinNotes = $pinNotes !== '' ? ($pinNotes . ' | ' . $pinTag) : $pinTag;
         }
-        $pdo->prepare("UPDATE inbound_bank_receipts SET status = 'pending', issue_reason = 'invalid_pin', notes = ?, updated_at = NOW() WHERE id = ?")
-            ->execute([$pinNotes, $receiptId]);
+        $pdo->prepare("UPDATE inbound_bank_receipts SET status = 'pending', issue_reason = 'invalid_pin', notes = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?")
+            ->execute([$pinNotes, $receiptId, (string)$tenantId]);
         logRejectedInboundReceiptAudit($pdo, $tenantId, [
             'customer_name' => $custName,
             'customer_phone' => $originalSenderPhone,
@@ -3755,22 +4306,23 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
             'status' => 'pending',
             'issue_reason' => 'invalid_pin',
             'approval_mode' => 'requires_pin',
+            'direction' => $direction,
             'amount' => $amount,
             'transfer_no' => $transferNo,
             'customer_id' => '',
             'customer_name' => $custName,
             'customer_phone' => $custPhone,
-            'error' => 'الرقم السري (الباسورد) المدخل غير صحيح. يرجى التأكد وإرسال الباسورد الخماسي الصحيح (آخر رقمين من واتساب العميل + الرقم السري).'
+            'error' => 'الرقم السري (الباسورد) المدخل غير صحيح. يرجى التأكد وإرسال الرقم السري الصحيح (آخر 3 أرقام من واتساب العميل + الرمز السري).'
         ];
     }
     if (!$matchedCustomerRow) {
         $unmatchedNotes = trim((string)($receipt['notes'] ?? ''));
-        $unmatchedTag = '🔐 رقم غير مسجل — بانتظار الباسورد الخماسي لتوجيه الإشعار';
+        $unmatchedTag = '🔐 رقم غير مسجل — بانتظار الرقم السري لتوجيه الإشعار';
         if (mb_strpos($unmatchedNotes, $unmatchedTag) === false) {
             $unmatchedNotes = $unmatchedNotes !== '' ? ($unmatchedNotes . ' | ' . $unmatchedTag) : $unmatchedTag;
         }
-        $pdo->prepare("UPDATE inbound_bank_receipts SET status = 'pending', issue_reason = 'unmatched_sender_requires_pin', notes = ?, updated_at = NOW() WHERE id = ?")
-            ->execute([$unmatchedNotes, $receiptId]);
+        $pdo->prepare("UPDATE inbound_bank_receipts SET status = 'pending', issue_reason = 'unmatched_sender_requires_pin', notes = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?")
+            ->execute([$unmatchedNotes, $receiptId, (string)$tenantId]);
         return [
             'success' => true,
             'posted' => false,
@@ -3779,12 +4331,13 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
             'status' => 'pending',
             'issue_reason' => 'unmatched_sender_requires_pin',
             'approval_mode' => 'requires_pin',
+            'direction' => $direction,
             'amount' => $amount,
             'transfer_no' => $transferNo,
             'customer_id' => '',
             'customer_name' => $custName,
             'customer_phone' => $custPhone,
-            'message' => 'الرقم المرسل غير مسجل في الحسابات. يرجى إرسال الرقم السري الخماسي للحساب (آخر رقمين من واتساب العميل + الباسورد) ليتم توجيه الإشعار وترحيله فوراً.'
+            'message' => 'الرقم المرسل غير مسجل في الحسابات. يرجى إرسال الرقم السري للحساب (آخر 3 أرقام من واتساب العميل + الرمز السري) ليتم توجيه الإشعار فوراً.'
         ];
     }
 
@@ -3827,14 +4380,16 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
     if (!isset($custObj['openingBalance']) || $custObj['openingBalance'] === '') $custObj['openingBalance'] = 0;
     if (!isset($custObj['opening_balance']) || $custObj['opening_balance'] === '') $custObj['opening_balance'] = 0;
     if ($shouldPostNow) {
-        $custObj['currentBalance'] = (float)($custObj['currentBalance'] ?? 0) + ($isSupplierParty ? $amount : -$amount);
+        // Single Source of Truth Double-Entry Engine (supports dynamic Debit/Credit flips for customers & suppliers)
+        $entryDeltas = computeInboundDoubleEntryDeltas($isSupplierParty, $isOutbound, (float)$amount);
+        $partyDelta = $entryDeltas['party_delta'];
+        $custObj['currentBalance'] = (float)($custObj['currentBalance'] ?? 0) + $partyDelta;
         $custObj['balance'] = $custObj['currentBalance'];
     }
     $updCust = $pdo->prepare("UPDATE {$targetPartyTbl} SET data = ? WHERE id = ? AND tenant_id = ?");
     $updCust->execute([json_encode($custObj, JSON_UNESCAPED_UNICODE), $matchedCustomerRow['id'], $tenantId]);
 
-    // 2. Resolve Target Receiving Bank (`تحديد البنك المستلم للإشعارات`)
-    // Priority: 1) $overrideBankId / $overrideBankName -> 2) $receipt['bank_code'] (if bank ID) -> 3) Customer's defaultBankId -> 4) Global Policy defaultReceiptBankId -> 5) Match by name / Bank of Khartoum
+    // 2. Resolve Target Receiving/Paying Bank (`تحديد البنك المستلم/الدافع للإشعارات`)
     $preferredBankId = $overrideBankId;
     if (empty($preferredBankId) && !empty($bankCode) && $bankCode !== '170') {
         $preferredBankId = $bankCode;
@@ -3903,7 +4458,9 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
                     $eObj = json_decode($er['data'], true) ?: [];
                     if ((string)($eObj['id'] ?? '') === $bankFrontendId) {
                         $resolvedBankName = $eObj['name'] ?? $eObj['safeName'] ?? $resolvedBankName;
-                        $delta = ($recPrefix === 'supp-') ? -$amount : $amount;
+                        $delta = $isOutbound
+                            ? (($recPrefix === 'supp-') ? $amount : -$amount)
+                            : (($recPrefix === 'supp-') ? -$amount : $amount);
                         $eObj['currentBalance'] = (float)($eObj['currentBalance'] ?? 0) + $delta;
                         $pdo->prepare("UPDATE {$tTbl} SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($eObj, JSON_UNESCAPED_UNICODE), $er['id'], $tenantId]);
                         $bankObj = $eObj;
@@ -3920,7 +4477,7 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
         $bankFrontendId = $bankObj['id'] ?? ('B-' . $matchedBankRow['id']);
         $resolvedBankName = $bankObj['name'] ?? $bankObj['bankName'] ?? 'بنك الخرطوم';
         if ($shouldPostNow) {
-            $bankObj['currentBalance'] = (float)($bankObj['currentBalance'] ?? 0) + $amount;
+            $bankObj['currentBalance'] = (float)($bankObj['currentBalance'] ?? 0) + ($isOutbound ? -$amount : $amount);
             $updBank = $pdo->prepare("UPDATE banks SET data = ? WHERE id = ? AND tenant_id = ?");
             $updBank->execute([json_encode($bankObj, JSON_UNESCAPED_UNICODE), $matchedBankRow['id'], $tenantId]);
         }
@@ -3938,7 +4495,7 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
             'maxLimit' => 0,
             'minLimit' => 0,
             'openingBalance' => 0,
-            'currentBalance' => $shouldPostNow ? $amount : 0,
+            'currentBalance' => $shouldPostNow ? ($isOutbound ? -$amount : $amount) : 0,
             'confidentiality' => '1',
             'isInactive' => false
         ];
@@ -3946,7 +4503,7 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
         $insBank->execute([$tenantId, json_encode($bankObj, JSON_UNESCAPED_UNICODE)]);
     }
 
-    // 3. Generate Sequential Individual Voucher Number (1, 2, 3, 4...) and Save in `single_receipts` (حركة مالية)
+    // 3. Generate Sequential Voucher Number (`E-` for inbound single_receipts, `P-` for outbound single_payments)
     $sysRate = function_exists('getSystemUsdExchangeRate') ? (float)getSystemUsdExchangeRate($pdo, $tenantId) : 5999.0;
     if ($sysRate <= 0) $sysRate = 5999.0;
 
@@ -3962,17 +4519,17 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
                     if (ctype_digit($fid)) {
                         $n = (int)$fid;
                         if ($n > $maxSeqNo && $n < 999999) $maxSeqNo = $n;
-                    } elseif (preg_match('/^[ER][-_]?(\d+)$/i', $fid, $ms)) {
+                    } elseif (preg_match('/^[ERP][-_]?(\d+)$/i', $fid, $ms)) {
                         $n = (int)$ms[1];
                         if ($n > $maxSeqNo && $n < 999999) $maxSeqNo = $n;
-                    } elseif (preg_match('/^[ER]\d{4}(\d+)$/i', $fid, $ms)) {
+                    } elseif (preg_match('/^[ERP]\d{4}(\d+)$/i', $fid, $ms)) {
                         $n = (int)$ms[1];
                         if ($n > $maxSeqNo && $n < 999999) $maxSeqNo = $n;
                     }
                 }
             } catch (Throwable $seqErr) {}
         }
-        $vNo = 'E-' . ($maxSeqNo + 1);
+        $vNo = ($isOutbound ? 'P-' : 'E-') . ($maxSeqNo + 1);
     }
 
     $today = '';
@@ -3994,31 +4551,48 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
     if (!empty($resolvedCust['matched_code'])) {
         $routingAuditSuffix .= ' [كود: ' . $resolvedCust['matched_code'] . ']';
     }
-    if (!empty($resolvedCust['delegate_label'])) {
-        $routingAuditSuffix .= ' [مرسل: ' . $resolvedCust['delegate_label'] . ']';
-    } elseif (!empty($originalSenderPhone) && $originalSenderPhone !== $custPhone) {
+    $cleanCustPhone9 = substr(preg_replace('/\D+/', '', (string)$custPhone), -9);
+    $cleanOrigPhone9 = substr(preg_replace('/\D+/', '', (string)$originalSenderPhone), -9);
+    if ($effectiveDelegateLabel !== '') {
+        $routingAuditSuffix .= ' [مندوب: ' . $effectiveDelegateLabel . ($originalSenderPhone !== '' ? (' - ' . $originalSenderPhone) : '') . ']';
+    } elseif ($cleanOrigPhone9 !== '' && $cleanCustPhone9 !== '' && $cleanOrigPhone9 !== $cleanCustPhone9) {
         $routingAuditSuffix .= ' [مرسل: ' . $originalSenderPhone . ']';
     }
-    $voucherDesc = 'سداد إشعار تحويل بنكي (' . $resolvedBankName . ') رقم العملية: ' . $transferNo . ' - ' . $partyLabelAr . ': ' . $custName . $routingAuditSuffix . ' إلى ' . $resolvedBankName;
-    $itemStatement = 'إشعار تحويل ' . $resolvedBankName . ' رقم ' . $transferNo . $routingAuditSuffix;
+
+    if ($isOutbound) {
+        $voucherDesc = 'صرف إشعار تحويل بنكي صادر (خصم) (' . $resolvedBankName . ') رقم العملية: ' . $transferNo . ' - ' . $partyLabelAr . ': ' . $custName . $routingAuditSuffix . ' من ' . $resolvedBankName;
+        $itemStatement = 'إشعار تحويل صادر (خصم) ' . $resolvedBankName . ' رقم ' . $transferNo . $routingAuditSuffix;
+    } else {
+        $voucherDesc = 'سداد إشعار تحويل بنكي (' . $resolvedBankName . ') رقم العملية: ' . $transferNo . ' - ' . $partyLabelAr . ': ' . $custName . $routingAuditSuffix . ' إلى ' . $resolvedBankName;
+        $itemStatement = 'إشعار تحويل ' . $resolvedBankName . ' رقم ' . $transferNo . $routingAuditSuffix;
+    }
 
     $amtLocalVal = ($currency === 'SDG') ? $amount : round($amount * $sysRate, 2);
     $amtForeignVal = ($currency === 'SDG') ? round($amount / $sysRate, 2) : $amount;
-    $targetToAccCode = $recAccFullCode ?: ('bank-' . $bankFrontendId);
-    $sourceFromAccCode = $partyPrefix . $custFrontendId;
+    $bankAccCode = $recAccFullCode ?: ('bank-' . $bankFrontendId);
+    $partyAccCode = $partyPrefix . $custFrontendId;
+    $voucherFromAcc = $isOutbound ? $bankAccCode : $partyAccCode;
+    $voucherFromName = $isOutbound ? $resolvedBankName : $custName;
+    $voucherToAcc = $isOutbound ? $partyAccCode : $bankAccCode;
+    $voucherToName = $isOutbound ? $custName : $resolvedBankName;
+    $voucherTypeStr = $isOutbound ? 'payment' : 'receipt';
+    $voucherTable = $isOutbound ? 'single_payments' : 'single_receipts';
+    $transferStmtPrefix = $isOutbound ? ('إشعار صادر #' . $receiptId . ' - ' . $custName . $routingAuditSuffix) : ('إشعار وارد #' . $receiptId . ' - ' . $custName . $routingAuditSuffix);
+
     $voucherObj = [
         'id' => $vNo,
         'voucherNo' => $vNo,
-        'type' => 'receipt',
+        'type' => $voucherTypeStr,
+        'direction' => $direction,
         'isGrouped' => false,
-        'source' => 'whatsapp_inbound',
+        'source' => $isOutbound ? 'whatsapp_outbound' : 'whatsapp_inbound',
         'inboundReceiptId' => (int)$receiptId,
         'receiptImage' => $receipt['receipt_image'] ?? '',
-        'mainAccount' => $targetToAccCode,
-        'toAccount' => $targetToAccCode,
-        'toAccountName' => $resolvedBankName,
-        'fromAccount' => $sourceFromAccCode,
-        'fromAccountName' => $custName,
+        'mainAccount' => $bankAccCode,
+        'toAccount' => $voucherToAcc,
+        'toAccountName' => $voucherToName,
+        'fromAccount' => $voucherFromAcc,
+        'fromAccountName' => $voucherFromName,
         'customerId' => $custFrontendId,
         'customerName' => $custName,
         'date' => $today,
@@ -4054,7 +4628,7 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
                 'transferNo' => $transferNo,
                 'date' => $today,
                 'time' => $nowTime,
-                'statement' => 'إشعار وارد #' . $receiptId . ' - ' . $custName . $routingAuditSuffix
+                'statement' => $transferStmtPrefix
             ]
         ],
         'bankTransfers' => [
@@ -4064,14 +4638,14 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
                 'transferNo' => $transferNo,
                 'date' => $today,
                 'time' => $nowTime,
-                'statement' => 'إشعار وارد #' . $receiptId . ' - ' . $custName . $routingAuditSuffix
+                'statement' => $transferStmtPrefix
             ]
         ],
         'cheques' => [],
         'items' => [
             [
-                'account' => $partyPrefix . $custFrontendId,
-                'accountId' => $partyPrefix . $custFrontendId,
+                'account' => $partyAccCode,
+                'accountId' => $partyAccCode,
                 'accountName' => $custName,
                 'amount' => $amount,
                 'statement' => $itemStatement,
@@ -4089,7 +4663,7 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
                         'amount' => $amount,
                         'bankName' => $resolvedBankName,
                         'transferNo' => $transferNo,
-                        'statement' => 'إشعار وارد #' . $receiptId . ' - ' . $custName . $routingAuditSuffix
+                        'statement' => $transferStmtPrefix
                     ]
                 ],
                 'chequeAmount' => 0,
@@ -4106,37 +4680,42 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
         'deleted' => false,
         'createdAt' => gmdate('Y-m-d\TH:i:s.v\Z'),
         'createdBy' => 9,
-        'createdByName' => 'النظام الذكي (فحص الإشعارات)'
+        'createdByName' => $isOutbound ? 'النظام الذكي (إشعارات صادرة)' : 'النظام الذكي (فحص الإشعارات)'
     ];
 
     $vJsonEncoded = json_encode($voucherObj, JSON_UNESCAPED_UNICODE);
-    $chkSingle = $pdo->prepare("SELECT id FROM single_receipts WHERE tenant_id = ? AND frontend_id = ? LIMIT 1");
+    $chkSingle = $pdo->prepare("SELECT id FROM {$voucherTable} WHERE tenant_id = ? AND frontend_id = ? LIMIT 1");
     $chkSingle->execute([$tenantId, $vNo]);
     $exSingleId = $chkSingle->fetchColumn();
     if ($exSingleId) {
-        $pdo->prepare("UPDATE single_receipts SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?")->execute([$vJsonEncoded, $exSingleId, $tenantId]);
+        $pdo->prepare("UPDATE {$voucherTable} SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?")->execute([$vJsonEncoded, $exSingleId, $tenantId]);
     } else {
-        $pdo->prepare("INSERT INTO single_receipts (tenant_id, data) VALUES (?, ?)")->execute([$tenantId, $vJsonEncoded]);
+        $pdo->prepare("INSERT INTO {$voucherTable} (tenant_id, data) VALUES (?, ?)")->execute([$tenantId, $vJsonEncoded]);
     }
 
     // 4. Insert General Ledger Double-Entry Records in `gl_entries` ONLY when posted (`$shouldPostNow === true`)
+    // Inbound: DR Bank / CR Party | Outbound: DR Party / CR Bank
     if ($shouldPostNow) {
         try {
+            $drAcc = $isOutbound ? $partyAccCode : $bankAccCode;
+            $drName = $isOutbound ? $custName : $resolvedBankName;
+            $crAcc = $isOutbound ? $bankAccCode : $partyAccCode;
+            $crName = $isOutbound ? $resolvedBankName : $custName;
             $glDr = [
                 'id' => 'GL-' . $vNo . '-DR',
                 'refNo' => $vNo,
                 'voucherNo' => $vNo,
                 'voucherId' => $vNo,
                 'date' => $today,
-                'account' => $recAccFullCode ?: ('bank-' . $bankFrontendId),
-                'accountId' => $recAccFullCode ?: ('bank-' . $bankFrontendId),
-                'accountName' => $resolvedBankName,
+                'account' => $drAcc,
+                'accountId' => $drAcc,
+                'accountName' => $drName,
                 'debit' => $amtLocalVal,
                 'credit' => 0,
                 'debitForeign' => $amtForeignVal,
                 'creditForeign' => 0,
                 'description' => $voucherDesc,
-                'type' => 'receipt',
+                'type' => $voucherTypeStr,
                 'currency' => $currency,
                 'exchangeRate' => $sysRate,
                 'status' => 'posted',
@@ -4148,15 +4727,15 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
                 'voucherNo' => $vNo,
                 'voucherId' => $vNo,
                 'date' => $today,
-                'account' => $partyPrefix . $custFrontendId,
-                'accountId' => $partyPrefix . $custFrontendId,
-                'accountName' => $custName,
+                'account' => $crAcc,
+                'accountId' => $crAcc,
+                'accountName' => $crName,
                 'debit' => 0,
                 'credit' => $amtLocalVal,
                 'debitForeign' => 0,
                 'creditForeign' => $amtForeignVal,
                 'description' => $voucherDesc,
-                'type' => 'receipt',
+                'type' => $voucherTypeStr,
                 'currency' => $currency,
                 'exchangeRate' => $sysRate,
                 'status' => 'posted',
@@ -4176,7 +4755,9 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
     $updatedNotes = preg_replace('/^⏳ بانتظار التمرير والترحيل في شاشة الترحيل \([^)]*\)\s*\|?\s*/u', '', $updatedNotes);
 
     if ($shouldPostNow) {
-        $postedTag = '✅ تم التنزيل في الحسابات (' . $resolvedBankName . ') بالسند ' . $vNo;
+        $postedTag = $isOutbound
+            ? ('📤 تم الخصم والترحيل من الحساب (' . $resolvedBankName . ') بسند صرف ' . $vNo)
+            : ('✅ تم التنزيل في الحسابات (' . $resolvedBankName . ') بالسند ' . $vNo);
         if (mb_strpos($updatedNotes, $vNo) === false) {
             $updatedNotes = !empty($updatedNotes) ? ($updatedNotes . ' | ' . $postedTag) : $postedTag;
         }
@@ -4208,12 +4789,15 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
     }
 
     $adminNotificationText = $shouldPostNow
-        ? ("🔔 إشعار لمدير النظام: تم فحص وإضافة إشعار بنكي بمبلغ (" . number_format($amount, 2) . " SDG) رقم العملية (" . $transferNo . ") في حساب (" . $custName . ") إلى حساب (" . $resolvedBankName . ") وحفظه تلقائياً بالسند رقم (" . $vNo . ").")
-        : ("👁️ إشعار لمدير النظام: تم استلام وفحص إشعار بنكي بمبلغ (" . number_format($amount, 2) . " SDG) رقم العملية (" . $transferNo . ") لحساب (" . $custName . ") إلى (" . $resolvedBankName . ") وهو بانتظار التمرير في شاشة الترحيل بالسند (" . $vNo . ").");
+        ? ($isOutbound
+            ? ("📤 إشعار لمدير النظام: تم اعتماد وخصم إشعار تحويل صادر بمبلغ (" . number_format($amount, 2) . " {$currency}) رقم العملية (" . $transferNo . ") من حساب (" . $custName . ") عبر (" . $resolvedBankName . ") بسند صرف (" . $vNo . ").")
+            : ("🔔 إشعار لمدير النظام: تم فحص وإضافة إشعار بنكي بمبلغ (" . number_format($amount, 2) . " {$currency}) رقم العملية (" . $transferNo . ") في حساب (" . $custName . ") إلى حساب (" . $resolvedBankName . ") وحفظه تلقائياً بالسند رقم (" . $vNo . ")."))
+        : ("👁️ إشعار لمدير النظام: تم استلام وفحص إشعار بنكي " . ($isOutbound ? "صادر (خصم) " : "") . "بمبلغ (" . number_format($amount, 2) . " {$currency}) رقم العملية (" . $transferNo . ") لحساب (" . $custName . ") عبر (" . $resolvedBankName . ") وهو بانتظار المراجعة والاعتماد بالسند (" . $vNo . ").");
 
     recordAdminInboundNotification($pdo, (string)$tenantId, [
         'receipt_id' => (int)$receiptId,
         'voucher_no' => $vNo,
+        'direction' => $direction,
         'customer_id' => $custFrontendId,
         'customer_name' => $custName,
         'bank_id' => $bankFrontendId,
@@ -4246,7 +4830,7 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
                 ]);
                 if (is_array($balCheck) && isset($balCheck['voucher_data']['net_balance_local'])) {
                     $netAbs = (float)$balCheck['voucher_data']['net_balance_local'];
-                    $netUsdAbs = (float)($balCheck['voucher_data']['net_balance_foreign'] ?? 0);
+                    $netUsdAbs = (float)($balCheck['voucher_data']['net_balance_usd'] ?? $balCheck['voucher_data']['net_balance_foreign'] ?? 0);
                     $stType = $balCheck['voucher_data']['status_type'] ?? 'settled';
                     $curBal = ($stType === 'debit') ? $netAbs : (($stType === 'credit') ? -$netAbs : 0.0);
                     $newBalanceUsd = ($stType === 'debit') ? $netUsdAbs : (($stType === 'credit') ? -$netUsdAbs : 0.0);
@@ -4270,31 +4854,54 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
     if (!$suppressWaNotify && !empty($custTargetWa) && strlen(preg_replace('/\D/', '', $custTargetWa)) >= 7) {
         $cleanTargetDigits = substr(preg_replace('/\D/', '', $custTargetWa), -9);
         $cleanSenderDigits = substr(preg_replace('/\D/', '', (string)$originalSenderPhone), -9);
-        $isFromDelegateOrOther = (($resolvedCust['matched_by'] ?? '') === 'sub_phone') || (!empty($cleanTargetDigits) && $cleanSenderDigits !== '' && $cleanTargetDigits !== $cleanSenderDigits);
+        $isFromDelegateOrOther = !$isOutbound && (
+            (($resolvedCust['matched_by'] ?? '') === 'sub_phone')
+            || $effectiveDelegateLabel !== ''
+            || (!empty($cleanTargetDigits) && $cleanSenderDigits !== '' && $cleanTargetDigits !== $cleanSenderDigits)
+        );
         $shouldNotifyCustomerWa = !empty($options['notify_customer_whatsapp']) || $isFromDelegateOrOther;
         if ($shouldPostNow && $shouldNotifyCustomerWa) {
             $balLabel = $newBalanceLabel !== '' ? $newBalanceLabel : '🟢 0 ' . $currency . ' (خالص)';
-            $prevBalVal = $newBalanceValue + (float)$amount;
+            $prevBalVal = $isOutbound ? ($newBalanceValue - (float)$amount) : ($newBalanceValue + (float)$amount);
             $prevBalFmt = number_format(abs($prevBalVal), 0) . ' ' . $currency . ($prevBalVal > 0.009 ? ' (عليه)' : ($prevBalVal < -0.009 ? ' (له)' : ''));
             $hdrOrg = $resolvedTenantTitle !== '' ? $resolvedTenantTitle : 'الإدارة المالية المعتمدة';
             $nowStamp = date('Y-m-d H:i');
+            $senderNoteLine = $isFromDelegateOrOther
+                ? ("📲 *عبر:* " . ($effectiveDelegateLabel !== '' ? ($effectiveDelegateLabel . ' (' . $originalSenderPhone . ')') : $originalSenderPhone) . "\n")
+                : "";
+            $titleApproved = $isOutbound
+                ? "📤 *تم الترحيل والاعتماد والخصم من حسابكم* | 🕒 {$nowStamp}"
+                : "✅ *تم الترحيل والاعتماد والإضافة لحسابكم* | 🕒 {$nowStamp}";
+            $amtApproved = $isOutbound
+                ? ("🔴 *المخصوم المعتمد:* *" . number_format($amount, 0) . " {$currency}*")
+                : ("🟢 *المضاف المعتمد:* *" . number_format($amount, 0) . " {$currency}*");
             $waCustomerMsg = "🏛️ *{$hdrOrg}*\n"
-                . "✅ *إيصال قيد مالي معتمد* | 🕒 {$nowStamp}\n"
+                . "{$titleApproved}\n"
                 . "━━━━━━━━━━━━━━\n"
                 . "👤 *الحساب:* {$custName}\n"
+                . $senderNoteLine
                 . "🧾 *رقم السند:* #{$vNo} | 🏦 *{$resolvedBankName}*\n"
                 . "🔢 *رقم العملية:* `{$transferNo}`\n"
                 . "━━━━━━━━━━━━━━\n"
                 . "▫️ *الرصيد السابق:* {$prevBalFmt}\n"
-                . "🟢 *المسدد المعتمد:* *" . number_format($amount, 0) . " {$currency}*\n"
-                . "⚖️ *الرصيد المتبقي:* *{$balLabel}*\n"
+                . "{$amtApproved}\n"
+                . "⚖️ *الرصيد الحالي المحدّث:* *{$balLabel}*\n"
                 . "━━━━━━━━━━━━━━\n"
-                . "📌 *الخدمة الذاتية:* ر (الرصيد) | ك (كشف الحساب) | ي (اليومية)\n"
-                . "🌐 https://elsajana.com";
-            $whatsappNotified = sendInboundWhatsAppNotification($tenantId, $custTargetWa, $waCustomerMsg);
+                . "📌 *الخدمة الذاتية:* *ر* (الرصيد) | *ك* (كشف الحساب) | *ي* (اليومية)";
+            $whatsappNotified = sendInboundWhatsAppNotification($tenantId, $custTargetWa, $waCustomerMsg, $waSlot, ['pdo' => $pdo, 'category' => 'direct_approval', 'receipt_id' => $receiptId]);
+
+            // Also send approval confirmation back to distinct delegate / unregistered-PIN sender (hiding balance if delegate lacks balance permission)
+            if ($isFromDelegateOrOther && $cleanSenderDigits !== '' && $cleanSenderDigits !== $cleanTargetDigits) {
+                $dPerms = is_array($resolvedCust['delegate_perms'] ?? null) ? $resolvedCust['delegate_perms'] : ['canCheckBalance' => true];
+                $senderCanSeeBal = !array_key_exists('canCheckBalance', $dPerms) || (bool)$dPerms['canCheckBalance'];
+                $senderApprovalMsg = $senderCanSeeBal
+                    ? $waCustomerMsg
+                    : ("🏛️ *{$hdrOrg}*\n{$titleApproved}\n━━━━━━━━━━━━━━\n👤 *الحساب:* {$custName}\n🧾 *رقم السند:* #{$vNo} | 🏦 *{$resolvedBankName}*\n🔢 *رقم العملية:* `{$transferNo}`\n{$amtApproved}\n✅ *تم الترحيل والاعتماد بنجاح وتحديث رصيد صاحب الحساب.*");
+                sendInboundWhatsAppNotification($tenantId, $originalSenderPhone, $senderApprovalMsg, $waSlot, ['pdo' => $pdo, 'category' => 'direct_approval_delegate', 'receipt_id' => $receiptId]);
+            }
         } elseif (!$shouldPostNow && $isFromDelegateOrOther) {
-            $senderBadge = !empty($resolvedCust['delegate_label'])
-                ? ($resolvedCust['delegate_label'] . ' (' . $originalSenderPhone . ')')
+            $senderBadge = $effectiveDelegateLabel !== ''
+                ? ($effectiveDelegateLabel . ($originalSenderPhone !== '' ? (' (' . $originalSenderPhone . ')') : ''))
                 : $originalSenderPhone;
             $waReviewMsg = "⏳ *إشعار تحويل وارد قيد المراجعة*\n"
                 . "━━━━━━━━━━━━━━\n"
@@ -4303,15 +4910,34 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
                 . "💰 *المبلغ:* " . number_format($amount, 2) . " {$currency}\n"
                 . "🔢 *رقم العملية:* {$transferNo}\n"
                 . "🏦 *البنك المستلم:* {$resolvedBankName}\n"
-                . "📌 *الحالة:* الإشعار قيد المراجعة لدى الإدارة المالية وسيتم إخطاركم فور اعتماده وترحيله للحساب.";
-            $whatsappNotified = sendInboundWhatsAppNotification($tenantId, $custTargetWa, $waReviewMsg);
+                . "📌 *الحالة:* الإشعار قيد التدقيق والمراجعة ولا ينزل في الحساب إلا بعد الاعتماد والترحيل من الإدارة المالية.";
+            $whatsappNotified = sendInboundWhatsAppNotification($tenantId, $custTargetWa, $waReviewMsg, $waSlot, ['pdo' => $pdo, 'category' => 'owner_delegate_review_alert', 'receipt_id' => $receiptId]);
         }
     }
+
+    $auditActorRole = $isOutbound
+        ? 'outbound_company'
+        : ((($resolvedCust['matched_by'] ?? '') === 'sub_phone') ? 'delegate' : ((($resolvedCust['matched_by'] ?? '') === 'statement_pin') ? 'pin_guest' : 'owner'));
+    logGovernanceAuditEvent($pdo, $tenantId, $shouldPostNow ? 'receipt_posted' : 'receipt_awaiting_approval', [
+        'actor_role' => $auditActorRole,
+        'actor_phone' => (string)$originalSenderPhone,
+        'entity_type' => $isSupplierParty ? 'supplier' : 'customer',
+        'entity_id' => ($isSupplierParty && !str_starts_with((string)$custFrontendId, 'supp-')) ? ('supp-' . $custFrontendId) : (string)$custFrontendId,
+        'entity_name' => $custName,
+        'receipt_id' => $receiptId,
+        'voucher_no' => $vNo ?: null,
+        'direction' => $direction,
+        'wa_slot' => $waSlot,
+        'amount' => (float)$amount,
+        'status' => $shouldPostNow ? 'verified' : 'awaiting_approval',
+        'details' => ['approval_mode' => $effectiveApprovalMode, 'bank_name' => $resolvedBankName, 'delegate_label' => $effectiveDelegateLabel, 'transfer_no' => $transferNo]
+    ]);
 
     return [
         'success' => true,
         'already_posted' => false,
         'approval_mode' => $effectiveApprovalMode,
+        'direction' => $direction,
         'is_posted' => $shouldPostNow,
         'whatsapp_notified' => $whatsappNotified,
         'voucher_no' => $vNo,
@@ -4329,8 +4955,10 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
         'bank' => $bankObj,
         'admin_notification' => $adminNotificationText,
         'message' => $shouldPostNow
-            ? ('تم فحص الإشعار وتنزيله في حساب (' . $custName . ') إلى (' . $resolvedBankName . ') بنجاح بالسند رقم ' . $vNo)
-            : ('تم فحص الإشعار وحفظه بانتظار التمرير والترحيل في حساب (' . $custName . ') إلى (' . $resolvedBankName . ') بالسند رقم ' . $vNo)
+            ? ($isOutbound
+                ? ('تم فحص الإشعار الصادر وخصمه من حساب (' . $custName . ') من (' . $resolvedBankName . ') بنجاح بسند صرف رقم ' . $vNo)
+                : ('تم فحص الإشعار وتنزيله في حساب (' . $custName . ') إلى (' . $resolvedBankName . ') بنجاح بالسند رقم ' . $vNo))
+            : ('تم فحص الإشعار وحفظه بانتظار التمرير والترحيل في حساب (' . $custName . ') (' . $resolvedBankName . ') بالسند رقم ' . $vNo)
     ];
 }
 
@@ -4458,8 +5086,8 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
                 if (strlen($cand) >= 8) { $chanPhones[$k] = $cand; return normalizePhoneNumber($cand); }
             }
         }
-        // 3. Fallback to saved clean waChannelPhones ('s1'..'s4') ONLY if live Baileys returned no response at all
-        $savedP = normalizePhoneNumber((string)($chanPhones['s' . $k] ?? ''));
+        // 3. Fallback to saved clean waChannelPhones ('s1'..'s4' OR '1'..'4') ONLY if live Baileys returned no response at all
+        $savedP = normalizePhoneNumber((string)($chanPhones['s' . $k] ?? $chanPhones[$k] ?? ''));
         return (strlen(preg_replace('/\D+/', '', $savedP)) >= 8) ? $savedP : '';
     };
     $srcPhoneNorm = $resolveTenantSlotPhone($srcSlot);
@@ -4475,7 +5103,7 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
         $cPh = $resolveTenantSlotPhone($dstSlot);
         $cPh9 = substr(preg_replace('/\D+/', '', $cPh), -9);
         if (strlen($cPh9) >= 8 && $cPh9 !== $srcPhone9 && empty($seenPhone9[$cPh9])) {
-            $resolvedMap[$cPh] = ['slot' => 100 + $dstSlot, 'role' => "واتساب المؤسسة #{$dstSlot}", 'phone' => $cPh];
+            $resolvedMap[$cPh] = ['slot' => 100 + $dstSlot, 'role' => "واتساب المؤسسة #{$dstSlot}", 'phone' => $cPh, 'is_sibling_slot' => true];
             $seenPhone9[$cPh9] = true;
         }
     }
@@ -4498,9 +5126,12 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
     $targetPhones = array_keys($resolvedMap);
 
     $mode = (string)($info['approval_mode'] ?? 'auto_post');
+    $direction = (strtolower(trim((string)($info['direction'] ?? 'inbound'))) === 'outbound') ? 'outbound' : 'inbound';
+    $isOutbound = ($direction === 'outbound');
     $vNo = trim((string)($info['voucher_no'] ?? ''));
     $custName = trim((string)($info['customer_name'] ?? '')) ?: 'غير محدد';
     $senderPhone = trim((string)($info['sender_phone'] ?? ''));
+    $delegateLabel = trim((string)($info['delegate_label'] ?? ''));
     $amt = (float)($info['amount'] ?? 0);
     $curr = trim((string)($info['currency'] ?? 'SDG')) ?: 'SDG';
     $tNo = trim((string)($info['transfer_no'] ?? '')) ?: '---';
@@ -4508,7 +5139,7 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
     $imgRel = ltrim(str_replace('\\', '/', (string)($info['receipt_image'] ?? '')), '/');
     $absImg = ($imgRel !== '' && is_file(dirname(__DIR__) . '/' . $imgRel)) ? (dirname(__DIR__) . '/' . $imgRel) : '';
 
-    if ($status === 'rejected' || $issueReason === 'failed_bank_transaction') {
+    if ($recStatus === 'rejected' || $issue === 'failed_bank_transaction') {
         $statusLine = '🚫 مرفوض — إشعار عملية فاشلة/غير ناجحة من البنك (لم يُضف للحساب)';
     } elseif ($recStatus === 'duplicate_rejected' || $issue === 'duplicate') {
         $statusLine = '🔴 مكرر — تم رصد رقم عملية مكرر وموقوف للمراجعة';
@@ -4519,13 +5150,17 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
     } elseif ($issue === 'zero_amount' || $issue === 'blurry') {
         $statusLine = '🟡 غير واضح — تحت التدقيق اليدوي في شاشة الترحيلات';
     } elseif ($issue === 'unmatched_sender_requires_pin' || $issue === 'invalid_pin' || $mode === 'requires_pin') {
-        $statusLine = '🔐 رقم غير مسجل / بانتظار الباسورد الخماسي للتوجيه';
+        $statusLine = '🔐 رقم غير مسجل / بانتظار الرقم السري للتوجيه';
     } elseif ($mode === 'review_first') {
-        $statusLine = '⏳ في ترحيل الإشعارات (بانتظار المراجعة والاعتماد)';
+        $statusLine = $isOutbound
+            ? '⏳ إشعار صادر (خصم) في ترحيل الإشعارات بانتظار الاعتماد'
+            : '⏳ في ترحيل الإشعارات (بانتظار المراجعة والاعتماد)';
     } elseif ($vNo !== '') {
-        $statusLine = "✅ نزل في حساب العميل مباشرة (سند رقم: {$vNo})";
+        $statusLine = $isOutbound
+            ? "📤 تم الخصم من حساب العميل مباشرة (سند صرف رقم: {$vNo})"
+            : "✅ نزل في حساب العميل مباشرة (سند رقم: {$vNo})";
     } else {
-        $statusLine = '📥 تم الاستلام في ترحيل الإشعارات';
+        $statusLine = $isOutbound ? '📤 تم تسجيل إشعار صادر (خصم) في ترحيل الإشعارات' : '📥 تم الاستلام في ترحيل الإشعارات';
     }
 
     $hasVerifiedFinProof = ($amt > 0 || strlen(preg_replace('/\D+/', '', (string)$tNo)) >= 7 || $vNo !== '')
@@ -4533,13 +5168,19 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
     $privacyRedacted = ($absImg !== '' && !$hasVerifiedFinProof);
     $mirrorImg = $hasVerifiedFinProof ? $absImg : '';
 
-    $fwdCaption = "📥 *إشعار تحويل وارد — واتساب المؤسسة #{$srcSlot}*\n"
-        . "👤 *العميل / المرسل:* {$custName}\n"
-        . ($senderPhone !== '' ? "📞 *رقم المرسل:* {$senderPhone}\n" : "")
+    $headerLine = $isOutbound
+        ? "📤 *إشعار تحويل صادر (خصم) — واتساب المؤسسة #{$srcSlot}*"
+        : "📥 *إشعار تحويل وارد — واتساب المؤسسة #{$srcSlot}*";
+    $partyRowLabel = $isOutbound ? '👤 *المستلم (الحساب المخصوم منه):*' : '👤 *العميل / المرسل:*';
+    $baseCaption = "{$headerLine}\n"
+        . "{$partyRowLabel} {$custName}\n"
+        . ($delegateLabel !== '' ? "🪪 *المندوب:* {$delegateLabel}\n" : "")
+        . ($senderPhone !== '' ? "📞 *الرقم:* {$senderPhone}\n" : "")
         . "💰 *المبلغ:* " . number_format($amt) . " {$curr}\n"
         . "🔢 *رقم العملية:* {$tNo} ({$bName})\n"
-        . "📌 *الحالة:* {$statusLine}"
-        . ($privacyRedacted ? "\n🛡️ *حوكمة الخصوصية:* تم حجب الصورة تلقائياً لعدم التحقق المالي القاطع — راجع شاشة التدقيق." : "");
+        . "📌 *الحالة:* {$statusLine}";
+    $fwdCaptionExternal = $baseCaption . ($privacyRedacted ? "\n🛡️ *حوكمة الخصوصية:* تم حجب الصورة تلقائياً لعدم التحقق المالي القاطع — راجع شاشة التدقيق." : "");
+    $fwdCaptionSibling = $baseCaption;
 
     $waUid = 'wa_tenant_' . $tid . ($srcSlot > 1 ? ('_' . $srcSlot) : '');
     $failoverSlots = [];
@@ -4551,9 +5192,10 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
     $isLocalEnv = function_exists('isLocalInboundLaptopEnv') && isLocalInboundLaptopEnv();
     $logFile = $logDir . '/alert_wa_delivery_' . $tid . '.json';
     $rateFile = $logDir . '/wa_mirror_rate_' . $tid . '.json';
-    register_shutdown_function(function () use ($waUid, $failoverSlots, $targetPhones, $resolvedMap, $fwdCaption, $mirrorImg, $privacyRedacted, $isLocalEnv, $logFile, $rateFile, $logDir, $statsFile) {
+    $mirrorReceiptId = intval($info['receipt_id'] ?? $info['id'] ?? 0);
+    register_shutdown_function(function () use ($pdo, $tid, $srcSlot, $mirrorReceiptId, $waUid, $failoverSlots, $targetPhones, $resolvedMap, $fwdCaptionExternal, $fwdCaptionSibling, $mirrorImg, $absImg, $privacyRedacted, $isLocalEnv, $logFile, $rateFile, $logDir, $statsFile) {
         @ignore_user_abort(true);
-        @set_time_limit(20);
+        @set_time_limit(45);
         try {
             if (function_exists('finishClientResponseEarly')) {
                 finishClientResponseEarly();
@@ -4563,13 +5205,19 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
             $nowTs = time();
             $recentTs = is_file($rateFile) ? (json_decode((string)@file_get_contents($rateFile), true) ?: []) : [];
             $recentTs = array_values(array_filter(array_map('intval', is_array($recentTs) ? $recentTs : []), function ($t) use ($nowTs) { return ($nowTs - $t) <= 60; }));
-            $mime = ($mirrorImg !== '' && function_exists('mime_content_type')) ? (@mime_content_type($mirrorImg) ?: 'image/jpeg') : 'image/jpeg';
+            $imgForMime = $absImg !== '' ? $absImg : $mirrorImg;
+            $mime = ($imgForMime !== '' && function_exists('mime_content_type')) ? (@mime_content_type($imgForMime) ?: 'image/jpeg') : 'image/jpeg';
             if (strpos($mime, 'image/') !== 0) $mime = 'image/jpeg';
             foreach ($targetPhones as $idxT => $destPhone) {
                 $ok = false; $err = ''; $usedUid = $waUid;
+                $destMeta = $resolvedMap[$destPhone] ?? [];
+                $isSiblingSlot = !empty($destMeta['is_sibling_slot']) || (intval($destMeta['slot'] ?? 0) >= 101 && intval($destMeta['slot'] ?? 0) <= 104);
+                $destCaption = $isSiblingSlot ? $fwdCaptionSibling : $fwdCaptionExternal;
                 $destPhone9 = substr(preg_replace('/\D+/', '', (string)$destPhone), -9);
-                $burstMode = (count($recentTs) >= 8);
-                $sendImgPath = (!$burstMode && $mirrorImg !== '' && class_exists('CURLFile')) ? $mirrorImg : '';
+                $burstMode = (count($recentTs) >= 30);
+                // Institutional sibling slots (Company Phone #2/#3/#4) ALWAYS get the image even if blurry/cropped so management can inspect it
+                $effectiveImg = $isSiblingSlot ? $absImg : $mirrorImg;
+                $sendImgPath = (!$burstMode && $effectiveImg !== '' && class_exists('CURLFile')) ? $effectiveImg : '';
                 $candidateUids = [$waUid];
                 foreach ($failoverSlots as $fMeta) {
                     if ($fMeta['phone9'] !== $destPhone9) $candidateUids[] = $fMeta['uid'];
@@ -4577,15 +5225,15 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
                 foreach ($candidateUids as $tryUid) {
                     if ($sendImgPath !== '') {
                         $ch = curl_init('http://127.0.0.1:3001/wa/send');
-                        $postFields = ['userId' => $tryUid, 'phone' => $destPhone, 'message' => $fwdCaption, 'file' => new CURLFile($sendImgPath, $mime, basename($sendImgPath))];
-                        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $postFields, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 5]);
+                        $postFields = ['userId' => $tryUid, 'phone' => $destPhone, 'message' => $destCaption, 'file' => new CURLFile($sendImgPath, $mime, basename($sendImgPath))];
+                        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $postFields, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 6]);
                         $r1 = @curl_exec($ch); $c1 = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); @curl_close($ch);
                         $d1 = is_string($r1) ? json_decode($r1, true) : null;
                         if ($c1 === 200 && (!empty($d1['success']) || !empty($d1['ok']))) { $ok = true; $usedUid = $tryUid; $err = ''; break; }
                         $err = 'img HTTP ' . $c1 . ' ' . mb_substr((string)($d1['error'] ?? ''), 0, 80);
                     }
                     $ch2 = curl_init('http://127.0.0.1:3001/wa/send');
-                    $pJson = json_encode(['userId' => $tryUid, 'phone' => $destPhone, 'message' => $fwdCaption], JSON_UNESCAPED_UNICODE);
+                    $pJson = json_encode(['userId' => $tryUid, 'phone' => $destPhone, 'message' => $destCaption], JSON_UNESCAPED_UNICODE);
                     curl_setopt_array($ch2, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $pJson, CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Content-Length: ' . strlen($pJson)], CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 4]);
                     $r2 = @curl_exec($ch2); $c2 = (int)curl_getinfo($ch2, CURLINFO_HTTP_CODE); @curl_close($ch2);
                     $d2 = is_string($r2) ? json_decode($r2, true) : null;
@@ -4595,7 +5243,7 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
                 if (!$ok && $isLocalEnv && getenv('MAGAIEES_ALLOW_LOCAL_CLOUD_MIRROR') === '1') {
                     $cloudUrl = 'https://elsajana.com/api_index.php?r=wa-tenant&endpoint=send&userId=' . urlencode($waUid) . '&local_only=1';
                     $chC = curl_init($cloudUrl);
-                    $payloadJson = json_encode(['userId' => $waUid, 'phone' => $destPhone, 'message' => $fwdCaption], JSON_UNESCAPED_UNICODE);
+                    $payloadJson = json_encode(['userId' => $waUid, 'phone' => $destPhone, 'message' => $destCaption], JSON_UNESCAPED_UNICODE);
                     curl_setopt_array($chC, [
                         CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => $payloadJson,
                         CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Content-Length: ' . strlen($payloadJson), 'X-Local-Sync-Secret: ' . (defined('SAAS_ADMIN_TOKEN') ? SAAS_ADMIN_TOKEN : (getenv('SAAS_ADMIN_TOKEN') ?: 'SUPER_ADMIN_SECRET_2026'))],
@@ -4608,8 +5256,22 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
                 }
                 if ($ok) {
                     $recentTs[] = time();
+                } else {
+                    // Transactional Outbox Resilience: enqueue failed sibling/manager mirror for automatic retry by AutoHealer
+                    $obId = enqueueWhatsAppOutboxMessage($pdo, $tid, (string)$destPhone, $destCaption, [
+                        'category' => $isSiblingSlot ? 'mirror_sibling' : 'mirror_manager',
+                        'preferred_slot' => $srcSlot,
+                        'media_path' => $sendImgPath,
+                        'receipt_id' => $mirrorReceiptId
+                    ]);
+                    if ($obId > 0) {
+                        recordWhatsAppOutboxResult($pdo, $obId, false, 0, $err ?: 'mirror_send_failed');
+                    }
+                    logGovernanceErrorEvent($pdo, $tid, $isSiblingSlot ? 'mirror_sibling_failed' : 'mirror_manager_failed', $err ?: 'mirror_send_failed', [
+                        'dest_phone' => $destPhone, 'src_slot' => $srcSlot, 'outbox_id' => $obId
+                    ], 'warning');
                 }
-                $logEntries[] = ['ts' => date('c'), 'slot' => intval($resolvedMap[$destPhone]['slot'] ?? 0), 'phone' => $destPhone, 'uid' => $usedUid, 'rule' => 'wa_receipts_tray', 'privacy_redacted' => $privacyRedacted, 'burst_mode' => $burstMode, 'count' => 1, 'ok' => $ok, 'error' => $err];
+                $logEntries[] = ['ts' => date('c'), 'slot' => intval($destMeta['slot'] ?? 0), 'phone' => $destPhone, 'uid' => $usedUid, 'rule' => 'wa_receipts_tray', 'privacy_redacted' => (!$isSiblingSlot && $privacyRedacted), 'burst_mode' => $burstMode, 'count' => 1, 'ok' => $ok, 'error' => $err];
                 if ($idxT + 1 < count($targetPhones)) usleep(150000);
             }
             $anyMirrorDelivered = false;
@@ -4625,72 +5287,126 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
             }
             @file_put_contents($rateFile, json_encode(array_slice($recentTs, -60)));
             @file_put_contents($logFile, json_encode(array_slice($logEntries, -300), JSON_UNESCAPED_UNICODE));
-        } catch (Throwable $e) {}
+        } catch (Throwable $e) {
+            logGovernanceErrorEvent($pdo, $tid, 'mirror_shutdown_exception', $e->getMessage(), ['src_slot' => $srcSlot]);
+        }
     });
     return true;
 }
 
 // -------------------------------------------------------------
-// Helper: Send Direct WhatsApp Notification to Customer via 24/7 Cloud Hub or Local Service (Port 3001)
+// Helper: Send Direct WhatsApp Notification to Customer via Originating Slot + Automatic Failover (1..4) + Transactional Outbox
 // -------------------------------------------------------------
-function sendInboundWhatsAppNotification($tenantId, $phone, $message) {
+function sendInboundWhatsAppNotification($tenantId, $phone, $message, $preferredSlot = 1, $outboxOpts = []) {
     $phone = normalizePhoneNumber($phone);
     if (empty($phone) || empty($message)) return false;
 
-    $userId = 'wa_tenant_' . (int)$tenantId;
-    $payload = json_encode([
-        'userId' => $userId,
-        'phone' => $phone,
-        'message' => $message
-    ], JSON_UNESCAPED_UNICODE);
+    $tid = (int)$tenantId;
+    $prefSlot = max(1, min(4, (int)$preferredSlot));
+    $slotOrder = [$prefSlot];
+    for ($s = 1; $s <= 4; $s++) {
+        if ($s !== $prefSlot) $slotOrder[] = $s;
+    }
+    $candidateSlots = array_map(fn($s) => ['slot' => $s, 'uid' => 'wa_tenant_' . $tid . ($s > 1 ? ('_' . $s) : '')], $slotOrder);
+    $candidateUserIds = array_column($candidateSlots, 'uid');
+
+    $obPdo = ($outboxOpts['pdo'] ?? null) instanceof PDO ? $outboxOpts['pdo'] : (($GLOBALS['pdo'] ?? null) instanceof PDO ? $GLOBALS['pdo'] : null);
+    $outboxId = enqueueWhatsAppOutboxMessage($obPdo, $tid, $phone, $message, [
+        'category' => (string)($outboxOpts['category'] ?? 'direct_notice'),
+        'preferred_slot' => $prefSlot,
+        'receipt_id' => intval($outboxOpts['receipt_id'] ?? 0)
+    ]);
 
     // Dispatch WhatsApp HTTP calls asynchronously after flushing HTTP response to the browser/caller
-    register_shutdown_function(function () use ($userId, $payload, $phone, $message) {
+    register_shutdown_function(function () use ($obPdo, $tid, $outboxId, $candidateSlots, $candidateUserIds, $phone, $message) {
+        @ignore_user_abort(true);
+        @set_time_limit(25);
+        $lastErr = 'service_unavailable';
         try {
             if (function_exists('finishClientResponseEarly')) {
                 finishClientResponseEarly();
             }
-            // When running on the local laptop, send via the 24/7 Cloud WhatsApp Hub (https://elsajana.com) first
-            if (function_exists('isLocalInboundLaptopEnv') && isLocalInboundLaptopEnv()) {
-                $cloudUrl = 'https://elsajana.com/api_index.php?r=wa-tenant&endpoint=send&userId=' . urlencode($userId) . '&local_only=1';
-                $chCloud = curl_init($cloudUrl);
-                curl_setopt($chCloud, CURLOPT_RETURNTRANSFER, true);
-                curl_setopt($chCloud, CURLOPT_POST, true);
-                curl_setopt($chCloud, CURLOPT_POSTFIELDS, $payload);
-                $syncSecW = defined('SAAS_ADMIN_TOKEN') ? SAAS_ADMIN_TOKEN : (getenv('SAAS_ADMIN_TOKEN') ?: 'SUPER_ADMIN_SECRET_2026');
-                curl_setopt($chCloud, CURLOPT_HTTPHEADER, [
-                    'Content-Type: application/json',
-                    'Content-Length: ' . strlen($payload),
-                    'X-Local-Sync-Secret: ' . $syncSecW
+            $isLocalEnv = function_exists('isLocalInboundLaptopEnv') && isLocalInboundLaptopEnv();
+            $syncSecW = defined('SAAS_ADMIN_TOKEN') ? SAAS_ADMIN_TOKEN : (getenv('SAAS_ADMIN_TOKEN') ?: 'SUPER_ADMIN_SECRET_2026');
+
+            // 1. Try local Baileys service across preferred slot first, then failover slots 1..4
+            foreach ($candidateSlots as $cSlot) {
+                $tryUid = $cSlot['uid'];
+                $payload = json_encode([
+                    'userId' => $tryUid,
+                    'phone' => $phone,
+                    'message' => $message
+                ], JSON_UNESCAPED_UNICODE);
+                $ch = curl_init('http://127.0.0.1:3001/wa/send');
+                curl_setopt_array($ch, [
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_POST => true,
+                    CURLOPT_POSTFIELDS => $payload,
+                    CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Content-Length: ' . strlen($payload)],
+                    CURLOPT_CONNECTTIMEOUT => 1,
+                    CURLOPT_TIMEOUT => 4
                 ]);
-                curl_setopt($chCloud, CURLOPT_CONNECTTIMEOUT, 2);
-                curl_setopt($chCloud, CURLOPT_TIMEOUT, 5);
-                curl_setopt($chCloud, CURLOPT_SSL_VERIFYPEER, false);
-                curl_setopt($chCloud, CURLOPT_SSL_VERIFYHOST, false);
-                $cResp = curl_exec($chCloud);
-                $cCode = (int)curl_getinfo($chCloud, CURLINFO_HTTP_CODE);
-                curl_close($chCloud);
-                if ($cCode === 200 && !empty($cResp)) {
-                    $cDec = json_decode($cResp, true);
-                    if (!empty($cDec['success'])) {
+                $resp = @curl_exec($ch);
+                $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                @curl_close($ch);
+                if ($code === 200 && is_string($resp)) {
+                    $dec = json_decode($resp, true);
+                    if (!empty($dec['success']) || !empty($dec['ok'])) {
+                        recordWhatsAppOutboxResult($obPdo, $outboxId, true, (int)$cSlot['slot'], '');
                         return;
                     }
+                    $lastErr = 'HTTP 200 ' . mb_substr((string)($dec['error'] ?? 'send_false'), 0, 120);
+                } else {
+                    $lastErr = 'HTTP ' . $code;
                 }
             }
 
-            $ch = curl_init('http://127.0.0.1:3001/wa/send');
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_POST, true);
-            curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
-            curl_setopt($ch, CURLOPT_HTTPHEADER, [
-                'Content-Type: application/json',
-                'Content-Length: ' . strlen($payload)
-            ]);
-            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 1);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 3);
-            curl_exec($ch);
-            curl_close($ch);
-        } catch (Throwable $e) {}
+            // 2. Fallback to Cloud WhatsApp Hub ONLY if explicitly enabled on local laptop
+            if ($isLocalEnv && getenv('MAGAIEES_ALLOW_LOCAL_CLOUD_MIRROR') === '1') {
+                foreach ($candidateSlots as $cSlot) {
+                    $tryUid = $cSlot['uid'];
+                    $payload = json_encode([
+                        'userId' => $tryUid,
+                        'phone' => $phone,
+                        'message' => $message
+                    ], JSON_UNESCAPED_UNICODE);
+                    $cloudUrl = 'https://elsajana.com/api_index.php?r=wa-tenant&endpoint=send&userId=' . urlencode($tryUid) . '&local_only=1';
+                    $chCloud = curl_init($cloudUrl);
+                    curl_setopt_array($chCloud, [
+                        CURLOPT_RETURNTRANSFER => true,
+                        CURLOPT_POST => true,
+                        CURLOPT_POSTFIELDS => $payload,
+                        CURLOPT_HTTPHEADER => [
+                            'Content-Type: application/json',
+                            'Content-Length: ' . strlen($payload),
+                            'X-Local-Sync-Secret: ' . $syncSecW
+                        ],
+                        CURLOPT_CONNECTTIMEOUT => 2,
+                        CURLOPT_TIMEOUT => 5,
+                        CURLOPT_SSL_VERIFYPEER => false,
+                        CURLOPT_SSL_VERIFYHOST => false
+                    ]);
+                    $cResp = @curl_exec($chCloud);
+                    $cCode = (int)curl_getinfo($chCloud, CURLINFO_HTTP_CODE);
+                    @curl_close($chCloud);
+                    if ($cCode === 200 && is_string($cResp)) {
+                        $cDec = json_decode($cResp, true);
+                        if (!empty($cDec['success']) || !empty($cDec['ok'])) {
+                            recordWhatsAppOutboxResult($obPdo, $outboxId, true, (int)$cSlot['slot'], '');
+                            return;
+                        }
+                    }
+                    $lastErr = 'cloud HTTP ' . $cCode;
+                }
+            }
+
+            // All immediate slots failed -> mark retry_pending in Transactional Outbox for AutoHealer retry
+            recordWhatsAppOutboxResult($obPdo, $outboxId, false, 0, $lastErr);
+            logGovernanceErrorEvent($obPdo, $tid, 'direct_wa_send_retry_queued', $lastErr, ['phone' => $phone, 'outbox_id' => $outboxId], 'warning');
+        } catch (Throwable $e) {
+            recordWhatsAppOutboxResult($obPdo, $outboxId, false, 0, $e->getMessage());
+            logGovernanceErrorEvent($obPdo, $tid, 'direct_wa_send_exception', $e->getMessage(), ['phone' => $phone, 'outbox_id' => $outboxId]);
+        }
     });
 
     return true;
@@ -4874,14 +5590,10 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
             'data' => ['status' => 'pending', 'issue_reason' => $fallbackReason, 'amount' => floatval($receipt['amount'] ?? 0), 'transfer_no' => (string)($receipt['transfer_no'] ?? '')]
         ];
     }
-    $rawOcrCheckText = mb_strtolower(trim((string)($d['raw_text'] ?? '') . ' ' . (string)($d['summary'] ?? '') . ' ' . (string)($d['bank_name'] ?? '') . ' ' . (string)($d['sender_name'] ?? '')), 'UTF-8');
-    $hasFinancialKeyword = (bool)preg_match('/(?:بنك|بنكك|فوري|أوكاش|اوكاش|كاشي|تحويل|عملية|معاملة|إيصال|ايصال|إشعار|اشعار|مرجع|حساب|المبلغ|مبلغ|سوداني|جنيه|ريال|دولار|bank|bok|fawry|ocash|transfer|transaction|receipt|amount|sdg|trx|ref|iban)/iu', $rawOcrCheckText);
     $extractedAmount = floatval($d['amount'] ?? 0) ?: floatval($receipt['amount'] ?? 0);
     $extractedRef = trim($d['transaction_ref'] ?? '') ?: trim($receipt['transfer_no'] ?? '');
     $preCleanRef = preg_replace('/[^A-Za-z0-9]/', '', $extractedRef);
-    $isNonFinancial = (isset($d['is_financial_doc']) && $d['is_financial_doc'] === false)
-        || !empty($d['is_non_financial'])
-        || ($extractedAmount <= 0 && strlen($preCleanRef) < 7 && (stripos((string)($receipt['source'] ?? ''), 'whatsapp') !== false || !$hasFinancialKeyword));
+    $isNonFinancial = isSocialGreetingOrNonFinancialOcr($d, $extractedAmount, $extractedRef, (string)($receipt['source'] ?? 'whatsapp'));
     $rawOcrDate = trim((string)($d['date'] ?? '')) ?: trim((string)($receipt['receipt_date'] ?? ''));
     $rawOcrTime = trim((string)($d['time'] ?? ''));
     $extractedDate = '';
@@ -5061,22 +5773,27 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
     }
     $custId = $receipt['customer_id'];
     $custPhone = $receipt['customer_phone'];
+    $ocrSenderPhone = trim((string)($receipt['sender_phone'] ?? '')) ?: $custPhone;
+    $ocrDirection = (strtolower(trim((string)($receipt['direction'] ?? 'inbound'))) === 'outbound') ? 'outbound' : 'inbound';
 
     $ocrRoutingHint = $existingNotes;
-    $resolvedCust = resolveInboundCustomer($pdo, $tenantId, $custId, $custName, $custPhone, $ocrRoutingHint);
+    $resolvedCust = resolveInboundCustomer($pdo, $tenantId, $custId, $custName, $ocrSenderPhone, $ocrRoutingHint);
     if (!empty($resolvedCust['id'])) {
-        $custId = $resolvedCust['id'];
+        $isOcrSupp = (($resolvedCust['row']['_entity_type'] ?? '') === 'supplier');
+        $custId = $isOcrSupp
+            ? ('supp-' . preg_replace('/^(cust|supp)-/', '', (string)$resolvedCust['id']))
+            : (string)$resolvedCust['id'];
         $custName = $resolvedCust['name'] ?: $custName;
         if (!empty($resolvedCust['phone'])) {
             $custPhone = $resolvedCust['phone'];
         }
     }
-    if (!$isNonFinancial && strlen($cleanRefDigits) >= 7 && $extractedAmount > 0) {
+    if (!$isNonFinancial && !$isFailedBankTx && strlen($cleanRefDigits) >= 7 && $extractedAmount > 0) {
         // If this transfer_no was previously misrouted to a DIFFERENT customer during testing or earlier routing, reassign it to the resolved customer!
-        if (!empty($custId)) {
+        if (!empty($custId) && $ocrDirection !== 'outbound') {
             reassignMisroutedInboundConflictIfDifferentCustomer($pdo, $tenantId, $extractedRef, (int)$receiptId, $custId, $custName);
         }
-        $dupCheck = checkTransferConflictInDB($pdo, $tenantId, $extractedRef, (int)$receiptId);
+        $dupCheck = checkTransferConflictInDB($pdo, $tenantId, $extractedRef, (int)$receiptId, $ocrDirection);
         if ($dupCheck['is_duplicate']) {
             $status = 'duplicate_rejected';
             $issueReason = 'duplicate_voucher_' . ($dupCheck['conflicting_voucher'] ?? '');
@@ -5095,7 +5812,7 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
             status = ?, 
             issue_reason = ?, 
             notes = ? 
-        WHERE id = ?");
+        WHERE id = ? AND tenant_id = ?");
     $updateStmt->execute([
         $extractedAmount,
         $extractedRef,
@@ -5107,7 +5824,8 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
         $status,
         $issueReason,
         $notes,
-        $receiptId
+        $receiptId,
+        (string)$tenantId
     ]);
 
     // Automatically post or stage to accounts if verified
@@ -5439,73 +6157,19 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
     $pinVerified = false;
     $threeDigitPinBlocked = false;
 
-    $extractEntityWaLast2List = function($ent) {
-        $eObj = $ent['obj'] ?? [];
-        $dbRow = $ent['db_row'] ?? [];
-        $cand = [$eObj['whatsapp'] ?? '', $eObj['phone'] ?? '', $eObj['mobile'] ?? '', $dbRow['search_phone'] ?? ''];
-        if (!empty($eObj['subPhones']) && is_array($eObj['subPhones'])) {
-            foreach ($eObj['subPhones'] as $sp) {
-                $cand[] = is_array($sp) ? ($sp['phone'] ?? '') : (string)$sp;
-            }
-        }
-        $list = [];
-        foreach ($cand as $p) {
-            $d = preg_replace('/\D/', '', normalizeInboundDigits((string)$p));
-            if (strlen($d) >= 2) {
-                $l2 = substr($d, -2);
-                if (!in_array($l2, $list, true)) $list[] = $l2;
-            }
-        }
-        return $list;
-    };
-
-    // 0. PRIORITY 0: Match 5-Digit Secret Password (`last2_whatsapp + 3-digit statement_pin` OR `3-digit statement_pin + last2_whatsapp`, e.g., "26677" or "67726")
+    // 0. PRIORITY 0: Match Official 6-Digit Owner Composite PIN (`last3(owner_primary_whatsapp) + secret3`)
+    // STRICT GOVERNANCE: Delegate `subPhones` are NEVER used to build or validate the owner's PIN!
     if (!empty($compactDigitsToken)) {
         foreach ($entities as $ent) {
             $pin = $ent['statement_pin'];
             if (empty($pin)) continue;
-            $pin3Core = (strlen($pin) > 3) ? substr($pin, -3) : $pin;
-            $last2List = $extractEntityWaLast2List($ent);
-            $matched5 = false;
-            $last3List = [];
-            $candPhFor3 = [$ent['obj']['whatsapp'] ?? '', $ent['obj']['phone'] ?? '', $ent['obj']['mobile'] ?? '', $ent['db_row']['search_phone'] ?? ''];
-            if (!empty($ent['obj']['subPhones']) && is_array($ent['obj']['subPhones'])) {
-                foreach ($ent['obj']['subPhones'] as $sp3) { $candPhFor3[] = is_array($sp3) ? ($sp3['phone'] ?? '') : (string)$sp3; }
-            }
-            foreach ($candPhFor3 as $p3) {
-                $d3 = preg_replace('/\D/', '', normalizeInboundDigits((string)$p3));
-                if (strlen($d3) >= 3) $last3List[] = substr($d3, -3);
-            }
-            $last3List = array_values(array_unique($last3List));
-            foreach ($last3List as $l3) {
-                if (
-                    $compactDigitsToken === ($l3 . $pin) ||
-                    $compactDigitsToken === ($pin . $l3) ||
-                    $compactDigitsToken === ($l3 . $pin3Core) ||
-                    $compactDigitsToken === ($pin3Core . $l3)
-                ) {
-                    $matched5 = true;
-                    break;
-                }
-            }
-            if (!$matched5) {
-                foreach ($last2List as $l2) {
-                    if (
-                        $compactDigitsToken === ($l2 . $pin) ||
-                        $compactDigitsToken === ($pin . $l2) ||
-                        $compactDigitsToken === ($l2 . $pin3Core) ||
-                        $compactDigitsToken === ($pin3Core . $l2)
-                    ) {
-                        $matched5 = true;
-                        break;
-                    }
-                }
-            }
-            if ($matched5 || (empty($last2List) && $compactDigitsToken === $pin) || (strlen($pin) >= 4 && $compactDigitsToken === $pin)) {
+            $ownerPrimaryPhones = extractOwnerPrimaryPhonesForPin($ent['obj'] ?? [], $ent['db_row'] ?? []);
+            $pinRes = matchOwnerSecretPinToken($compactDigitsToken, $pin, $ownerPrimaryPhones, false);
+            if (!empty($pinRes['matched'])) {
                 $matchedEntity = $ent;
                 $pinVerified = true;
                 break;
-            } elseif (($compactDigitsToken === $pin || $compactDigitsToken === $pin3Core) && !empty($last2List)) {
+            } elseif (!empty($pinRes['blocked_short_pin'])) {
                 $threeDigitPinBlocked = true;
             }
         }
@@ -5529,7 +6193,7 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
         }
     }
 
-    // 0c. Fallback: Match Direct Account Code (never sets pinVerified=true so unregistered phones must use 5-digit PIN)
+    // 0c. Fallback: Match Direct Account Code (never sets pinVerified=true so unregistered phones must use 6-digit composite PIN)
     if (!$matchedEntity && !$threeDigitPinBlocked && !empty($compactDigitsToken) && preg_match('/^\d{1,5}$/', $compactDigitsToken)) {
         $isPureCodeMessage = (bool)preg_match('/^(?:#|كود|الكود|حساب|عميل|مورد|code|pin|\s)*\d{1,5}\s*$/ui', $normMsg);
         if ($hasStatementKeyword || $isPureCodeMessage) {
@@ -5588,48 +6252,82 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
         }
     }
 
-    // Helper to check if senderPhone matches entity's registered phones
+    // Helper to check if senderPhone matches entity's registered phones (distinguishing PRIMARY owner vs DELEGATE subPhones + permissions)
     $checkSenderMatchesEntityPhones = function($ent, $senderPhoneRaw) {
         $cleanSender = preg_replace('/\D/', '', normalizeInboundDigits((string)$senderPhoneRaw));
         $eObj = $ent['obj'];
         $dbRow = $ent['db_row'] ?? [];
-        $candPhones = [
+        $primaryPhones = [
             $eObj['whatsapp'] ?? '',
             $eObj['phone'] ?? '',
             $eObj['mobile'] ?? '',
             $dbRow['search_phone'] ?? '',
             $eObj['whatsappLid'] ?? ''
         ];
-        if (!empty($eObj['subPhones']) && is_array($eObj['subPhones'])) {
-            foreach ($eObj['subPhones'] as $sp) {
-                $candPhones[] = is_array($sp) ? ($sp['phone'] ?? '') : (string)$sp;
-            }
-        }
-        $validRegisteredPhones = [];
-        foreach ($candPhones as $cp) {
+        $validPrimary = [];
+        foreach ($primaryPhones as $cp) {
             $cpDigits = preg_replace('/\D/', '', normalizeInboundDigits((string)$cp));
             if (strlen($cpDigits) >= 7) {
-                $validRegisteredPhones[] = $cpDigits;
+                $validPrimary[] = $cpDigits;
             }
         }
-        $hasRegistered = !empty($validRegisteredPhones);
-        $isMatched = false;
-        if (strlen($cleanSender) >= 7 && $hasRegistered) {
-            $last9 = substr($cleanSender, -9);
-            foreach ($validRegisteredPhones as $vp) {
-                if ($vp === $cleanSender || (strlen($vp) >= 9 && substr($vp, -9) === $last9)) {
-                    $isMatched = true;
-                    break;
+        $delegateEntries = [];
+        if (!empty($eObj['subPhones']) && is_array($eObj['subPhones'])) {
+            foreach ($eObj['subPhones'] as $sp) {
+                $spPhone = is_array($sp) ? ($sp['phone'] ?? '') : (string)$sp;
+                $spDigits = preg_replace('/\D/', '', normalizeInboundDigits((string)$spPhone));
+                if (strlen($spDigits) >= 7) {
+                    $delegateEntries[] = [
+                        'digits' => $spDigits,
+                        'label' => is_array($sp) ? trim((string)($sp['label'] ?? '')) : '',
+                        'perms' => [
+                            'canSendReceipts' => is_array($sp) && array_key_exists('canSendReceipts', $sp) ? (bool)$sp['canSendReceipts'] : true,
+                            'canCheckBalance' => is_array($sp) && array_key_exists('canCheckBalance', $sp) ? (bool)$sp['canCheckBalance'] : true,
+                            'canViewStatement' => is_array($sp) && array_key_exists('canViewStatement', $sp) ? (bool)$sp['canViewStatement'] : true
+                        ]
+                    ];
                 }
             }
         }
-        return ['has_registered' => $hasRegistered, 'is_matched' => $isMatched];
+        $hasRegistered = (!empty($validPrimary) || !empty($delegateEntries));
+        $isPrimary = false;
+        $isDelegate = false;
+        $delegateLabel = '';
+        $delegatePerms = ['canSendReceipts' => true, 'canCheckBalance' => true, 'canViewStatement' => true];
+        if (strlen($cleanSender) >= 7 && $hasRegistered) {
+            $last9 = substr($cleanSender, -9);
+            foreach ($validPrimary as $vp) {
+                if ($vp === $cleanSender || (strlen($vp) >= 9 && substr($vp, -9) === $last9)) {
+                    $isPrimary = true;
+                    break;
+                }
+            }
+            if (!$isPrimary) {
+                foreach ($delegateEntries as $de) {
+                    $dp = $de['digits'];
+                    if ($dp === $cleanSender || (strlen($dp) >= 9 && substr($dp, -9) === $last9)) {
+                        $isDelegate = true;
+                        $delegateLabel = $de['label'];
+                        $delegatePerms = $de['perms'];
+                        break;
+                    }
+                }
+            }
+        }
+        return [
+            'has_registered' => $hasRegistered,
+            'is_matched' => ($isPrimary || $isDelegate),
+            'is_primary' => $isPrimary,
+            'is_delegate' => $isDelegate,
+            'delegate_label' => $delegateLabel,
+            'delegate_perms' => $delegatePerms
+        ];
     };
 
-    // If sender sent a 3-digit PIN from their OWN registered phone, allow it; if from unregistered phone, require 5-digit PIN (last2_whatsapp + 3-digit PIN)
+    // Bare 3-digit secret PIN is STRICTLY allowed ONLY from the owner's PRIMARY registered phone (NEVER delegates or unregistered phones!)
     if (!$matchedEntity && $threeDigitPinBlocked && !empty($compactDigitsToken)) {
         foreach ($entities as $ent) {
-            if ($ent['statement_pin'] === $compactDigitsToken && $checkSenderMatchesEntityPhones($ent, $senderPhone)['is_matched']) {
+            if ($ent['statement_pin'] === $compactDigitsToken && $checkSenderMatchesEntityPhones($ent, $senderPhone)['is_primary']) {
                 $matchedEntity = $ent;
                 $pinVerified = true;
                 break;
@@ -5642,14 +6340,18 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
         }
     }
 
-    // 0e. Instant Secret PIN / Password Inquiry from Registered Phone (when user writes "الرقم السري" / "السري" / "سري" / "باسورد" / "الرقم" / "رقم")
+    // 0e. Instant Secret PIN / Password Inquiry from Registered PRIMARY Owner Phone ONLY (delegates/subPhones are BLOCKED from retrieving owner's PIN!)
     if ($isPinInquiryRequest && empty($compactDigitsToken)) {
         $pinOwner = null;
+        $blockedDelegateOwner = null;
         if (!empty($senderPhone)) {
             foreach ($entities as $ent) {
-                if ($checkSenderMatchesEntityPhones($ent, $senderPhone)['is_matched']) {
+                $pChkPin = $checkSenderMatchesEntityPhones($ent, $senderPhone);
+                if ($pChkPin['is_primary']) {
                     $pinOwner = $ent;
                     break;
+                } elseif ($pChkPin['is_delegate'] && !$blockedDelegateOwner) {
+                    $blockedDelegateOwner = $ent;
                 }
             }
         }
@@ -5657,10 +6359,14 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
             $pin3 = $pinOwner['statement_pin'] ?: (string)$pinOwner['code_num'];
             $ownerWaD = preg_replace('/\D/', '', normalizeInboundDigits((string)($pinOwner['obj']['whatsapp'] ?? $pinOwner['obj']['phone'] ?? $pinOwner['db_row']['search_phone'] ?? '')));
             $l3 = strlen($ownerWaD) >= 3 ? substr($ownerWaD, -3) : '';
-            $full6 = ($l3 !== '' && strlen($pin3) === 3) ? ($l3 . $pin3) : $pin3;
-            $explainLine = ($l3 !== '' && strlen($pin3) === 3)
+            $full6 = ($l3 !== '' && strlen($pin3) >= 3) ? ($l3 . $pin3) : $pin3;
+            $explainLine = ($l3 !== '' && strlen($pin3) >= 3)
                 ? "🔢 يتكون من آخر 3 أرقام من واتسابكم المسجل (*{$l3}*) + الرمز السري (*{$pin3}*)\n"
                 : "";
+            logGovernanceAuditEvent($pdo, $tenantId, 'pin_inquiry_served', [
+                'actor_role' => 'owner', 'actor_phone' => (string)$senderPhone,
+                'entity_type' => $pinOwner['type'], 'entity_id' => $pinOwner['id'], 'entity_name' => $pinOwner['name'], 'status' => 'allowed'
+            ]);
             return [
                 'success' => true,
                 'matched' => true,
@@ -5675,13 +6381,30 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
                 'reply_text' => "🔐 *الرقم السري (الباسورد) المعتمد لحسابكم*\n" .
                                 "━━━━━━━━━━━━━━\n" .
                                 "مرحباً بك: *{$pinOwner['name']}*\n" .
-                                "🔑 *الرقم السري (6 أرقام):* *{$full6}*\n" .
+                                "🔑 *الرقم السري الكامل:* *{$full6}*\n" .
                                 "🔐 *الرمز المختصر (من رقمكم المسجل):* *{$pin3}*\n" .
                                 $explainLine .
                                 "━━━━━━━━━━━━━━\n" .
                                 "• لمعرفة الرصيد أرسل: *ر* أو *{$full6} ر*\n" .
                                 "• لسحب كشف الحساب أرسل: *ك* أو *{$full6} ك*\n" .
-                                "• لتنزيل إشعار بنكي من أي رقم: أرفق *{$full6}* مع صورة الإشعار."
+                                "• لتنزيل إشعار بنكي من أي رقم: أرسل *{$full6}* ثم صور الإشعارات."
+            ];
+        }
+        if ($blockedDelegateOwner) {
+            logGovernanceAuditEvent($pdo, $tenantId, 'pin_inquiry_blocked_delegate', [
+                'actor_role' => 'delegate', 'actor_phone' => (string)$senderPhone,
+                'entity_type' => $blockedDelegateOwner['type'], 'entity_id' => $blockedDelegateOwner['id'], 'entity_name' => $blockedDelegateOwner['name'], 'status' => 'blocked'
+            ]);
+            return [
+                'success' => true,
+                'matched' => true,
+                'allowed' => false,
+                'access_mode' => 'pin_inquiry_blocked_delegate',
+                'blocked_reason' => 'delegate_pin_inquiry_forbidden',
+                'entity_type' => $blockedDelegateOwner['type'],
+                'entity_id' => $blockedDelegateOwner['id'],
+                'entity_name' => $blockedDelegateOwner['name'],
+                'reply_text' => "🔒 *تنبيه أمان وحوكمة*\n━━━━━━━━━━━━━━\nخدمة استرجاع الرقم السري (الباسورد) مخصصة *لرقم صاحب الحساب الرئيسي فقط* حفاظاً على سرية الحساب ({$blockedDelegateOwner['name']})."
             ];
         }
         // STRICT SILENT GOVERNANCE: Unregistered phone asking for PIN -> 100% silent
@@ -5714,8 +6437,8 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
     }
 
     // 2. STRICT SILENT GOVERNANCE: If user wrote ANY wrong PIN/number that did NOT match a valid customer PIN -> 100% SILENT (ZERO reply!)
-    $isPurePinAttempt = (bool)preg_match('/^(?:#|كود|الكود|باسورد|الباسورد|باسوورد|الرمز\s*السري|الرمز|رمز|حساب|الرقم\s*السري|رقم\s*سري|سري|السري|الرقم|رقم|باص|رمزي|pin|code|pass|\s)*\d[\d\s\-]{1,7}(?:#|كود|الكود|باسورد|الباسورد|سري|السري|الرقم\s*السري|الرقم|رقم|pin|code|pass|\s)*$/ui', $normMsg);
-    if (!$matchedEntity && !empty($compactDigitsToken) && ($hasStatementKeyword || $isPurePinAttempt) && preg_match('/^[0-9]{2,8}$/', $compactDigitsToken)) {
+    $isPurePinAttempt = (bool)preg_match('/^(?:#|كود|الكود|باسورد|الباسورد|باسوورد|الرمز\s*السري|الرمز|رمز|حساب|الرقم\s*السري|رقم\s*سري|سري|السري|الرقم|رقم|باص|رمزي|pin|code|pass|\s)*\d[\d\s\-]{1,9}(?:#|كود|الكود|باسورد|الباسورد|سري|السري|الرقم\s*السري|الرقم|رقم|pin|code|pass|\s)*$/ui', $normMsg);
+    if (!$matchedEntity && !empty($compactDigitsToken) && ($hasStatementKeyword || $isPurePinAttempt) && preg_match('/^[0-9]{2,10}$/', $compactDigitsToken)) {
         $checkAndRecordRateLimit('fail');
         return ['success' => true, 'matched' => false, 'silent_ignore' => true, 'blocked_reason' => 'wrong_pin_silent'];
     }
@@ -5746,6 +6469,32 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
         $checkAndRecordRateLimit('reset');
     }
 
+    // 2b. Bare Valid PIN Authentication Welcome (when unregistered/any phone sends ONLY the PIN without ر/ك/ي)
+    // Authenticates the session for receipts + self-service without prematurely spamming a full statement!
+    if ($pinVerified && !$hasStatementKeyword && !$explicitDetailedRequest && !$explicitBalanceOnlyRequest && !$isDailyYawmiya) {
+        return [
+            'success' => true,
+            'matched' => true,
+            'allowed' => true,
+            'pin_authenticated' => true,
+            'access_mode' => 'pin_auth_welcome',
+            'render_mode' => 'pin_auth_welcome',
+            'entity_type' => $matchedEntity['type'],
+            'entity_id' => $matchedEntity['id'],
+            'entity_name' => $matchedEntity['name'],
+            'code_num' => $matchedEntity['code_num'],
+            'code_word' => $matchedEntity['code_word'],
+            'reply_text' => "🔐 *تم التحقق من الرقم السري بنجاح*\n" .
+                            "━━━━━━━━━━━━━━\n" .
+                            "مرحباً بك: *{$matchedEntity['name']}* ({$matchedEntity['type_label']})\n" .
+                            "✅ جلستكم مفعّلة الآن لمدة *30 دقيقة* على هذا الرقم:\n" .
+                            "• 📎 أرسل *صور الإشعارات البنكية* الآن وسيتم ربطها بحسابكم تلقائياً.\n" .
+                            "• 💰 اكتب *ر* لمعرفة الرصيد الحالي.\n" .
+                            "• 📄 اكتب *ك* لسحب كشف الحساب التفصيلي.\n" .
+                            "• 📅 اكتب *ي* لمعرفة حركات اليوم (اليومية)."
+        ];
+    }
+
     $codeDisplay = !empty($matchedEntity['statement_pin']) ? ('🔐 ' . $matchedEntity['statement_pin']) : ('#' . $matchedEntity['code_num']);
 
     // Resolve Effective Access Mode based on System Admin Master Policy
@@ -5757,14 +6506,14 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
     } elseif ($masterMode === 'force_detailed_all') {
         $effectiveMode = 'detailed';
     } else {
-        $effectiveMode = $matchedEntity['access_mode']; // 'disabled' | 'balance_only' | 'detailed'
+        $effectiveMode = $matchedEntity['access_mode']; // 'disabled' | 'balance_only' | 'detailed' | 'statement_only'
     }
 
-    // Check Phone & Secret PIN Verification Policy
+    // Check Phone & Secret PIN Verification Policy + Per-Delegate Permissions
     $phonePolicy = $policy['phoneVerification'] ?? 'phone_or_pin';
     $entityHasPin = !empty($matchedEntity['statement_pin']);
+    $phoneCheck = $checkSenderMatchesEntityPhones($matchedEntity, $senderPhone);
     if ($effectiveMode !== 'disabled') {
-        $phoneCheck = $checkSenderMatchesEntityPhones($matchedEntity, $senderPhone);
         $blockedByAuth = false;
         $blockedReason = 'phone_mismatch';
         $replyAuthText = '';
@@ -5858,7 +6607,6 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
         ];
     }
 
-    // When user explicitly requests 'ك' / 'كشف حساب' ($explicitDetailedRequest) on an enabled account, always deliver the full detailed statement!
     if ($effectiveMode === 'statement_only' && $explicitBalanceOnlyRequest) {
         return [
             'success' => true,
@@ -5875,13 +6623,59 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
         ];
     }
 
-    // Determine final output mode ('balance_only' vs 'detailed')
-    if ($explicitDetailedRequest) {
-        $renderMode = 'detailed';
-    } elseif ($effectiveMode === 'balance_only' || ($effectiveMode !== 'statement_only' && $explicitBalanceOnlyRequest)) {
+    // STRICT GOVERNANCE: Determine final output mode — `balance_only` policy MUST NEVER be bypassed by typing `ك`!
+    if ($effectiveMode === 'balance_only') {
         $renderMode = 'balance_only';
+    } elseif ($explicitBalanceOnlyRequest && $effectiveMode !== 'statement_only') {
+        $renderMode = 'balance_only';
+    } elseif ($explicitDetailedRequest) {
+        $renderMode = 'detailed';
     } else {
         $renderMode = 'detailed';
+    }
+
+    // Enforce Per-Delegate Permissions (`canCheckBalance` / `canViewStatement`) when requester is a delegate (not primary owner & not PIN-authenticated)
+    if (!empty($phoneCheck['is_delegate']) && empty($phoneCheck['is_primary']) && !$pinVerified) {
+        $dPerms = $phoneCheck['delegate_perms'] ?? [];
+        if ($renderMode === 'detailed' && array_key_exists('canViewStatement', $dPerms) && !$dPerms['canViewStatement']) {
+            if (!array_key_exists('canCheckBalance', $dPerms) || $dPerms['canCheckBalance']) {
+                return [
+                    'success' => true,
+                    'matched' => true,
+                    'allowed' => false,
+                    'access_mode' => 'delegate_restricted',
+                    'blocked_reason' => 'delegate_statement_forbidden',
+                    'entity_type' => $matchedEntity['type'],
+                    'entity_id' => $matchedEntity['id'],
+                    'entity_name' => $matchedEntity['name'],
+                    'reply_text' => "🔒 *صلاحية المندوب محدودة*\n━━━━━━━━━━━━━━\nعذراً، صلاحية سحب *كشف الحساب التفصيلي* غير مفعّلة لهذا الرقم المندوب لحساب *{$matchedEntity['name']}*.\nيمكنكم معرفة الرصيد بإرسال: *ر*."
+                ];
+            }
+            return [
+                'success' => true,
+                'matched' => true,
+                'allowed' => false,
+                'access_mode' => 'delegate_restricted',
+                'blocked_reason' => 'delegate_statement_forbidden',
+                'entity_type' => $matchedEntity['type'],
+                'entity_id' => $matchedEntity['id'],
+                'entity_name' => $matchedEntity['name'],
+                'reply_text' => "🔒 *صلاحية المندوب محدودة*\n━━━━━━━━━━━━━━\nعذراً، هذا الرقم مخوّل لإرسال الإشعارات البنكية فقط لحساب *{$matchedEntity['name']}* دون الاستعلام عن الرصيد أو كشف الحساب."
+            ];
+        }
+        if ($renderMode === 'balance_only' && array_key_exists('canCheckBalance', $dPerms) && !$dPerms['canCheckBalance']) {
+            return [
+                'success' => true,
+                'matched' => true,
+                'allowed' => false,
+                'access_mode' => 'delegate_restricted',
+                'blocked_reason' => 'delegate_balance_forbidden',
+                'entity_type' => $matchedEntity['type'],
+                'entity_id' => $matchedEntity['id'],
+                'entity_name' => $matchedEntity['name'],
+                'reply_text' => "🔒 *صلاحية المندوب محدودة*\n━━━━━━━━━━━━━━\nعذراً، صلاحية الاستعلام عن الرصيد غير مفعّلة لهذا الرقم المندوب لحساب *{$matchedEntity['name']}*."
+            ];
+        }
     }
 
     // Anti-Spam Cooldown: Prevent network double-delivery within 1 second without blocking interactive queries
@@ -5950,6 +6744,17 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
                              "• *الوقت:* " . date('Y-m-d H:i');
     }
 
+    $actorRoleStmt = !empty($phoneCheck['is_primary']) ? 'owner' : (!empty($phoneCheck['is_delegate']) ? 'delegate' : ($pinVerified ? 'pin_guest' : 'system'));
+    logGovernanceAuditEvent($pdo, $tenantId, ($renderMode === 'balance_only') ? 'balance_requested' : 'statement_requested', [
+        'actor_role' => $actorRoleStmt,
+        'actor_phone' => (string)$senderPhone,
+        'entity_type' => $matchedEntity['type'],
+        'entity_id' => $matchedEntity['id'],
+        'entity_name' => $matchedEntity['name'],
+        'status' => 'allowed',
+        'details' => ['render_mode' => $renderMode, 'access_mode' => $effectiveMode, 'pin_verified' => (bool)$pinVerified, 'delegate_label' => (string)($phoneCheck['delegate_label'] ?? '')]
+    ]);
+
     return [
         'success' => true,
         'matched' => true,
@@ -5969,8 +6774,18 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
 
 // -------------------------------------------------------------
 // Helper: Build Detailed Chronological Account Statement or Balance Summary for Customer or Supplier
+// STRICT CQRS READ-ONLY ENFORCEMENT: mathematically guarantees ZERO write side-effects during `ر` / `ك` / `ي`!
 // -------------------------------------------------------------
 function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, $entityObj, $options = []) {
+    enterInboundReadOnlyContext();
+    try {
+        return _buildDetailedAccountStatementForWhatsAppImpl($pdo, $tenantId, $entityType, $entityObj, $options);
+    } finally {
+        exitInboundReadOnlyContext();
+    }
+}
+
+function _buildDetailedAccountStatementForWhatsAppImpl($pdo, $tenantId, $entityType, $entityObj, $options = []) {
     $renderMode = $options['mode'] ?? 'detailed'; // 'detailed' | 'balance_only'
     $effectiveAccessMode = $options['effectiveAccessMode'] ?? $renderMode;
     $statementScope = $options['statementScope'] ?? 'all'; // 'all' | 'last_20' | 'last_50' | 'current_month'
@@ -6236,7 +7051,7 @@ function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, 
                     'costCenter' => $costCenter, 'currency' => $vCurrency, 'exchangeRate' => $btRate, 'isPosted' => $isPosted
                 ];
                 $txns[] = [
-                    'date' => $v['date'] ?? '', 'time' => $time, 'ref' => $refNo, 'type' => 'receipt', 'typeLabel' => 'سند صرف',
+                    'date' => $v['date'] ?? '', 'time' => $time, 'ref' => $refNo, 'type' => 'receipt', 'typeLabel' => 'سند قبض',
                     'account' => $fromAcct, 'counterAccount' => $toAcct,
                     'statement' => $stmt, 'additionalNote' => $stmt,
                     'transferNo' => $bt['transferNo'] ?? '', 'bankName' => $bt['note'] ?? '',
@@ -6262,7 +7077,7 @@ function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, 
                     'costCenter' => $costCenter, 'currency' => $vCurrency, 'exchangeRate' => $effRate, 'isPosted' => $isPosted
                 ];
                 $txns[] = [
-                    'date' => $v['date'] ?? '', 'time' => $time, 'ref' => $refNo, 'type' => 'receipt', 'typeLabel' => 'سند صرف',
+                    'date' => $v['date'] ?? '', 'time' => $time, 'ref' => $refNo, 'type' => 'receipt', 'typeLabel' => 'سند قبض',
                     'account' => $fromAcct, 'counterAccount' => $toAcct,
                     'statement' => $stmt, 'additionalNote' => $stmt,
                     'checkNo' => $ch['checkNo'] ?? '', 'bankName' => $ch['checkBranch'] ?? '',
@@ -6286,7 +7101,7 @@ function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, 
                 'costCenter' => $costCenter, 'currency' => $vCurrency, 'exchangeRate' => $effRate, 'isPosted' => $isPosted
             ];
             $txns[] = [
-                'date' => $v['date'] ?? '', 'time' => $time, 'ref' => $refNo, 'type' => 'receipt', 'typeLabel' => 'سند صرف',
+                'date' => $v['date'] ?? '', 'time' => $time, 'ref' => $refNo, 'type' => 'receipt', 'typeLabel' => 'سند قبض',
                 'account' => $fromAcct, 'counterAccount' => $toAcct,
                 'statement' => $stmt, 'additionalNote' => $addNote,
                 'transferNo' => $singleTr, 'bankName' => $singleBank, 'checkNo' => $singleChk,
@@ -6296,9 +7111,17 @@ function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, 
         }
     }
 
-    // 2. Single Payments (`single_payments`)
+    // 2. Single Payments (`single_payments`) — track refs & inbound IDs to prevent double-counting against `payments`
     $singlePayments = $loadSourceTable('single_payments');
+    $seenSinglePayRefs = [];
+    $seenSinglePayInbIds = [];
+    $seenSinglePayTransfers = [];
     foreach ($singlePayments as $v) {
+        $spRefTrack = strtoupper(trim((string)$jsStrOr($v['voucherNo'] ?? null, $v['id'] ?? null)));
+        if ($spRefTrack !== '') $seenSinglePayRefs[$spRefTrack] = true;
+        if (!empty($v['inboundReceiptId'])) $seenSinglePayInbIds[(string)$v['inboundReceiptId']] = true;
+        $spTrTrack = preg_replace('/\D/', '', (string)$jsStrOr($v['transferNo'] ?? null, $v['bankTransfers'][0]['transferNo'] ?? null));
+        if (strlen($spTrTrack) >= 6) $seenSinglePayTransfers[$spTrTrack] = true;
         $costCenter = $jsStrOr($v['costCenter'] ?? null, 'بدون مركز');
         $vCurrency = $jsStrOr($v['currency'] ?? null, 'SDG');
         $time = $jsStrOr($v['time'] ?? null, $timeNow);
@@ -6395,85 +7218,9 @@ function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, 
         }
     }
 
-    // Self-heal any unscanned (recent) or unposted/soft-deleted inbound_bank_receipts for this customer/tenant BEFORE loading receipts
-    if (empty($options['_inside_statement_build'])) {
-        try {
-            $healStmt = $pdo->prepare("SELECT id, customer_id, customer_name, customer_phone, amount, transfer_no, status, issue_reason, voucher_no, receipt_image, bank_code, bank_name, created_at FROM inbound_bank_receipts WHERE tenant_id = ? AND status != 'duplicate_rejected' ORDER BY id DESC");
-            $healStmt->execute([$tenantId]);
-            $healRows = $healStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
-            if (!empty($healRows)) {
-                $activeVStmt = $pdo->prepare("SELECT frontend_id, receipt_no, is_deleted, data FROM receipts WHERE tenant_id = ?");
-                $activeVStmt->execute([$tenantId]);
-                $activeVoucherMap = [];
-                $activeTransferMap = [];
-                while ($vr = $activeVStmt->fetch(PDO::FETCH_ASSOC)) {
-                    $vd = json_decode($vr['data'] ?? '', true);
-                    $isDel = !empty($vr['is_deleted']) || !empty($vd['deleted']);
-                    $isPost = !isset($vd['isPosted']) || $vd['isPosted'] !== false;
-                    if (!$isDel && $isPost) {
-                        $canonVNo = (string)($vd['voucherNo'] ?? $vd['id'] ?? $vr['receipt_no'] ?? $vr['frontend_id'] ?? '');
-                        if (!empty($vr['frontend_id'])) $activeVoucherMap[$vr['frontend_id']] = true;
-                        if (!empty($vr['receipt_no'])) $activeVoucherMap[$vr['receipt_no']] = true;
-                        if (!empty($vd['id'])) $activeVoucherMap[(string)$vd['id']] = true;
-                        if (!empty($vd['voucherNo'])) $activeVoucherMap[(string)$vd['voucherNo']] = true;
-                        $vTr = preg_replace('/\D/', '', (string)($vd['mobileTransferNo'] ?? ($vd['items'][0]['transferNo'] ?? ($vd['items'][0]['bankTransfers'][0]['transferNo'] ?? ''))));
-                        if (strlen($vTr) >= 6 && $canonVNo !== '') {
-                            $activeTransferMap[$vTr] = $canonVNo;
-                        }
-                    }
-                }
-                $entityPhoneTail = '';
-                $rawEntPhone = preg_replace('/\D/', '', (string)($entityObj['whatsapp'] ?? $entityObj['phone'] ?? ''));
-                if (strlen($rawEntPhone) >= 9) {
-                    $entityPhoneTail = substr($rawEntPhone, -9);
-                }
-                $ocrRetriedCount = 0;
-                $recentCutoffTs = time() - 600; // Only retry OCR on receipts uploaded within the last 10 minutes
-                foreach ($healRows as $hr) {
-                    $hrId = (int)$hr['id'];
-                    $hrAmt = (float)($hr['amount'] ?? 0);
-                    $hrTr = preg_replace('/\D/', '', (string)($hr['transfer_no'] ?? ''));
-                    $hrStatus = (string)($hr['status'] ?? 'pending');
-                    $hrIssue = trim((string)($hr['issue_reason'] ?? ''));
-                    $hrVNo = trim((string)($hr['voucher_no'] ?? ''));
-                    $hrCreatedTs = !empty($hr['created_at']) ? (int)strtotime($hr['created_at']) : 0;
-                    $hrCustClean = preg_replace('/^(cust|supp?)-/i', '', trim((string)($hr['customer_id'] ?? '')));
-                    $hrPhoneDigits = preg_replace('/\D/', '', (string)($hr['customer_phone'] ?? ''));
-                    $hrPhoneTail = (strlen($hrPhoneDigits) >= 9) ? substr($hrPhoneDigits, -9) : '';
-                    $isTargetParty = ($hrCustClean !== '' && $hrCustClean === $cleanId)
-                        || ($entityName !== '' && trim((string)($hr['customer_name'] ?? '')) === $entityName)
-                        || ($entityPhoneTail !== '' && $hrPhoneTail !== '' && $entityPhoneTail === $hrPhoneTail);
-
-                    if ($ocrRetriedCount < 1 && $isTargetParty && $hrStatus === 'pending' && ($hrAmt <= 0 || strlen($hrTr) < 6) && !empty($hr['receipt_image']) && ($hrIssue === '' || ($hrIssue === 'zero_amount' && $hrCreatedTs >= $recentCutoffTs))) {
-                        $ocrRetriedCount++;
-                        performBackendReceiptOCR($pdo, $hrId, false);
-                    } elseif ($hrAmt > 0 && strlen($hrTr) >= 6 && ($hrStatus === 'verified' || $hrStatus === 'reconciled' || ($isTargetParty && $hrStatus === 'pending' && $hrIssue !== 'awaiting_posting_approval'))) {
-                        if ($hrVNo === '' || !isset($activeVoucherMap[$hrVNo])) {
-                            if (isset($activeTransferMap[$hrTr])) {
-                                // Another active voucher already posted this exact transfer_no; mark this stale duplicate row so it doesn't stay orphaned
-                                if ($hrVNo !== '' && $hrVNo !== $activeTransferMap[$hrTr]) {
-                                    $pdo->prepare("UPDATE inbound_bank_receipts SET status = 'duplicate_rejected', issue_reason = 'duplicate_transfer_no', voucher_no = NULL WHERE id = ?")->execute([$hrId]);
-                                }
-                                continue;
-                            }
-                            $postOut = postInboundReceiptToAccounts($pdo, $hrId, [
-                                'force_post' => true,
-                                'target_bank_id' => (string)($hr['bank_code'] ?? ''),
-                                'target_bank_name' => (string)($hr['bank_name'] ?? ''),
-                                'suppress_whatsapp_notify' => true,
-                                '_ocr_retried' => true,
-                                '_inside_statement_build' => true
-                            ]);
-                            if (!empty($postOut['voucher_no'])) {
-                                $activeVoucherMap[(string)$postOut['voucher_no']] = true;
-                                $activeTransferMap[$hrTr] = (string)$postOut['voucher_no'];
-                            }
-                        }
-                    }
-                }
-            }
-        } catch (Throwable $healEx) {}
-    }
+    // STRICT CQRS READ-ONLY GOVERNANCE:
+    // Statement and balance queries (`ر` / `ك` / `ي`) MUST remain 100% side-effect free and NEVER force-post pending, unapproved, or rejected receipts!
+    // Unapproved/pending receipts enter the customer's balance ONLY when explicitly posted/approved by management (or in `auto_post` mode at upload).
 
     // 2b. Multi-Receipts (`receipts`)
     $multiReceipts = $loadSourceTable('receipts');
@@ -6675,6 +7422,14 @@ function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, 
     }
     unset($v);
     foreach ($multiPayments as $v) {
+        $mpRefCheck = strtoupper(trim((string)$jsStrOr($v['voucherNo'] ?? null, $v['id'] ?? null)));
+        if ($mpRefCheck !== '' && isset($seenSinglePayRefs[$mpRefCheck])) continue;
+        if (!empty($v['inboundReceiptId']) && isset($seenSinglePayInbIds[(string)$v['inboundReceiptId']])) continue;
+        $mpTrCheck = preg_replace('/\D/', '', (string)$jsStrOr($v['transferNo'] ?? null, $v['items'][0]['transferNo'] ?? null, $v['items'][0]['bankTransfers'][0]['transferNo'] ?? null));
+        if (strlen($mpTrCheck) >= 6) {
+            if (isset($seenSinglePayTransfers[$mpTrCheck])) continue;
+            $seenSinglePayTransfers[$mpTrCheck] = true;
+        }
         $costCenter = $jsStrOr($v['costCenter'] ?? null, 'بدون مركز');
         $vCurrency = $jsStrOr($v['currency'] ?? null, 'SDG');
         $time = $jsStrOr($v['time'] ?? null, $timeNow);

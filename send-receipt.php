@@ -13,9 +13,22 @@ $tenantId = $_GET['tenant_id'] ?? $_GET['t'] ?? (!empty($GLOBAL_TENANT_ID) ? (st
 $companyName = 'السيطرة لإدارة الأعمال والحلول الذكية';
 try {
     if ($pdo) {
-        $stmt = $pdo->prepare("SELECT name FROM tenants WHERE id = ?");
-        $stmt->execute([$tenantId]);
-        $cName = $stmt->fetchColumn();
+        $cName = null;
+        try {
+            $stmt = $pdo->prepare("SELECT COALESCE(NULLIF(company_name, ''), name) FROM tenants WHERE id = ?");
+            $stmt->execute([$tenantId]);
+            $cName = $stmt->fetchColumn();
+        } catch (Exception $e1) {
+            try {
+                $stmt = $pdo->prepare("SELECT company_name FROM tenants WHERE id = ?");
+                $stmt->execute([$tenantId]);
+                $cName = $stmt->fetchColumn();
+            } catch (Exception $e2) {
+                $stmt = $pdo->prepare("SELECT name FROM tenants WHERE id = ?");
+                $stmt->execute([$tenantId]);
+                $cName = $stmt->fetchColumn();
+            }
+        }
         if ($cName) $companyName = $cName;
     }
 } catch (Exception $e) {}

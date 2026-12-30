@@ -2648,11 +2648,14 @@
             if (!container) return;
             const row = document.createElement('div');
             row.className = 'cust-sub-phone-row';
-            row.style.cssText = 'display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; padding: 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(56,189,248,0.2); border-radius: 10px; align-items: end;';
+            row.style.cssText = 'display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px 10px; padding: 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(56,189,248,0.2); border-radius: 10px; align-items: end;';
             const phoneVal = data ? (typeof data === 'string' ? data : (data.phone || '')) : '';
             const labelVal = data && typeof data === 'object' ? (data.label || '') : '';
+            const canSendReceipts = !(data && typeof data === 'object' && data.canSendReceipts === false);
+            const canCheckBalance = !(data && typeof data === 'object' && data.canCheckBalance === false);
+            const canViewStatement = !(data && typeof data === 'object' && data.canViewStatement === false);
             row.innerHTML = `
-                <div class="input-group" style="margin-bottom:0;" data-md-tip-title="📱 خانة رقم هاتف / واتساب المندوب أو التابع" data-md-tip="اكتب هنا رقم هاتف أو واتساب المندوب أو الموظف أو الفرع التابع لهذا العميل (مثال: 0912345678). يتمتع هذا الرقم بنفس صلاحيات حساب العميل الأساسي تماماً؛ فعندما يرسل المندوب إشعار تحويل بنكي من هذا الرقم عبر الواتساب يقرؤه الذكاء الاصطناعي ويُقيده مباشرة في حساب العميل، وعندما يطلب كشف حساب أو استعلام رصيد يرد عليه البوت آلياً بكشف أو رصيد العميل حسب الصلاحية المحددة للحساب.">
+                <div class="input-group" style="margin-bottom:0;" data-md-tip-title="📱 خانة رقم هاتف / واتساب المندوب أو التابع" data-md-tip="اكتب هنا رقم هاتف أو واتساب المندوب أو الموظف أو الفرع التابع لهذا العميل (مثال: 0912345678). يمكنك تحديد صلاحيات هذا المندوب بدقة أدناه (إرسال الإشعارات، استعلام الرصيد، كشف الحساب). لا يمكن للمندوب أبداً طلب الرقم السري (س) الخاص بالعميل.">
                     <label style="color:#38bdf8;">📱 رقم الهاتف</label>
                     <input type="text" class="sub-phone-number" placeholder="0912345678" value="${phoneVal}" style="direction:ltr; text-align:center; font-weight:800;">
                 </div>
@@ -2661,9 +2664,65 @@
                     <input type="text" class="sub-phone-label" placeholder="المندوب / الفرع" value="${labelVal}">
                 </div>
                 <button type="button" class="btn-text" onclick="this.closest('.cust-sub-phone-row').remove()" data-md-tip-title="🗑️ زر حذف رقم المندوب من الحساب" data-md-tip="يقوم بإزالة رقم هذا المندوب وإلغاء ارتباطه بحساب العميل؛ وبعد الضغط على (💾 حفظ F10) لن يتمكن هذا الرقم من طلب كشف الحساب أو الرصيد أو إرسال إشعارات باسم هذا العميل." style="color: #f43f5e; border-color: rgba(244,63,94,0.3); background: rgba(244,63,94,0.12);">🗑️ حذف</button>
+                <div style="grid-column: 1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding-top:4px; border-top:1px dashed rgba(56,189,248,0.18); font-size:0.78rem; color:#cbd5e1;">
+                    <span style="color:#38bdf8; font-weight:800;">🛡️ صلاحيات المندوب:</span>
+                    <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; margin:0; font-weight:700;"><input type="checkbox" class="sub-perm-receipts" ${canSendReceipts ? 'checked' : ''}> 📥 إرسال إشعارات</label>
+                    <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; margin:0; font-weight:700;"><input type="checkbox" class="sub-perm-balance" ${canCheckBalance ? 'checked' : ''}> 💰 استعلام الرصيد (ر)</label>
+                    <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; margin:0; font-weight:700;"><input type="checkbox" class="sub-perm-statement" ${canViewStatement ? 'checked' : ''}> 📄 كشف الحساب (ك)</label>
+                </div>
             `;
             container.appendChild(row);
         }
+
+        window.dispatchRoyalEntityWelcome = async function(entityType, entityObj, opts = {}) {
+            try {
+                if (!entityObj || typeof entityObj !== 'object') return { success: false };
+                const rawPhone = String(entityObj.whatsapp || entityObj.phone || '').trim();
+                const cleanDigits = rawPhone.replace(/\D/g, '');
+                if (cleanDigits.length < 8) return { success: false, skipped: true };
+
+                const tid = (window.SERVER_TENANT && window.SERVER_TENANT.id)
+                    || (JSON.parse(localStorage.getItem('user') || '{}').tenant_id)
+                    || localStorage.getItem('currentTenantId')
+                    || localStorage.getItem('erp_tenant_id')
+                    || '';
+                let compName = (window.SERVER_TENANT && window.SERVER_TENANT.name) || '';
+                try {
+                    const st = JSON.parse(localStorage.getItem(typeof getTenantKey === 'function' ? getTenantKey('erp_settings_v1') : 'erp_settings_v1') || '{}');
+                    if (st && st.companyName) compName = st.companyName;
+                } catch (_) {}
+
+                const portalBase = (location.hostname === 'localhost' || location.hostname === '127.0.0.1' || /^192\.168\./.test(location.hostname))
+                    ? 'https://elsajana.com/send-receipt.php'
+                    : `${location.origin}${location.pathname.replace(/\/[^/]*$/, '')}/send-receipt.php`;
+                const portalUrl = `${portalBase}?t=${encodeURIComponent(tid)}&name=${encodeURIComponent(entityObj.name || '')}&phone=${encodeURIComponent(rawPhone)}`;
+
+                const res = await fetch(`api/inbound_receipts.php?action=send_entity_welcome&tenant_id=${encodeURIComponent(tid)}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        entity_type: entityType === 'supplier' ? 'supplier' : 'customer',
+                        entity_id: entityObj.id || '',
+                        name: entityObj.name || '',
+                        phone: rawPhone,
+                        statement_pin: entityObj.statementPin || '',
+                        statement_access_mode: entityObj.statementAccessMode || 'detailed',
+                        receipt_approval_mode: entityObj.receiptApprovalMode || 'review_first',
+                        company_name: compName,
+                        portal_url: portalUrl,
+                        force_resend: Boolean(opts && opts.forceResend)
+                    })
+                });
+                const data = await res.json().catch(() => null);
+                if (data && data.success && data.dispatched && typeof showToast === 'function') {
+                    showToast(`✨ تم إرسال رسالة الترحيب الملكية لـ "${entityObj.name || ''}" عبر الواتساب بنجاح`, 'success', 4000);
+                }
+                return data || { success: false };
+            } catch (err) {
+                console.warn('dispatchRoyalEntityWelcome error:', err);
+                return { success: false, error: err && err.message ? err.message : 'failed' };
+            }
+        };
 
         async function saveCustomer() {
             const id = document.getElementById('cust-id').value || 'CUST-' + Date.now();
@@ -2735,7 +2794,16 @@
                 const spNum = (row.querySelector('.sub-phone-number')?.value || '').trim();
                 const spLabel = (row.querySelector('.sub-phone-label')?.value || '').trim();
                 if (spNum) {
-                    subPhones.push({ phone: spNum, label: spLabel });
+                    const cbRec = row.querySelector('.sub-perm-receipts');
+                    const cbBal = row.querySelector('.sub-perm-balance');
+                    const cbStmt = row.querySelector('.sub-perm-statement');
+                    subPhones.push({
+                        phone: spNum,
+                        label: spLabel,
+                        canSendReceipts: cbRec ? Boolean(cbRec.checked) : true,
+                        canCheckBalance: cbBal ? Boolean(cbBal.checked) : true,
+                        canViewStatement: cbStmt ? Boolean(cbStmt.checked) : true
+                    });
                 }
             });
 
@@ -2822,6 +2890,11 @@
             };
 
             const prevCustomersSnapshot = JSON.parse(JSON.stringify(customers));
+            const hadWelcomeBefore = (existingIdx > -1 && Boolean(customers[existingIdx].welcomeSentAt));
+            const prevCleanWa = (existingIdx > -1) ? String(customers[existingIdx].whatsapp || customers[existingIdx].phone || '').replace(/\D/g, '') : '';
+            if (hadWelcomeBefore) {
+                custData.welcomeSentAt = customers[existingIdx].welcomeSentAt;
+            }
             if (existingIdx > -1) {
                 const oldFxC = (String(customers[existingIdx].currency || 'SDG').toUpperCase() !== 'SDG' && parseFloat(customers[existingIdx].exRate || customers[existingIdx].exchangeRate) > 1) ? parseFloat(customers[existingIdx].exRate || customers[existingIdx].exchangeRate) : 1;
                 const oldOp = (customers[existingIdx].openingBalance !== undefined && customers[existingIdx].openingBalanceFc !== undefined)
@@ -2846,30 +2919,6 @@
             triggerMasterSavePulse('#customer-form');
             if (typeof showToast === 'function') showToast(`✅ تم حفظ العميل "${name}" (🔐 ${statementPin})`, 'success', 2000);
 
-            if (existingIdx === -1 && whatsapp && String(whatsapp).replace(/\D/g, '').length >= 8) {
-                (async () => {
-                    try {
-                        const tid = (window.SERVER_TENANT && window.SERVER_TENANT.id) || (JSON.parse(localStorage.getItem('user') || '{}').tenant_id) || localStorage.getItem('currentTenantId') || localStorage.getItem('erp_tenant_id') || '';
-                        let compName = (window.SERVER_TENANT && window.SERVER_TENANT.name) || '';
-                        try {
-                            const st = JSON.parse(localStorage.getItem(typeof getTenantKey === 'function' ? getTenantKey('erp_settings_v1') : 'erp_settings_v1') || '{}');
-                            if (st.companyName) compName = st.companyName;
-                        } catch (_) {}
-                        compName = compName || 'مؤسستنا التجارية';
-                        const portalBase = (location.hostname === 'localhost' || location.hostname === '127.0.0.1' || /^192\.168\./.test(location.hostname))
-                            ? `https://elsajana.com/send-receipt.php`
-                            : `${location.origin}${location.pathname.replace(/\/[^/]*$/, '')}/send-receipt.php`;
-                        const iconLink = `${portalBase}?t=${encodeURIComponent(tid)}&name=${encodeURIComponent(name)}&phone=${encodeURIComponent(whatsapp)}`;
-                        const msg1 = `🌟 *مرحباً بك (${name}) في مؤسسة الرصد والسيطرة الرقمية*\nتم تفعيل حسابكم بنجاح ضمن منظومة الرصد المالي الذكي لضمان دقة وسرعة توثيق كافة تعاملاتكم المالية لحظياً.`;
-                        const msg2 = `🏛️ *ترحيب خاص من (${compName})*\nأهلاً وسهلاً بكم شريكاً كريماً معنا.\nللتعامل المالي معنا وإرسال إشعارات التحويل البنكي بسهولة وأمان، يرجى *الضغط على الرابط أدناه* لفتح وتثبيت *أيقونة السيطرة* الخاصة بكم على هاتفكم:\n\n🔗 ${iconLink}`;
-                        await fetch('api_index.php?r=wa-tenant&endpoint=send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: whatsapp, message: msg1 }) });
-                        setTimeout(() => {
-                            fetch('api_index.php?r=wa-tenant&endpoint=send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: whatsapp, message: msg2 }) }).catch(() => {});
-                        }, 1400);
-                    } catch (_) {}
-                })();
-            }
-
             const backendRes = await syncToBackend('save_customer', custData);
             if (backendRes && backendRes.success === false && !backendRes.networkOffline) {
                 setMasterLocalData('erp_customers_v1', prevCustomersSnapshot, true);
@@ -2883,6 +2932,18 @@
                     customers[sIdx] = Object.assign({}, custData, srvCust);
                     setMasterLocalData('erp_customers_v1', customers, true);
                 }
+            }
+
+            const cleanCustWa = String(whatsapp || '').replace(/\D/g, '');
+            const shouldSendWelcome = (cleanCustWa.length >= 8) && (existingIdx === -1 || (!hadWelcomeBefore && prevCleanWa.length < 8));
+            if (shouldSendWelcome && typeof window.dispatchRoyalEntityWelcome === 'function') {
+                custData.welcomeSentAt = nowIso;
+                const wIdx = customers.findIndex(c => c.id === id);
+                if (wIdx > -1) {
+                    customers[wIdx].welcomeSentAt = nowIso;
+                    setMasterLocalData('erp_customers_v1', customers, true);
+                }
+                window.dispatchRoyalEntityWelcome('customer', custData);
             }
         }
 
@@ -3189,11 +3250,14 @@
             if (!container) return;
             const row = document.createElement('div');
             row.className = 'sup-sub-phone-row';
-            row.style.cssText = 'display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; padding: 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(56,189,248,0.2); border-radius: 10px; align-items: end;';
+            row.style.cssText = 'display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px 10px; padding: 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(56,189,248,0.2); border-radius: 10px; align-items: end;';
             const phoneVal = data ? (typeof data === 'string' ? data : (data.phone || '')) : '';
             const labelVal = data && typeof data === 'object' ? (data.label || '') : '';
+            const canSendReceipts = !(data && typeof data === 'object' && data.canSendReceipts === false);
+            const canCheckBalance = !(data && typeof data === 'object' && data.canCheckBalance === false);
+            const canViewStatement = !(data && typeof data === 'object' && data.canViewStatement === false);
             row.innerHTML = `
-                <div class="input-group" style="margin-bottom:0;" data-md-tip-title="📱 خانة رقم هاتف / واتساب مندوب المورد" data-md-tip="اكتب هنا رقم هاتف أو واتساب المندوب أو المحاسب أو الفرع التابع لهذا المورد (مثال: 0912345678). يتمتع هذا الرقم بنفس صلاحيات حساب المورد الأساسي تماماً؛ فعندما يرسل المندوب إشعاراً أو يطلب كشف الحساب أو الرصيد من هذا الرقم عبر الواتساب، يربطه النظام فوراً بحساب المورد ويرسل له الكشف أو الرصيد تلقائياً.">
+                <div class="input-group" style="margin-bottom:0;" data-md-tip-title="📱 خانة رقم هاتف / واتساب مندوب المورد" data-md-tip="اكتب هنا رقم هاتف أو واتساب المندوب أو المحاسب أو الفرع التابع لهذا المورد (مثال: 0912345678). يمكنك تحديد صلاحيات هذا المندوب بدقة أدناه (إرسال الإشعارات، استعلام الرصيد، كشف الحساب). لا يمكن للمندوب أبداً طلب الرقم السري (س) الخاص بالمورد.">
                     <label style="color:#38bdf8;">📱 رقم الهاتف</label>
                     <input type="text" class="sub-phone-number" placeholder="0912345678" value="${phoneVal}" style="direction:ltr; text-align:center; font-weight:800;">
                 </div>
@@ -3202,6 +3266,12 @@
                     <input type="text" class="sub-phone-label" placeholder="المندوب / الفرع" value="${labelVal}">
                 </div>
                 <button type="button" class="btn-text" data-md-tip-title="🗑️ زر حذف رقم مندوب المورد" data-md-tip="يقوم بإزالة رقم هذا المندوب وإلغاء ارتباطه بحساب المورد؛ اضغط بعدها على (💾 حفظ F10) لاعتماد التعديل." onclick="this.closest('.sup-sub-phone-row').remove()" style="color: #f43f5e; border-color: rgba(244,63,94,0.3); background: rgba(244,63,94,0.12);">🗑️ حذف</button>
+                <div style="grid-column: 1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding-top:4px; border-top:1px dashed rgba(56,189,248,0.18); font-size:0.78rem; color:#cbd5e1;">
+                    <span style="color:#38bdf8; font-weight:800;">🛡️ صلاحيات المندوب:</span>
+                    <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; margin:0; font-weight:700;"><input type="checkbox" class="sub-perm-receipts" ${canSendReceipts ? 'checked' : ''}> 📥 إرسال إشعارات</label>
+                    <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; margin:0; font-weight:700;"><input type="checkbox" class="sub-perm-balance" ${canCheckBalance ? 'checked' : ''}> 💰 استعلام الرصيد (ر)</label>
+                    <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; margin:0; font-weight:700;"><input type="checkbox" class="sub-perm-statement" ${canViewStatement ? 'checked' : ''}> 📄 كشف الحساب (ك)</label>
+                </div>
             `;
             container.appendChild(row);
         }
@@ -3259,7 +3329,16 @@
                 const spNum = (row.querySelector('.sub-phone-number')?.value || '').trim();
                 const spLabel = (row.querySelector('.sub-phone-label')?.value || '').trim();
                 if (spNum) {
-                    subPhones.push({ phone: spNum, label: spLabel });
+                    const cbRec = row.querySelector('.sub-perm-receipts');
+                    const cbBal = row.querySelector('.sub-perm-balance');
+                    const cbStmt = row.querySelector('.sub-perm-statement');
+                    subPhones.push({
+                        phone: spNum,
+                        label: spLabel,
+                        canSendReceipts: cbRec ? Boolean(cbRec.checked) : true,
+                        canCheckBalance: cbBal ? Boolean(cbBal.checked) : true,
+                        canViewStatement: cbStmt ? Boolean(cbStmt.checked) : true
+                    });
                 }
             });
 
@@ -3345,6 +3424,11 @@
             };
 
             const prevSuppliersSnapshot = JSON.parse(JSON.stringify(suppliers));
+            const hadWelcomeBefore = (existingIdx > -1 && Boolean(suppliers[existingIdx].welcomeSentAt));
+            const prevCleanSupWa = (existingIdx > -1) ? String(suppliers[existingIdx].whatsapp || suppliers[existingIdx].phone || '').replace(/\D/g, '') : '';
+            if (hadWelcomeBefore) {
+                supData.welcomeSentAt = suppliers[existingIdx].welcomeSentAt;
+            }
             if (existingIdx > -1) {
                 const oldFxS = (String(suppliers[existingIdx].currency || 'SDG').toUpperCase() !== 'SDG' && parseFloat(suppliers[existingIdx].exRate || suppliers[existingIdx].exchangeRate) > 1) ? parseFloat(suppliers[existingIdx].exRate || suppliers[existingIdx].exchangeRate) : 1;
                 const oldOp = (suppliers[existingIdx].openingBalance !== undefined && suppliers[existingIdx].openingBalanceFc !== undefined)
@@ -3381,6 +3465,18 @@
                     suppliers[sIdx] = Object.assign({}, supData, srvSup);
                     setMasterLocalData('erp_suppliers_v1', suppliers, true);
                 }
+            }
+
+            const cleanSupWa = String(whatsapp || phone || '').replace(/\D/g, '');
+            const shouldSendSupWelcome = (cleanSupWa.length >= 8) && (existingIdx === -1 || (!hadWelcomeBefore && prevCleanSupWa.length < 8));
+            if (shouldSendSupWelcome && typeof window.dispatchRoyalEntityWelcome === 'function') {
+                supData.welcomeSentAt = nowIso;
+                const wIdx = suppliers.findIndex(s => s.id === id);
+                if (wIdx > -1) {
+                    suppliers[wIdx].welcomeSentAt = nowIso;
+                    setMasterLocalData('erp_suppliers_v1', suppliers, true);
+                }
+                window.dispatchRoyalEntityWelcome('supplier', supData);
             }
         }
 

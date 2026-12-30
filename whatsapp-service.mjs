@@ -67,6 +67,8 @@ try {
 
 // ─── Constants ─────────────────────────────────────────────────
 const PORT                   = 3001;
+const APP_BASE_URL           = process.env.APP_BASE_URL || (process.platform === 'win32' ? 'http://127.0.0.1/ELSAJANA2/magaies' : 'http://127.0.0.1');
+const PIN_SESSION_TTL_MS     = 1_800_000; // Unified 30-minute authenticated PIN session window
 const AUTH_BASE_DIR          = __dirname;
 const UPLOADS_DIR            = path.join(__dirname, 'uploads');
 const MAX_RECONNECT_ATTEMPTS = 20;
@@ -825,12 +827,12 @@ class WhatsAppClient {
                                                 if (isSaasBourseSession && !this._bourseBroadcastTimer) {
                                                     const dueUrl = primaryBrokerUrl.replace('action=add', 'action=due_broadcasts');
                                                     this._bourseBroadcastTimer = setInterval(() => {
-                                                        if (this.status !== 'CONNECTED' || !this.sock) return;
+                                                        if (this.status !== 'CONNECTED' || !this.socket) return;
                                                         fetch(dueUrl, { headers: brokerHeaders }).then(x => x.json()).then(res => {
                                                             if (!res || !Array.isArray(res.deliveries)) return;
                                                             res.deliveries.forEach((dlv, idx) => {
                                                                 const dj = String(dlv.phone || '').replace(/\D/g, '') + '@s.whatsapp.net';
-                                                                if (dj.length > 18 && dlv.text) setTimeout(() => this.sock?.sendMessage(dj, { text: dlv.text }).catch(() => {}), idx * 650);
+                                                                if (dj.length > 18 && dlv.text) setTimeout(() => this.socket?.sendMessage(dj, { text: dlv.text }).catch(() => {}), idx * 650);
                                                             });
                                                         }).catch(() => {});
                                                     }, 30000);
@@ -865,6 +867,7 @@ class WhatsAppClient {
                                 imgCaption.includes('بطاقة سند الرصيد') ||
                                 imgCaption.includes('بطاقة كشف الحساب') ||
                                 imgCaption.includes('سَـنَـد رَصِـيـد') ||
+                                /^📥\s*\*إشعار تحويل وارد|^📤\s*\*إشعار تحويل صادر|^🚨\s*\*تنبيه/u.test(String(imgCaption || '').trim()) ||
                                 /^[🏛️📜📊📥🚨🛡️✅⏳]/u.test(String(imgCaption || '').trim())
                             );
                             if (isImg && !isGroupOrBroadcast && !isBotOwnVoucherImg) {
@@ -903,14 +906,14 @@ class WhatsAppClient {
                                 ).trim();
 
                                 // Layer 0 Mirror-Loop Guard (text-only echoes between sibling institutional WhatsApp slots 1..4)
-                                if (/^📥\s*\*إشعار تحويل وارد|^🚨\s*\*تنبيه/u.test(textMsg)) {
+                                if (/^📥\s*\*إشعار تحويل وارد|^📤\s*\*إشعار تحويل صادر|^🚨\s*\*تنبيه/u.test(textMsg)) {
                                     continue;
                                 }
                                 // Avoid processing bot's own outgoing replies when msg.key.fromMe is true
                                 const isBotOwnReply = (
                                     textMsg.includes('━━━━') ||
                                     textMsg.includes('منظومة السيطرة') ||
-                                    /^[✅🏦📥⚠️🔔📊💰🔐🛡️🔒⏳⛔📋📄🏛️]/.test(textMsg)
+                                    /^[✅🏦📥📤👋⚠️🔔📊💰🔐🛡️🔒⏳⛔📋📄🏛️]/.test(textMsg)
                                 );
                                 const normalizedText = textMsg.replace(/[٠-٩۰-۹]/g, d => {
                                     const code = d.charCodeAt(0);
@@ -951,12 +954,13 @@ class WhatsAppClient {
                                         }
                                     }
 
+                                    const txtSenderPhone = this._resolveSenderPhone(msg, sock);
                                     const isMarketBrokerCmd = isMarketBrokerFast;
                                     if (isGuideHelpReq && !msg.key.fromMe && !jid.endsWith('@g.us')) {
                                         const activePinForGuide = (this.pendingRoutingPinByJid.get(jid)?.pin || '') + ' ' + normalizedText;
-                                        const isRegGuide = await this._isRegisteredTenantSender(this.tenantId || tenantId || '1', senderPhone, activePinForGuide);
+                                        const isRegGuide = await this._isRegisteredTenantSender(this.tenantId || '1', txtSenderPhone, activePinForGuide, 'statement');
                                         if (!isRegGuide) {
-                                            log(this.userId, `🛡️ Preventive Privacy Shield: Silent ignore of guide/help text from unregistered phone (${senderPhone})`);
+                                            log(this.userId, `🛡️ Preventive Privacy Shield: Silent ignore of guide/help text from unregistered phone (${txtSenderPhone})`);
                                             continue;
                                         }
                                         const onDemandGuide =
@@ -964,7 +968,7 @@ class WhatsAppClient {
                                             '• *ر* أو *رصيد* — لمعرفة رصيدك الحالي\n' +
                                             '• *ك* أو *كشف حساب* — لطلب كشف حسابك بنفسك\n' +
                                             '• *ي* أو *يومية* — لمعرفة اليومية المفصلة (مبيعات، مشتريات، وحركة مالية)\n' +
-                                            '• *س* أو *سري* — لمعرفة الرقم السري (لإرسال الإشعارات من رقم غير مسجل)\n' +
+                                            '• *س* أو *سري* — لمعرفة الرقم السري (لصاحب الحساب الرئيسي فقط)\n' +
                                             '• *ب* أو *بورصة* — للاشتراك ومتابعة البورصة التجارية والعروض\n\n' +
                                             '🚀 *للاستفادة من منظومة السيطرة المحاسبية لإدارة أعمالك:*\n' +
                                             'https://elsajana.com';
@@ -973,7 +977,7 @@ class WhatsAppClient {
                                     }
                                     if (isMarketBrokerCmd && !hasStmtOrBalanceKw && !hasPinInquiryKw) {
                                         if (this.isTenantSession && this.tenantId && !/^(?:#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة)/iu.test(normalizedText)) {
-                                            const isRegBrk = await this._isRegisteredTenantSender(this.tenantId, senderPhone, '');
+                                            const isRegBrk = await this._isRegisteredTenantSender(this.tenantId, txtSenderPhone, '', 'statement');
                                             if (!isRegBrk) continue;
                                         }
                                         const brokerPayload = JSON.stringify({ text: normalizedText, pushName: msg.pushName || 'تاجر بالسوق', phone: jid.split('@')[0] });
@@ -1010,7 +1014,7 @@ class WhatsAppClient {
                                         continue;
                                     }
 
-                                    // Extract pure digits or prefixed routing password (e.g. "532", "#532", "باسورد 532", "كود 532", "حساب 532")
+                                    // Extract pure digits or prefixed routing password (e.g. "126677", "#126677", "باسورد 126677")
                                     let extractedPin = '';
                                     const compactPureDigits = normalizedText.replace(/[\s\-]+/g, '');
                                     if (/^\d{1,10}$/.test(compactPureDigits)) {
@@ -1039,11 +1043,19 @@ class WhatsAppClient {
                                             (Date.now() - recentBatch.timestamp <= 25000) &&
                                             recentBatch.receiptIds.length > 0
                                         );
+                                        // Check if unregistered sender sent receipt image(s) BEFORE typing PIN (held ephemerally in RAM for 25s with zero disk/DB/reply!)
+                                        const ephHeld = this._ephemeralPendingImagesByJid?.get(jid) || [];
+                                        const freshEphImgs = ephHeld.filter(x => (Date.now() - x.ts) <= 25000);
+                                        if (this._ephemeralPendingImagesByJid && ephHeld.length) {
+                                            this._ephemeralPendingImagesByJid.delete(jid);
+                                        }
+                                        const hasEphemeralImages = freshEphImgs.length > 0;
 
                                         const pendingKw = (existingPre && existingPre.pendingKeyword && (Date.now() - existingPre.timestamp <= 90000)) ? existingPre.pendingKeyword : '';
                                         let stmtTimer = null;
-                                        if (!hasActivePendingBatch && !hasUnroutedRecentBatch) {
+                                        if (!hasActivePendingBatch && !hasUnroutedRecentBatch && !hasEphemeralImages) {
                                             const queryToRun = pendingKw ? `${extractedPin} ${pendingKw}` : extractedPin;
+                                            // 1200ms debounce: if receipt image(s) arrive right after the PIN, cancel this timer; otherwise send concise authenticated welcome (pin_auth_welcome)
                                             stmtTimer = setTimeout(() => {
                                                 const curBatch = this.inboundBatchQueues.get(jid);
                                                 if (!curBatch || (curBatch.items.length === 0 && !curBatch.isProcessing && !(curBatch.activeDownloads > 0))) {
@@ -1053,10 +1065,10 @@ class WhatsAppClient {
                                                         logErr(this.userId, 'Error handling incoming statement request:', e.message);
                                                     });
                                                 }
-                                            }, 60);
+                                            }, 1200);
                                         }
 
-                                        // Store the bare PIN in pendingRoutingPinByJid so any images or follow-up "رصيد"/"كشف" inherit this PIN
+                                        // Store the active PIN in pendingRoutingPinByJid for 30 minutes (PIN_SESSION_TTL_MS) so follow-up images & ر/ك/ي inherit it seamlessly
                                         this.pendingRoutingPinByJid.set(jid, {
                                             pin: extractedPin,
                                             timestamp: Date.now(),
@@ -1066,7 +1078,15 @@ class WhatsAppClient {
                                         });
                                         log(this.userId, `🔑 Stored active routing PIN (${extractedPin}) for ${jid}`);
 
-                                        if (hasActivePendingBatch) {
+                                        if (hasEphemeralImages) {
+                                            log(this.userId, `📎 Replaying ${freshEphImgs.length} ephemerally-held image(s) for ${jid} with newly provided PIN (${extractedPin})`);
+                                            for (const held of freshEphImgs) {
+                                                if (held.msg?.key?.id) this.processedWaMsgIds.delete(held.msg.key.id);
+                                                this._processIncomingWhatsAppReceipt(held.msg, sock, held.unwrapped).catch(e => {
+                                                    logErr(this.userId, 'Error replaying ephemeral receipt after PIN:', e.message);
+                                                });
+                                            }
+                                        } else if (hasActivePendingBatch) {
                                             pendingBatch.sharedPin = extractedPin;
                                             pendingBatch.followUpPin = extractedPin;
                                             for (const item of pendingBatch.items) {
@@ -1104,7 +1124,7 @@ class WhatsAppClient {
                                                 stmtCompleted: true,
                                                 stmtTimer: null
                                             });
-                                        } else if (!inlineDigitsMatch && hasStmtOrBalanceKw && existingPre && existingPre.pin && (Date.now() - existingPre.timestamp <= 1800000)) {
+                                        } else if (!inlineDigitsMatch && hasStmtOrBalanceKw && existingPre && existingPre.pin && (Date.now() - existingPre.timestamp <= PIN_SESSION_TTL_MS)) {
                                             // User entered an explicit PIN/Code within the last 30 mins and now sent bare "ك" or "ر" or "ي"
                                             effectiveTextMsg = `${existingPre.pin} ${textMsg}`;
                                             existingPre.timestamp = Date.now();
@@ -1321,7 +1341,7 @@ class WhatsAppClient {
             const tKey = String(this.tenantId);
             const siblings = [];
             for (const c of manager.clients.values()) {
-                if (c && c.userId !== this.userId && c.isTenantSession && String(c.tenantId) === tKey && c.status === 'CONNECTED' && c.sock && c.phoneNumber) {
+                if (c && c.userId !== this.userId && c.isTenantSession && String(c.tenantId) === tKey && c.status === 'CONNECTED' && c.socket && c.phoneNumber) {
                     siblings.push(c);
                 }
             }
@@ -1339,7 +1359,7 @@ class WhatsAppClient {
                 const targetPh = String(sib.phoneNumber || '').replace(/\D+/g, '');
                 if (targetPh.length < 8 || sentPhones.has(targetPh)) continue;
                 sentPhones.add(targetPh);
-                senderCli.sock.sendMessage(`${targetPh}@s.whatsapp.net`, { text: alertTxt }).catch(() => {});
+                senderCli.socket.sendMessage(`${targetPh}@s.whatsapp.net`, { text: alertTxt }).catch(() => {});
             }
             log(this.userId, `🚨 Disconnection alert sent via ${senderCli.userId} to ${sentPhones.size} sibling channel(s) of tenant #${tKey}.`);
         } catch (e) {
@@ -1403,15 +1423,21 @@ class WhatsAppClient {
 
     _resolveSenderPhone(msg, sock) {
         const remoteJid = msg?.key?.remoteJid || '';
+        const ownDigits = String(this.phoneNumber || '').replace(/\D+/g, '');
+        const ownLid = String(this.socket?.user?.lid || '').replace(/:.*$/, '');
+        const isExplicitSelfChat = Boolean(
+            (ownDigits && remoteJid.includes(ownDigits)) ||
+            (ownLid && remoteJid.replace(/:.*$/, '') === ownLid)
+        );
         const candidates = [
-            msg?.key?.senderPn,
-            msg?.key?.remoteJidAlt,
+            msg?.key?.fromMe ? msg?.key?.remoteJidAlt : msg?.key?.senderPn,
+            msg?.key?.fromMe ? '' : msg?.key?.remoteJidAlt,
             msg?.key?.participantAlt,
             msg?.participant,
             this.lidToPhoneMap.get(remoteJid),
             this.lidToPhoneMap.get(remoteJid.replace(/@.*$/, '')),
             (!remoteJid.endsWith('@lid') ? remoteJid : ''),
-            (msg?.key?.fromMe && this.phoneNumber ? this.phoneNumber : '')
+            (msg?.key?.fromMe && isExplicitSelfChat && this.phoneNumber ? this.phoneNumber : '')
         ];
         for (const c of candidates) {
             if (c && !String(c).endsWith('@lid')) {
@@ -1458,26 +1484,47 @@ class WhatsAppClient {
             const caption = unwrappedContent?.imageMessage?.caption || unwrappedContent?.documentMessage?.caption || '';
 
             // Infinite-loop shield (Layer 0): immediately drop mirrored copies or ERP alerts echoed between sibling institutional WhatsApp slots (1..4)
-            if (/^📥\s*\*إشعار تحويل وارد|^🚨\s*\*تنبيه/u.test(String(caption || '').trim())) {
+            if (/^📥\s*\*إشعار تحويل وارد|^📤\s*\*إشعار تحويل صادر|^🚨\s*\*تنبيه/u.test(String(caption || '').trim())) {
                 log(this.userId, `🛡️ Mirror-Loop Guard: ignored internal mirrored receipt/alert echo from ${senderPhone}.`);
                 return;
             }
 
-            // LAYER 1 PRIVACY SHIELD: Registered Customers Only (silent 100% ignore for non-registered personal contacts!)
-            const earlyPrePin = this.pendingRoutingPinByJid?.get(remoteJid)?.pin || '';
-            const pinHintForGate = (caption && caption.trim()) ? caption.trim() : earlyPrePin;
+            // Detect whether counterparty is own phone (self-chat) or a sibling institutional WhatsApp slot of THIS tenant
             const ownNum9 = String(this.phoneNumber || '').replace(/\D+/g, '').slice(-9);
             const senderNum9 = String(senderPhone || '').replace(/\D+/g, '').slice(-9);
             const isSelfOwner = !!(ownNum9 && senderNum9 && ownNum9 === senderNum9);
+            let isTargetSiblingSlot = false;
+            if (senderNum9 && typeof manager !== 'undefined' && manager?.clients) {
+                for (const c of manager.clients.values()) {
+                    if (c && c.userId !== this.userId && c.isTenantSession && String(c.tenantId) === String(tenantId)) {
+                        const cNum9 = String(c.phoneNumber || '').replace(/\D+/g, '').slice(-9);
+                        if (cNum9 && cNum9 === senderNum9) { isTargetSiblingSlot = true; break; }
+                    }
+                }
+            }
+            const isOutboundToClient = Boolean(msg.key?.fromMe && !isSelfOwner && !isTargetSiblingSlot);
+            if (msg.key?.fromMe && isTargetSiblingSlot) {
+                log(this.userId, `🛡️ Mirror-Loop Guard: skipped outgoing image sent to own sibling slot (${senderPhone}).`);
+                return;
+            }
+
+            // LAYER 1 PRIVACY SHIELD: Registered Customers/Suppliers Only (silent 100% ignore for non-registered personal contacts!)
+            const earlyPrePinObj = this.pendingRoutingPinByJid?.get(remoteJid);
+            const earlyPrePin = (earlyPrePinObj && earlyPrePinObj.pin && (Date.now() - earlyPrePinObj.timestamp <= PIN_SESSION_TTL_MS)) ? earlyPrePinObj.pin : '';
+            const pinHintForGate = (caption && caption.trim()) ? caption.trim() : earlyPrePin;
+            let resolvedGateCustomerName = '';
             if (!isSelfOwner) {
                 if (!this._senderGateCache) this._senderGateCache = new Map();
-                const gateKey = `${tenantId}:${senderNum9}:${pinHintForGate ? 'P' : 'N'}`;
+                const gateKey = `${tenantId}:${senderNum9}:${isOutboundToClient ? 'OUT' : 'IN'}:${pinHintForGate ? 'P' : 'N'}`;
                 const cachedGate = this._senderGateCache.get(gateKey);
                 let senderAllowed = null;
                 let senderAiPattern = false;
+                let senderEntityType = '';
                 if (cachedGate && (Date.now() - cachedGate.ts) < 45000 && !pinHintForGate) {
                     senderAllowed = cachedGate.allowed;
                     senderAiPattern = !!cachedGate.aiPattern;
+                    senderEntityType = cachedGate.entityType || '';
+                    resolvedGateCustomerName = cachedGate.customerName || '';
                 } else {
                     const isWinG = process.platform === 'win32';
                     const gateEps = isWinG
@@ -1488,15 +1535,20 @@ class WhatsAppClient {
                             const gRes = await fetch(gep, {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json', 'X-Local-Sync-Secret': process.env.SAAS_ADMIN_TOKEN || 'SUPER_ADMIN_SECRET_2026' },
-                                body: JSON.stringify({ phone: senderPhone, caption: pinHintForGate }),
+                                body: JSON.stringify({ phone: senderPhone, caption: isOutboundToClient ? '' : pinHintForGate, purpose: 'receipt' }),
                                 signal: AbortSignal.timeout(4500)
                             });
                             if (gRes.ok) {
                                 const gj = await gRes.json();
                                 if (gj && gj.success) {
-                                    senderAllowed = !!gj.allowed;
+                                    senderEntityType = String(gj.entity_type || '');
+                                    resolvedGateCustomerName = String(gj.customer_name || '');
+                                    // For company-to-client outbound sends, strictly allow ONLY registered customers/suppliers (never staff/personal contacts)
+                                    senderAllowed = isOutboundToClient
+                                        ? Boolean(gj.allowed && (senderEntityType === 'customer' || senderEntityType === 'supplier'))
+                                        : Boolean(gj.allowed);
                                     senderAiPattern = !!gj.ai_pattern_enabled;
-                                    this._senderGateCache.set(gateKey, { allowed: senderAllowed, aiPattern: senderAiPattern, ts: Date.now() });
+                                    this._senderGateCache.set(gateKey, { allowed: senderAllowed, aiPattern: senderAiPattern, entityType: senderEntityType, customerName: resolvedGateCustomerName, ts: Date.now() });
                                     break;
                                 }
                             }
@@ -1504,14 +1556,23 @@ class WhatsAppClient {
                     }
                 }
                 if (senderAllowed !== true) {
-                    log(this.userId, `🛡️ STRICT Single-Channel Fail-Closed Ignore: sender ${pushName} (${senderPhone}) not verified as active registered customer — zero reply, zero DB entry.`);
+                    // For unregistered inbound senders without PIN yet, hold raw message ephemerally in RAM for 25s (zero download, zero disk, zero DB, zero reply) so PIN-after-image works seamlessly!
+                    if (!isOutboundToClient && !pinHintForGate) {
+                        if (!this._ephemeralPendingImagesByJid) this._ephemeralPendingImagesByJid = new Map();
+                        const nowE = Date.now();
+                        const prevArr = (this._ephemeralPendingImagesByJid.get(remoteJid) || []).filter(x => (nowE - x.ts) <= 25000);
+                        prevArr.push({ msg, unwrapped: unwrappedContent, ts: nowE });
+                        this._ephemeralPendingImagesByJid.set(remoteJid, prevArr.slice(-10));
+                    }
+                    log(this.userId, `🛡️ STRICT Single-Channel Fail-Closed Ignore: ${isOutboundToClient ? 'outbound recipient' : 'sender'} ${pushName} (${senderPhone}) not verified as active registered customer — zero reply, zero DB entry.`);
                     return;
                 }
                 if (!this._senderAiPatternByJid) this._senderAiPatternByJid = new Map();
                 this._senderAiPatternByJid.set(remoteJid, senderAiPattern);
             }
 
-            log(this.userId, `📥 Incoming WhatsApp image from registered sender ${pushName} (${senderPhone}), downloading...`);
+            const itemDirection = isOutboundToClient ? 'outbound' : 'inbound';
+            log(this.userId, `${isOutboundToClient ? '📤 Outbound company-to-client receipt image to' : '📥 Incoming WhatsApp image from'} registered party ${resolvedGateCustomerName || pushName} (${senderPhone}), downloading...`);
 
             // Initialize batchState BEFORE media download so concurrent images in a multi-image burst are synchronized
             let batchState = this.inboundBatchQueues.get(remoteJid);
@@ -1528,10 +1589,10 @@ class WhatsAppClient {
                 this.inboundBatchQueues.set(remoteJid, batchState);
             }
 
-            // Capture any active pre-routing PIN immediately (before download finishes) and refresh its 180s window
+            // Capture any active pre-routing PIN immediately (before download finishes) using unified 30-min PIN_SESSION_TTL_MS
             const preRoutingEarly = this.pendingRoutingPinByJid.get(remoteJid);
             let earlyPin = '';
-            if (preRoutingEarly && preRoutingEarly.pin && (Date.now() - preRoutingEarly.timestamp <= 180000)) {
+            if (!isOutboundToClient && preRoutingEarly && preRoutingEarly.pin && (Date.now() - preRoutingEarly.timestamp <= PIN_SESSION_TTL_MS)) {
                 if (preRoutingEarly.stmtTimer) {
                     clearTimeout(preRoutingEarly.stmtTimer);
                     preRoutingEarly.stmtTimer = null;
@@ -1540,7 +1601,7 @@ class WhatsAppClient {
                 earlyPin = preRoutingEarly.pin;
                 batchState.sharedPin = earlyPin;
             }
-            if (caption && caption.trim()) {
+            if (!isOutboundToClient && caption && caption.trim()) {
                 earlyPin = caption.trim();
                 batchState.sharedPin = earlyPin;
                 this.pendingRoutingPinByJid.set(remoteJid, {
@@ -1598,17 +1659,8 @@ class WhatsAppClient {
                     if (!tMap) { tMap = new Map(); manager._recentReceiptHashesByTenant.set(tKey, tMap); }
                     const nowMs = Date.now();
                     for (const [h, meta] of tMap.entries()) { if (nowMs - meta.ts > 600000) tMap.delete(h); }
-                    let isFromOwnSiblingSlot = false;
-                    if (senderNum9 && manager.clients) {
-                        for (const c of manager.clients.values()) {
-                            if (c && c.userId !== this.userId && c.isTenantSession && String(c.tenantId) === tKey) {
-                                const cNum9 = String(c.phoneNumber || '').replace(/\D+/g, '').slice(-9);
-                                if (cNum9 && cNum9 === senderNum9) { isFromOwnSiblingSlot = true; break; }
-                            }
-                        }
-                    }
                     const prevMeta = tMap.get(imgHash);
-                    if (prevMeta && prevMeta.uid !== this.userId && isFromOwnSiblingSlot) {
+                    if (prevMeta && prevMeta.uid !== this.userId && isTargetSiblingSlot) {
                         log(this.userId, `🛡️ Sibling SHA-256 Forward Guard: ignored manual forward of identical receipt from sibling ${prevMeta.uid}.`);
                         return;
                     }
@@ -1629,7 +1681,7 @@ class WhatsAppClient {
 
             // Re-check if user sent a routing password while this image was downloading
             const preRoutingNow = this.pendingRoutingPinByJid.get(remoteJid);
-            if (preRoutingNow && preRoutingNow.pin && (Date.now() - preRoutingNow.timestamp <= 180000)) {
+            if (!isOutboundToClient && preRoutingNow && preRoutingNow.pin && (Date.now() - preRoutingNow.timestamp <= PIN_SESSION_TTL_MS)) {
                 if (preRoutingNow.stmtTimer) {
                     clearTimeout(preRoutingNow.stmtTimer);
                     preRoutingNow.stmtTimer = null;
@@ -1638,18 +1690,20 @@ class WhatsAppClient {
                 batchState.sharedPin = preRoutingNow.pin;
             }
 
-            const finalItemCaption = (caption && caption.trim()) ? caption.trim() : (batchState.followUpPin || batchState.sharedPin || earlyPin || '');
+            const finalItemCaption = isOutboundToClient ? (caption ? caption.trim() : '') : ((caption && caption.trim()) ? caption.trim() : (batchState.followUpPin || batchState.sharedPin || earlyPin || ''));
 
             batchState.items.push({
                 msg,
                 sock,
                 remoteJid,
                 senderPhone,
-                pushName,
+                pushName: resolvedGateCustomerName || pushName,
                 tenantId,
                 filePath,
                 relativePath,
                 caption: finalItemCaption,
+                direction: itemDirection,
+                fromMe: isOutboundToClient,
                 senderVerified: true
             });
 
@@ -1687,12 +1741,13 @@ class WhatsAppClient {
         }
     }
 
-    async _isRegisteredTenantSender(tenantId, senderPhone, caption = '') {
+    async _isRegisteredTenantSender(tenantId, senderPhone, caption = '', purpose = 'receipt') {
         try {
             const tail = String(senderPhone || '').replace(/\D+/g, '').slice(-9);
             if (tail.length < 8 && !String(caption || '').trim()) return false;
             if (!this._regSenderCache) this._regSenderCache = new Map();
-            const ck = `${tenantId}:${tail}:${String(caption || '').trim().slice(0, 24)}`;
+            const normPurpose = (purpose === 'statement' || purpose === 'any') ? purpose : 'receipt';
+            const ck = `${tenantId}:${normPurpose}:${tail}:${String(caption || '').trim().slice(0, 24)}`;
             const hit = this._regSenderCache.get(ck);
             if (hit && (Date.now() - hit.ts) < (hit.val ? 60000 : 8000)) return hit.val;
             const isWin = process.platform === 'win32';
@@ -1704,7 +1759,7 @@ class WhatsAppClient {
                     const r = await fetch(ep, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json', 'X-Local-Sync-Secret': process.env.SAAS_ADMIN_TOKEN || 'SUPER_ADMIN_SECRET_2026' },
-                        body: JSON.stringify({ phone: senderPhone, sender_phone: senderPhone, caption }),
+                        body: JSON.stringify({ phone: senderPhone, sender_phone: senderPhone, caption, purpose: normPurpose }),
                         signal: AbortSignal.timeout(4000)
                     });
                     if (r.ok) {
@@ -1741,7 +1796,7 @@ class WhatsAppClient {
         // Propagate password/caption across all images in the batch whether written on first image, last image, or before/after
         let sharedBatchCaption = batchState.followUpPin || batchState.sharedPin || '';
         const preRouting = this.pendingRoutingPinByJid.get(remoteJid);
-        if (!sharedBatchCaption && preRouting && preRouting.pin && (Date.now() - preRouting.timestamp <= 60000)) {
+        if (!sharedBatchCaption && preRouting && preRouting.pin && (Date.now() - preRouting.timestamp <= PIN_SESSION_TTL_MS)) {
             sharedBatchCaption = preRouting.pin;
         }
         for (const item of currentBatch) {
@@ -1842,14 +1897,28 @@ class WhatsAppClient {
                 'http://127.0.0.1/api/ocr-financial.php',
                 'https://elsajana.com/api/ocr-financial.php'
             ];
-        // Keep ONE welcome greeting per active batch session (10-minute lock & never reset while burst/summary is still active!)
+        // Keep ONE welcome greeting per active inbound batch session (10-minute lock & never reset while burst/summary is still active!)
+        const isOutboundBatch = currentBatch.every(it => it.direction === 'outbound' || it.fromMe);
         if (!batchState.summaryTimer && (!batchState.lastAckAt || (Date.now() - batchState.lastAckAt) > 600000)) {
             batchState.ackSent = false;
         }
         const sendInstantWelcomeIfEligible = () => {
-            // Unified Single-Receipt Protocol: suppress separate pre-welcome message; customer receives ONE consolidated banking receipt at batch completion
+            if (batchState.ackSent || !senderIsRegistered || isGroupChat || isOutboundBatch || isSenderBoundToLiveSession) return;
             batchState.ackSent = true;
             batchState.lastAckAt = Date.now();
+            try {
+                const welcomeName = (resolvedCustomerName && !resolvedCustomerName.startsWith('عميل واتساب')) ? resolvedCustomerName : 'عميلنا الكريم';
+                const welcomeTxt =
+                    `👋 *أهلاً ومرحباً بكم — ${welcomeName}*\n` +
+                    `━━━━━━━━━━━━━━\n` +
+                    `📥 تم استلام إشعاركم البنكي بنجاح وجاري الفحص والتدقيق الآن...\n` +
+                    `⏳ سيصلكم خلال لحظات *ملخص مفصّل* بجميع الإشعارات المستلمة وحالتها.`;
+                const preWelcId = 'MGSY' + Date.now().toString(16).toUpperCase() + Math.random().toString(16).slice(2, 8).toUpperCase();
+                this.processedWaMsgIds.add(preWelcId);
+                sock.sendMessage(remoteJid, { text: welcomeTxt }, { quoted: firstItem.msg, messageId: preWelcId })
+                    .then(sMsg => { if (sMsg?.key?.id) this.processedWaMsgIds.add(sMsg.key.id); })
+                    .catch(() => {});
+            } catch (_) {}
         };
 
         // Streaming governed wave pipeline (5 per wave, 3 paced OCR workers -> immediate ERP upload & mirroring per wave so receipt #1 + welcome + red/green circles update in <5s even on 55-100 receipt bursts!)
@@ -1912,7 +1981,18 @@ class WhatsAppClient {
                                             if (op && op.success && op.data) {
                                                 precomputedAiByIndex[idx] = op.data;
                                                 const preRefCleanNow = String(op.data.transaction_ref || '').replace(/[^A-Za-z0-9]/g, '');
-                                                const isFinNow = (op.data.is_financial_doc !== false && op.data.doc_type !== 'non_financial' && (Number(op.data.amount) > 0 || preRefCleanNow.length >= 7));
+                                                const ocrTextNow = `${op.data.raw_text || ''} ${op.data.summary || ''} ${op.data.bank_name || ''} ${op.data.sender_name || ''}`.toLowerCase();
+                                                const hasFinKwNow = /(?:بنكك|بنك\s*الخرطوم|بنك\s*فيصل|فوري|أوكاش|اوكاش|كاشي|تحويل|رقم\s*العملية|رقم\s*المرجع|إيصال|ايصال|إشعار|اشعار|المبلغ|حساب|bankak|bank|fawry|ocash|transfer|transaction|receipt|sdg|trx|amount)/iu.test(ocrTextNow);
+                                                const hasSocialGreetNow = /(?:صباح\s*الخير|صباح\s*النور|مساء\s*الخير|جمعة\s*مباركة|جمعه\s*مباركه|جمعة\s*طيبة|عيد\s*مبارك|عيد\s*سعيد|كل\s*عام\s*وأنتم|كل\s*عام\s*وانتم|رمضان\s*كريم|تقبل\s*الله|عظم\s*الله|تهنئة|أذكار|دعاء|good\s*morning|jummah|eid\s*mubarak|ramadan\s*kareem|happy\s*birthday)/iu.test(ocrTextNow);
+                                                const isSocialCardNow = hasSocialGreetNow && !hasFinKwNow;
+                                                if (isSocialCardNow) {
+                                                    op.data.is_financial_doc = false;
+                                                    op.data.is_non_financial = true;
+                                                    op.data.doc_type = 'non_financial';
+                                                    op.data.amount = 0;
+                                                    op.data.transaction_ref = '';
+                                                }
+                                                const isFinNow = (!isSocialCardNow && op.data.is_financial_doc !== false && op.data.doc_type !== 'non_financial' && !op.data.is_non_financial && (Number(op.data.amount) > 0 || preRefCleanNow.length >= 7));
                                                 if (isFinNow) sendInstantWelcomeIfEligible();
                                                 gotOk = true;
                                                 break;
@@ -1940,22 +2020,27 @@ class WhatsAppClient {
                     const preRefDigits = String(preAi?.transaction_ref || '').replace(/[^A-Za-z0-9]/g, '');
                     const isStrictNonFinancial = preAi && (
                         preAi.is_financial_doc === false ||
+                        preAi.is_non_financial === true ||
                         preAi.doc_type === 'non_financial' ||
                         (!(Number(preAi.amount) > 0) && preRefDigits.length < 7)
                     );
                     if (isStrictNonFinancial) {
                         nonFinancialIgnored.push(item);
-                        log(this.userId, `🛡️ Strict Financial Gate: silently dropped non-receipt image #${itemIdx + 1} from ${item.pushName}`);
+                        log(this.userId, `🛡️ Strict Financial Gate: silently dropped non-receipt/greeting image #${itemIdx + 1} from ${item.pushName}`);
                         try { if (item.filePath && fs.existsSync(item.filePath)) fs.unlinkSync(item.filePath); } catch (_) {}
                         continue;
                     }
+                    const itemDir = (item.direction === 'outbound' || item.fromMe) ? 'outbound' : 'inbound';
                     const payload = {
                         action: 'upload',
                         tenant_id: item.tenantId,
                         wa_slot: this.waSlot || 1,
                         wa_channel_phone: String(this.phoneNumber || '').replace(/\D+/g, ''),
+                        direction: itemDir,
+                        from_me: itemDir === 'outbound',
                         customer_name: item.pushName,
                         customer_phone: item.senderPhone,
+                        sender_phone: item.senderPhone,
                         receipt_image: item.relativePath,
                         amount: (preAi && Number(preAi.amount) > 0) ? Number(preAi.amount) : 0,
                         transfer_no: (preAi && preAi.transaction_ref) ? String(preAi.transaction_ref) : '',
@@ -1967,7 +2052,9 @@ class WhatsAppClient {
                         force_review: Boolean(preAi && preAi.amount_mismatch),
                         caption: activeCaption,
                         source: 'whatsapp',
-                        notes: activeCaption ? `إشعار تحويل وارد من واتساب (${activeCaption})` : `إشعار تحويل وارد تلقائياً عبر واتساب المؤسسة (قناة ${this.waSlot || 1})`
+                        notes: itemDir === 'outbound'
+                            ? `إشعار تحويل صادر (خصم) من واتساب المؤسسة (قناة ${this.waSlot || 1})${activeCaption ? ' (' + activeCaption + ')' : ''}`
+                            : (activeCaption ? `إشعار تحويل وارد من واتساب (${activeCaption})` : `إشعار تحويل وارد تلقائياً عبر واتساب المؤسسة (قناة ${this.waSlot || 1})`)
                     };
 
                 let data = null;
@@ -2046,9 +2133,9 @@ class WhatsAppClient {
                     }
                 }
 
-                log(this.userId, `✅ Batch item processed (ID: ${data.id}, Status: ${data.status}, Mode: ${data.approval_mode || 'auto_post'}, Voucher: ${data.voucher_no || 'N/A'}, Ref: ${data.transfer_no || 'N/A'})`);
+                log(this.userId, `✅ Batch item processed (ID: ${data.id}, Dir: ${data.direction || itemDir}, Status: ${data.status}, Mode: ${data.approval_mode || 'auto_post'}, Voucher: ${data.voucher_no || 'N/A'}, Ref: ${data.transfer_no || 'N/A'})`);
 
-                if (data.rejected_deleted || data.issue_reason === 'non_financial_image' || data.issue_reason === 'unregistered_sender_blocked') {
+                if (data.rejected_deleted || data.issue_reason === 'non_financial_image' || data.issue_reason === 'unregistered_sender_blocked' || data.issue_reason === 'delegate_receipts_disabled') {
                     nonFinancialIgnored.push(data);
                 } else {
                     if (Number(data.amount) > 0 || String(data.transfer_no || '').replace(/[^A-Za-z0-9]/g, '').length >= 7) {
@@ -2119,13 +2206,15 @@ class WhatsAppClient {
             batchState.sessionAgg = {
                 posted: [], pending: [], invalid: [], duplicates: [], failedTx: [],
                 totalReceivedCnt: 0, sock, firstMsg: firstItem.msg,
-                resolvedCustomerName, senderRegistered: Boolean(senderIsRegistered || isSenderBoundToLiveSession)
+                isOutbound: isOutboundBatch,
+                resolvedCustomerName, senderRegistered: Boolean(senderIsRegistered || isSenderBoundToLiveSession || isOutboundBatch)
             };
         }
         const agg = batchState.sessionAgg;
         if (!Array.isArray(agg.failedTx)) agg.failedTx = [];
         agg.sock = sock;
-        if (senderIsRegistered || isSenderBoundToLiveSession) agg.senderRegistered = true;
+        if (isOutboundBatch) agg.isOutbound = true;
+        if (senderIsRegistered || isSenderBoundToLiveSession || isOutboundBatch) agg.senderRegistered = true;
         if (!agg.firstMsg) agg.firstMsg = firstItem.msg;
         if (resolvedCustomerName) agg.resolvedCustomerName = resolvedCustomerName;
         agg.totalReceivedCnt += Math.max(0, currentBatch.length - nonFinancialIgnored.length);
@@ -2158,51 +2247,52 @@ class WhatsAppClient {
                     const replyParts = [];
                     const validAll = [...finalAgg.posted, ...finalAgg.pending];
                     const failedList = Array.isArray(finalAgg.failedTx) ? finalAgg.failedTx : [];
+                    const isOutboundSummary = Boolean(finalAgg.isOutbound || validAll.some(r => r.direction === 'outbound'));
                     const sampleRec = finalAgg.posted[finalAgg.posted.length - 1] || validAll[validAll.length - 1] || finalAgg.duplicates[0] || {};
                     const orgTitle = sampleRec.tenant_name || sampleRec.posting?.tenant_name || 'الإدارة المالية المعتمدة';
                     const custTitle = sampleRec.customer_name || finalAgg.resolvedCustomerName || 'العميل الكريم';
                     const nowStr = new Date().toISOString().slice(0, 16).replace('T', ' ');
+                    const validSumAll = validAll.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+                    const pendingSum = finalAgg.pending.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+                    const postedSum = finalAgg.posted.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+                    const dupTotal = finalAgg.duplicates.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+                    const failTotal = failedList.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+
                     if (finalAgg.totalReceivedCnt > 0 && (validAll.length > 0 || finalAgg.invalid.length > 0 || finalAgg.duplicates.length > 0 || failedList.length > 0)) {
-                        const hdrStatus = finalAgg.totalReceivedCnt === 1
-                            ? (finalAgg.posted.length === 1 ? '✅ *إيصال قيد مالي معتمد*' : '📩 *إشعار استلام ومراجعة مالية*')
-                            : `📊 *بيان تسوية دفعة إشعارات (${finalAgg.totalReceivedCnt} إشعارات)*`;
+                        const hdrStatus = isOutboundSummary
+                            ? (finalAgg.posted.length > 0 ? '📤 *إيصال قيد تحويل صادر (خصم معتمد)*' : '📤 *إشعار تحويل صادر (بانتظار الاعتماد)*')
+                            : (finalAgg.totalReceivedCnt === 1
+                                ? (finalAgg.posted.length === 1 ? '✅ *إيصال قيد مالي معتمد*' : '📩 *ملخص استلام إشعار بنكي*')
+                                : `📊 *ملخص استلام وفحص دفعة إشعارات (${finalAgg.totalReceivedCnt} إشعارات)*`);
                         replyParts.push(`🏛️ *${orgTitle}*\n${hdrStatus} | 🕒 ${nowStr}\n👤 *الحساب:* ${custTitle}\n━━━━━━━━━━━━━━`);
                     }
-                    if (validAll.length === 1) {
-                        const it = validAll[0];
-                        const vTag = it.voucher_no ? `🧾 *رقم السند:* #${it.voucher_no} | ` : '⏳ *قيد المراجعة* | ';
-                        const bTag = it.bank_name ? `🏦 *${it.bank_name}*` : '';
-                        replyParts.push(`${vTag}${bTag}\n🔢 *رقم العملية:* \`${it.transfer_no || '—'}\`\n🟢 *المبلغ:* *${Number(it.amount || 0).toLocaleString()} ج.س*`);
-                    } else if (validAll.length > 1) {
-                        const rowsTxt = validAll.map((it, i) => {
-                            const vBadge = it.voucher_no ? `سند #${it.voucher_no}` : 'قيد المراجعة';
-                            return `${i + 1}. \`${it.transfer_no || '—'}\` — *${Number(it.amount || 0).toLocaleString()} ج.س* (${vBadge})`;
-                        }).join('\n');
-                        replyParts.push(`✅ *الإشعارات المقبولة (${validAll.length}):*\n${rowsTxt}`);
+                    if (finalAgg.posted.length > 0) {
+                        const postedRowsTxt = finalAgg.posted.map((it, i) => `${i + 1}. \`${it.transfer_no || '—'}\` — *${Number(it.amount || 0).toLocaleString()} ج.س* (سند #${it.voucher_no || '—'})`).join('\n');
+                        replyParts.push(`${isOutboundSummary ? '📤 *إشعارات صادرة معتمدة (مخصومة)' : '✅ *إشعارات معتمدة ومرحّلة'} (${finalAgg.posted.length}) بمجموع *${postedSum.toLocaleString()} ج.س*:*\n${postedRowsTxt}`);
+                    }
+                    if (finalAgg.pending.length > 0) {
+                        const pendRowsTxt = finalAgg.pending.map((it, i) => `${i + 1}. \`${it.transfer_no || '—'}\` — *${Number(it.amount || 0).toLocaleString()} ج.س* (بانتظار الاعتماد)`).join('\n');
+                        replyParts.push(`⏳ *إشعارات سليمة مستلمة (${finalAgg.pending.length}) بمجموع *${pendingSum.toLocaleString()} ج.س*:*\n${pendRowsTxt}`);
                     }
                     if (finalAgg.posted.length > 0) {
-                        const postedSum = finalAgg.posted.reduce((s, r) => s + (Number(r.amount) || 0), 0);
                         const lastP = finalAgg.posted[finalAgg.posted.length - 1];
                         const newBalVal = Number(lastP?.new_balance_value ?? lastP?.posting?.new_balance_value ?? NaN);
                         const balLbl = lastP?.new_balance_label || lastP?.posting?.new_balance_label || '';
                         if (!Number.isNaN(newBalVal)) {
-                            const prevBalVal = newBalVal + postedSum;
+                            const prevBalVal = isOutboundSummary ? (newBalVal - postedSum) : (newBalVal + postedSum);
                             const prevTag = `${Math.round(Math.abs(prevBalVal)).toLocaleString()} ج.س` + (prevBalVal > 0.01 ? ' (عليه)' : (prevBalVal < -0.01 ? ' (له)' : ''));
-                            const paidTitle = finalAgg.posted.length > 1 ? `إجمالي المسدد (${finalAgg.posted.length} إشعارات)` : 'المسدد المعتمد';
-                            replyParts.push(`━━━━━━━━━━━━━━\n▫️ *الرصيد السابق:* ${prevTag}\n🟢 *${paidTitle}:* *${postedSum.toLocaleString()} ج.س*\n⚖️ *الرصيد المتبقي:* *${balLbl || (Math.round(Math.abs(newBalVal)).toLocaleString() + ' ج.س')}*`);
+                            const paidTitle = isOutboundSummary
+                                ? (finalAgg.posted.length > 1 ? `إجمالي المخصوم (${finalAgg.posted.length} إشعارات)` : 'المبلغ المخصوم المعتمد')
+                                : (finalAgg.posted.length > 1 ? `إجمالي المضاف (${finalAgg.posted.length} إشعارات)` : 'المبلغ المضاف المعتمد');
+                            replyParts.push(`━━━━━━━━━━━━━━\n▫️ *الرصيد السابق:* ${prevTag}\n${isOutboundSummary ? '🔴' : '🟢'} *${paidTitle}:* *${postedSum.toLocaleString()} ج.س*\n⚖️ *الرصيد الحالي المحدّث:* *${balLbl || (Math.round(Math.abs(newBalVal)).toLocaleString() + ' ج.س')}*`);
                         } else if (balLbl) {
-                            replyParts.push(`━━━━━━━━━━━━━━\n⚖️ *الرصيد المتبقي:* *${balLbl}*`);
+                            replyParts.push(`━━━━━━━━━━━━━━\n⚖️ *الرصيد الحالي المحدّث:* *${balLbl}*`);
                         }
                     }
                     if (finalAgg.invalid.length > 0) {
-                        const isAiPatOn = !!(this._senderAiPatternByJid && this._senderAiPatternByJid.get(remoteJid));
-                        const manualHdr = isAiPatOn
-                            ? (finalAgg.invalid.length === 1
-                                ? `🔍 *يوجد (1) إشعار غير مكتمل/مقطوع* — يرجى إعادة إرسال صورة الإشعار كاملة وواضحة (رقم العملية والتاريخ والمبلغ) لنتمكن من اعتماده فوراً.`
-                                : `🔍 *يوجد عدد (${finalAgg.invalid.length}) إشعارات غير مكتملة/مقطوعة* — يرجى إعادة إرسال صورها كاملة وواضحة (رقم العملية والتاريخ والمبلغ) لاعتمادها فوراً.`)
-                            : (finalAgg.invalid.length === 1
-                                ? `🔍 *يوجد (1) إشعار تحت التدقيق اليدوي (غير واضح).*`
-                                : `🔍 *يوجد عدد (${finalAgg.invalid.length}) إشعارات تحت التدقيق اليدوي (غير واضحة).*`);
+                        const manualHdr = finalAgg.invalid.length === 1
+                            ? `✂️ *يوجد عدد (1) إشعار مقطوع أو غير واضح* — يرجى إعادة إرسال صورة الإشعار كاملة وواضحة (رقم العملية والتاريخ والمبلغ).`
+                            : `✂️ *يوجد عدد (${finalAgg.invalid.length}) إشعارات مقطوعة أو غير واضحة* — يرجى إعادة إرسال صورها كاملة وواضحة (رقم العملية والتاريخ والمبلغ).`;
                         replyParts.push(manualHdr);
                     }
                     const fmtRejRows = (arr) => arr.map((it, i) => {
@@ -2210,26 +2300,28 @@ class WhatsAppClient {
                         return `${i + 1}. \`${it.transfer_no || 'بدون رقم'}\` (${aTxt})`;
                     }).join('\n');
                     if (finalAgg.duplicates.length > 0) {
-                        const dupTotal = finalAgg.duplicates.reduce((s, r) => s + (Number(r.amount) || 0), 0);
-                        const dupTotTxt = dupTotal > 0 ? ` بقيمة *${dupTotal.toLocaleString()} ج.س*` : '';
+                        const dupTotTxt = dupTotal > 0 ? ` بمجموع *${dupTotal.toLocaleString()} ج.س*` : '';
                         const dupHdr = finalAgg.duplicates.length === 1
-                            ? `❌ *تم رفض (1) إشعار${dupTotTxt} (مكرر):*`
-                            : `❌ *تم رفض عدد (${finalAgg.duplicates.length}) إشعارات${dupTotTxt} (مكررة):*`;
+                            ? `🔁 *يوجد (1) إشعار مكرر${dupTotTxt} (موقوف):*`
+                            : `🔁 *يوجد عدد (${finalAgg.duplicates.length}) إشعارات مكررة${dupTotTxt} (موقوفة):*`;
                         replyParts.push(`${dupHdr}\n${fmtRejRows(finalAgg.duplicates)}`);
                     }
                     if (failedList.length > 0) {
+                        const failTotTxt = failTotal > 0 ? ` بمجموع *${failTotal.toLocaleString()} ج.س*` : '';
                         const failHdr = failedList.length === 1
-                            ? `🚫 *تم رفض (1) إشعار لعملية فاشلة / خطأ من البنك (لم يكتمل التحويل):*`
-                            : `🚫 *تم رفض عدد (${failedList.length}) إشعارات لعمليات فاشلة / خطأ من البنك (لم يكتمل التحويل):*`;
+                            ? `🚫 *يوجد (1) إشعار لعملية فاشلة من البنك${failTotTxt} (لم يكتمل التحويل):*`
+                            : `🚫 *يوجد عدد (${failedList.length}) إشعارات لعمليات فاشلة من البنك${failTotTxt} (لم يكتمل التحويل):*`;
                         replyParts.push(`${failHdr}\n${fmtRejRows(failedList)}`);
                     }
+                    if (finalAgg.pending.length > 0) {
+                        replyParts.push(`━━━━━━━━━━━━━━\n🙏 *إشعاراتكم الآن تحت التدقيق والمراجعة ولا تنزل في الحساب نهائياً إلا بعد اعتمادها وترحيلها من الإدارة المالية؛ نرجو التكرم بالانتظار وسيصلكم إشعار رقيق ومفصّل فور الاعتماد برصيدكم المحدّث.*`);
+                    }
                     if (replyParts.length > 0) {
-                        replyParts.push('━━━━━━━━━━━━━━\n📌 *الخدمة الذاتية:* ر (الرصيد) | ك (كشف الحساب) | ي (اليومية)\n🌐 https://elsajana.com');
+                        replyParts.push('━━━━━━━━━━━━━━\n📌 *الخدمة الذاتية:* *ر* (الرصيد) | *ك* (كشف الحساب) | *ي* (اليومية)\n🌐 https://elsajana.com');
                         const fullTextFallback = replyParts.join('\n');
                         let sentAsRoyalCard = false;
                         try {
                             const lastP = finalAgg.posted[finalAgg.posted.length - 1] || {};
-                            const postedSum = finalAgg.posted.reduce((s, r) => s + (Number(r.amount) || 0), 0);
                             const newBalVal = Number(lastP?.new_balance_value ?? lastP?.posting?.new_balance_value ?? NaN);
                             const newBalUsd = Number(lastP?.new_balance_usd ?? lastP?.posting?.new_balance_usd ?? 0);
                             const cardBuf = await this._renderInboundBatchRoyalCard({
@@ -2237,11 +2329,25 @@ class WhatsAppClient {
                                 orgTitle, custTitle, nowStr,
                                 bankName: sampleRec.bank_name || resolvedBankName || 'بنك الخرطوم',
                                 voucherNo: sampleRec.voucher_no || (finalAgg.posted[0]?.voucher_no || ''),
-                                validAll, invalid: finalAgg.invalid, duplicates: finalAgg.duplicates, failedList,
-                                postedSum, hasBal: !Number.isNaN(newBalVal), newBalVal, newBalUsd
+                                validAll,
+                                postedCount: finalAgg.posted.length,
+                                pendingCount: finalAgg.pending.length,
+                                isOutbound: isOutboundSummary,
+                                invalid: finalAgg.invalid,
+                                duplicates: finalAgg.duplicates,
+                                duplicateSum: dupTotal,
+                                failedList,
+                                postedSum,
+                                validSumAll,
+                                hasBal: !Number.isNaN(newBalVal),
+                                newBalVal,
+                                newBalUsd
                             });
                             if (cardBuf && cardBuf.length > 1500) {
-                                const shortCap = `🏛️ *منظومة السيطرة المحاسبية — ${orgTitle}*\n👤 ${custTitle}\n📌 *الخدمة الذاتية:* ر (الرصيد) | ك (كشف الحساب) | ي (اليومية)\n🌐 https://elsajana.com`;
+                                const waitLineCap = finalAgg.pending.length > 0
+                                    ? `\n🙏 *إشعاراتكم تحت التدقيق ولا تنزل في الحساب إلا بعد الاعتماد والترحيل من الإدارة المالية — سيصلكم إشعار فور الاعتماد برصيدكم المحدّث.*`
+                                    : '';
+                                const shortCap = `🏛️ *منظومة السيطرة المحاسبية — ${orgTitle}*\n👤 ${custTitle}${waitLineCap}\n📌 *الخدمة الذاتية:* ر (الرصيد) | ك (كشف الحساب) | ي (اليومية)\n🌐 https://elsajana.com`;
                                 const preCardMsgId = 'MGSY' + Date.now().toString(16).toUpperCase() + Math.random().toString(16).slice(2, 8).toUpperCase();
                                 this.processedWaMsgIds.add(preCardMsgId);
                                 const sentCard = await finalAgg.sock.sendMessage(remoteJid, { image: cardBuf, caption: shortCap }, { quoted: finalAgg.firstMsg, messageId: preCardMsgId });
@@ -2252,7 +2358,10 @@ class WhatsAppClient {
                             logErr(this.userId, 'Royal receipt card render fallback to text:', cardErr.message);
                         }
                         if (!sentAsRoyalCard) {
-                            await finalAgg.sock.sendMessage(remoteJid, { text: fullTextFallback }, { quoted: finalAgg.firstMsg });
+                            const preTxtMsgId = 'MGSY' + Date.now().toString(16).toUpperCase() + Math.random().toString(16).slice(2, 8).toUpperCase();
+                            this.processedWaMsgIds.add(preTxtMsgId);
+                            const sentTxt = await finalAgg.sock.sendMessage(remoteJid, { text: fullTextFallback }, { quoted: finalAgg.firstMsg, messageId: preTxtMsgId });
+                            if (sentTxt?.key?.id) this.processedWaMsgIds.add(sentTxt.key.id);
                         }
                     }
                 } catch (replyErr) {
@@ -2364,8 +2473,8 @@ class WhatsAppClient {
         recentBatch.routedPin = '';
         if (rejectedData) {
             const errMsg = rejectedData.invalid_pin
-                ? `⚠️ الرقم السري (${pinCode}) *غير صحيح*. يرجى التأكد وإرسال *الباسورد الخماسي الصحيح* (آخر رقمين من واتساب العميل + الرقم السري) لتوجيه الإشعار.`
-                : `⚠️ لم يتم العثور على حساب مطابق للرمز (${pinCode}). يرجى إرسال *الباسورد الخماسي الصحيح* (آخر رقمين من واتساب العميل + الرقم السري).`;
+                ? `⚠️ الرقم السري (${pinCode}) *غير صحيح*. يرجى التأكد وإرسال *الرقم السري الصحيح* (آخر 3 أرقام من واتساب العميل + الرمز السري) لتوجيه الإشعار.`
+                : `⚠️ لم يتم العثور على حساب مطابق للرمز (${pinCode}). يرجى إرسال *الرقم السري الصحيح* (آخر 3 أرقام من واتساب العميل + الرمز السري).`;
             await sock.sendMessage(remoteJid, { text: errMsg }, { quoted: msg }).catch(() => {});
         }
     }
@@ -2418,7 +2527,7 @@ class WhatsAppClient {
             }
             if (!isExplicitSessionBind) {
                 const activePinHint = (this.pendingRoutingPinByJid.get(remoteJid)?.pin || '') + ' ' + String(textMsg || '');
-                const isStmtSenderReg = await this._isRegisteredTenantSender(this.tenantId, senderPhone, activePinHint);
+                const isStmtSenderReg = await this._isRegisteredTenantSender(this.tenantId, senderPhone, activePinHint, 'statement');
                 if (!isStmtSenderReg) {
                     log(this.userId, `🛡️ Atomic Guard: blocked reply to unregistered sender without valid PIN (${senderPhone})`);
                     return;
@@ -3829,22 +3938,34 @@ class WhatsAppClient {
             try { const lp = path.join(__dirname, 'assets', 'logo.png'); globalThis.__magaieesLogoDataUri = fs.existsSync(lp) ? ('data:image/png;base64,' + fs.readFileSync(lp).toString('base64')) : ''; } catch (_) { globalThis.__magaieesLogoDataUri = ''; }
         }
         const logoTag = globalThis.__magaieesLogoDataUri ? `<img src="${globalThis.__magaieesLogoDataUri}" style="width:54px;height:54px;object-fit:contain;filter:drop-shadow(0 3px 8px rgba(0,0,0,0.5));" />` : '';
-        const okBg = bodyDark ? 'rgba(16,185,129,0.13)' : '#f0fdf4';
-        const okBdr = bodyDark ? 'rgba(52,211,153,0.5)' : '#86efac';
-        const okTitle = bodyDark ? '#6ee7b7' : '#065f46';
-        const okAmt = bodyDark ? '#34d399' : '#047857';
-        const vRows = (info.validAll || []).slice(0, 12).map((it, i) => `<div style="display:flex;justify-content:space-between;padding:4px 4px;border-bottom:1px dashed ${okBdr};font-size:14.5px;"><span>${i + 1}. عملية <b>${esc(it.transfer_no || '—')}</b> ${it.voucher_no ? '(سند #' + esc(it.voucher_no) + ')' : '(مراجعة)'}</span><b style="color:${okAmt};">${Number(it.amount || 0).toLocaleString()} ج.س</b></div>`).join('');
+        const isOutboundCard = Boolean(info.isOutbound);
+        const pendingCnt = Number(info.pendingCount || 0);
+        const postedCnt = Number(info.postedCount || 0);
+        const isPendingOnlyCard = (pendingCnt > 0 && postedCnt === 0);
+        const okBg = isPendingOnlyCard ? '#eff6ff' : (bodyDark ? 'rgba(16,185,129,0.13)' : '#f0fdf4');
+        const okBdr = isPendingOnlyCard ? '#93c5fd' : (bodyDark ? 'rgba(52,211,153,0.5)' : '#86efac');
+        const okTitle = isPendingOnlyCard ? '#1e3a8a' : (bodyDark ? '#6ee7b7' : '#065f46');
+        const okAmt = isOutboundCard ? '#b91c1c' : (isPendingOnlyCard ? '#1d4ed8' : (bodyDark ? '#34d399' : '#047857'));
+        const vRows = (info.validAll || []).slice(0, 12).map((it, i) => `<div style="display:flex;justify-content:space-between;padding:4px 4px;border-bottom:1px dashed ${okBdr};font-size:14.5px;"><span>${i + 1}. عملية <b>${esc(it.transfer_no || '—')}</b> ${it.voucher_no && it.posted !== false ? '(سند #' + esc(it.voucher_no) + ')' : '(بانتظار الاعتماد)'}</span><b style="color:${okAmt};">${Number(it.amount || 0).toLocaleString()} ج.س</b></div>`).join('');
         const validTotalSum = (info.validAll || []).reduce((s, it) => s + (Number(it.amount) || 0), 0);
-        const totalSumRow = ((info.validAll || []).length > 1 || (!info.hasBal && validTotalSum > 0)) ? `<div style="display:flex;justify-content:space-between;padding:7px 6px 3px;margin-top:4px;border-top:1.6px solid ${okBdr};font-size:15.5px;font-weight:900;color:${okTitle};"><span>💰 إجمالي الإشعارات (${(info.validAll || []).length}):</span><b style="color:${okAmt};" dir="ltr">${Math.round(validTotalSum).toLocaleString()} ج.س</b></div>` : '';
+        const totalSumRow = ((info.validAll || []).length >= 1 && validTotalSum > 0) ? `<div style="display:flex;justify-content:space-between;padding:7px 6px 3px;margin-top:4px;border-top:1.6px solid ${okBdr};font-size:15.5px;font-weight:900;color:${okTitle};"><span>💰 إجمالي الإشعارات (${(info.validAll || []).length}):</span><b style="color:${okAmt};" dir="ltr">${Math.round(validTotalSum).toLocaleString()} ج.س</b></div>` : '';
         const moreCnt = Math.max(0, (info.validAll || []).length - 12);
         const crpCnt = (info.invalid || []).length;
-        const dupCnt = (info.duplicates || []).length + (info.failedList || []).length;
-        const prevVal = info.hasBal ? (info.newBalVal + info.postedSum) : 0;
+        const pureDupCnt = (info.duplicates || []).length;
+        const pureDupSum = Number(info.duplicateSum || (info.duplicates || []).reduce((s, it) => s + (Number(it.amount) || 0), 0));
+        const failCnt = (info.failedList || []).length;
+        const prevVal = info.hasBal ? (isOutboundCard ? (info.newBalVal - info.postedSum) : (info.newBalVal + info.postedSum)) : 0;
         const isDebt = info.newBalVal > 0.01;
         const balColor = isDebt ? '#b91c1c' : '#047857';
         const usdStr = Math.abs(info.newBalUsd || 0) > 0.01 ? `$${Math.abs(info.newBalUsd).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} USD` : '';
+        const cardSubtitle = isOutboundCard
+            ? (isPendingOnlyCard ? 'إشعار تحويل صادر (خصم) — بانتظار الاعتماد' : 'إيصال قيد تحويل صادر (خصم معتمد)')
+            : (isPendingOnlyCard ? 'ملخص استلام وفحص إشعارات مصرفية (قيد الاعتماد)' : 'إيصال تسوية واعتماد إشعارات مصرفية');
+        const validHeaderLabel = isOutboundCard
+            ? (isPendingOnlyCard ? `📤 إشعارات صادرة بانتظار الاعتماد (${(info.validAll || []).length}):` : `📤 إشعارات صادرة معتمدة / مخصومة (${(info.validAll || []).length}):`)
+            : (isPendingOnlyCard ? `⏳ إشعارات سليمة بانتظار موافقة الإدارة (${(info.validAll || []).length}):` : `✅ الإشعارات المعتمدة (${(info.validAll || []).length}):`);
         const fontCss = this._getRoyalFontFaceCss();
-        const html = `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><style>${fontCss}*{box-sizing:border-box;font-family:'RoyalAr','RoyalLt','Tajawal','Cairo','Segoe UI',Tahoma,sans-serif;font-weight:800;-webkit-font-smoothing:antialiased}body{margin:0;padding:8px;background:transparent;width:456px}</style></head><body><div id="rcard" style="background:${cardBg};color:${ink};border:${doubleBdr ? '3.5px double ' : '2.8px solid '}${bdr};border-radius:${radius};overflow:hidden;display:flex;min-height:775px;box-shadow:0 14px 34px rgba(0,0,0,0.35);">${hasStripe ? `<div style="width:10px;background:linear-gradient(180deg,${bdr},${gold});flex-shrink:0;"></div>` : ''}<div style="width:100%;display:flex;flex-direction:column;justify-content:space-between;"><div style="background:${hdrBg};padding:16px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:2.2px solid ${bdr};"><div style="display:flex;align-items:center;gap:10px;">${logoTag}<div><div style="font-size:23px;font-weight:900;color:${gold};line-height:1.1;">السيطرة</div><div style="font-size:13.8px;font-weight:800;color:#e2e8f0;margin-top:3px;">منظومة السيطرة المحاسبية</div></div></div><div style="text-align:left;"><span style="background:rgba(250,204,21,0.16);border:1px solid ${gold};color:${gold};font-size:12.8px;font-weight:900;padding:3px 10px;border-radius:999px;">${info.voucherNo ? 'سند #' + esc(info.voucherNo) : 'بيان تسوية'}</span><div style="font-size:16.5px;font-weight:900;color:#ffffff;margin-top:6px;font-family:'Tajawal',Consolas,monospace;letter-spacing:0.3px;" dir="ltr">${esc(info.nowStr)}</div></div></div><div style="padding:18px 16px;display:flex;flex-direction:column;gap:14px;flex:1;justify-content:space-between;"><div style="display:flex;flex-direction:column;gap:13px;"><div style="background:${orgBoxBg};border:1.8px solid ${bdr};border-radius:14px;padding:12px 14px;text-align:center;"><div style="font-size:24px;font-weight:900;color:${orgTxt};line-height:1.2;">${esc(info.orgTitle)}</div><div style="font-size:13.5px;font-weight:800;color:${muted};margin-top:4px;">إيصال تسوية واعتماد إشعارات مصرفية</div></div><div style="background:${panelBg};border:1.5px solid ${panelBdr};border-radius:13px;padding:12px 14px;display:flex;flex-direction:column;gap:7px;font-size:16px;font-weight:800;"><div style="display:flex;justify-content:space-between;"><span style="color:${muted};">👤 صاحب الحساب:</span><b style="font-size:17.5px;color:${ink};">${esc(info.custTitle)}</b></div><div style="display:flex;justify-content:space-between;"><span style="color:${muted};">🏦 البنك المستلم:</span><b style="color:${ink};">${esc(info.bankName)}</b></div></div>${(info.validAll || []).length > 0 ? `<div style="background:${okBg};border:1.6px solid ${okBdr};border-radius:13px;padding:12px 13px;"><div style="font-size:15.5px;font-weight:900;color:${okTitle};margin-bottom:7px;">✅ الإشعارات المعتمدة (${info.validAll.length}):</div>${vRows}${moreCnt > 0 ? `<div style="font-size:13.5px;color:${muted};padding:5px 4px;">+ (${moreCnt}) إشعارات إضافية معتمدة ضمن الإجمالي</div>` : ''}${totalSumRow}</div>` : ''}${crpCnt > 0 ? `<div style="background:${bodyDark ? 'rgba(245,158,11,0.16)' : '#fffbeb'};border:1.6px solid #f59e0b;border-radius:12px;padding:10px 12px;font-size:14.2px;font-weight:900;color:${bodyDark ? '#fde68a' : '#92400e'};">✂️ يوجد (${crpCnt}) إشعار مقطوع أو غير واضح — يرجى إعادة إرساله كاملاً لاعتماده.</div>` : ''}${dupCnt > 0 ? `<div style="background:${bodyDark ? 'rgba(239,68,68,0.15)' : '#fef2f2'};border:1.5px solid #ef4444;border-radius:12px;padding:9px 12px;font-size:14px;font-weight:800;color:${bodyDark ? '#fecaca' : '#991b1b'};">❌ تم استبعاد (${dupCnt}) إشعار مكرر أو عملية غير مكتملة.</div>` : ''}</div><div style="display:flex;flex-direction:column;gap:12px;">${info.hasBal ? `<div style="background:${panelBg};border:1.6px solid ${panelBdr};border-radius:14px;padding:12px 13px;display:flex;flex-direction:column;gap:8px;"><div style="display:flex;justify-content:space-between;font-size:15.5px;font-weight:800;"><span style="color:${muted};">▫️ الرصيد السابق:</span><b>${Math.round(Math.abs(prevVal)).toLocaleString()} ج.س</b></div><div style="display:flex;justify-content:space-between;font-size:16px;font-weight:900;color:${okAmt};"><span>➖ إجمالي المسدد المعتمد:</span><b>${Math.round(info.postedSum).toLocaleString()} ج.س</b></div><div style="background:#ffffff;border:2.3px solid ${balColor};border-radius:12px;padding:11px 13px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 3px 10px rgba(0,0,0,0.1);"><span style="font-size:15.5px;font-weight:900;color:#1e293b;">${isDebt ? '🔴 الرصيد المتبقي (عليه):' : '🟢 الرصيد الحالي:'}</span><div style="text-align:left;" dir="ltr"><div style="font-size:20px;font-weight:900;color:${balColor};line-height:1.1;">${Math.round(Math.abs(info.newBalVal)).toLocaleString()} ج.س</div>${usdStr ? `<div style="font-size:13px;font-weight:900;color:#475569;">${esc(usdStr)}</div>` : ''}</div></div></div>` : ''}<div style="border-top:1.5px dashed ${panelBdr};padding-top:10px;text-align:center;display:flex;flex-direction:column;gap:4px;"><div style="font-size:13.5px;font-weight:900;color:${bodyDark ? gold : '#1e293b'};">📌 الخدمة الذاتية: ر (الرصيد) | ك (كشف الحساب) | ي (اليومية)</div><div style="font-size:13.5px;font-weight:900;color:${bodyDark ? '#93c5fd' : '#0369a1'};font-family:Consolas,monospace;" dir="ltr">https://elsajana.com</div></div></div></div></div></div></body></html>`;
+        const html = `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><style>${fontCss}*{box-sizing:border-box;font-family:'RoyalAr','RoyalLt','Tajawal','Cairo','Segoe UI',Tahoma,sans-serif;font-weight:800;-webkit-font-smoothing:antialiased}body{margin:0;padding:8px;background:transparent;width:456px}</style></head><body><div id="rcard" style="background:${cardBg};color:${ink};border:${doubleBdr ? '3.5px double ' : '2.8px solid '}${bdr};border-radius:${radius};overflow:hidden;display:flex;min-height:775px;box-shadow:0 14px 34px rgba(0,0,0,0.35);">${hasStripe ? `<div style="width:10px;background:linear-gradient(180deg,${bdr},${gold});flex-shrink:0;"></div>` : ''}<div style="width:100%;display:flex;flex-direction:column;justify-content:space-between;"><div style="background:${hdrBg};padding:16px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:2.2px solid ${bdr};"><div style="display:flex;align-items:center;gap:10px;">${logoTag}<div><div style="font-size:23px;font-weight:900;color:${gold};line-height:1.1;">السيطرة</div><div style="font-size:13.8px;font-weight:800;color:#e2e8f0;margin-top:3px;">منظومة السيطرة المحاسبية</div></div></div><div style="text-align:left;"><span style="background:rgba(250,204,21,0.16);border:1px solid ${gold};color:${gold};font-size:12.8px;font-weight:900;padding:3px 10px;border-radius:999px;">${info.voucherNo && !isPendingOnlyCard ? 'سند #' + esc(info.voucherNo) : (isPendingOnlyCard ? 'قيد المراجعة' : 'بيان تسوية')}</span><div style="font-size:16.5px;font-weight:900;color:#ffffff;margin-top:6px;font-family:'Tajawal',Consolas,monospace;letter-spacing:0.3px;" dir="ltr">${esc(info.nowStr)}</div></div></div><div style="padding:18px 16px;display:flex;flex-direction:column;gap:14px;flex:1;justify-content:space-between;"><div style="display:flex;flex-direction:column;gap:13px;"><div style="background:${orgBoxBg};border:1.8px solid ${bdr};border-radius:14px;padding:12px 14px;text-align:center;"><div style="font-size:24px;font-weight:900;color:${orgTxt};line-height:1.2;">${esc(info.orgTitle)}</div><div style="font-size:13.5px;font-weight:800;color:${muted};margin-top:4px;">${cardSubtitle}</div></div><div style="background:${panelBg};border:1.5px solid ${panelBdr};border-radius:13px;padding:12px 14px;display:flex;flex-direction:column;gap:7px;font-size:16px;font-weight:800;"><div style="display:flex;justify-content:space-between;"><span style="color:${muted};">👤 صاحب الحساب:</span><b style="font-size:17.5px;color:${ink};">${esc(info.custTitle)}</b></div><div style="display:flex;justify-content:space-between;"><span style="color:${muted};">🏦 ${isOutboundCard ? 'البنك الدافع:' : 'البنك المستلم:'}</span><b style="color:${ink};">${esc(info.bankName)}</b></div></div>${(info.validAll || []).length > 0 ? `<div style="background:${okBg};border:1.6px solid ${okBdr};border-radius:13px;padding:12px 13px;"><div style="font-size:15.5px;font-weight:900;color:${okTitle};margin-bottom:7px;">${validHeaderLabel}</div>${vRows}${moreCnt > 0 ? `<div style="font-size:13.5px;color:${muted};padding:5px 4px;">+ (${moreCnt}) إشعارات إضافية ضمن الإجمالي</div>` : ''}${totalSumRow}</div>` : ''}${crpCnt > 0 ? `<div style="background:#fffbeb;border:1.6px solid #f59e0b;border-radius:12px;padding:10px 12px;font-size:14.2px;font-weight:900;color:#92400e;">✂️ يوجد (${crpCnt}) إشعار مقطوع أو غير واضح — يرجى إعادة إرساله كاملاً لاعتماده.</div>` : ''}${pureDupCnt > 0 ? `<div style="background:#fef2f2;border:1.5px solid #ef4444;border-radius:12px;padding:9px 12px;font-size:14px;font-weight:800;color:#991b1b;">🔁 يوجد (${pureDupCnt}) إشعار مكرر${pureDupSum > 0 ? ' بمجموع ' + Math.round(pureDupSum).toLocaleString() + ' ج.س' : ''} (موقوف).</div>` : ''}${failCnt > 0 ? `<div style="background:#fef2f2;border:1.5px solid #dc2626;border-radius:12px;padding:9px 12px;font-size:14px;font-weight:800;color:#991b1b;">🚫 تم رفض (${failCnt}) إشعار لعملية فاشلة من البنك.</div>` : ''}${pendingCnt > 0 ? `<div style="background:#eff6ff;border:1.6px solid #3b82f6;border-radius:12px;padding:10px 12px;font-size:13.8px;font-weight:900;color:#1e3a8a;text-align:center;">🙏 نرجو التكرم بانتظار موافقة واعتماد الإدارة المالية، وسيصلكم إشعار تلقائي فور الترحيل متضمناً رصيدكم المحدّث.</div>` : ''}</div><div style="display:flex;flex-direction:column;gap:12px;">${info.hasBal ? `<div style="background:${panelBg};border:1.6px solid ${panelBdr};border-radius:14px;padding:12px 13px;display:flex;flex-direction:column;gap:8px;"><div style="display:flex;justify-content:space-between;font-size:15.5px;font-weight:800;"><span style="color:${muted};">▫️ الرصيد السابق:</span><b>${Math.round(Math.abs(prevVal)).toLocaleString()} ج.س</b></div><div style="display:flex;justify-content:space-between;font-size:16px;font-weight:900;color:${okAmt};"><span>${isOutboundCard ? '➕ إجمالي المخصوم المعتمد:' : '➖ إجمالي المضاف المعتمد:'}</span><b>${Math.round(info.postedSum).toLocaleString()} ج.س</b></div><div style="background:#ffffff;border:2.3px solid ${balColor};border-radius:12px;padding:11px 13px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 3px 10px rgba(0,0,0,0.1);"><span style="font-size:15.5px;font-weight:900;color:#1e293b;">${isDebt ? '🔴 الرصيد الحالي (عليه):' : '🟢 الرصيد الحالي (له):'}</span><div style="text-align:left;" dir="ltr"><div style="font-size:20px;font-weight:900;color:${balColor};line-height:1.1;">${Math.round(Math.abs(info.newBalVal)).toLocaleString()} ج.س</div>${usdStr ? `<div style="font-size:13px;font-weight:900;color:#475569;">${esc(usdStr)}</div>` : ''}</div></div></div>` : ''}<div style="border-top:1.5px dashed ${panelBdr};padding-top:10px;text-align:center;display:flex;flex-direction:column;gap:4px;"><div style="font-size:13.5px;font-weight:900;color:#1e293b;">📌 الخدمة الذاتية: ر (الرصيد) | ك (كشف الحساب) | ي (اليومية)</div><div style="font-size:13.5px;font-weight:900;color:#0369a1;font-family:Consolas,monospace;" dir="ltr">https://elsajana.com</div></div></div></div></div></div></body></html>`;
         const browser = await this._getVoucherBrowser();
         const page = await browser.newPage();
         try {
@@ -3910,6 +4031,13 @@ class WhatsAppClient {
     async sendMessage(phone, content, opts = {}) {
         if (!this.isConnected) throw new Error('WhatsApp not connected');
         let targetJid = String(phone || '').trim();
+        if (targetJid && !targetJid.includes('@')) {
+            const normDigits = normalizePhoneNumber(targetJid);
+            if (normDigits) targetJid = `${normDigits}@s.whatsapp.net`;
+        }
+        if (typeof content === 'string') {
+            content = { text: content };
+        }
         const plainTxt = String(content?.text || content?.caption || '');
         const isOtp = Boolean(opts.isOtp) || /(?:otp|كود\s*التحقق|رمز\s*التحقق|رمز\s*التفعيل|كود\s*الدخول|التحقق\s*السري|verification\s*code)/i.test(plainTxt);
 
@@ -4234,6 +4362,41 @@ class AutoHealer {
         } catch (e) {
             logErr('🤖 HEALER', 'Cross-phone mesh check error:', e.message);
         }
+        try {
+            await this._drainWhatsAppGovernanceOutbox();
+        } catch (e) {
+            logErr('🤖 HEALER', 'Governance outbox drain error:', e.message);
+        }
+    }
+
+    async _drainWhatsAppGovernanceOutbox() {
+        const hasAnyConnectedTenant = Array.from(this.manager.clients.values()).some(
+            c => c && c.isTenantSession && c.status === 'CONNECTED' && !!c.socket
+        );
+        if (!hasAnyConnectedTenant) return;
+        const isWin = process.platform === 'win32';
+        const outboxEndpoints = isWin
+            ? ['http://127.0.0.1/ELSAJANA2/magaies/api/inbound_receipts.php?action=process_wa_outbox&all_tenants=1&limit=15', 'http://127.0.0.1/api/inbound_receipts.php?action=process_wa_outbox&all_tenants=1&limit=15']
+            : ['http://127.0.0.1/api/inbound_receipts.php?action=process_wa_outbox&all_tenants=1&limit=15', `${APP_BASE_URL}/api/inbound_receipts.php?action=process_wa_outbox&all_tenants=1&limit=15`];
+        for (const ep of outboxEndpoints) {
+            try {
+                const res = await fetch(ep, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-Local-Sync-Secret': process.env.SAAS_ADMIN_TOKEN || 'SUPER_ADMIN_SECRET_2026' },
+                    body: JSON.stringify({ all_tenants: '1', limit: 15 }),
+                    signal: AbortSignal.timeout(10000)
+                });
+                if (res.ok) {
+                    const data = await res.json().catch(() => null);
+                    if (data && data.success) {
+                        if (Number(data.processed || 0) > 0) {
+                            log('🤖 HEALER', `📬 Governance Outbox drained: processed=${data.processed}, sent=${data.sent}, retry=${data.failed}`);
+                        }
+                        return;
+                    }
+                }
+            } catch (_) {}
+        }
     }
 
     _parseTenantSlot(uid) {
@@ -4277,7 +4440,7 @@ class AutoHealer {
                         this.downSince.delete(n.uid);
                         const okMsg = `✅ *عودة الخدمة — واتساب المؤسسة #${n.slot}*\nعاد الرقم (${n.phone}) للاتصال بنجاح واكتمل الترابط بين القنوات.`;
                         for (const peer of healthyNodes) {
-                            if (peer.phone) await relay.sendMessage(peer.phone, okMsg).catch(() => {});
+                            if (peer.phone) await relay.sendMessage(`${peer.phone}@s.whatsapp.net`, { text: okMsg }).catch(() => {});
                         }
                         this._log(n.uid, 'MESH_RECOVERED', `Slot #${n.slot} (${n.phone}) back online; peers notified`);
                     } else {
@@ -4295,9 +4458,9 @@ class AutoHealer {
                 this.alertedDown.set(n.uid, now);
                 const selfMsg = `🚨 *تنبيه عاجل لرقمك — خرجت عن الخدمة!*\n\nانقطع ارتباط *واتساب المؤسسة #${n.slot}* (${n.phone}) بمنظومة السيطرة الآن (${n.client.status}).\n🔄 القنوات السليمة (${healthyNodes.length}) تعمل كاحتياطي تلقائي حالياً.\n⚡ *للعودة خلال 5 ثوانٍ:* افتح شاشة الواتساب في النظام وأعد مسح QR.`;
                 const peerMsg = `⚠️ *تنبيه الترابط الجذري للهواتف (السيطرة)*\n\n🔴 خرج الهاتف *واتساب المؤسسة #${n.slot}* (${n.phone}) عن الخدمة الآن (${n.client.status}).\n✅ بقية القنوات السليمة (${healthyNodes.length}) مستمرة كاحتياطي تلقائي.\n📩 تم إشعار الرقم المتعطل ليعيد الربط فوراً.`;
-                await relay.sendMessage(n.phone, selfMsg).catch(() => {});
+                await relay.sendMessage(`${n.phone}@s.whatsapp.net`, { text: selfMsg }).catch(() => {});
                 for (const peer of healthyNodes) {
-                    if (peer.phone && peer.phone !== n.phone) await relay.sendMessage(peer.phone, peerMsg).catch(() => {});
+                    if (peer.phone && peer.phone !== n.phone) await relay.sendMessage(`${peer.phone}@s.whatsapp.net`, { text: peerMsg }).catch(() => {});
                 }
                 this._log(n.uid, 'MESH_OUTAGE_ALERT', `Slot #${n.slot} (${n.phone}) ${n.client.status} → alerted self + ${healthyNodes.length} active peer(s) via #${healthyNodes[0].slot}`);
             }
@@ -4622,8 +4785,8 @@ app.get('/wa/generate-qr', async (req, res) => {
 // Proactive 45s SaaS OTP Self-Healing Watchdog: keeps default-saas-admin alive 24/7 whenever creds exist
 setInterval(() => {
     try {
-        const otpClient = manager.getClient('default-saas-admin');
-        if (!otpClient || otpClient.isConnected || otpClient.status === 'CONNECTING' || otpClient.isInitializing) return;
+        const otpClient = manager.get('default-saas-admin');
+        if (!otpClient || otpClient.isConnected || otpClient.status === 'CONNECTING' || otpClient._isInitializing) return;
         const cp = path.join(otpClient.authFolder, 'creds.json');
         if (fs.existsSync(cp)) {
             const raw = fs.readFileSync(cp, 'utf8');
