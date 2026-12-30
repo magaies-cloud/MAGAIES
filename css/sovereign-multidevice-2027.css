@@ -96,9 +96,21 @@ html[data-device-tier="T1"].mg-dom-adaptive #magaiees-royal-6pod .hdr-6pod-lbl,
 html[data-device-tier="T1"].mg-dom-adaptive #magaiees-royal-6pod #global-exchange-rate-val {
   font-size: 10.2px !important;
 }
+html[data-device-tier="T1"].mg-dom-adaptive #qa-bar-container {
+  gap: 4px !important;
+  padding: 6px !important;
+}
+html[data-device-tier="T1"].mg-dom-adaptive #qa-bar-container .qa-ribbon-btn,
+html[data-device-tier="T1"].mg-dom-adaptive .qa-master-btn {
+  height: 39px !important;
+  min-height: 39px !important;
+  max-height: 39px !important;
+  padding: 2px 3px !important;
+}
 html[data-device-tier="T1"].mg-dom-adaptive #qa-bar-container .qa-ribbon-btn .btn-text,
 html[data-device-tier="T1"].mg-dom-adaptive .qa-master-btn .btn-text {
-  font-size: 11px !important;
+  font-size: 9.4px !important;
+  line-height: 1.14 !important;
 }
 html[data-device-tier="T1"].mg-dom-adaptive #exec-sticky-command-bar.mg-golden-tools-open > #exec-left-command-cluster {
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
@@ -245,11 +257,11 @@ html[data-device-tier="T4"].mg-dom-adaptive header.premium-header #dashboard-ath
   max-height: 48px !important;
 }
 
-/* Hinge-Aligned Even Columns on Unfolded Foldables (Center gap aligns cleanly with physical crease!) */
+/* Keep Exact 3 Buttons Per Row on Desktop-on-Mobile T4 so 1 row=3, 2 rows=6, 3 rows=9, 4 rows=12 */
 html[data-device-tier="T4"].mg-dom-adaptive #qa-bar-container {
-  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  gap: 8px !important;
-  padding: 10px !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 7px !important;
+  padding: 9px !important;
 }
 html[data-device-tier="T4"].mg-dom-adaptive #dash-today-harvest-strip .exec-jewel-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr)) !important;

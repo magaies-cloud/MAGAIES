@@ -874,8 +874,10 @@
           resetInlineGovernorStyles();
         }
         mountDesktopOnMobileBar();
+        syncQARows();
       } else if (document.documentElement.classList.contains('mg-dom-enabled')) {
         exitDesktopOnMobileShell();
+        syncQARows();
       }
     }
 
@@ -898,6 +900,168 @@
     }, 45);
   }
 
+  // ── SOVEREIGN PERSISTENT 3-PER-ROW QUICK-ACTIONS GOVERNOR (Desktop-on-Mobile) ──
+  // Default: 1 row (3 buttons). User controls rows (1=3, 2=6, 3=9, 4=12, All) and preference persists permanently!
+  const QA_ROWS_KEY = 'mg_dom_qa_rows_v1';
+  const QA_COLS_PER_ROW = 3;
+  let _qaGridObserver = null;
+
+  function readSavedQaRows() {
+    let raw = '';
+    try { raw = localStorage.getItem(QA_ROWS_KEY) || ''; } catch (_) {}
+    if (!raw) {
+      try {
+        const m = document.cookie.match(/(?:^|;\s*)mg_dom_qa_rows_v1=([^;]+)/);
+        if (m) raw = decodeURIComponent(m[1]);
+      } catch (_) {}
+    }
+    if (raw === 'all') return 'all';
+    const n = parseInt(raw, 10);
+    return (Number.isFinite(n) && n >= 1 && n <= 20) ? n : 1; // Sovereign default: 1 row (3 buttons)
+  }
+
+  function writeSavedQaRows(val) {
+    const clean = (val === 'all') ? 'all' : String(Math.max(1, Math.min(20, parseInt(val, 10) || 1)));
+    try { localStorage.setItem(QA_ROWS_KEY, clean); } catch (_) {}
+    try { document.cookie = `${QA_ROWS_KEY}=${encodeURIComponent(clean)}; path=/; max-age=31536000; SameSite=Lax`; } catch (_) {}
+    return clean === 'all' ? 'all' : parseInt(clean, 10);
+  }
+
+  function getQaRowsLabel(visRows, shownCount, totalCount) {
+    const lg = (document.documentElement.getAttribute('lang') || localStorage.getItem('erp_lang') || 'ar').toLowerCase();
+    const map = {
+      ar: { row1: 'سطر واحد', row2: 'سطران', rows: 'سطور', all: 'الكل', dec: 'تقليل سطر (-3)', inc: 'زيادة سطر (+3)' },
+      en: { row1: '1 Row', row2: '2 Rows', rows: 'Rows', all: 'All', dec: 'Fewer (-3)', inc: 'More (+3)' },
+      zh: { row1: '1 行', row2: '2 行', rows: '行', all: '全部', dec: '减少一行 (-3)', inc: '增加一行 (+3)' },
+      'zh-tw': { row1: '1 行', row2: '2 行', rows: '行', all: '全部', dec: '減少一行 (-3)', inc: '增加一行 (+3)' },
+      ur: { row1: '1 قطار', row2: '2 قطاریں', rows: 'قطاریں', all: 'سب', dec: 'کم کریں (-3)', inc: 'بڑھائیں (+3)' },
+      tr: { row1: '1 Satır', row2: '2 Satır', rows: 'Satır', all: 'Tümü', dec: 'Azalt (-3)', inc: 'Artır (+3)' },
+      hi: { row1: '1 पंक्ति', row2: '2 पंक्तियाँ', rows: 'पंक्तियाँ', all: 'सभी', dec: 'कम (-3)', inc: 'अधिक (+3)' }
+    };
+    const t = map[lg] || map.ar;
+    let rowTxt;
+    if (lg === 'ar') {
+      rowTxt = visRows === 1 ? t.row1 : (visRows === 2 ? t.row2 : `${visRows} ${t.rows}`);
+    } else {
+      rowTxt = visRows === 1 ? t.row1 : (visRows === 2 ? t.row2 : `${visRows} ${t.rows}`);
+    }
+    return { info: `${rowTxt} (${shownCount}/${totalCount})`, all: t.all, dec: t.dec, inc: t.inc };
+  }
+
+  function syncQARows() {
+    const bar = document.getElementById('qa-bar-container');
+    if (!bar) return null;
+    const allBtns = Array.from(bar.querySelectorAll('.qa-ribbon-btn'));
+    const isAdaptive = document.documentElement.classList.contains('mg-dom-adaptive');
+
+    if (!isAdaptive) {
+      allBtns.forEach(b => b.classList.remove('mg-qa-row-hidden'));
+      const ctrl = document.getElementById('mgDomQaRowCtrl');
+      if (ctrl) ctrl.style.display = 'none';
+      return { adaptive: false, total: allBtns.length, visible: allBtns.length };
+    }
+
+    const total = allBtns.length;
+    const maxRows = Math.max(1, Math.ceil(total / QA_COLS_PER_ROW));
+    const saved = readSavedQaRows();
+    const visibleRows = (saved === 'all') ? maxRows : Math.min(Math.max(1, saved), maxRows);
+    const limit = Math.min(total, visibleRows * QA_COLS_PER_ROW);
+
+    allBtns.forEach((btn, idx) => {
+      if (idx < limit) btn.classList.remove('mg-qa-row-hidden');
+      else btn.classList.add('mg-qa-row-hidden');
+      const txt = btn.querySelector('.btn-text');
+      if (txt) txt.style.removeProperty('font-size');
+    });
+
+    // Render / update compact persistent Row Controller bar at bottom of #qa-bar-container
+    let ctrl = document.getElementById('mgDomQaRowCtrl');
+    if (!ctrl) {
+      ctrl = document.createElement('div');
+      ctrl.id = 'mgDomQaRowCtrl';
+      ctrl.setAttribute('data-keep-arabic', '1');
+      bar.appendChild(ctrl);
+    } else if (ctrl.parentElement !== bar || bar.lastElementChild !== ctrl) {
+      bar.appendChild(ctrl);
+    }
+    ctrl.style.removeProperty('display');
+
+    const lbl = getQaRowsLabel(visibleRows, limit, total);
+    const isAllActive = (saved === 'all' || visibleRows >= maxRows);
+    const quickNums = [];
+    for (let r = 1; r <= Math.min(4, maxRows); r++) {
+      if (r < maxRows) quickNums.push(r);
+    }
+
+    const chipsHtml = quickNums.map(r =>
+      `<button type="button" class="mg-qa-chip-btn${(!isAllActive && visibleRows === r) ? ' active' : ''}" data-qa-set-row="${r}" aria-label="${r}">${r}</button>`
+    ).join('') +
+      `<button type="button" class="mg-qa-chip-btn${isAllActive ? ' active' : ''}" data-qa-set-row="all">${lbl.all}</button>`;
+
+    ctrl.innerHTML =
+      `<span class="mg-qa-ctrl-info" id="mgQaRowInfo">${lbl.info}</span>` +
+      `<div class="mg-qa-ctrl-actions">` +
+        `<button type="button" class="mg-qa-step-btn" data-qa-step="-1" title="${lbl.dec}" aria-label="${lbl.dec}"${visibleRows <= 1 ? ' disabled' : ''}>−</button>` +
+        chipsHtml +
+        `<button type="button" class="mg-qa-step-btn" data-qa-step="1" title="${lbl.inc}" aria-label="${lbl.inc}"${visibleRows >= maxRows ? ' disabled' : ''}>+</button>` +
+      `</div>`;
+
+    if (!ctrl.__mgBound) {
+      ctrl.__mgBound = true;
+      ctrl.addEventListener('click', (ev) => {
+        const stepBtn = ev.target.closest('[data-qa-step]');
+        if (stepBtn && !stepBtn.disabled) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          stepQaVisibleRows(parseInt(stepBtn.getAttribute('data-qa-step'), 10) || 0);
+          return;
+        }
+        const chipBtn = ev.target.closest('[data-qa-set-row]');
+        if (chipBtn) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const v = chipBtn.getAttribute('data-qa-set-row');
+          setQaVisibleRows(v === 'all' ? 'all' : parseInt(v, 10));
+        }
+      });
+    }
+
+    // Observe #qa-single-row-grid so customizations re-apply saved rows automatically
+    const grid = document.getElementById('qa-single-row-grid');
+    if (grid && !_qaGridObserver && typeof MutationObserver === 'function') {
+      _qaGridObserver = new MutationObserver(() => {
+        requestAnimationFrame(() => syncQARows());
+      });
+      _qaGridObserver.observe(grid, { childList: true });
+    }
+
+    return { adaptive: true, cols: QA_COLS_PER_ROW, saved, visibleRows, maxRows, shownCount: limit, total };
+  }
+
+  function setQaVisibleRows(target) {
+    const bar = document.getElementById('qa-bar-container');
+    const total = bar ? bar.querySelectorAll('.qa-ribbon-btn').length : 14;
+    const maxRows = Math.max(1, Math.ceil(total / QA_COLS_PER_ROW));
+    if (target === 'all') {
+      writeSavedQaRows('all');
+    } else {
+      const clamped = Math.max(1, Math.min(maxRows, parseInt(target, 10) || 1));
+      writeSavedQaRows(clamped);
+    }
+    return syncQARows();
+  }
+
+  function stepQaVisibleRows(delta) {
+    const bar = document.getElementById('qa-bar-container');
+    const total = bar ? bar.querySelectorAll('.qa-ribbon-btn').length : 14;
+    const maxRows = Math.max(1, Math.ceil(total / QA_COLS_PER_ROW));
+    const saved = readSavedQaRows();
+    const cur = (saved === 'all') ? maxRows : Math.min(Math.max(1, saved), maxRows);
+    const next = Math.max(1, Math.min(maxRows, cur + (parseInt(delta, 10) || 0)));
+    writeSavedQaRows(next);
+    return syncQARows();
+  }
+
   // Expose sovereign API globally
   window.MgSovereignDeviceBridge = {
     detectHardwareClass,
@@ -914,7 +1078,11 @@
     toggleSidebarDrawer,
     toggleGoldenBarDrawer,
     enforceAtomicZeroDriftLayout,
-    enforceStandaloneContrastSweep
+    enforceStandaloneContrastSweep,
+    getQaVisibleRows: readSavedQaRows,
+    setQaVisibleRows,
+    stepQaVisibleRows,
+    syncQARows
   };
   if (typeof window.runSovereignContrastSweep !== 'function') {
     const _bridgeContrastFallback = () => enforceStandaloneContrastSweep();
@@ -927,13 +1095,16 @@
   window.switchToDesktopEdition = () => switchToDesktop();
 
   // Auto-init adaptive shell on Desktop ERP pages viewed on Mobile / Foldables / Touch Tablets
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
-      applyDeviceTelemetry();
-      mountDesktopOnMobileBar();
-    }, { once: true });
-  } else {
+  const initDesktopBridgeShell = () => {
+    applyDeviceTelemetry();
     mountDesktopOnMobileBar();
+    syncQARows();
+    setTimeout(syncQARows, 180);
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initDesktopBridgeShell, { once: true });
+  } else {
+    initDesktopBridgeShell();
   }
 
   // Wire ALL 4 live hardware fold/unfold/rotation signals (Zero-Reload!)
@@ -953,13 +1124,14 @@
       }
     } catch (_) {}
   }
-  // Re-sync Desktop-on-Mobile bar labels & zero-drift geometry asynchronously on RTL <-> LTR language flip (0ms blocking!)
+  // Re-sync Desktop-on-Mobile bar labels, QA row stepper labels & zero-drift geometry asynchronously on RTL <-> LTR flip (0ms blocking!)
   window.addEventListener('languageChanged', () => {
     try {
       if (isDesktopErpPage() && document.documentElement.classList.contains('mg-dom-adaptive')) {
         const raf = window.requestAnimationFrame || (fn => setTimeout(fn, 16));
         raf(() => {
           applyFitMode(getFitMode());
+          syncQARows();
           scheduleZeroDriftSweep(40);
         });
       }

@@ -399,9 +399,14 @@
         }
 
         function fitQARibbonText() {
+            const isMobileAdaptive = document.documentElement && document.documentElement.classList.contains('mg-dom-adaptive');
             document.querySelectorAll('#qa-bar-container .qa-ribbon-btn').forEach(btn => {
                 const txt = btn.querySelector('.btn-text');
                 if (!txt) return;
+                if (isMobileAdaptive) {
+                    txt.style.removeProperty('font-size');
+                    return;
+                }
                 const isAiAdvisor = (txt.textContent || '').includes('مستشار AI');
                 let size = isAiAdvisor ? 15.5 : 17.5;
                 txt.style.setProperty('font-size', size + 'px', 'important');
@@ -455,8 +460,17 @@
                     <span class="btn-text">${item.label}</span>
                 </a>`;
             }).join('');
-            
-            requestAnimationFrame(() => { fitQARibbonText(); if (window.MagaiesGlobalBadges) window.MagaiesGlobalBadges.applyBadges(); });
+
+            if (window.MgSovereignDeviceBridge && typeof window.MgSovereignDeviceBridge.syncQARows === 'function') {
+                window.MgSovereignDeviceBridge.syncQARows();
+            }
+            requestAnimationFrame(() => {
+                fitQARibbonText();
+                if (window.MgSovereignDeviceBridge && typeof window.MgSovereignDeviceBridge.syncQARows === 'function') {
+                    window.MgSovereignDeviceBridge.syncQARows();
+                }
+                if (window.MagaiesGlobalBadges) window.MagaiesGlobalBadges.applyBadges();
+            });
             renderScreensDropdown();
         }
         window.addEventListener('resize', () => requestAnimationFrame(fitQARibbonText), { passive: true });
