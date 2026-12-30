@@ -98,19 +98,20 @@ html[data-device-tier="T1"].mg-dom-adaptive #magaiees-royal-6pod #global-exchang
 }
 html[data-device-tier="T1"].mg-dom-adaptive #qa-bar-container {
   gap: 4px !important;
-  padding: 6px !important;
+  padding: 6px 6px 13px 6px !important;
 }
 html[data-device-tier="T1"].mg-dom-adaptive #qa-bar-container .qa-ribbon-btn,
 html[data-device-tier="T1"].mg-dom-adaptive .qa-master-btn {
-  height: 39px !important;
-  min-height: 39px !important;
-  max-height: 39px !important;
-  padding: 2px 3px !important;
+  height: 43px !important;
+  min-height: 43px !important;
+  max-height: 45px !important;
+  padding: 3px 4px !important;
 }
 html[data-device-tier="T1"].mg-dom-adaptive #qa-bar-container .qa-ribbon-btn .btn-text,
 html[data-device-tier="T1"].mg-dom-adaptive .qa-master-btn .btn-text {
-  font-size: 9.4px !important;
-  line-height: 1.14 !important;
+  font-size: 11px !important;
+  line-height: 1.18 !important;
+  font-weight: 900 !important;
 }
 html[data-device-tier="T1"].mg-dom-adaptive #exec-sticky-command-bar.mg-golden-tools-open > #exec-left-command-cluster {
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
@@ -440,7 +441,7 @@ html[data-device-tier="T4"].mg-dom-adaptive #exec-sticky-command-bar.mg-golden-t
     box-sizing: border-box !important;
   }
   html[data-device-tier="T5"].mg-dom-tablet-pro #qa-bar-container {
-    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     gap: 8px !important;
   }
   html[data-device-tier="T5"].mg-dom-tablet-pro .mg-dom-table-scroll,

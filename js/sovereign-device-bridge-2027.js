@@ -241,8 +241,17 @@
     return Boolean(document.body && document.body.children.length > 0);
   }
 
+  let _lastPhysicalVw = Math.min(window.innerWidth || 375, (window.screen && window.screen.width) || 9999);
+  const _uaIsMobileOrTablet = /Android|iPhone|iPad|iPod|Mobile|Tablet|HarmonyOS/i.test(navigator.userAgent || '');
+
   function isNarrowOrMobileContext(telemetry) {
     const t = telemetry || getDeviceTelemetry();
+    if (!document.documentElement.classList.contains('mg-dom-full-canvas') && t.vw > 0 && t.vw <= 1220) {
+      _lastPhysicalVw = t.vw;
+    }
+    if (document.documentElement.classList.contains('mg-dom-full-canvas') && (_uaIsMobileOrTablet || t.isCoarse || _lastPhysicalVw <= 920)) {
+      return true;
+    }
     if (t.vw <= 920) return true;
     // Pillar 5: T5 Touch Tablets & Tri-Folds (900px – 1220px coarse touch)
     if (t.isCoarse && t.vw <= 1220) return true;
@@ -265,7 +274,11 @@
       document.head.appendChild(vp);
     }
     if (fullCanvas) {
-      vp.setAttribute('content', 'width=1180, initial-scale=0.34, minimum-scale=0.25, maximum-scale=3.0, user-scalable=yes');
+      const screenCssW = (window.screen && window.screen.width) ? Math.min(window.screen.width, window.screen.availWidth || window.screen.width) : 375;
+      const physW = Math.max(320, Math.min(920, _lastPhysicalVw <= 920 ? _lastPhysicalVw : screenCssW));
+      const canvasW = 1120;
+      const exactScale = Math.max(0.25, Math.min(1.0, +(physW / canvasW).toFixed(4)));
+      vp.setAttribute('content', 'width=' + canvasW + ', initial-scale=' + exactScale + ', minimum-scale=' + exactScale + ', maximum-scale=3.0, user-scalable=yes, viewport-fit=cover');
     } else {
       vp.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover');
     }
@@ -273,7 +286,11 @@
 
   function applyFitMode(mode) {
     const root = document.documentElement;
+    const prevWasFull = root.classList.contains('mg-dom-full-canvas');
     const t = applyDeviceTelemetry();
+    if (!prevWasFull && t.vw > 0 && t.vw <= 920) {
+      _lastPhysicalVw = t.vw;
+    }
     const isFull = (mode === 'full_canvas');
     const isTabletPro = !isFull && t.tier === 'T5' && t.isCoarse;
     try { localStorage.setItem(FIT_STORAGE_KEY, isFull ? 'full_canvas' : 'adaptive'); } catch (_) {}
@@ -281,23 +298,22 @@
     root.classList.toggle('mg-dom-adaptive', !isFull);
     root.classList.toggle('mg-dom-full-canvas', isFull);
     root.classList.toggle('mg-dom-tablet-pro', isTabletPro);
+    // Sidebar starts hidden (0px reserved) in BOTH Adaptive & Full-Screen modes!
+    toggleSidebarDrawer(false);
     if (document.body) {
+      document.body.style.setProperty('margin-right', '0px', 'important');
+      document.body.style.setProperty('margin-left', '0px', 'important');
+      document.body.style.setProperty('padding-right', '0px', 'important');
+      document.body.style.setProperty('padding-left', '0px', 'important');
+      document.body.style.setProperty('overflow-x', 'clip', 'important');
       if (!isFull) {
-        document.body.style.setProperty('margin-right', '0px', 'important');
-        document.body.style.setProperty('margin-left', '0px', 'important');
-        document.body.style.setProperty('padding-right', '0px', 'important');
-        document.body.style.setProperty('padding-left', '0px', 'important');
         document.body.style.setProperty('width', '100%', 'important');
         document.body.style.setProperty('max-width', '100vw', 'important');
-        document.body.style.setProperty('overflow-x', 'clip', 'important');
+        document.body.style.removeProperty('min-width');
       } else {
-        document.body.style.removeProperty('margin-right');
-        document.body.style.removeProperty('margin-left');
-        document.body.style.removeProperty('padding-right');
-        document.body.style.removeProperty('padding-left');
-        document.body.style.removeProperty('width');
-        document.body.style.removeProperty('max-width');
-        document.body.style.removeProperty('overflow-x');
+        document.body.style.setProperty('width', '1120px', 'important');
+        document.body.style.setProperty('min-width', '1120px', 'important');
+        document.body.style.setProperty('max-width', '1120px', 'important');
       }
     }
     setViewportMeta(isFull);
@@ -305,13 +321,19 @@
     const btn = document.getElementById('mgDomFitToggleBtn');
     if (btn) {
       const arLabel = isFull ? '📐 تنسيق ذكي' : '🖥️ عرض كامل';
-      const arTitle = isFull ? 'التبديل للتنسيق المتجاوب المريح للجوال' : 'عرض كامل شاشة اللابتوب مع إمكانية التكبير باللمس';
+      const arTitle = isFull ? 'التبديل للتنسيق المتجاوب المريح للجوال' : 'عرض الشاشة الكاملة بمقاس محكوم على قد الجوال (الشريط الجانبي مخفي بالسحب)';
       const tr = (typeof window.translateMagaiesText === 'function') ? window.translateMagaiesText : (x => x);
       btn.textContent = tr(arLabel);
       if (btn.firstChild && btn.firstChild.nodeType === 3) btn.firstChild.__mgOrigAr = arLabel;
       btn.setAttribute('data-mg-ar-title', arTitle);
       btn.title = tr(arTitle);
     }
+
+    // Iron-clad QA 3-per-row governance across every single mode switch
+    try {
+      syncQARows();
+      requestAnimationFrame(() => { try { syncQARows(); } catch (_) {} });
+    } catch (_) {}
   }
 
   function toggleSidebarDrawer(forceState) {
@@ -319,6 +341,7 @@
     const next = typeof forceState === 'boolean' ? forceState : !root.classList.contains('mg-dom-sidebar-open');
     root.classList.toggle('mg-dom-sidebar-open', next);
     if (document.body) document.body.classList.toggle('sidebar-open', next);
+    return next;
   }
 
   function wrapWideTablesSafely() {
@@ -427,15 +450,16 @@
     const fixedFixes = [];
     const scrollUnlockFixes = [];
     const isWideFoldOrTablet = vw >= 640;
-    const nestedScrollExemptSel = '.global-sidebar, #global-sidebar, .modal, .modal-content, .modal-card, .modal-dialog, [role="dialog"], [id*="modal"], [id*="-pop"], [id*="popover"], [id*="dropdown"], #screens-dropdown-menu, #category-dropdown-popover, .header-tv-popover, #chatbot-container, #chatbot-window, .chatbot-window, #mg-ai-chat-panel, .custom-dropdown-list, #m7-themes-modal, #mg-quick-vault-lock-ov, #ai-hub-menu, #els-universal-tone-popover, .mg-dom-table-scroll, .grid-scroll-wrap, .table-scroll, .table-responsive';
-    const tierManagedGridSel = '#qa-bar-container, .exec-jewel-grid, .kpi-cards, .charts-grid, .bottom-section, .bento-grid, .bm-grid, .gl-presets-row-rtl, #exec-summary-period-pills, #exec-left-command-cluster';
+    const nestedScrollExemptSel = '.global-sidebar, #global-sidebar, #king-fahd-mushaf-modal, #kf-right-control-panel, #kf-continuous-stream, .modal, .modal-content, .modal-card, .modal-dialog, [role="dialog"], [id*="modal"], [id*="-pop"], [id*="popover"], [id*="dropdown"], #screens-dropdown-menu, #category-dropdown-popover, .header-tv-popover, #chatbot-container, #chatbot-window, .chatbot-window, #mg-ai-chat-panel, .custom-dropdown-list, #m7-themes-modal, #mg-quick-vault-lock-ov, #ai-hub-menu, #els-universal-tone-popover, .mg-dom-table-scroll, .grid-scroll-wrap, .table-scroll, .table-responsive';
+    const tierManagedGridSel = '#qa-bar-container, #qa-single-row-grid, .exec-jewel-grid, .kpi-cards, .charts-grid, .bottom-section, .bento-grid, .bm-grid, .gl-presets-row-rtl, #exec-summary-period-pills, #exec-left-command-cluster, #sales-hub-view > div:first-child, #purchase-hub-view > div:first-child, #invoice-editor-view .toolbar-actions, #purchase-editor-view .toolbar-actions, #customer-financial-card .fin-strip-inner, #toggles-area, #payment-panel .payment-toggles, #items-panel .panel-header-row > div:last-child';
+    const sovereignProtectedSel = '#qa-bar-container, #qa-single-row-grid, #mgDomQaRowCtrl, #king-fahd-mushaf-modal, #kf-right-control-panel, #kf-continuous-stream, #qa-customizer-modal, #sales-hub-view > div:first-child, #purchase-hub-view > div:first-child, #invoice-editor-view .toolbar-actions, #purchase-editor-view .toolbar-actions, #customer-financial-card .fin-strip-inner, #toggles-area, #payment-panel .payment-toggles, #items-panel .panel-header-row > div:last-child';
 
     // Phase 1: Batched geometric & style reads (zero layout thrashing!)
     const cap = Math.min(all.length, 2600);
     for (let i = 0; i < cap; i++) {
       const el = all[i];
-      if (el.id === 'mgDesktopOnMobileBar' || el.id === 'mgDomSidebarBackdrop') continue;
-      if (el.closest('.global-sidebar, #global-sidebar, #mgDesktopOnMobileBar, #magaiees-royal-6pod, .hdr-royal-6pod, header.premium-header, .mg-dom-table-scroll, .table-responsive, .overflow-x-auto, #dashboard-athkar-container, #market-broker-ticker-wrap, #market-broker-ticker-track, #market-broker-orders-track, #global-screens-broker-ticker, #global-screens-broker-ticker-track, svg')) continue;
+      if (el.id === 'mgDesktopOnMobileBar' || el.id === 'mgDomSidebarBackdrop' || el.id === 'mgDomSwipeEdgeTab') continue;
+      if (el.matches(sovereignProtectedSel) || el.closest('#qa-bar-container, #king-fahd-mushaf-modal, #qa-customizer-modal, .global-sidebar, #global-sidebar, #mgDesktopOnMobileBar, #magaiees-royal-6pod, .hdr-royal-6pod, header.premium-header, .mg-dom-table-scroll, .table-responsive, .overflow-x-auto, #dashboard-athkar-container, #market-broker-ticker-wrap, #market-broker-ticker-track, #market-broker-orders-track, #global-screens-broker-ticker, #global-screens-broker-ticker-track, svg')) continue;
 
       const cs = window.getComputedStyle(el);
       if (cs.display === 'none' || cs.visibility === 'hidden') continue;
@@ -453,7 +477,7 @@
       const isBtnLike = el.tagName === 'BUTTON' || el.tagName === 'A';
       const gridCols = isGrid ? (cs.gridTemplateColumns || '').trim().split(/\s+/).filter(Boolean).length : 0;
       const minCellWidth = isWideFoldOrTablet ? 68 : 76;
-      const crampedGrid = isGrid && gridCols >= (isWideFoldOrTablet ? 6 : 4) && (r.width / gridCols) < minCellWidth && !(isWideFoldOrTablet && el.matches(tierManagedGridSel));
+      const crampedGrid = isGrid && gridCols >= (isWideFoldOrTablet ? 6 : 4) && (r.width / gridCols) < minCellWidth && !el.matches(tierManagedGridSel);
       const localOverflow = (el.clientWidth > 20 && el.scrollWidth > el.clientWidth + 4);
       const overflows = (r.right > vw + 2) || (r.left < -2) || (r.width > vw + 1) || (el.scrollWidth > vw + 4);
       const squishedBtn = isBtnLike && r.width < 58 && r.height > 62 && (el.innerText || '').trim().length >= 5;
@@ -467,14 +491,14 @@
         btnFixes.push(el);
         el.dataset.mgUnsquish = '1';
         const par = el.parentElement;
-        if (par) {
+        if (par && !par.matches(sovereignProtectedSel)) {
           const pcs = window.getComputedStyle(par);
           if (pcs.display === 'flex' || pcs.display === 'inline-flex') {
             flexFixes.push(par);
           } else if (pcs.display === 'grid' || pcs.display === 'inline-grid') {
             gridFixes.push({ el: par, cols: 2 });
           }
-          if (par.parentElement) {
+          if (par.parentElement && !par.parentElement.matches(sovereignProtectedSel)) {
             const gpcs = window.getComputedStyle(par.parentElement);
             if ((gpcs.display === 'flex' || gpcs.display === 'inline-flex') && gpcs.flexWrap === 'nowrap') {
               flexFixes.push(par.parentElement);
@@ -505,7 +529,7 @@
 
       // Grids overflowing viewport, exceeding container, or cramped multi-column strips
       if (isGrid) {
-        if (isWideFoldOrTablet && el.matches(tierManagedGridSel) && !overflows) {
+        if (el.matches(tierManagedGridSel) && !overflows) {
           continue;
         }
         if (crampedGrid) {
@@ -666,7 +690,7 @@
     const cap = Math.min(els.length, 600);
     for (let i = 0; i < cap; i++) {
       const el = els[i];
-      if (el.closest('svg, .quran-seamless-track, #mgDesktopOnMobileBar')) continue;
+      if (el.closest('svg, .quran-seamless-track, #mgDesktopOnMobileBar, #king-fahd-mushaf-modal, #qa-customizer-modal')) continue;
       const cs = window.getComputedStyle(el);
       if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.35) continue;
       if (cs.webkitBackgroundClip === 'text' || cs.backgroundClip === 'text') continue;
@@ -771,6 +795,22 @@
       document.body.appendChild(bd);
     }
 
+    if (!document.getElementById('mgDomSwipeEdgeTab') && document.querySelector('.global-sidebar, #global-sidebar')) {
+      const edgeTab = document.createElement('button');
+      edgeTab.type = 'button';
+      edgeTab.id = 'mgDomSwipeEdgeTab';
+      edgeTab.setAttribute('aria-label', 'اسحب أو اضغط لإظهار الشريط الجانبي');
+      edgeTab.title = 'اسحب من الحافة أو اضغط لإظهار/إخفاء الشريط الجانبي';
+      edgeTab.innerHTML = '<span></span>';
+      edgeTab.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleSidebarDrawer();
+      });
+      document.body.appendChild(edgeTab);
+    }
+    bindGlobalEdgeSwipeSidebar();
+
     const existingBar = document.getElementById('mgDesktopOnMobileBar');
     if (existingBar) {
       existingBar.style.removeProperty('display');
@@ -816,7 +856,9 @@
         } else {
           resetInlineGovernorStyles();
         }
-        showQuickToast(next === 'adaptive' ? '📐 تم تفعيل التنسيق الذكي المتجاوب للجوال' : '🖥️ تم تفعيل عرض شاشة اللابتوب الكاملة (اسحب وكبّر بإصبعين)');
+        syncQARows();
+        requestAnimationFrame(() => syncQARows());
+        showQuickToast(next === 'adaptive' ? '📐 تم تفعيل التنسيق الذكي المتجاوب للجوال' : '🖥️ شاشة كاملة محكومة على قد الجوال (الشريط الجانبي مخفي بالسحب من الحافة)');
       });
       bar.querySelector('#mgDomBackMobileBtn')?.addEventListener('click', () => switchToMobile());
 
@@ -830,8 +872,9 @@
 
     enforceAtomicZeroDriftLayout();
     enforceStandaloneContrastSweep();
-    setTimeout(() => { enforceAtomicZeroDriftLayout(); enforceStandaloneContrastSweep(); }, 260);
-    setTimeout(() => { enforceAtomicZeroDriftLayout(); enforceStandaloneContrastSweep(); }, 850);
+    syncQARows();
+    setTimeout(() => { enforceAtomicZeroDriftLayout(); enforceStandaloneContrastSweep(); syncQARows(); }, 260);
+    setTimeout(() => { enforceAtomicZeroDriftLayout(); enforceStandaloneContrastSweep(); syncQARows(); }, 850);
 
     if (!_domObserverAttached && document.body && typeof MutationObserver === 'function') {
       _domObserverAttached = true;
@@ -854,6 +897,59 @@
         themeMo.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'data-light-tone'] });
       } catch (_) {}
     }
+  }
+
+  // ── SOVEREIGN EDGE-SWIPE SIDEBAR ENGINE (Works in BOTH Adaptive & Full-Screen + All Modals!) ──
+  let _swipeBound = false;
+  function bindGlobalEdgeSwipeSidebar() {
+    if (_swipeBound) return;
+    _swipeBound = true;
+    let sx = 0, sy = 0, st = 0, eligible = false;
+    const horizSkipSel = '.mg-dom-table-scroll, .grid-scroll-wrap, .table-scroll, .table-responsive, table, #market-broker-ticker-wrap, #global-screens-broker-ticker, input[type="range"]';
+
+    document.addEventListener('touchstart', (ev) => {
+      if (!document.documentElement.classList.contains('mg-dom-enabled')) return;
+      if (!ev.touches || ev.touches.length !== 1) return;
+      // If King Fahd Mushaf modal is open, let its dedicated swipe handler govern its own drawer
+      if (document.getElementById('king-fahd-mushaf-modal')) return;
+      if (!document.querySelector('.global-sidebar, #global-sidebar')) return;
+      const t = ev.touches[0];
+      const isOpen = document.documentElement.classList.contains('mg-dom-sidebar-open');
+      if (!isOpen && ev.target && ev.target.closest && ev.target.closest(horizSkipSel)) {
+        eligible = false;
+        return;
+      }
+      sx = t.clientX;
+      sy = t.clientY;
+      st = Date.now();
+      const vw = window.innerWidth || document.documentElement.clientWidth || 375;
+      const isLtr = (document.documentElement.getAttribute('dir') || '').toLowerCase() === 'ltr';
+      const edgeZone = Math.max(48, vw * 0.16);
+      eligible = isOpen || (isLtr ? sx <= edgeZone : sx >= (vw - edgeZone));
+    }, { passive: true });
+
+    document.addEventListener('touchend', (ev) => {
+      if (!eligible || !ev.changedTouches || !ev.changedTouches.length) return;
+      eligible = false;
+      if (Date.now() - st > 900) return;
+      const t = ev.changedTouches[0];
+      const dx = t.clientX - sx;
+      const dy = t.clientY - sy;
+      if (Math.abs(dx) < 34 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+      const isOpen = document.documentElement.classList.contains('mg-dom-sidebar-open');
+      const isLtr = (document.documentElement.getAttribute('dir') || '').toLowerCase() === 'ltr';
+      if (!isOpen) {
+        if ((!isLtr && dx <= -34) || (isLtr && dx >= 34)) {
+          toggleSidebarDrawer(true);
+          if (typeof window.triggerHapticPulse === 'function') { try { window.triggerHapticPulse(14); } catch (_) {} }
+        }
+      } else {
+        if ((!isLtr && dx >= 34) || (isLtr && dx <= -34)) {
+          toggleSidebarDrawer(false);
+          if (typeof window.triggerHapticPulse === 'function') { try { window.triggerHapticPulse(10); } catch (_) {} }
+        }
+      }
+    }, { passive: true });
   }
 
   // ── PILLAR 2: LIVE FOLD ⇄ UNFOLD ZERO-RELOAD RE-HYDRATION ENGINE ──
@@ -900,8 +996,8 @@
     }, 45);
   }
 
-  // ── SOVEREIGN PERSISTENT 3-PER-ROW QUICK-ACTIONS GOVERNOR (Desktop-on-Mobile) ──
-  // Default: 1 row (3 buttons). User controls rows (1=3, 2=6, 3=9, 4=12, All) and preference persists permanently!
+  // ── SOVEREIGN PERSISTENT 3-PER-ROW QUICK-ACTIONS GOVERNOR (Desktop-on-Mobile: Adaptive + Full-Screen!) ──
+  // Default: 1 row (3 buttons). User controls rows (1=3, 2=6, 3=9, 4=12, All) and preference persists permanently across ALL mode transitions!
   const QA_ROWS_KEY = 'mg_dom_qa_rows_v1';
   const QA_COLS_PER_ROW = 3;
   let _qaGridObserver = null;
@@ -915,6 +1011,9 @@
         if (m) raw = decodeURIComponent(m[1]);
       } catch (_) {}
     }
+    if (!raw) {
+      try { raw = sessionStorage.getItem(QA_ROWS_KEY) || ''; } catch (_) {}
+    }
     if (raw === 'all') return 'all';
     const n = parseInt(raw, 10);
     return (Number.isFinite(n) && n >= 1 && n <= 20) ? n : 1; // Sovereign default: 1 row (3 buttons)
@@ -922,8 +1021,10 @@
 
   function writeSavedQaRows(val) {
     const clean = (val === 'all') ? 'all' : String(Math.max(1, Math.min(20, parseInt(val, 10) || 1)));
+    const sec = isSecureOrigin() ? '; Secure' : '';
     try { localStorage.setItem(QA_ROWS_KEY, clean); } catch (_) {}
-    try { document.cookie = `${QA_ROWS_KEY}=${encodeURIComponent(clean)}; path=/; max-age=31536000; SameSite=Lax`; } catch (_) {}
+    try { sessionStorage.setItem(QA_ROWS_KEY, clean); } catch (_) {}
+    try { document.cookie = `${QA_ROWS_KEY}=${encodeURIComponent(clean)}; path=/; max-age=31536000; SameSite=Lax${sec}`; } catch (_) {}
     return clean === 'all' ? 'all' : parseInt(clean, 10);
   }
 
@@ -939,37 +1040,50 @@
       hi: { row1: '1 पंक्ति', row2: '2 पंक्तियाँ', rows: 'पंक्तियाँ', all: 'सभी', dec: 'कम (-3)', inc: 'अधिक (+3)' }
     };
     const t = map[lg] || map.ar;
-    let rowTxt;
-    if (lg === 'ar') {
-      rowTxt = visRows === 1 ? t.row1 : (visRows === 2 ? t.row2 : `${visRows} ${t.rows}`);
-    } else {
-      rowTxt = visRows === 1 ? t.row1 : (visRows === 2 ? t.row2 : `${visRows} ${t.rows}`);
-    }
+    const rowTxt = visRows === 1 ? t.row1 : (visRows === 2 ? t.row2 : `${visRows} ${t.rows}`);
     return { info: `${shownCount}/${totalCount}`, fullInfo: `${rowTxt} (${shownCount}/${totalCount})`, all: t.all, dec: t.dec, inc: t.inc };
   }
 
   function syncQARows() {
     const bar = document.getElementById('qa-bar-container');
     if (!bar) return null;
+    const grid = document.getElementById('qa-single-row-grid');
     const allBtns = Array.from(bar.querySelectorAll('.qa-ribbon-btn'));
-    const isAdaptive = document.documentElement.classList.contains('mg-dom-adaptive');
+    const root = document.documentElement;
+    // Sovereign Rule: Enforce 3-per-row + user saved rows whenever Desktop-on-Mobile is active (BOTH Adaptive AND Full-Screen!)
+    const isDomActive = root.classList.contains('mg-dom-enabled') || root.classList.contains('mg-dom-adaptive') || root.classList.contains('mg-dom-full-canvas');
 
-    if (!isAdaptive) {
+    if (!isDomActive) {
+      bar.style.removeProperty('grid-template-columns');
+      if (grid) grid.style.setProperty('display', 'contents');
       allBtns.forEach(b => b.classList.remove('mg-qa-row-hidden'));
       const ctrl = document.getElementById('mgDomQaRowCtrl');
       if (ctrl) ctrl.style.display = 'none';
       return { adaptive: false, total: allBtns.length, visible: allBtns.length };
     }
 
+    // Iron-clad 3-per-row grid lock — NEVER 1-column vertical stack, NEVER 2-column drift!
+    bar.style.setProperty('display', 'grid', 'important');
+    bar.style.setProperty('grid-template-columns', 'repeat(3, minmax(0, 1fr))', 'important');
+    if (grid) {
+      grid.style.setProperty('display', 'contents', 'important');
+    }
+
     const total = allBtns.length;
     const maxRows = Math.max(1, Math.ceil(total / QA_COLS_PER_ROW));
     const saved = readSavedQaRows();
+    // Re-sync triple storage silently so switching to mobile/full_canvas/another page never loses user preference
+    writeSavedQaRows(saved);
     const visibleRows = (saved === 'all') ? maxRows : Math.min(Math.max(1, saved), maxRows);
     const limit = Math.min(total, visibleRows * QA_COLS_PER_ROW);
 
     allBtns.forEach((btn, idx) => {
-      if (idx < limit) btn.classList.remove('mg-qa-row-hidden');
-      else btn.classList.add('mg-qa-row-hidden');
+      if (idx < limit) {
+        btn.classList.remove('mg-qa-row-hidden');
+        btn.style.removeProperty('display');
+      } else {
+        btn.classList.add('mg-qa-row-hidden');
+      }
       const txt = btn.querySelector('.btn-text');
       if (txt) txt.style.removeProperty('font-size');
     });
@@ -1027,7 +1141,6 @@
     }
 
     // Observe #qa-single-row-grid so customizations re-apply saved rows automatically
-    const grid = document.getElementById('qa-single-row-grid');
     if (grid && !_qaGridObserver && typeof MutationObserver === 'function') {
       _qaGridObserver = new MutationObserver(() => {
         requestAnimationFrame(() => syncQARows());
@@ -1100,12 +1213,26 @@
     mountDesktopOnMobileBar();
     syncQARows();
     setTimeout(syncQARows, 180);
+    setTimeout(syncQARows, 650);
   };
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initDesktopBridgeShell, { once: true });
   } else {
     initDesktopBridgeShell();
   }
+
+  // Re-enforce persisted QA rows & fit mode on bfcache / tab return / mode return
+  window.addEventListener('pageshow', () => {
+    if (isDesktopErpPage() && isNarrowOrMobileContext()) {
+      applyFitMode(getFitMode());
+      syncQARows();
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && isDesktopErpPage() && document.documentElement.classList.contains('mg-dom-enabled')) {
+      syncQARows();
+    }
+  });
 
   // Wire ALL 4 live hardware fold/unfold/rotation signals (Zero-Reload!)
   window.addEventListener('resize', () => scheduleRecalibrate('window.resize'), { passive: true });
@@ -1127,7 +1254,7 @@
   // Re-sync Desktop-on-Mobile bar labels, QA row stepper labels & zero-drift geometry asynchronously on RTL <-> LTR flip (0ms blocking!)
   window.addEventListener('languageChanged', () => {
     try {
-      if (isDesktopErpPage() && document.documentElement.classList.contains('mg-dom-adaptive')) {
+      if (isDesktopErpPage() && document.documentElement.classList.contains('mg-dom-enabled')) {
         const raf = window.requestAnimationFrame || (fn => setTimeout(fn, 16));
         raf(() => {
           applyFitMode(getFitMode());

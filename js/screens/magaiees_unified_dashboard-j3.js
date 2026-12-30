@@ -399,11 +399,12 @@
         }
 
         function fitQARibbonText() {
-            const isMobileAdaptive = document.documentElement && document.documentElement.classList.contains('mg-dom-adaptive');
+            const root = document.documentElement;
+            const isMobileDom = root && (root.classList.contains('mg-dom-adaptive') || root.classList.contains('mg-dom-enabled'));
             document.querySelectorAll('#qa-bar-container .qa-ribbon-btn').forEach(btn => {
                 const txt = btn.querySelector('.btn-text');
                 if (!txt) return;
-                if (isMobileAdaptive) {
+                if (isMobileDom) {
                     txt.style.removeProperty('font-size');
                     return;
                 }
@@ -624,7 +625,7 @@
             if (!modal) {
                 modal = document.createElement('div');
                 modal.id = 'qa-customizer-modal';
-                modal.style.cssText = 'position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); backdrop-filter:blur(8px); z-index:99999; display:flex; align-items:center; justify-content:center; direction:rtl;';
+                modal.style.cssText = 'position:fixed; inset:0; width:100%; height:100%; background:rgba(0,0,0,0.82); backdrop-filter:blur(8px); z-index:2147483600; display:flex; align-items:center; justify-content:center; direction:rtl; padding:10px; box-sizing:border-box;';
                 document.body.appendChild(modal);
             }
             
@@ -633,35 +634,57 @@
             if (saved) {
                 try { selectedIds = JSON.parse(saved); } catch(e){}
             }
+            const curSavedRows = (window.MgSovereignDeviceBridge && typeof window.MgSovereignDeviceBridge.getQaVisibleRows === 'function')
+                ? window.MgSovereignDeviceBridge.getQaVisibleRows()
+                : (localStorage.getItem('mg_dom_qa_rows_v1') || 1);
+            const rowChoices = [
+                { v: '1', lbl: 'سطر واحد (3 أزرار)' },
+                { v: '2', lbl: 'سطران (6 أزرار)' },
+                { v: '3', lbl: '3 سطور (9 أزرار)' },
+                { v: '4', lbl: '4 سطور (12 زر)' },
+                { v: 'all', lbl: 'إظهار الكل' }
+            ];
+            const rowPillsHtml = rowChoices.map(ch => {
+                const isAct = String(curSavedRows) === ch.v;
+                return `<button type="button" class="qa-cust-row-pill" data-qa-cust-rows="${ch.v}" onclick="window._qaCustSelectedRows=this.getAttribute('data-qa-cust-rows'); document.querySelectorAll('.qa-cust-row-pill').forEach(b=>{const a=b===this; b.style.background=a?'linear-gradient(135deg,#f59e0b,#d97706)':'rgba(30,41,59,0.9)'; b.style.color=a?'#0f172a':'#f8fafc'; b.style.borderColor=a?'#fef08a':'rgba(148,163,184,0.35)';});" style="padding:7px 10px; border-radius:9px; font-size:0.8rem; font-weight:900; cursor:pointer; border:1.5px solid ${isAct ? '#fef08a' : 'rgba(148,163,184,0.35)'}; background:${isAct ? 'linear-gradient(135deg,#f59e0b,#d97706)' : 'rgba(30,41,59,0.9)'}; color:${isAct ? '#0f172a' : '#f8fafc'};">${ch.lbl}</button>`;
+            }).join('');
+            window._qaCustSelectedRows = String(curSavedRows);
             
             let listHTML = ALL_QUICK_ACTIONS.map(item => {
                 const isChecked = selectedIds.includes(item.id) ? 'checked' : '';
                 return `
-                    <label style="display:flex; align-items:center; gap:10px; padding:10px 12px; background:rgba(15,23,42,0.7); border:1px solid rgba(255,255,255,0.08); border-radius:10px; cursor:pointer; transition:0.2s;">
-                        <input type="checkbox" class="qa-chk" value="${item.id}" ${isChecked} onchange="limitQAChecks(this)" style="width:18px; height:18px; accent-color:#38bdf8; cursor:pointer;">
-                        <span style="width:24px; height:24px; border-radius:6px; background:${item.bg}; border:1px solid ${item.border}; color:${item.color}; display:inline-flex; align-items:center; justify-content:center; font-size:0.75rem;">
+                    <label style="display:flex; align-items:center; gap:9px; padding:9px 10px; background:#1e293b !important; border:1px solid rgba(148,163,184,0.35) !important; border-radius:10px; cursor:pointer; transition:0.2s;">
+                        <input type="checkbox" class="qa-chk" value="${item.id}" ${isChecked} onchange="limitQAChecks(this)" style="width:18px; height:18px; accent-color:#38bdf8; cursor:pointer; flex-shrink:0;">
+                        <span style="width:24px; height:24px; border-radius:6px; background:${item.bg}; border:1px solid ${item.border}; color:${item.color}; display:inline-flex; align-items:center; justify-content:center; font-size:0.75rem; flex-shrink:0;">
                             <i class="fa-solid ${item.icon}"></i>
                         </span>
-                        <span style="font-weight:700; font-size:0.85rem; color:#fff;">${item.label}</span>
+                        <span style="font-weight:800; font-size:0.84rem; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; line-height:1.25;">${item.label}</span>
                     </label>
                 `;
             }).join('');
 
+            modal.style.zIndex = '2147483640';
             modal.innerHTML = `
-                <div class="glass-panel" style="width:90%; max-width:560px; max-height:85vh; padding:25px; border-radius:20px; border:1px solid rgba(56,189,248,0.3); background:#0f172a; box-shadow:0 20px 60px rgba(0,0,0,0.9); overflow-y:auto;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:12px;">
-                        <h3 style="margin:0; font-weight:800; font-size:1.1rem; color:#38bdf8; display:flex; align-items:center; gap:8px;">
-                            <i class="fa-solid fa-sliders"></i> تخصيص أزرار الوصول السريع (12 زر في صفين متساويين)
+                <div class="glass-panel" style="width:100%; max-width:560px; max-height:88dvh; padding:18px; border-radius:20px; border:1.5px solid rgba(56,189,248,0.45); background:#0f172a !important; color:#f8fafc !important; box-shadow:0 20px 60px rgba(0,0,0,0.9); overflow-y:auto; box-sizing:border-box;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid rgba(255,255,255,0.12); padding-bottom:10px;">
+                        <h3 style="margin:0; font-weight:800; font-size:1.05rem; color:#38bdf8 !important; -webkit-text-fill-color:#38bdf8 !important; display:flex; align-items:center; gap:8px;">
+                            <i class="fa-solid fa-sliders"></i> تخصيص أزرار الوصول السريع وحوكمة الصفوف
                         </h3>
-                        <button onclick="document.getElementById('qa-customizer-modal').style.display='none'" style="background:none; border:none; color:#f87171; font-size:1.4rem; cursor:pointer;">&times;</button>
+                        <button onclick="document.getElementById('qa-customizer-modal').style.display='none'" style="background:none; border:none; color:#f87171 !important; font-size:1.5rem; cursor:pointer; padding:0 6px;">&times;</button>
                     </div>
-                    <p style="font-size:0.8rem; color:#94a3b8; margin-bottom:15px;">اختر 12 زر ليتم عرضها في الصفين العلويين (5 في الصف الأول + 7 في الصف الثاني):</p>
-                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; margin-bottom:20px;">
+                    <div style="margin-bottom:14px; padding:10px 12px; border-radius:12px; background:rgba(245,158,11,0.16) !important; border:1.5px solid rgba(251,191,36,0.55) !important;">
+                        <div style="font-size:0.84rem; font-weight:900; color:#fde047 !important; -webkit-text-fill-color:#fde047 !important; margin-bottom:8px;">📐 عدد الصفوف على الجوال (3 أزرار في كل صف — محفوظة دائماً):</div>
+                        <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px;">
+                            ${rowPillsHtml}
+                        </div>
+                    </div>
+                    <p style="font-size:0.82rem; font-weight:800; color:#cbd5e1 !important; -webkit-text-fill-color:#cbd5e1 !important; margin-bottom:10px;">اختر حتى 12 شاشة سريعة (تظهر 3 أزرار في كل صف على الجوال):</p>
+                    <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; margin-bottom:16px;">
                         ${listHTML}
                     </div>
                     <div style="display:flex; justify-content:flex-end; gap:10px;">
-                        <button onclick="document.getElementById('qa-customizer-modal').style.display='none'" style="padding:8px 16px; border-radius:10px; background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); color:#fff; cursor:pointer;">إلغاء</button>
-                        <button onclick="saveQACustomization()" style="padding:8px 20px; border-radius:10px; background:linear-gradient(135deg, #38bdf8, #2563eb); border:none; color:#fff; font-weight:800; cursor:pointer; box-shadow:0 4px 15px rgba(56,189,248,0.4);">حفظ التبديل</button>
+                        <button onclick="document.getElementById('qa-customizer-modal').style.display='none'" style="padding:9px 16px; border-radius:10px; background:rgba(255,255,255,0.12) !important; border:1px solid rgba(255,255,255,0.28) !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; font-weight:800; cursor:pointer;">إلغاء</button>
+                        <button onclick="saveQACustomization()" style="padding:9px 20px; border-radius:10px; background:linear-gradient(135deg, #38bdf8, #2563eb) !important; border:none; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; font-weight:900; cursor:pointer; box-shadow:0 4px 15px rgba(56,189,248,0.4);">حفظ التخصيص والصفوف</button>
                     </div>
                 </div>
             `;
@@ -672,7 +695,7 @@
             const checked = document.querySelectorAll('.qa-chk:checked');
             if (checked.length > 12) {
                 chk.checked = false;
-                if (typeof showToast === 'function') showToast('⚠️ يرجى اختيار 12 زر كحد أقصى للصفين', 'warning');
+                if (typeof showToast === 'function') showToast('⚠️ يرجى اختيار 12 زر كحد أقصى', 'warning');
             }
         }
 
@@ -683,10 +706,18 @@
                 return;
             }
             localStorage.setItem('dashboard_quick_actions_12', JSON.stringify(checked.slice(0, 12)));
+            localStorage.setItem('dashboard_qa_inv_seeded_v2', '1');
+            if (window._qaCustSelectedRows && window.MgSovereignDeviceBridge && typeof window.MgSovereignDeviceBridge.setQaVisibleRows === 'function') {
+                const v = window._qaCustSelectedRows;
+                window.MgSovereignDeviceBridge.setQaVisibleRows(v === 'all' ? 'all' : parseInt(v, 10));
+            }
             renderSingleRowQA();
             renderScreensDropdown();
+            if (window.MgSovereignDeviceBridge && typeof window.MgSovereignDeviceBridge.syncQARows === 'function') {
+                window.MgSovereignDeviceBridge.syncQARows();
+            }
             document.getElementById('qa-customizer-modal').style.display = 'none';
-            if (typeof showToast === 'function') showToast('✅ تم حفظ التبديل وعرض الأزرار الـ 12 بنجاح', 'success');
+            if (typeof showToast === 'function') showToast('✅ تم حفظ تخصيص الأزرار وعدد الصفوف بنجاح', 'success');
         }
 
         // Initialize Quick Actions, Category Hubs & Screens Dropdown immediately on DOM ready

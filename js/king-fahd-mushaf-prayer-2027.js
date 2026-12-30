@@ -628,17 +628,188 @@
                 }
                 @keyframes kfSpiritualEq { 0%,100%{transform:scaleY(0.32);opacity:0.55} 50%{transform:scaleY(1);opacity:1} }
                 #kf-right-control-panel select, #kf-right-control-panel input[type="number"] {
-                    background: #021610 !important; border: 1.3px solid rgba(212,175,55,0.62) !important; color: #fef3c7 !important;
-                    border-radius: 9px !important; font-size: 11px !important; line-height: 1.25 !important; height: 31px !important;
-                    padding: 0 6px !important; min-height: 0 !important; outline: none; box-sizing: border-box !important;
+                    background: #021610 !important; background-color: #021610 !important;
+                    border: 1.4px solid rgba(212,175,55,0.72) !important;
+                    color: #fef3c7 !important; -webkit-text-fill-color: #fef3c7 !important;
+                    border-radius: 9px !important; font-size: 12px !important; font-weight: 900 !important;
+                    line-height: 1.25 !important; height: 34px !important;
+                    padding: 0 7px !important; min-height: 0 !important; outline: none; box-sizing: border-box !important;
+                }
+                #kf-right-control-panel select option {
+                    background: #021610 !important; color: #fef3c7 !important;
                 }
                 #kf-right-control-panel button {
-                    font-size: 11px !important; line-height: 1.15 !important; min-height: 0 !important;
+                    font-size: 11.5px !important; line-height: 1.15 !important; min-height: 0 !important;
                     letter-spacing: 0 !important; white-space: nowrap !important; box-sizing: border-box !important;
                 }
                 #kf-right-control-panel button span { font-size: inherit !important; line-height: inherit !important; }
                 #kf-right-control-panel select:focus, #kf-right-control-panel input[type="number"]:focus {
                     border-color: #fde047 !important; box-shadow: 0 0 0 2px rgba(253,224,71,0.22) !important;
+                }
+                #kf-mobile-topbar, #kf-drawer-backdrop, #kf-panel-close-btn { display: none; }
+                @media screen and (max-width: 920px) {
+                    #king-fahd-mushaf-modal {
+                        flex-direction: column !important;
+                        width: 100vw !important;
+                        max-width: 100vw !important;
+                        height: 100dvh !important;
+                        overflow: hidden !important;
+                    }
+                    #kf-mobile-topbar {
+                        display: flex !important;
+                        align-items: center !important;
+                        justify-content: space-between !important;
+                        gap: 8px !important;
+                        width: 100% !important;
+                        min-height: 46px !important;
+                        padding: calc(env(safe-area-inset-top, 0px) + 5px) 10px 5px 10px !important;
+                        background: linear-gradient(135deg, #03241a 0%, #064e3b 55%, #02150f 100%) !important;
+                        border-bottom: 2px solid #d4af37 !important;
+                        box-sizing: border-box !important;
+                        flex-shrink: 0 !important;
+                        z-index: 6 !important;
+                    }
+                    #kf-mobile-topbar button {
+                        height: 33px !important;
+                        min-height: 33px !important;
+                        padding: 0 11px !important;
+                        border-radius: 9px !important;
+                        font-family: 'Cairo', 'Tajawal', sans-serif !important;
+                        font-size: 12px !important;
+                        font-weight: 900 !important;
+                        cursor: pointer !important;
+                        display: inline-flex !important;
+                        align-items: center !important;
+                        justify-content: center !important;
+                        gap: 5px !important;
+                        white-space: nowrap !important;
+                    }
+                    #kf-continuous-stream {
+                        flex: 1 1 auto !important;
+                        width: 100% !important;
+                        max-width: 100vw !important;
+                        height: auto !important;
+                        min-height: 0 !important;
+                        border-right-width: 3px !important;
+                        border-left-width: 3px !important;
+                    }
+                    .kf-page-sheet {
+                        padding: 12px 14px 20px !important;
+                        font-size: clamp(20px, 6.2vw, var(--kf-font-px, 28px)) !important;
+                        line-height: 2.02 !important;
+                    }
+                    #kf-right-control-panel {
+                        position: fixed !important;
+                        top: 0 !important;
+                        bottom: 0 !important;
+                        right: 0 !important;
+                        width: min(86vw, 304px) !important;
+                        min-width: 0 !important;
+                        max-width: 86vw !important;
+                        height: 100dvh !important;
+                        z-index: 20 !important;
+                        transform: translateX(108%) !important;
+                        transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
+                        visibility: hidden !important;
+                        pointer-events: none !important;
+                    }
+                    #king-fahd-mushaf-modal.kf-panel-open #kf-right-control-panel {
+                        transform: translateX(0) !important;
+                        visibility: visible !important;
+                        pointer-events: auto !important;
+                    }
+                    #king-fahd-mushaf-modal.kf-panel-open #kf-drawer-backdrop {
+                        display: block !important;
+                        position: fixed !important;
+                        inset: 0 !important;
+                        background: rgba(2, 6, 23, 0.68) !important;
+                        z-index: 15 !important;
+                    }
+                    #kf-panel-close-btn {
+                        display: inline-flex !important;
+                        align-items: center !important;
+                        justify-content: center !important;
+                    }
+                }
+                html.mg-dom-enabled #king-fahd-mushaf-modal {
+                    flex-direction: column !important;
+                    width: 100% !important;
+                    max-width: 100% !important;
+                    height: 100dvh !important;
+                    overflow: hidden !important;
+                }
+                html.mg-dom-enabled #kf-mobile-topbar {
+                    display: flex !important;
+                    align-items: center !important;
+                    justify-content: space-between !important;
+                    gap: 8px !important;
+                    width: 100% !important;
+                    min-height: 46px !important;
+                    padding: calc(env(safe-area-inset-top, 0px) + 5px) 10px 5px 10px !important;
+                    background: linear-gradient(135deg, #03241a 0%, #064e3b 55%, #02150f 100%) !important;
+                    border-bottom: 2px solid #d4af37 !important;
+                    box-sizing: border-box !important;
+                    flex-shrink: 0 !important;
+                    z-index: 6 !important;
+                }
+                html.mg-dom-enabled #kf-continuous-stream {
+                    flex: 1 1 auto !important;
+                    width: 100% !important;
+                    max-width: 100% !important;
+                    height: auto !important;
+                    min-height: 0 !important;
+                }
+                html.mg-dom-enabled #kf-right-control-panel {
+                    position: fixed !important;
+                    top: 0 !important;
+                    bottom: 0 !important;
+                    right: 0 !important;
+                    width: min(86vw, 310px) !important;
+                    min-width: 0 !important;
+                    max-width: 86vw !important;
+                    height: 100dvh !important;
+                    z-index: 20 !important;
+                    transform: translateX(108%) !important;
+                    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
+                    visibility: hidden !important;
+                    pointer-events: none !important;
+                }
+                html.mg-dom-enabled #king-fahd-mushaf-modal.kf-panel-open #kf-right-control-panel {
+                    transform: translateX(0) !important;
+                    visibility: visible !important;
+                    pointer-events: auto !important;
+                }
+                html.mg-dom-enabled #king-fahd-mushaf-modal.kf-panel-open #kf-drawer-backdrop {
+                    display: block !important;
+                    position: fixed !important;
+                    inset: 0 !important;
+                    background: rgba(2, 6, 23, 0.68) !important;
+                    z-index: 15 !important;
+                }
+                html.mg-dom-enabled #kf-panel-close-btn {
+                    display: inline-flex !important;
+                    align-items: center !important;
+                    justify-content: center !important;
+                }
+                html.light-theme #kf-right-control-panel label,
+                html.light-theme #kf-right-control-panel span:not(.kf-tj-g):not(.kf-tj-q):not(.kf-tj-m):not(.kf-tj-n),
+                html.light-theme #kf-right-control-panel #kf-spd-lbl,
+                html.light-theme #kf-right-control-panel #kf-zoom-val-lbl {
+                    color: #fef3c7 !important;
+                    -webkit-text-fill-color: #fef3c7 !important;
+                }
+                html.light-theme #kf-right-control-panel #kf-tajweed-legend,
+                html.light-theme #kf-right-control-panel #kf-tajweed-legend span {
+                    color: #0f172a !important;
+                    -webkit-text-fill-color: #0f172a !important;
+                }
+                html.light-theme #kf-right-control-panel #kf-tajweed-legend .kf-tj-m {
+                    color: #dc2626 !important;
+                    -webkit-text-fill-color: #dc2626 !important;
+                }
+                html.light-theme #kf-right-control-panel #kf-tajweed-legend .kf-tj-n {
+                    color: #9333ea !important;
+                    -webkit-text-fill-color: #9333ea !important;
                 }
                 .kf-mihrab-card {
                     position: relative; padding: 12px 11px 11px; border-radius: 20px 20px 12px 12px;
@@ -754,8 +925,14 @@
             return `<option value="${Math.min(604, p)}">الجزء ${i + 1} (ص ${Math.min(604, p)})</option>`;
         }).join('');
 
-        // RTL flex-direction: row -> First child is the RIGHT Control Sidebar, Second child is the Top-to-Bottom 100vh Mushaf Stream!
+        // RTL flex-direction: row on desktop; column + off-canvas swipe drawer on mobile/tablet!
         ov.innerHTML = `
+            <div id="kf-mobile-topbar" onclick="event.stopPropagation()">
+                <button type="button" id="kf-mobile-menu-btn" style="background:linear-gradient(135deg,#047857,#065f46);border:1.5px solid #fde047;color:#fef3c7;">☰ أدوات المصحف</button>
+                <span id="kf-mobile-title-lbl" style="font-family:'Amiri','Cairo',serif;font-size:15px;font-weight:900;color:#fef08a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">القرآن الكريم • ص ${startPage}</span>
+                <button type="button" id="kf-mobile-close-btn" style="background:rgba(127,29,29,0.85);border:1.4px solid #fca5a5;color:#ffffff;">↩️ رجوع</button>
+            </div>
+            <div id="kf-drawer-backdrop" onclick="event.stopPropagation()"></div>
             <aside id="kf-right-control-panel" onclick="event.stopPropagation()" style="width:282px;min-width:268px;max-width:292px;height:100vh;overflow-y:auto;background:linear-gradient(180deg,#03241a 0%,#042f22 46%,#02150f 100%);border-left:2px solid #d4af37;box-shadow:inset 2px 0 0 rgba(254,240,138,0.16),-8px 0 28px rgba(0,0,0,0.78);padding:13px 12px;box-sizing:border-box;display:flex;flex-direction:column;gap:9px;color:#fef3c7;z-index:2;">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;border-bottom:1px solid rgba(212,175,55,0.42);padding-bottom:9px;">
                     <div style="display:flex;align-items:center;gap:7px;">
@@ -766,6 +943,7 @@
                         </div>
                     </div>
                     <div style="display:flex;gap:4px;">
+                        <button type="button" id="kf-panel-close-btn" title="إخفاء القائمة الجانبية للمصحف" style="height:29px;padding:0 9px;border-radius:8px;background:rgba(127,29,29,0.78);border:1.3px solid #fca5a5;color:#ffffff;font-family:inherit;font-size:11.5px;font-weight:900;cursor:pointer;">✕ إخفاء</button>
                         <button type="button" id="kf-back-step-btn" title="رجوع خطوة واحدة لداخل البرنامج دون الخروج" style="height:29px;padding:0 10px;border-radius:8px;background:linear-gradient(135deg,#065f46,#047857);border:1.3px solid #d4af37;color:#fef3c7;font-family:inherit;font-size:11.5px;font-weight:900;cursor:pointer;">رجوع</button>
                         <button type="button" id="kf-home-dash-btn" title="الانتقال للشاشة الرئيسية للبرنامج" style="width:29px;height:29px;border-radius:8px;background:#032219;border:1.3px solid rgba(212,175,55,0.65);color:#fde047;font-size:12px;cursor:pointer;">⌂</button>
                     </div>
@@ -1386,6 +1564,49 @@
         };
         document.addEventListener('keydown', onKey);
 
+        const toggleKfDrawer = (forceState) => {
+            const next = typeof forceState === 'boolean' ? forceState : !ov.classList.contains('kf-panel-open');
+            ov.classList.toggle('kf-panel-open', next);
+            return next;
+        };
+        window.__mgToggleKfMushafDrawer = toggleKfDrawer;
+
+        const mobileTitleLbl = ov.querySelector('#kf-mobile-title-lbl');
+        const syncKfMobileTitle = (pg) => {
+            if (!mobileTitleLbl) return;
+            const s = findSurahForPage(pg);
+            mobileTitleLbl.textContent = `سورة ${s[1]} • ص ${pg}`;
+        };
+        syncKfMobileTitle(startPage);
+
+        ov.querySelector('#kf-mobile-menu-btn')?.addEventListener('click', (e) => { e.stopPropagation(); toggleKfDrawer(); });
+        ov.querySelector('#kf-mobile-close-btn')?.addEventListener('click', (e) => { e.stopPropagation(); closeMushaf(false); });
+        ov.querySelector('#kf-panel-close-btn')?.addEventListener('click', (e) => { e.stopPropagation(); toggleKfDrawer(false); });
+        ov.querySelector('#kf-drawer-backdrop')?.addEventListener('click', (e) => { e.stopPropagation(); toggleKfDrawer(false); });
+
+        // Self-contained touch edge-swipe inside Quran modal (works even standalone!)
+        let kfTouchStartX = 0, kfTouchStartY = 0, kfTouchEligible = false;
+        ov.addEventListener('touchstart', (ev) => {
+            if (!ev.touches || ev.touches.length !== 1) return;
+            const t = ev.touches[0];
+            kfTouchStartX = t.clientX;
+            kfTouchStartY = t.clientY;
+            const vw = window.innerWidth || 375;
+            const isOpen = ov.classList.contains('kf-panel-open');
+            kfTouchEligible = isOpen || (kfTouchStartX >= vw - Math.max(46, vw * 0.16));
+        }, { passive: true });
+        ov.addEventListener('touchend', (ev) => {
+            if (!kfTouchEligible || !ev.changedTouches || !ev.changedTouches.length) return;
+            kfTouchEligible = false;
+            const t = ev.changedTouches[0];
+            const dx = t.clientX - kfTouchStartX;
+            const dy = t.clientY - kfTouchStartY;
+            if (Math.abs(dx) < 34 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+            const isOpen = ov.classList.contains('kf-panel-open');
+            if (!isOpen && dx <= -34) toggleKfDrawer(true);
+            else if (isOpen && dx >= 34) toggleKfDrawer(false);
+        }, { passive: true });
+
         ov.onclick = () => closeMushaf(false);
         ov.querySelector('#kf-back-step-btn').onclick = () => closeMushaf(false);
         ov.querySelector('#kf-home-dash-btn').onclick = () => {
@@ -1434,9 +1655,9 @@
         };
         ov.querySelector('#kf-spd-plus').onclick = () => { scrollSpeedLvl = Math.min(15, scrollSpeedLvl + 1); localStorage.setItem('magaiees_mushaf_spd', String(scrollSpeedLvl)); ov.querySelector('#kf-spd-lbl').textContent = '⚡ ' + scrollSpeedLvl; };
         ov.querySelector('#kf-spd-minus').onclick = () => { scrollSpeedLvl = Math.max(1, scrollSpeedLvl - 1); localStorage.setItem('magaiees_mushaf_spd', String(scrollSpeedLvl)); ov.querySelector('#kf-spd-lbl').textContent = '⚡ ' + scrollSpeedLvl; };
-        surahSel.onchange = function () { resetStreamAtPage(parseInt(this.value, 10) || 1); };
-        juzSel.onchange = function () { resetStreamAtPage(parseInt(this.value, 10) || 1); };
-        pageInp.onchange = function () { resetStreamAtPage(parseInt(this.value, 10) || 1); };
+        surahSel.onchange = function () { const p = parseInt(this.value, 10) || 1; resetStreamAtPage(p); syncKfMobileTitle(p); toggleKfDrawer(false); };
+        juzSel.onchange = function () { const p = parseInt(this.value, 10) || 1; resetStreamAtPage(p); syncKfMobileTitle(p); toggleKfDrawer(false); };
+        pageInp.onchange = function () { const p = parseInt(this.value, 10) || 1; resetStreamAtPage(p); syncKfMobileTitle(p); toggleKfDrawer(false); };
         ov.querySelector('#kf-reciter-sel').onchange = function () {
             reciterId = this.value;
             localStorage.setItem('magaiees_mushaf_reciter', reciterId);
