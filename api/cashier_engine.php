@@ -143,41 +143,81 @@ function buildZatcaTlvBase64($sellerName, $vatNo, $isoTimestamp, $totalWithVat, 
     return base64_encode($tlv);
 }
 
-function loadTenantItems($pdo, $tid) {
-    $out = [];
+require_once __DIR__ . '/atomic_worldclass_lib.php';
+
+function cashierEnsureWorldClassTables(PDO $pdo): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    awEnsureErpMirrorTables($pdo);
     try {
-        $st = $pdo->prepare("SELECT id, data, search_name, search_barcode, category_val, frontend_id FROM items WHERE tenant_id = ? AND is_deleted = 0 ORDER BY id DESC LIMIT 600");
-        $st->execute([$tid]);
-        while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
-            $d = json_decode((string)$r['data'], true) ?: [];
-            $name = trim((string)($d['name'] ?? $r['search_name'] ?? ''));
-            if ($name === '') continue;
-            $price = (float)($d['sellPrice'] ?? $d['sellingPrice'] ?? $d['price'] ?? 0);
-            $cost = (float)($d['avgCost'] ?? $d['costPrice'] ?? $d['buyPrice'] ?? $d['purchasePrice'] ?? 0);
-            $qty = 0.0;
-            if (isset($d['quantity']) && is_numeric($d['quantity'])) $qty = (float)$d['quantity'];
-            elseif (!empty($d['stock']) && is_array($d['stock'])) {
-                foreach ($d['stock'] as $sk) $qty += (float)($sk['qty'] ?? $sk['quantity'] ?? 0);
-            }
-            $units = (!empty($d['unitsArray']) && is_array($d['unitsArray'])) ? $d['unitsArray'] : [['name' => ($d['unit'] ?? 'قطعة'), 'factor' => 1, 'price' => $price]];
-            $out[] = [
-                'db_id' => (int)$r['id'],
-                'id' => (string)($d['id'] ?? $r['frontend_id'] ?? ('ITM-' . $r['id'])),
-                'name' => $name,
-                'barcode' => (string)($d['barcode'] ?? $r['search_barcode'] ?? ''),
-                'category' => (string)($d['category'] ?? $r['category_val'] ?? 'عام'),
-                'unit' => (string)($d['unit'] ?? 'قطعة'),
-                'price' => $price,
-                'wholesale_price' => (float)($d['wholesalePrice'] ?? $d['minSellPrice'] ?? $price),
-                'cost' => $cost,
-                'stock' => round($qty, 3),
-                'units' => $units,
-                'variants' => (!empty($d['variants']) && is_array($d['variants'])) ? $d['variants'] : [],
-                'image' => (string)($d['image'] ?? '')
-            ];
-        }
+        $pdo->exec("CREATE TABLE IF NOT EXISTS cashier_auto_promos (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            tenant_id INT NOT NULL,
+            promo_name VARCHAR(140) NOT NULL,
+            promo_type ENUM('happy_hour','qty_tier','buy_x_get_y') NOT NULL DEFAULT 'happy_hour',
+            target_category VARCHAR(120) NULL,
+            min_qty INT NOT NULL DEFAULT 1,
+            free_qty INT NOT NULL DEFAULT 0,
+            discount_pct DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+            start_hhmm VARCHAR(5) NULL,
+            end_hhmm VARCHAR(5) NULL,
+            is_active TINYINT(1) NOT NULL DEFAULT 1,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_cap_t (tenant_id, is_active)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     } catch (Throwable $e) {}
-    return $out;
+}
+cashierEnsureWorldClassTables($pdo);
+
+function cashierEvaluateAutoPromos(PDO $pdo, int $tid, array $items): array {
+    $st = $pdo->prepare("SELECT * FROM cashier_auto_promos WHERE tenant_id = ? AND is_active = 1");
+    $st->execute([$tid]);
+    $promos = $st->fetchAll(PDO::FETCH_ASSOC);
+    $nowHm = date('H:i');
+    $autoDisc = 0.0; $applied = [];
+    foreach ($promos as $pr) {
+        $t = (string)$pr['promo_type'];
+        if ($t === 'happy_hour') {
+            $s = (string)($pr['start_hhmm'] ?: '00:00');
+            $e = (string)($pr['end_hhmm'] ?: '23:59');
+            if ($nowHm < $s || $nowHm > $e) continue;
+            $elig = 0.0;
+            foreach ($items as $it) {
+                if (!empty($pr['target_category']) && ($it['category'] ?? '') !== $pr['target_category']) continue;
+                $elig += ((float)($it['price_sdg'] ?? $it['price'] ?? 0)) * ((float)($it['qty'] ?? 1));
+            }
+            $d = round($elig * (min(50.0, (float)$pr['discount_pct']) / 100.0), 2);
+            if ($d > 0) { $autoDisc += $d; $applied[] = ['name' => $pr['promo_name'], 'discount' => $d]; }
+        } elseif ($t === 'qty_tier') {
+            $minQ = max(2, (int)$pr['min_qty']);
+            foreach ($items as $it) {
+                if (!empty($pr['target_category']) && ($it['category'] ?? '') !== $pr['target_category']) continue;
+                $q = (float)($it['qty'] ?? 1);
+                if ($q >= $minQ) {
+                    $d = round(((float)($it['price_sdg'] ?? $it['price'] ?? 0) * $q) * (min(50.0, (float)$pr['discount_pct']) / 100.0), 2);
+                    if ($d > 0) { $autoDisc += $d; $applied[] = ['name' => $pr['promo_name'], 'discount' => $d]; }
+                }
+            }
+        } elseif ($t === 'buy_x_get_y') {
+            $minQ = max(1, (int)$pr['min_qty']);
+            $freeQ = max(1, (int)$pr['free_qty']);
+            foreach ($items as $it) {
+                if (!empty($pr['target_category']) && ($it['category'] ?? '') !== $pr['target_category']) continue;
+                $q = (int)floor((float)($it['qty'] ?? 0));
+                $sets = (int)floor($q / ($minQ + $freeQ));
+                if ($sets > 0) {
+                    $d = round($sets * $freeQ * (float)($it['price_sdg'] ?? $it['price'] ?? 0), 2);
+                    if ($d > 0) { $autoDisc += $d; $applied[] = ['name' => $pr['promo_name'], 'discount' => $d]; }
+                }
+            }
+        }
+    }
+    return ['auto_discount_sdg' => round($autoDisc, 2), 'applied_promos' => $applied];
+}
+
+function loadTenantItems($pdo, $tid) {
+    return awLoadItemsSafe($pdo, (int)$tid);
 }
 
 if ($action === 'public_catalog') {
@@ -549,7 +589,157 @@ if ($action === 'checkout') {
     exit;
 }
 
-// BOOTSTRAP: Items + Customers + Loyalty + Open Shift + KDS Queue + Catalog Inbox + FX Rate
+// ============================================================================
+// WORLD-CLASS POS UPGRADE: AUTO-PROMOS, BOPIS «طلب» PICKUP & ATOMIC EXCHANGE
+// ============================================================================
+if ($action === 'save_promo') {
+    $name = trim((string)($jsonBody['promo_name'] ?? ''));
+    $type = in_array($jsonBody['promo_type'] ?? '', ['happy_hour', 'qty_tier', 'buy_x_get_y'], true) ? (string)$jsonBody['promo_type'] : 'happy_hour';
+    $cat = trim((string)($jsonBody['target_category'] ?? '')) ?: null;
+    $minQ = max(1, (int)($jsonBody['min_qty'] ?? 1));
+    $freeQ = max(0, (int)($jsonBody['free_qty'] ?? 0));
+    $pct = min(50.0, max(0.0, (float)($jsonBody['discount_pct'] ?? 0)));
+    $sHm = trim((string)($jsonBody['start_hhmm'] ?? '')) ?: null;
+    $eHm = trim((string)($jsonBody['end_hhmm'] ?? '')) ?: null;
+    if ($name === '') { echo json_encode(['success' => false, 'error' => 'أدخل اسم العرض التلقائي'], JSON_UNESCAPED_UNICODE); exit; }
+    $pdo->prepare("INSERT INTO cashier_auto_promos (tenant_id, promo_name, promo_type, target_category, min_qty, free_qty, discount_pct, start_hhmm, end_hhmm, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)")
+        ->execute([$activeTid, $name, $type, $cat, $minQ, $freeQ, $pct, $sHm, $eHm]);
+    $pid = (int)$pdo->lastInsertId();
+    appendGovernanceSeal($pdo, $activeTid, 'auto_promo_created', 'info', 'المدير', "تفعيل عرض تلقائي بالكاشير ({$name} / {$type})", 0);
+    echo json_encode(['success' => true, 'promo_id' => $pid], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'toggle_promo') {
+    $pid = (int)($jsonBody['id'] ?? 0);
+    $pdo->prepare("UPDATE cashier_auto_promos SET is_active = IF(is_active = 1, 0, 1) WHERE id = ? AND tenant_id = ?")->execute([$pid, $activeTid]);
+    echo json_encode(['success' => true], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'eval_auto_promos') {
+    $items = is_array($jsonBody['items'] ?? null) ? $jsonBody['items'] : [];
+    echo json_encode(['success' => true, 'result' => cashierEvaluateAutoPromos($pdo, $activeTid, $items)], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'exchange_checkout') {
+    // Atomic 1-Transaction Exchange: Return Old Item(s) + Sell New Item(s) + Settle Net Difference + Balanced Double-Entry JV!
+    $retItems = is_array($jsonBody['returned_items'] ?? null) ? $jsonBody['returned_items'] : [];
+    $newItems = is_array($jsonBody['new_items'] ?? null) ? $jsonBody['new_items'] : [];
+    if (empty($retItems) || empty($newItems)) {
+        echo json_encode(['success' => false, 'error' => 'الاستبدال الفوري يتطلب تحديد صنف مرتجع وصنف بديل على الأقل'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $cashier = trim((string)($jsonBody['cashier_name'] ?? 'الكاشير')) ?: 'الكاشير';
+    $branch = trim((string)($jsonBody['branch_name'] ?? 'الفرع الرئيسي')) ?: 'الفرع الرئيسي';
+    $custName = trim((string)($jsonBody['customer_name'] ?? 'عميل استبدال')) ?: 'عميل استبدال';
+    $payMethod = in_array($jsonBody['pay_method'] ?? '', ['cash', 'bank'], true) ? (string)$jsonBody['pay_method'] : 'cash';
+
+    $retVal = 0.0; $retCost = 0.0;
+    foreach ($retItems as $ri) {
+        $q = max(0.001, (float)($ri['qty'] ?? 1));
+        $retVal += round((float)($ri['price_sdg'] ?? $ri['price'] ?? 0) * $q, 2);
+        $retCost += round((float)($ri['cost_sdg'] ?? $ri['cost'] ?? 0) * $q, 2);
+    }
+    $newVal = 0.0; $newCost = 0.0;
+    foreach ($newItems as $ni) {
+        $q = max(0.001, (float)($ni['qty'] ?? 1));
+        $newVal += round((float)($ni['price_sdg'] ?? $ni['price'] ?? 0) * $q, 2);
+        $newCost += round((float)($ni['cost_sdg'] ?? $ni['cost'] ?? 0) * $q, 2);
+    }
+    $netDiff = round($newVal - $retVal, 2); // >0 customer pays diff; <0 store refunds diff
+    $exNo = 'EXC-' . date('ymd-His') . '-' . mt_rand(10, 99);
+    $jvNo = 'JV-' . $exNo;
+
+    try {
+        if (function_exists('agEnsureTables')) agEnsureTables($pdo);
+        awEnsureErpMirrorTables($pdo);
+        $pdo->beginTransaction();
+        // 1. Restore returned items stock
+        foreach ($retItems as $ri) {
+            $dbId = (int)($ri['db_id'] ?? 0); if ($dbId <= 0) continue;
+            $q = abs((float)($ri['qty'] ?? 1));
+            $stI = $pdo->prepare("SELECT data FROM items WHERE id = ? AND tenant_id = ? LIMIT 1 FOR UPDATE");
+            $stI->execute([$dbId, $activeTid]);
+            if ($raw = $stI->fetchColumn()) {
+                $d = json_decode((string)$raw, true) ?: [];
+                $d['quantity'] = round((float)($d['quantity'] ?? 0) + $q, 3);
+                $pdo->prepare("UPDATE items SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($d, JSON_UNESCAPED_UNICODE), $dbId, $activeTid]);
+            }
+        }
+        // 2. Deduct new items stock
+        foreach ($newItems as $ni) {
+            $dbId = (int)($ni['db_id'] ?? 0); if ($dbId <= 0) continue;
+            $q = abs((float)($ni['qty'] ?? 1));
+            $stI = $pdo->prepare("SELECT data FROM items WHERE id = ? AND tenant_id = ? LIMIT 1 FOR UPDATE");
+            $stI->execute([$dbId, $activeTid]);
+            if ($raw = $stI->fetchColumn()) {
+                $d = json_decode((string)$raw, true) ?: [];
+                $cur = (float)($d['quantity'] ?? 0);
+                if ($cur + 0.0001 < $q) throw new RuntimeException('رصيد الصنف البديل غير كافٍ بالمخزن: ' . ($d['name'] ?? ''));
+                $d['quantity'] = round($cur - $q, 3);
+                $pdo->prepare("UPDATE items SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($d, JSON_UNESCAPED_UNICODE), $dbId, $activeTid]);
+            }
+        }
+        // 3. Balanced Double-Entry Exchange Journal Voucher (Debit == Credit, 0.00 diff!)
+        $payAcc = ($payMethod === 'bank') ? 'bank-001' : 'safe-001';
+        $entries = [
+            ['accountId' => 'rev-sales-returns', 'accountName' => 'مرتجع استبدال مبيعات', 'debit' => $retVal, 'credit' => 0],
+            ['accountId' => 'rev-pos-sales', 'accountName' => 'مبيعات استبدال كاشير', 'debit' => 0, 'credit' => $newVal]
+        ];
+        if ($netDiff > 0) $entries[] = ['accountId' => $payAcc, 'accountName' => 'تحصيل فارق استبدال', 'debit' => $netDiff, 'credit' => 0];
+        elseif ($netDiff < 0) $entries[] = ['accountId' => $payAcc, 'accountName' => 'رد فارق استبدال للعميل', 'debit' => 0, 'credit' => abs($netDiff)];
+        if ($retCost > 0) {
+            $entries[] = ['accountId' => 'asset-inventory', 'accountName' => 'إرجاع مخزون استبدال', 'debit' => $retCost, 'credit' => 0];
+            $entries[] = ['accountId' => 'exp-cogs', 'accountName' => 'عكس تكلفة مرتجع استبدال', 'debit' => 0, 'credit' => $retCost];
+        }
+        if ($newCost > 0) {
+            $entries[] = ['accountId' => 'exp-cogs', 'accountName' => 'تكلفة صنف بديل', 'debit' => $newCost, 'credit' => 0];
+            $entries[] = ['accountId' => 'asset-inventory', 'accountName' => 'صرف مخزون بديل', 'debit' => 0, 'credit' => $newCost];
+        }
+        $jvRes = awPostBalancedJv($pdo, $activeTid, $jvNo, 'atomic_pos_exchange_2027', $entries, "عملية استبدال فوري ذرية #{$exNo} للعميل {$custName}");
+
+        // 4. Update Open Shift Cash Drawer with Net Difference
+        if ($payMethod === 'cash' && abs($netDiff) > 0.001) {
+            $stS = $pdo->prepare("SELECT id FROM cashier_shifts WHERE tenant_id = ? AND status = 'open' ORDER BY id DESC LIMIT 1");
+            $stS->execute([$activeTid]);
+            if ($shId = (int)$stS->fetchColumn()) {
+                $pdo->prepare("UPDATE cashier_shifts SET expected_cash = expected_cash + ? WHERE id = ?")->execute([$netDiff, $shId]);
+            }
+        }
+        appendGovernanceSeal($pdo, $activeTid, 'pos_exchange', 'info', $cashier, "استبدال فوري #{$exNo}: مرتجع {$retVal} ⇄ بديل {$newVal} (صافي الفارق: {$netDiff})", abs($netDiff));
+        $pdo->commit();
+        echo json_encode(['success' => true, 'exchange_no' => $exNo, 'jv_no' => $jvNo, 'returned_value' => $retVal, 'new_value' => $newVal, 'net_difference_sdg' => $netDiff, 'jv_check' => $jvRes], JSON_UNESCAPED_UNICODE);
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+    }
+    exit;
+}
+
+if ($action === 'complete_store_pickup') {
+    // Unified Omnichannel BOPIS: Hand over «طلب» Online Order at Branch Cashier Desk
+    $orderNo = trim((string)($jsonBody['order_no'] ?? ''));
+    if ($orderNo === '') { echo json_encode(['success' => false, 'error' => 'حدد رقم طلب المتجر'], JSON_UNESCAPED_UNICODE); exit; }
+    try {
+        $st = $pdo->prepare("SELECT * FROM store_orders WHERE tenant_id = ? AND order_no = ? LIMIT 1");
+        $st->execute([$activeTid, $orderNo]);
+        $ord = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$ord) { echo json_encode(['success' => false, 'error' => 'طلب «طلب» غير موجود'], JSON_UNESCAPED_UNICODE); exit; }
+        $pdo->prepare("UPDATE store_orders SET order_status = 'delivered', locked_after_ship = 1, payment_status = 'paid', courier_status = 'تم الاستلام من الفرع (BOPIS)' WHERE id = ? AND tenant_id = ?")
+            ->execute([(int)$ord['id'], $activeTid]);
+        $pdo->prepare("UPDATE cashier_kds_orders SET kds_status = 'handed_over' WHERE tenant_id = ? AND invoice_no = ?")
+            ->execute([$activeTid, $orderNo]);
+        appendGovernanceSeal($pdo, $activeTid, 'bopis_pickup', 'info', trim((string)($jsonBody['cashier_name'] ?? 'الكاشير')), "تسليم طلب أونلاين «طلب» #{$orderNo} من الفرع (BOPIS)", (float)$ord['grand_total_sdg']);
+        echo json_encode(['success' => true, 'order_no' => $orderNo, 'grand_total_sdg' => (float)$ord['grand_total_sdg']], JSON_UNESCAPED_UNICODE);
+    } catch (Throwable $e) {
+        echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+    }
+    exit;
+}
+
+// BOOTSTRAP: Items + Customers + Loyalty + Open Shift + KDS Queue + Catalog Inbox + FX Rate + Auto-Promos + BOPIS
 $items = loadTenantItems($pdo, $activeTid);
 $customers = [];
 try {
@@ -585,6 +775,20 @@ $stKds = $pdo->prepare("SELECT * FROM cashier_kds_orders WHERE tenant_id = ? AND
 $stKds->execute([$activeTid]);
 $kdsOrders = $stKds->fetchAll(PDO::FETCH_ASSOC);
 
+$autoPromos = [];
+try {
+    $stAp = $pdo->prepare("SELECT * FROM cashier_auto_promos WHERE tenant_id = ? ORDER BY id DESC LIMIT 30");
+    $stAp->execute([$activeTid]);
+    $autoPromos = $stAp->fetchAll(PDO::FETCH_ASSOC);
+} catch (Throwable $e) {}
+
+$storePickups = [];
+try {
+    $stSp = $pdo->prepare("SELECT id, order_no, customer_name, customer_phone, governorate, grand_total_sdg, pay_method, order_status, items_json, created_at FROM store_orders WHERE tenant_id = ? AND order_status IN ('new','confirmed','preparing') ORDER BY id DESC LIMIT 30");
+    $stSp->execute([$activeTid]);
+    $storePickups = $stSp->fetchAll(PDO::FETCH_ASSOC);
+} catch (Throwable $e) {}
+
 $loyaltyMap = [];
 try {
     $stLy = $pdo->prepare("SELECT customer_phone, points_balance, customer_name FROM cashier_loyalty_ledger WHERE tenant_id = ? LIMIT 500");
@@ -595,7 +799,7 @@ try {
 $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
 $host = $_SERVER['HTTP_HOST'] ?? '127.0.0.1';
 $baseDir = rtrim(str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/ELSAJANA2/magaies/api/cashier_engine.php'))), '/');
-$catalogUrl = $scheme . '://' . $host . $baseDir . '/mobile-cashier.php?mode=catalog&t=' . $activeTid . '&sig=' . cashierSignCatalog($activeTid);
+$catalogUrl = $scheme . '://' . $host . $baseDir . '/store.php?t=' . $activeTid . '&sig=' . cashierSignCatalog($activeTid);
 
 $govLogs = []; $aiPairs = [];
 try {
@@ -624,6 +828,8 @@ echo json_encode([
     'customers' => $customers,
     'loyalty_map' => $loyaltyMap,
     'orders' => $kdsOrders,
+    'auto_promos' => $autoPromos,
+    'store_pickups' => $storePickups,
     'governance_logs' => $govLogs,
     'ai_pairs' => $aiPairs
 ], JSON_UNESCAPED_UNICODE);

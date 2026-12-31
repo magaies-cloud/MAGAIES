@@ -53,6 +53,7 @@ input,select{background:var(--inp);color:var(--txt);border:var(--bw) solid var(-
   <div class="rowf">
     <span class="pill p-ok" id="chainBadge">⛓️ فحص...</span>
     <span class="pill p-ok" id="scoreBadge">🛡️ 100%</span>
+    <a class="ibtn" href="mobile-store.php">🛍️ طلب</a>
     <a class="ibtn" href="mobile-cashier.php">🛒 كاشير</a>
     <a class="ibtn" href="mobile-dashboard.php">↩ الرئيسية</a>
     <button type="button" class="ibtn" onclick="toggleTheme()">🌓</button>

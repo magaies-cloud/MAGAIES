@@ -677,4 +677,95 @@ if ($action === 'log_tire') {
     exit;
 }
 
+// ============================================================================
+// 8. WORLD-CLASS KM/L FUEL ANOMALY & THEFT GUARD + TRUE TCO PER KM & COMPLIANCE RADAR
+// ============================================================================
+if ($action === 'log_fuel_guarded') {
+    $vid = (int)($jsonBody['vehicle_id'] ?? 0);
+    $stV = $pdo->prepare("SELECT * FROM fleet_vehicles WHERE id = ? AND tenant_id = ? LIMIT 1");
+    $stV->execute([$vid, $activeTid]);
+    $v = $stV->fetch(PDO::FETCH_ASSOC);
+    if (!$v) { echo json_encode(['success' => false, 'error' => 'المركبة غير موجودة'], JSON_UNESCAPED_UNICODE); exit; }
+
+    $prevOdo = (float)($jsonBody['prev_meter'] ?? $v['current_meter'] ?? 0);
+    $newOdo = (float)($jsonBody['new_meter'] ?? 0);
+    $liters = max(0.01, (float)($jsonBody['liters'] ?? 0));
+    $pricePerL = max(0.0, (float)($jsonBody['price_per_liter'] ?? 0));
+    $totCost = round($liters * $pricePerL, 2);
+    $driver = trim((string)($jsonBody['driver_name'] ?? $v['driver_name'] ?? 'السائق'));
+    $dist = round($newOdo - $prevOdo, 2);
+    if ($dist <= 0) {
+        echo json_encode(['success' => false, 'error' => 'قراءة العداد الجديدة يجب أن تكون أكبر من القراءة السابقة (' . $prevOdo . ')'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    $baselineKml = max(0.5, (float)($jsonBody['baseline_kml'] ?? $v['std_efficiency'] ?? $v['std_km_per_liter'] ?? 6.0));
+    $actualKml = round($dist / $liters, 2);
+    $dropPct = round((($baselineKml - $actualKml) / $baselineKml) * 100, 1);
+    $theftFlag = ($dropPct > 20.0);
+    $expectedLiters = round($dist / $baselineKml, 2);
+    $excessLiters = max(0.0, round($liters - $expectedLiters, 2));
+    $lossSdg = round($excessLiters * $pricePerL, 2);
+
+    $pdo->prepare("UPDATE fleet_vehicles SET current_meter = GREATEST(current_meter, ?) WHERE id = ? AND tenant_id = ?")
+        ->execute([$newOdo, $vid, $activeTid]);
+
+    $sev = $theftFlag ? 'critical' : 'info';
+    $det = $theftFlag
+        ? ("🚨 حارس كفاءة الوقود (Km/L Anomaly): المركبة {$v['vehicle_name']} ({$v['plate_no']}) سجلت {$actualKml} كم/لتر مقارنة بالمعدل {$baselineKml} (انخفاض {$dropPct}% / فاقد تقديري {$excessLiters} لتر = " . number_format($lossSdg, 0) . " ج.س)!")
+        : ("تعبئة وقود سليمة للمركبة {$v['vehicle_name']}: {$liters} لتر لمسافة {$dist} كم (كفاءة {$actualKml} كم/لتر)");
+    $seal = agSealEvent($pdo, $activeTid, 'fleet', $theftFlag ? 'fuel_kml_theft_anomaly' : 'fuel_logged_verified', $sev, $driver, $det, $theftFlag ? $lossSdg : $totCost);
+
+    try {
+        $pdo->prepare("INSERT INTO fleet_fuel_logs (tenant_id, vehicle_id, driver_name, input_qty, liters, unit_price_sdg, total_cost_sdg, prev_meter, new_meter, delta_meter, actual_efficiency, anomaly_pct, fraud_flagged, fraud_reason, seal_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+            ->execute([$activeTid, $vid, $driver, $liters, $liters, $pricePerL, $totCost, $prevOdo, $newOdo, $dist, $actualKml, $dropPct, $theftFlag ? 1 : 0, $theftFlag ? $det : null, $seal]);
+    } catch (Throwable $e) {
+        try {
+            $pdo->prepare("INSERT INTO fleet_fuel_logs (tenant_id, vehicle_id, liters, total_cost_sdg, seal_hash) VALUES (?, ?, ?, ?, ?)")
+                ->execute([$activeTid, $vid, $liters, $totCost, $seal]);
+        } catch (Throwable $e2) {}
+    }
+
+    echo json_encode([
+        'success' => true, 'vehicle_id' => $vid, 'distance_km' => $dist, 'liters' => $liters,
+        'baseline_kml' => $baselineKml, 'actual_kml' => $actualKml, 'efficiency_drop_pct' => $dropPct,
+        'theft_anomaly' => $theftFlag, 'excess_liters' => $excessLiters, 'estimated_loss_sdg' => $lossSdg,
+        'total_cost_sdg' => $totCost, 'seal' => $seal
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'tco_compliance_radar') {
+    $stV = $pdo->prepare("SELECT * FROM fleet_vehicles WHERE tenant_id = ? ORDER BY id DESC");
+    $stV->execute([$activeTid]);
+    $vehicles = $stV->fetchAll(PDO::FETCH_ASSOC);
+    $report = [];
+    foreach ($vehicles as $v) {
+        $vid = (int)$v['id'];
+        $fuelSum = (float)$pdo->query("SELECT COALESCE(SUM(total_cost_sdg),0) FROM fleet_fuel_logs WHERE tenant_id = {$activeTid} AND vehicle_id = {$vid}")->fetchColumn();
+        $maintSum = (float)$pdo->query("SELECT COALESCE(SUM(total_cost_sdg),0) FROM fleet_maintenance WHERE tenant_id = {$activeTid} AND vehicle_id = {$vid}")->fetchColumn();
+        $tireSum = (float)$pdo->query("SELECT COALESCE(SUM(cost_sdg),0) FROM fleet_tires WHERE tenant_id = {$activeTid} AND vehicle_id = {$vid}")->fetchColumn();
+        $trRow = $pdo->query("SELECT COALESCE(SUM(revenue_sdg),0) AS rev, COALESCE(SUM(total_cost_sdg),0) AS tc, COALESCE(SUM(distance_units),0) AS dist FROM fleet_trips WHERE tenant_id = {$activeTid} AND vehicle_id = {$vid}")->fetch(PDO::FETCH_ASSOC) ?: ['rev' => 0, 'tc' => 0, 'dist' => 0];
+        $dist = max(0.0, (float)$trRow['dist']);
+        if ($dist <= 0) $dist = max(1.0, (float)$v['current_meter']);
+        $totalTco = round($fuelSum + $maintSum + $tireSum + (float)$trRow['tc'], 2);
+        $tcoPerKm = round($totalTco / max(1.0, $dist), 2);
+        $netProfit = round((float)$trRow['rev'] - $totalTco, 2);
+        $oilInt = max(1000.0, (float)($v['oil_interval'] ?? $v['oil_interval_units'] ?? 5000));
+        $sinceOil = max(0.0, (float)$v['current_meter'] - (float)($v['last_oil_meter'] ?? 0));
+        $oilDue = ($sinceOil >= $oilInt * 0.9);
+        $report[] = [
+            'vehicle_id' => $vid, 'vehicle_name' => $v['vehicle_name'], 'plate_no' => $v['plate_no'],
+            'status' => $v['status'], 'total_distance' => round($dist, 1),
+            'fuel_cost_sdg' => round($fuelSum, 2), 'maint_cost_sdg' => round($maintSum, 2),
+            'tire_cost_sdg' => round($tireSum, 2), 'trip_ops_sdg' => round((float)$trRow['tc'], 2),
+            'total_tco_sdg' => $totalTco, 'tco_per_km_sdg' => $tcoPerKm,
+            'total_revenue_sdg' => round((float)$trRow['rev'], 2), 'net_profit_sdg' => $netProfit,
+            'oil_service_due' => $oilDue, 'km_since_oil' => round($sinceOil, 1)
+        ];
+    }
+    echo json_encode(['success' => true, 'vehicles_tco' => $report], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 echo json_encode(['success' => false, 'error' => 'إجراء غير معروف في محرك درع الأسطول والوقود'], JSON_UNESCAPED_UNICODE);

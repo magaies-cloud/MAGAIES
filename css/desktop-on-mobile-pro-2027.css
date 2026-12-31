@@ -932,15 +932,21 @@ html.mg-dom-enabled .mobile-bottom-nav {
     contain: layout paint !important;
   }
 
-  /* Dashboard 2-Row Bourse Strip: Distinct Royal Sapphire (Offers) vs Vivid Emerald (Orders) + Gold Divider */
-  html.mg-dom-adaptive #market-broker-ticker-wrap {
+  /* Dashboard 2-Row Bourse Strip: 1:1 EXACT CLONE OF MOBILE SUITE BOURSE (Red Requests Top + Green Offers Bottom, 16px Bold Pills!) */
+  html.mg-dom-adaptive #market-broker-ticker-wrap,
+  html.mg-dom-adaptive.light-theme #market-broker-ticker-wrap {
     display: flex !important;
     flex-direction: column !important;
     gap: 0 !important;
-    border-radius: 10px !important;
-    margin: 3px 0 5px 0 !important;
-    border: 1.5px solid rgba(251, 191, 36, 0.45) !important;
-    background: #0f172a !important;
+    border-radius: 12px !important;
+    margin: 2px 0 6px 0 !important;
+    padding: 0 !important;
+    border: 1.8px solid var(--mg-dom-border, rgba(52, 211, 153, 0.5)) !important;
+    background: transparent !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35) !important;
+    font-family: var(--mg-dom-font-family, 'Cairo', 'Tajawal', sans-serif) !important;
+    font-size: calc(16px * var(--mobile-font-scale, 1)) !important;
+    font-weight: 900 !important;
   }
   html.mg-dom-adaptive #market-broker-ticker-wrap > .mkt-broker-row {
     display: flex !important;
@@ -950,37 +956,72 @@ html.mg-dom-enabled .mobile-bottom-nav {
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
-    height: 33px !important;
-    min-height: 33px !important;
-    max-height: 33px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
     padding: 0 4px !important;
     gap: 4px !important;
     overflow: hidden !important;
     box-sizing: border-box !important;
   }
-  html.mg-dom-adaptive #market-broker-ticker-wrap > #market-broker-offers-row,
-  html.mg-dom-adaptive #market-broker-ticker-wrap > .mkt-broker-row:first-child {
-    background: linear-gradient(135deg, #17326e 0%, #1d4ed8 55%, #1e3a8a 100%) !important;
-    border-bottom: 1.5px solid rgba(251, 191, 36, 0.65) !important;
+  /* Match Mobile Suite EXACT strip ordering & colors: Red Orders/Requests Strip on top, Green Offers Strip underneath */
+  html.mg-dom-adaptive #market-broker-ticker-wrap > #market-broker-orders-row {
+    order: 1 !important;
+    background: linear-gradient(90deg, #450a0a, #7f1d1d, #450a0a) !important;
+    color: #fee2e2 !important;
+    border-bottom: 1px solid rgba(248, 113, 113, 0.45) !important;
   }
-  html.mg-dom-adaptive #market-broker-ticker-wrap > #market-broker-orders-row,
-  html.mg-dom-adaptive #market-broker-ticker-wrap > .mkt-broker-row:last-child {
-    background: linear-gradient(135deg, #065f46 0%, #047857 55%, #064e3b 100%) !important;
+  html.mg-dom-adaptive #market-broker-ticker-wrap > #market-broker-offers-row {
+    order: 2 !important;
+    background: linear-gradient(90deg, #022c22, #065f46, #022c22) !important;
+    color: #d1fae5 !important;
+    border-bottom: none !important;
   }
-  html.mg-dom-adaptive #market-broker-orders-track .brk-ord-bg-green {
-    background: linear-gradient(135deg, #047857 0%, #059669 100%) !important;
+  /* Per-Theme Mobile Suite Bourse Strip Palettes (1:1 from js/mobile-gov-bourse-2027.js) */
+  html.mg-dom-adaptive[data-mobile-theme="obsidian-charcoal"] #market-broker-ticker-wrap > #market-broker-orders-row {
+    background: linear-gradient(90deg, #1a0307, #5c0b17, #1a0307) !important;
+    border-bottom-color: #991b1b !important;
+  }
+  html.mg-dom-adaptive[data-mobile-theme="obsidian-charcoal"] #market-broker-ticker-wrap > #market-broker-offers-row {
+    background: linear-gradient(90deg, #011a12, #044e39, #011a12) !important;
+  }
+  html.mg-dom-adaptive[data-mobile-theme="midnight-executive"] #market-broker-ticker-wrap > #market-broker-orders-row {
+    background: linear-gradient(90deg, #2d0714, #6b1025, #2d0714) !important;
+    border-bottom-color: #e11d48 !important;
+  }
+  html.mg-dom-adaptive[data-mobile-theme="midnight-executive"] #market-broker-ticker-wrap > #market-broker-offers-row {
+    background: linear-gradient(90deg, #031f24, #065f46, #031f24) !important;
+  }
+  html.mg-dom-adaptive[data-theme-mode="light"] #market-broker-ticker-wrap > #market-broker-orders-row,
+  html.mg-dom-adaptive.light-theme #market-broker-ticker-wrap > #market-broker-orders-row {
+    background: linear-gradient(90deg, #9f1239, #be123c, #9f1239) !important;
+    color: #ffffff !important;
+    border-bottom: 1px solid #881337 !important;
+  }
+  html.mg-dom-adaptive[data-theme-mode="light"] #market-broker-ticker-wrap > #market-broker-offers-row,
+  html.mg-dom-adaptive.light-theme #market-broker-ticker-wrap > #market-broker-offers-row {
+    background: linear-gradient(90deg, #065f46, #047857, #065f46) !important;
+    color: #ffffff !important;
+  }
+  html.mg-dom-adaptive[data-mobile-theme="warm-alabaster"] #market-broker-ticker-wrap > #market-broker-orders-row {
+    background: linear-gradient(90deg, #7c2d12, #b91c1c, #7c2d12) !important;
+    color: #fff7ed !important;
+  }
+  html.mg-dom-adaptive[data-mobile-theme="warm-alabaster"] #market-broker-ticker-wrap > #market-broker-offers-row {
+    background: linear-gradient(90deg, #134e4a, #0f766e, #134e4a) !important;
+    color: #f0fdfa !important;
   }
   html.mg-dom-adaptive #market-broker-ticker-wrap > .mkt-broker-row > div {
     flex: 1 1 0% !important;
     min-width: 0 !important;
     max-width: 100% !important;
-    height: 33px !important;
+    height: 34px !important;
     display: flex !important;
     align-items: center !important;
     overflow: hidden !important;
     white-space: nowrap !important;
   }
-  /* Preserve Infinite Horizontal Marquee Tracks (NEVER wrap or clamp track width!) */
+  /* Preserve Infinite Horizontal Marquee Tracks with EXACT Mobile 16px Bold Cairo Pill Typography */
   html.mg-dom-adaptive #market-broker-ticker-track,
   html.mg-dom-adaptive #market-broker-orders-track,
   html.mg-dom-adaptive #global-screens-broker-ticker-track {
@@ -993,9 +1034,11 @@ html.mg-dom-enabled .mobile-bottom-nav {
     min-width: max-content !important;
     white-space: nowrap !important;
     overflow: visible !important;
-    gap: 14px !important;
-    font-size: 12px !important;
-    line-height: 1.1 !important;
+    gap: 10px !important;
+    font-family: var(--mg-dom-font-family, 'Cairo', 'Tajawal', sans-serif) !important;
+    font-size: calc(16px * var(--mobile-font-scale, 1)) !important;
+    font-weight: 900 !important;
+    line-height: 1.15 !important;
   }
   html.mg-dom-adaptive #market-broker-ticker-track > div,
   html.mg-dom-adaptive #market-broker-orders-track > div {
@@ -1006,8 +1049,35 @@ html.mg-dom-enabled .mobile-bottom-nav {
     width: max-content !important;
     max-width: none !important;
     white-space: nowrap !important;
-    height: 30px !important;
-    line-height: 1 !important;
+    gap: 10px !important;
+    height: 32px !important;
+    line-height: 1.15 !important;
+  }
+  html.mg-dom-adaptive #market-broker-ticker-track > div > span[onclick],
+  html.mg-dom-adaptive #market-broker-orders-track > div > span[onclick] {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    height: 26px !important;
+    padding: 0 10px !important;
+    border-radius: 999px !important;
+    background: rgba(0, 0, 0, 0.28) !important;
+    border: 1.2px solid rgba(255, 255, 255, 0.36) !important;
+    font-family: var(--mg-dom-font-family, 'Cairo', 'Tajawal', sans-serif) !important;
+    font-size: calc(16px * var(--mobile-font-scale, 1)) !important;
+    font-weight: 900 !important;
+    line-height: 1.15 !important;
+    word-spacing: normal !important;
+    letter-spacing: 0 !important;
+  }
+  html.mg-dom-adaptive[data-theme-mode="light"] #market-broker-ticker-track > div > span[onclick],
+  html.mg-dom-adaptive[data-theme-mode="light"] #market-broker-orders-track > div > span[onclick],
+  html.mg-dom-adaptive.light-theme #market-broker-ticker-track > div > span[onclick],
+  html.mg-dom-adaptive.light-theme #market-broker-orders-track > div > span[onclick] {
+    background: rgba(0, 0, 0, 0.22) !important;
+    border: 1px solid rgba(255, 255, 255, 0.48) !important;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
   }
   html.mg-dom-adaptive #market-broker-ticker-track span,
   html.mg-dom-adaptive #market-broker-orders-track span,
@@ -1028,7 +1098,11 @@ html.mg-dom-enabled .mobile-bottom-nav {
     font-size: 11px !important;
     line-height: 1 !important;
     flex: 0 0 24px !important;
-    border-radius: 6px !important;
+    border-radius: 7px !important;
+    background: rgba(0, 0, 0, 0.36) !important;
+    border: 1px solid rgba(255, 255, 255, 0.4) !important;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -1042,7 +1116,7 @@ html.mg-dom-enabled .mobile-bottom-nav {
     min-height: 18px !important;
     max-height: 18px !important;
     padding: 0 !important;
-    margin: 0 4px !important;
+    margin: 0 3px !important;
     font-size: 10px !important;
     line-height: 1 !important;
     border-radius: 50% !important;
@@ -1050,27 +1124,49 @@ html.mg-dom-enabled .mobile-bottom-nav {
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
+    background: rgba(255, 255, 255, 0.18) !important;
     color: #ffffff !important;
     -webkit-text-fill-color: #ffffff !important;
   }
 
-  /* Global Inner-Screen Bourse Ticker (#global-screens-broker-ticker): Clean 2-Row Mobile Layout */
+  /* Global Inner-Screen Bourse Ticker (#global-screens-broker-ticker): Mobile Suite Green Strip + 16px Bold Cairo */
   html.mg-dom-adaptive #global-screens-broker-ticker {
     display: flex !important;
     flex-wrap: wrap !important;
     align-items: center !important;
     justify-content: space-between !important;
     gap: 5px !important;
-    padding: 5px 7px !important;
-    border-radius: 8px !important;
-    margin: 4px 0 !important;
+    padding: 5px 8px !important;
+    border-radius: 12px !important;
+    margin: 4px 0 6px 0 !important;
+    background: linear-gradient(90deg, #022c22, #065f46, #022c22) !important;
+    border: 1.5px solid rgba(52, 211, 153, 0.55) !important;
+    color: #d1fae5 !important;
+    font-family: var(--mg-dom-font-family, 'Cairo', 'Tajawal', sans-serif) !important;
+  }
+  html.mg-dom-adaptive[data-mobile-theme="warm-alabaster"] #global-screens-broker-ticker {
+    background: linear-gradient(90deg, #134e4a, #0f766e, #134e4a) !important;
+    color: #f0fdfa !important;
+    border-color: #0f766e !important;
+  }
+  html.mg-dom-adaptive[data-theme-mode="light"] #global-screens-broker-ticker,
+  html.mg-dom-adaptive.light-theme #global-screens-broker-ticker {
+    background: linear-gradient(90deg, #065f46, #047857, #065f46) !important;
+    color: #ffffff !important;
+    border-color: #064e3b !important;
   }
   html.mg-dom-adaptive #global-screens-broker-ticker > a {
     flex: 0 0 auto !important;
-    height: 24px !important;
-    min-height: 24px !important;
-    padding: 0 6px !important;
-    font-size: 11px !important;
+    height: 26px !important;
+    min-height: 26px !important;
+    padding: 0 8px !important;
+    border-radius: 999px !important;
+    background: rgba(0, 0, 0, 0.28) !important;
+    border: 1px solid rgba(255, 255, 255, 0.35) !important;
+    color: #fef08a !important;
+    -webkit-text-fill-color: #fef08a !important;
+    font-size: 12px !important;
+    font-weight: 900 !important;
     display: inline-flex !important;
     align-items: center !important;
     white-space: nowrap !important;
@@ -1081,12 +1177,12 @@ html.mg-dom-enabled .mobile-bottom-nav {
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
-    height: 24px !important;
+    height: 30px !important;
     display: flex !important;
     align-items: center !important;
     overflow: hidden !important;
     white-space: nowrap !important;
-    border-top: 1px solid rgba(251, 191, 36, 0.24) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.22) !important;
     padding-top: 3px !important;
   }
   html.mg-dom-adaptive #global-screens-broker-ticker > div:last-of-type {
@@ -1102,10 +1198,12 @@ html.mg-dom-enabled .mobile-bottom-nav {
   }
   html.mg-dom-adaptive #global-screens-broker-ticker button,
   html.mg-dom-adaptive #global-screens-broker-ticker > div:last-of-type a {
-    min-height: 22px !important;
-    height: 22px !important;
-    padding: 0 5px !important;
-    font-size: 10px !important;
+    min-height: 24px !important;
+    height: 24px !important;
+    padding: 0 6px !important;
+    border-radius: 999px !important;
+    font-size: 11px !important;
+    font-weight: 900 !important;
     line-height: 1 !important;
     display: inline-flex !important;
     align-items: center !important;
@@ -3478,4 +3576,457 @@ html.mg-dom-full-canvas #mgDomQaRowCtrl .mg-qa-chip-btn.active {
   border-color: #fef08a !important;
   color: #0f172a !important;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SECTION 13: SOVEREIGN MOBILE SUITE VISUAL DNA MIRROR (v202)
+   1:1 Clone of Mobile Suite (`mobile-suite.css` + `mobile-light-bold-2027.css`
+   + `mobile-gov-bourse-2027.js`) into Desktop-on-Mobile (`html.mg-dom-enabled`):
+     1. Exact 7 Mobile Theme Palettes (Warm Alabaster, Pure Platinum,
+        Pearl Platinum, Midnight Executive, Obsidian Charcoal, Sepia Brown,
+        Twilight Indigo)
+     2. Mobile Suite Sculpted Cards, Buttons, Sidebar, Header & Inputs Design
+     3. Mobile Suite Ophthalmic Typography (Cairo / IBM Plex / Readex Pro /
+        Almarai, Dynamic 75%-150% Scale, Bold 800/900 Hierarchy, Tabular Nums)
+     4. Mobile Suite Bourse Strips (Red Requests + Green Offers, 16px Bold Pills)
+   Real Desktop/Laptop monitors (without `.mg-dom-enabled`) stay 100% UNTOUCHED!
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* 13.1 Exact 7 Mobile Theme Palette Tokens (1:1 from mobile-suite.css & mobile-light-bold-2027.css) */
+html.mg-dom-enabled[data-mobile-theme="midnight-executive"],
+html.mg-dom-enabled[data-theme="midnight_obsidian"],
+html.mg-dom-enabled[data-theme="midnight-executive"] {
+  --mg-dom-bg: #04091A;
+  --mg-dom-header: rgba(11, 15, 23, 0.98);
+  --mg-dom-surface: #0b152c;
+  --mg-dom-surface-2: #101d36;
+  --mg-dom-tile-bg: #101d36;
+  --mg-dom-border: #1e3a6d;
+  --mg-dom-border-strong: rgba(125, 211, 252, 0.55);
+  --mg-dom-text: #f8fafc;
+  --mg-dom-text-muted: #cbd5e1;
+  --mg-dom-shadow: 0 4px 16px rgba(0, 0, 0, 0.42);
+  --mg-dom-input-bg: #0d1930;
+}
+html.mg-dom-enabled[data-mobile-theme="obsidian-charcoal"],
+html.mg-dom-enabled[data-theme="pure_oled"],
+html.mg-dom-enabled[data-theme="obsidian-charcoal"] {
+  --mg-dom-bg: #000000;
+  --mg-dom-header: #050505;
+  --mg-dom-surface: #0d0d0d;
+  --mg-dom-surface-2: #141414;
+  --mg-dom-tile-bg: #0d0d0d;
+  --mg-dom-border: #2e2e2e;
+  --mg-dom-border-strong: #404040;
+  --mg-dom-text: #ffffff;
+  --mg-dom-text-muted: #d4d4d8;
+  --mg-dom-shadow: 0 4px 16px rgba(0, 0, 0, 0.72);
+  --mg-dom-input-bg: #09090b;
+}
+html.mg-dom-enabled[data-mobile-theme="sepia-brown"],
+html.mg-dom-enabled[data-theme="mocha_brown"],
+html.mg-dom-enabled[data-theme="sepia-brown"] {
+  --mg-dom-bg: #18100C;
+  --mg-dom-header: #221610;
+  --mg-dom-surface: #261912;
+  --mg-dom-surface-2: #36241B;
+  --mg-dom-tile-bg: #2c1d15;
+  --mg-dom-border: #92400E;
+  --mg-dom-border-strong: #B45309;
+  --mg-dom-text: #FFFBEB;
+  --mg-dom-text-muted: #FDE68A;
+  --mg-dom-shadow: 0 4px 16px rgba(24, 16, 12, 0.55);
+  --mg-dom-input-bg: #1f140e;
+}
+html.mg-dom-enabled[data-mobile-theme="twilight-indigo"],
+html.mg-dom-enabled[data-theme="slate_twilight"],
+html.mg-dom-enabled[data-theme="twilight-indigo"] {
+  --mg-dom-bg: #111827;
+  --mg-dom-header: #1E293B;
+  --mg-dom-surface: #1E293B;
+  --mg-dom-surface-2: #334155;
+  --mg-dom-tile-bg: #1E293B;
+  --mg-dom-border: #475569;
+  --mg-dom-border-strong: #6366F1;
+  --mg-dom-text: #F8FAFC;
+  --mg-dom-text-muted: #CBD5E1;
+  --mg-dom-shadow: 0 4px 16px rgba(15, 23, 42, 0.48);
+  --mg-dom-input-bg: #0f172a;
+}
+html.mg-dom-enabled[data-mobile-theme="warm-alabaster"],
+html.mg-dom-enabled[data-theme="warm_cream"],
+html.mg-dom-enabled[data-theme="warm-alabaster"] {
+  --mg-dom-bg: #F3E6CC;
+  --mg-dom-header: #FFFDF7;
+  --mg-dom-surface: #FFFDF7;
+  --mg-dom-surface-2: #FAF0DC;
+  --mg-dom-tile-bg: #FFFDF7;
+  --mg-dom-border: #7C4A1D;
+  --mg-dom-border-strong: #5A3210;
+  --mg-dom-text: #120700;
+  --mg-dom-text-muted: #2B1707;
+  --mg-dom-shadow: 0 4px 12px rgba(90, 50, 16, 0.18);
+  --mg-dom-accent-bg: #EAD3AA;
+  --mg-dom-input-bg: #FFFFFF;
+}
+html.mg-dom-enabled[data-mobile-theme="pure-platinum"],
+html.mg-dom-enabled[data-theme="ultra_white"],
+html.mg-dom-enabled[data-theme="pure-platinum"] {
+  --mg-dom-bg: #EEF3F9;
+  --mg-dom-header: #FFFFFF;
+  --mg-dom-surface: #FFFFFF;
+  --mg-dom-surface-2: #F1F5F9;
+  --mg-dom-tile-bg: #FFFFFF;
+  --mg-dom-border: #1E3A5F;
+  --mg-dom-border-strong: #0F172A;
+  --mg-dom-text: #020617;
+  --mg-dom-text-muted: #1E293B;
+  --mg-dom-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+  --mg-dom-accent-bg: #DBEAFE;
+  --mg-dom-input-bg: #FFFFFF;
+}
+html.mg-dom-enabled[data-mobile-theme="pearl-platinum"],
+html.mg-dom-enabled[data-theme="exec_gray"],
+html.mg-dom-enabled[data-theme="pearl-platinum"] {
+  --mg-dom-bg: #DCE4EE;
+  --mg-dom-header: #F8FAFC;
+  --mg-dom-surface: #F8FAFC;
+  --mg-dom-surface-2: #E2E8F0;
+  --mg-dom-tile-bg: #F8FAFC;
+  --mg-dom-border: #1E293B;
+  --mg-dom-border-strong: #090D16;
+  --mg-dom-text: #020617;
+  --mg-dom-text-muted: #0F172A;
+  --mg-dom-shadow: 0 4px 12px rgba(15, 23, 42, 0.19);
+  --mg-dom-accent-bg: #CBD5E1;
+  --mg-dom-input-bg: #FFFFFF;
+}
+
+/* 13.2 Canvas, Zero-Lag Clean Surface & Mobile Suite Typography Family/Weight Mirror */
+html.mg-dom-enabled .ambient-bg,
+html.mg-dom-enabled .orb {
+  display: none !important;
+}
+html.mg-dom-enabled,
+html.mg-dom-enabled body {
+  background: var(--mg-dom-bg, #04091A) !important;
+  background-image: none !important;
+  color: var(--mg-dom-text, #f8fafc) !important;
+  font-family: var(--mg-dom-font-family, 'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif) !important;
+  font-weight: 800 !important;
+  -webkit-font-smoothing: antialiased !important;
+  text-rendering: optimizeLegibility !important;
+}
+html.mg-dom-enabled body :not(.fa):not(.fas):not(.far):not(.fab):not(.fa-solid):not(.fa-regular):not(.fa-brands):not([class*="fa-"]):not(.material-icons):not(i):not(.quran-seamless-segment) {
+  font-family: var(--mg-dom-font-family, 'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif) !important;
+}
+html.mg-dom-enabled[data-mg-master-weight] body,
+html.mg-dom-enabled[data-mg-master-weight] body label,
+html.mg-dom-enabled[data-mg-master-weight] body p,
+html.mg-dom-enabled[data-mg-master-weight] body td,
+html.mg-dom-enabled[data-mg-master-weight] body th,
+html.mg-dom-enabled[data-mg-master-weight] body input,
+html.mg-dom-enabled[data-mg-master-weight] body select,
+html.mg-dom-enabled[data-mg-master-weight] body button {
+  font-weight: var(--mg-master-weight) !important;
+}
+html.mg-dom-enabled[data-font-weight="bold"] body * {
+  font-weight: 800 !important;
+}
+html.mg-dom-enabled[data-font-weight="bold"] body h1,
+html.mg-dom-enabled[data-font-weight="bold"] body h2,
+html.mg-dom-enabled[data-font-weight="bold"] body h3,
+html.mg-dom-enabled[data-font-weight="bold"] body button,
+html.mg-dom-enabled[data-font-weight="bold"] body .exec-jewel-val,
+html.mg-dom-enabled[data-font-weight="bold"] body .kpi-value {
+  font-weight: 900 !important;
+}
+
+/* Mobile Suite Strict Tabular Anti-Wrap Financial Numbers */
+html.mg-dom-enabled .exec-jewel-val,
+html.mg-dom-enabled .fin-val,
+html.mg-dom-enabled .kpi-value,
+html.mg-dom-enabled .font-mono,
+html.mg-dom-enabled .num,
+html.mg-dom-enabled [data-num],
+html.mg-dom-enabled input[type="number"],
+html.mg-dom-enabled #t-grand-dynamic-loc,
+html.mg-dom-enabled #t-grand-dynamic-fc {
+  font-variant-numeric: tabular-nums !important;
+  font-feature-settings: "tnum" 1 !important;
+  white-space: nowrap !important;
+}
+
+/* 13.3 Mobile Suite Typography Sizing Mirror in Adaptive Mode (Scales cleanly with Mobile 75%-150% Slider!) */
+@media screen and (max-width: 920px) {
+  html.mg-dom-adaptive #mgDesktopOnMobileBar {
+    background: var(--mg-dom-header, rgba(11, 15, 23, 0.98)) !important;
+    border-bottom: 2px solid var(--mg-dom-border-strong, rgba(250, 204, 21, 0.78)) !important;
+    box-shadow: var(--mg-dom-shadow, 0 4px 16px rgba(0, 0, 0, 0.45)) !important;
+  }
+  html.mg-dom-adaptive.light-theme #mgDesktopOnMobileBar {
+    background: var(--mg-dom-surface) !important;
+    border-bottom: 2.5px solid var(--mg-dom-border-strong) !important;
+    box-shadow: var(--mg-dom-shadow) !important;
+  }
+  html.mg-dom-adaptive #mgDesktopOnMobileBar .mg-dom-btn {
+    height: 36px !important;
+    min-height: 36px !important;
+    border-radius: 11px !important;
+    font-size: 0.78rem !important;
+    font-weight: 900 !important;
+  }
+  html.mg-dom-adaptive.light-theme #mgDesktopOnMobileBar .mg-dom-btn-menu {
+    background: var(--mg-dom-surface-2) !important;
+    border: 2px solid var(--mg-dom-border-strong) !important;
+    color: var(--mg-dom-text) !important;
+    -webkit-text-fill-color: var(--mg-dom-text) !important;
+  }
+  html.mg-dom-adaptive.light-theme #mgDesktopOnMobileBar .mg-dom-btn-fit {
+    background: var(--mg-dom-accent-bg, #DBEAFE) !important;
+    border: 2px solid var(--mg-dom-border-strong) !important;
+    color: #020617 !important;
+    -webkit-text-fill-color: #020617 !important;
+  }
+  html.mg-dom-adaptive #mgDesktopOnMobileBar .mg-dom-btn-mobile {
+    background: linear-gradient(145deg, #05070d 0%, #101726 55%, #04060b 100%) !important;
+    border: 1.8px solid rgba(250, 204, 21, 0.88) !important;
+    color: #fef08a !important;
+    -webkit-text-fill-color: #fef08a !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.42) !important;
+  }
+
+  /* Match Mobile Suite's Bold +1rem Typography Scale across Buttons, Cards, Labels & Sidebar */
+  html.mg-dom-adaptive #qa-bar-container .qa-ribbon-btn .btn-text,
+  html.mg-dom-adaptive .qa-master-btn .btn-text,
+  html.mg-dom-adaptive #sales-hub-view .hub-action-card .title,
+  html.mg-dom-adaptive #purchase-hub-view .hub-action-card .title,
+  html.mg-dom-adaptive .global-sidebar .sidebar-text {
+    font-size: 0.84375rem !important;
+    font-weight: 900 !important;
+    line-height: 1.28 !important;
+  }
+  html.mg-dom-adaptive #dash-today-harvest-strip .exec-jewel-lbl,
+  html.mg-dom-adaptive #dash-today-harvest-strip .exec-jewel-lbl-ap,
+  html.mg-dom-adaptive label,
+  html.mg-dom-adaptive th,
+  html.mg-dom-adaptive .kpi-label {
+    font-size: 0.8125rem !important;
+    font-weight: 900 !important;
+  }
+  html.mg-dom-adaptive #dash-today-harvest-strip .exec-jewel-val,
+  html.mg-dom-adaptive .kpi-value {
+    font-size: 0.96rem !important;
+    font-weight: 900 !important;
+  }
+  html.mg-dom-adaptive td,
+  html.mg-dom-adaptive p {
+    font-size: 0.85rem !important;
+    font-weight: 800 !important;
+  }
+  html.mg-dom-adaptive h1 { font-size: 1.18rem !important; font-weight: 900 !important; }
+  html.mg-dom-adaptive h2 { font-size: 1.05rem !important; font-weight: 900 !important; }
+  html.mg-dom-adaptive h3 { font-size: 0.95rem !important; font-weight: 900 !important; }
+}
+
+/* 13.4 Mobile Suite Sculpted Surfaces, Cards, Quick Action Tiles, Sidebar & Modals (Dark Themes) */
+html.mg-dom-enabled:not(.light-theme) header.premium-header,
+html.mg-dom-enabled:not(.light-theme) .global-sidebar,
+html.mg-dom-enabled:not(.light-theme) #global-sidebar {
+  background: var(--mg-dom-header, rgba(11, 15, 23, 0.98)) !important;
+  border: 1.8px solid var(--mg-dom-border, #1e3a6d) !important;
+  box-shadow: var(--mg-dom-shadow) !important;
+}
+html.mg-dom-enabled:not(.light-theme) .glass-panel,
+html.mg-dom-enabled:not(.light-theme) .bento-card,
+html.mg-dom-enabled:not(.light-theme) .neo-card,
+html.mg-dom-enabled:not(.light-theme) .summary-card,
+html.mg-dom-enabled:not(.light-theme) .filter-panel,
+html.mg-dom-enabled:not(.light-theme) .control-panel,
+html.mg-dom-enabled:not(.light-theme) .smart-filter-bar,
+html.mg-dom-enabled:not(.light-theme) .panel,
+html.mg-dom-enabled:not(.light-theme) .card,
+html.mg-dom-enabled:not(.light-theme) #qa-bar-container,
+html.mg-dom-enabled:not(.light-theme) #dash-today-harvest-strip,
+html.mg-dom-enabled:not(.light-theme) #form-fields-card,
+html.mg-dom-enabled:not(.light-theme) #items-panel,
+html.mg-dom-enabled:not(.light-theme) #payment-panel,
+html.mg-dom-enabled:not(.light-theme) .items-toolbar,
+html.mg-dom-enabled:not(.light-theme) .md-tabs-sidebar,
+html.mg-dom-enabled:not(.light-theme) .md-panel-card {
+  background: var(--mg-dom-surface, #0b152c) !important;
+  background-image: none !important;
+  border: 1.8px solid var(--mg-dom-border, #1e3a6d) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--mg-dom-shadow) !important;
+  color: var(--mg-dom-text, #f8fafc) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html.mg-dom-enabled:not(.light-theme) #qa-bar-container .qa-ribbon-btn,
+html.mg-dom-enabled:not(.light-theme) .qa-master-btn,
+html.mg-dom-enabled:not(.light-theme) .hub-action-card,
+html.mg-dom-enabled:not(.light-theme) .md-tab-btn:not(.active),
+html.mg-dom-enabled:not(.light-theme) #mobile-cards .m-card {
+  background: var(--mg-dom-tile-bg, #101d36) !important;
+  border: 1.8px solid rgba(148, 163, 184, 0.38) !important;
+  border-radius: 14px !important;
+  color: #ffffff !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+html.mg-dom-enabled:not(.light-theme) #qa-bar-container .qa-ribbon-btn .btn-text,
+html.mg-dom-enabled:not(.light-theme) .qa-master-btn .btn-text,
+html.mg-dom-enabled:not(.light-theme) .hub-action-card .title {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html.mg-dom-enabled:not(.light-theme) input:not([type="checkbox"]):not([type="radio"]):not(#dash-golden-instant-search),
+html.mg-dom-enabled:not(.light-theme) select,
+html.mg-dom-enabled:not(.light-theme) textarea {
+  background: var(--mg-dom-input-bg, #0d1930) !important;
+  border: 1.8px solid var(--mg-dom-border-strong, rgba(125, 211, 252, 0.45)) !important;
+  border-radius: 12px !important;
+  color: var(--mg-dom-text, #f8fafc) !important;
+  font-weight: 800 !important;
+}
+
+/* 13.5 Mobile Suite High-Contrast Bold Light Constitution (1:1 from mobile-light-bold-2027.css) */
+html.mg-dom-enabled.light-theme header.premium-header,
+html.mg-dom-enabled.light-theme .global-sidebar,
+html.mg-dom-enabled.light-theme #global-sidebar {
+  background: var(--mg-dom-surface) !important;
+  background-image: none !important;
+  border: 2.5px solid var(--mg-dom-border-strong) !important;
+  box-shadow: var(--mg-dom-shadow) !important;
+  color: var(--mg-dom-text) !important;
+}
+html.mg-dom-enabled.light-theme .glass-panel,
+html.mg-dom-enabled.light-theme .bento-card,
+html.mg-dom-enabled.light-theme .neo-card,
+html.mg-dom-enabled.light-theme .summary-card,
+html.mg-dom-enabled.light-theme .filter-panel,
+html.mg-dom-enabled.light-theme .control-panel,
+html.mg-dom-enabled.light-theme .smart-filter-bar,
+html.mg-dom-enabled.light-theme .panel,
+html.mg-dom-enabled.light-theme .card,
+html.mg-dom-enabled.light-theme #qa-bar-container,
+html.mg-dom-enabled.light-theme #dash-today-harvest-strip,
+html.mg-dom-enabled.light-theme #form-fields-card,
+html.mg-dom-enabled.light-theme #items-panel,
+html.mg-dom-enabled.light-theme #payment-panel,
+html.mg-dom-enabled.light-theme .items-toolbar,
+html.mg-dom-enabled.light-theme .md-tabs-sidebar,
+html.mg-dom-enabled.light-theme .md-panel-card,
+html.mg-dom-enabled.light-theme .pro-field-card,
+html.mg-dom-enabled.light-theme #mobile-cards .m-card {
+  background: var(--mg-dom-surface) !important;
+  background-image: none !important;
+  border: 2.5px solid var(--mg-dom-border) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--mg-dom-shadow) !important;
+  color: var(--mg-dom-text) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html.mg-dom-enabled.light-theme #qa-bar-container .qa-ribbon-btn,
+html.mg-dom-enabled.light-theme .qa-master-btn,
+html.mg-dom-enabled.light-theme .hub-action-card,
+html.mg-dom-enabled.light-theme .md-tab-btn:not(.active) {
+  background: var(--mg-dom-surface) !important;
+  background-image: none !important;
+  border: 3px solid var(--mg-dom-border-strong) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  color: var(--mg-dom-text) !important;
+}
+html.mg-dom-enabled.light-theme #qa-bar-container .qa-ribbon-btn .btn-text,
+html.mg-dom-enabled.light-theme .qa-master-btn .btn-text,
+html.mg-dom-enabled.light-theme .hub-action-card .title,
+html.mg-dom-enabled.light-theme .global-sidebar .sidebar-text {
+  color: var(--mg-dom-text) !important;
+  -webkit-text-fill-color: var(--mg-dom-text) !important;
+  text-shadow: none !important;
+  font-weight: 900 !important;
+}
+html.mg-dom-enabled.light-theme input:not([type="checkbox"]):not([type="radio"]):not(#dash-golden-instant-search),
+html.mg-dom-enabled.light-theme select,
+html.mg-dom-enabled.light-theme textarea {
+  background: #FFFFFF !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border: 2.5px solid var(--mg-dom-border-strong) !important;
+  border-radius: 12px !important;
+  font-weight: 900 !important;
+}
+/* Vivid Deep Sunlight Accent Colors matching mobile-light-bold-2027.css */
+html.mg-dom-enabled.light-theme .text-emerald-300,
+html.mg-dom-enabled.light-theme .text-emerald-400,
+html.mg-dom-enabled.light-theme .text-green-400 { color: #046C4E !important; -webkit-text-fill-color: #046C4E !important; font-weight: 900 !important; }
+html.mg-dom-enabled.light-theme .text-cyan-300,
+html.mg-dom-enabled.light-theme .text-cyan-400,
+html.mg-dom-enabled.light-theme .text-sky-400 { color: #035388 !important; -webkit-text-fill-color: #035388 !important; font-weight: 900 !important; }
+html.mg-dom-enabled.light-theme .text-amber-300,
+html.mg-dom-enabled.light-theme .text-amber-400,
+html.mg-dom-enabled.light-theme .text-yellow-400 { color: #92400E !important; -webkit-text-fill-color: #92400E !important; font-weight: 900 !important; }
+html.mg-dom-enabled.light-theme .text-rose-300,
+html.mg-dom-enabled.light-theme .text-rose-400,
+html.mg-dom-enabled.light-theme .text-red-400 { color: #9F1239 !important; -webkit-text-fill-color: #9F1239 !important; font-weight: 900 !important; }
+html.mg-dom-enabled.light-theme .text-purple-300,
+html.mg-dom-enabled.light-theme .text-purple-400 { color: #5B21B6 !important; -webkit-text-fill-color: #5B21B6 !important; font-weight: 900 !important; }
+
+/* 13.6 Mobile Suite Sunlight Ultra-High-Contrast Mode Mirror */
+html.mg-dom-enabled[data-sunlight-mode="true"],
+html.mg-dom-enabled[data-sunlight-mode="true"] body {
+  background: #000000 !important;
+  color: #ffffff !important;
+}
+html.mg-dom-enabled[data-sunlight-mode="true"] .glass-panel,
+html.mg-dom-enabled[data-sunlight-mode="true"] .bento-card,
+html.mg-dom-enabled[data-sunlight-mode="true"] #qa-bar-container,
+html.mg-dom-enabled[data-sunlight-mode="true"] #qa-bar-container .qa-ribbon-btn {
+  background: #050505 !important;
+  border: 2px solid #facc15 !important;
+  color: #ffffff !important;
+}
+
+/* 13.7 Full-Canvas Mode ("عرض كامل") Bourse Mirror — Keep Mobile Red/Green Pill Identity there too! */
+html.mg-dom-full-canvas #market-broker-ticker-wrap {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+  border-radius: 12px !important;
+  overflow: hidden !important;
+  border: 2px solid var(--mg-dom-border, rgba(52, 211, 153, 0.5)) !important;
+  background: transparent !important;
+}
+html.mg-dom-full-canvas #market-broker-ticker-wrap > #market-broker-orders-row {
+  order: 1 !important;
+  background: linear-gradient(90deg, #450a0a, #7f1d1d, #450a0a) !important;
+  color: #fee2e2 !important;
+  border-bottom: 1px solid rgba(248, 113, 113, 0.45) !important;
+  min-height: 40px !important;
+}
+html.mg-dom-full-canvas #market-broker-ticker-wrap > #market-broker-offers-row {
+  order: 2 !important;
+  background: linear-gradient(90deg, #022c22, #065f46, #022c22) !important;
+  color: #d1fae5 !important;
+  min-height: 40px !important;
+}
+html.mg-dom-full-canvas.light-theme #market-broker-ticker-wrap > #market-broker-orders-row {
+  background: linear-gradient(90deg, #9f1239, #be123c, #9f1239) !important;
+  color: #ffffff !important;
+}
+html.mg-dom-full-canvas.light-theme #market-broker-ticker-wrap > #market-broker-offers-row {
+  background: linear-gradient(90deg, #065f46, #047857, #065f46) !important;
+  color: #ffffff !important;
+}
+html.mg-dom-full-canvas #market-broker-ticker-track > div > span[onclick],
+html.mg-dom-full-canvas #market-broker-orders-track > div > span[onclick] {
+  border-radius: 999px !important;
+  background: rgba(0, 0, 0, 0.28) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.4) !important;
+  padding: 2px 14px !important;
+  font-family: var(--mg-dom-font-family, 'Cairo', 'Tajawal', sans-serif) !important;
+  font-weight: 900 !important;
+}
+
 

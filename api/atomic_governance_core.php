@@ -4,6 +4,7 @@ if (!function_exists('agEnsureTables')) {
     function agEnsureTables($pdo) {
         static $done = false;
         if ($done || !$pdo) return;
+        if ($pdo->inTransaction()) return; // CRITICAL: Never run MySQL DDL inside an active transaction
         $done = true;
         try {
             $pdo->exec("CREATE TABLE IF NOT EXISTS magaies_atomic_gov_chain (
@@ -119,7 +120,7 @@ if (!function_exists('agEnsureTables')) {
             if (!empty($dc['primary']['symbol'])) $curSym = (string)$dc['primary']['symbol'];
             if (isset($dc['primary']['decimals'])) $curDec = (int)$dc['primary']['decimals'];
         }
-        $modLabels = ['cashier' => 'كاشير POS', 'takeed' => 'تأكيد', 'makhzani' => 'مخزني والمندوب', 'vansales' => 'المخزن المتحرك (الشاحنة)', 'procurement' => 'الدرع الذكي للمشتريات', 'pricing' => 'درع التسعير الذكي', 'fleet' => 'أسطولي الذكي (الأسطول والوقود)', 'pdc' => 'درع الشيكات والكمبيالات', 'jv' => 'ميزان الشراكات والحاويات', 'labor' => 'أجور العمال (المقاولات والورش)', 'projects' => 'مشاريعي (المقاولات والعمارات)', 'mfg' => 'مصنعي (التصنيع والخلطات والتقطيع)', 'rentals' => 'إيجاراتي (الأملاك والمعدات)', 'zakat' => 'زكاتي (الزكاة وتطهير الأموال)', 'schedule' => 'مواعيدي (الحوكمة الزمنية والوثائق)', 'crm' => 'عملائي (العلاقات ومتابعة التجارة)', 'bookings' => 'حجوزاتي (الحجوزات والخدمات)', 'masroofy' => 'مصروفي', 'siyolaty' => 'سيولتي', 'governance' => 'غرفة الحوكمة'];
+        $modLabels = ['cashier' => 'كاشير POS', 'store' => 'طلب — المتجر الأونلاين الذري', 'takeed' => 'تأكيد', 'makhzani' => 'مخزني والمندوب', 'vansales' => 'المخزن المتحرك (الشاحنة)', 'procurement' => 'الدرع الذكي للمشتريات', 'pricing' => 'درع التسعير الذكي', 'fleet' => 'أسطولي الذكي (الأسطول والوقود)', 'pdc' => 'درع الشيكات والكمبيالات', 'jv' => 'ميزان الشراكات والحاويات', 'labor' => 'أجور العمال (المقاولات والورش)', 'projects' => 'مشاريعي (المقاولات والعمارات)', 'mfg' => 'مصنعي (التصنيع والخلطات والتقطيع)', 'rentals' => 'إيجاراتي (الأملاك والمعدات)', 'zakat' => 'زكاتي (الزكاة وتطهير الأموال)', 'schedule' => 'مواعيدي (الحوكمة الزمنية والوثائق)', 'crm' => 'عملائي (العلاقات ومتابعة التجارة)', 'bookings' => 'حجوزاتي (الحجوزات والخدمات)', 'masroofy' => 'مصروفي', 'siyolaty' => 'سيولتي', 'governance' => 'غرفة الحوكمة'];
         $mLbl = $modLabels[$module] ?? $module;
         $msg = "🚨 *إنذار حوكمة ذرية فوري — السيطرة ERP*\n"
              . "📌 الوحدة: *{$mLbl}*\n"

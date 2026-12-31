@@ -480,6 +480,69 @@ try {
         bkJson($resp);
     }
 
+    // ========================================================================
+    // WORLD-CLASS ANTI-NO-SHOW DEPOSIT SHIELD (Ta'keed Guard + Balanced Deposit JV + 24h Reminders)
+    // ========================================================================
+    if ($action === 'collect_verified_deposit') {
+        require_once __DIR__ . '/atomic_worldclass_lib.php';
+        awEnsureErpMirrorTables($pdo);
+        $bid = (int)($body['booking_id'] ?? 0);
+        $depAmt = round(max(0.0, (float)($body['deposit_sdg'] ?? 0)), 2);
+        $bankRef = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($body['bank_ref'] ?? '')));
+        $bankKey = substr(preg_replace('/[^a-z0-9_]/', '', strtolower((string)($body['bank_key'] ?? 'bankak'))), 0, 40) ?: 'bankak';
+        if ($bid <= 0 || $depAmt <= 0 || strlen($bankRef) < 6) {
+            bkJson(['success' => false, 'error' => 'أدخل رقم الحجز ومبلغ العربون ورقم إشعار التحويل البنكي (6 خانات فأكثر)'], 422);
+        }
+
+        // Ta'keed Duplicate Bank Ref Guard (HTTP 409)
+        $stDup = $pdo->prepare("SELECT branch_name, customer_name FROM takeed_receipt_meta WHERE tenant_id = ? AND transfer_no = ? AND verify_state != 'duplicate_blocked' LIMIT 1");
+        $stDup->execute([$tid, $bankRef]);
+        if ($dup = $stDup->fetch(PDO::FETCH_ASSOC)) {
+            agSealEvent($pdo, $tid, 'bookings', 'duplicate_deposit_ref_blocked', 'critical', $actor, "🚨 درع تأكيد: محاولة استخدام رقم إشعار عربون مكرر ({$bankRef}) في الحجز #{$bid}", $depAmt);
+            bkJson(['success' => false, 'error' => "🚨 رفض فوري من درع «تأكيد»: رقم الإشعار ({$bankRef}) مستخدم مسبقاً!"], 409);
+        }
+
+        $jvNo = 'JV-BKDEP-' . $bid . '-' . date('His');
+        $res = agRunAtomic($pdo, function() use ($pdo, $tid, $bid, $depAmt, $bankRef, $bankKey, $jvNo, $actor) {
+            $st = $pdo->prepare("SELECT * FROM bk_appointments WHERE id = ? AND tenant_id = ? LIMIT 1 FOR UPDATE");
+            $st->execute([$bid, $tid]);
+            $row = $st->fetch(PDO::FETCH_ASSOC);
+            if (!$row) throw new RuntimeException('الحجز غير موجود');
+
+            $pdo->prepare("INSERT INTO takeed_receipt_meta (tenant_id, transfer_no, bank_key, bank_label, amount, currency, branch_name, cashier_name, shift_name, capture_mode, verify_state, customer_name, notes) VALUES (?, ?, ?, 'تحويل عربون حجز', ?, 'SDG', 'حجوزاتي', ?, 'حجوزات', 'booking_deposit', 'matched_verified', ?, ?)")
+                ->execute([$tid, $bankRef, $bankKey, $depAmt, $actor, $row['customer_name'], "عربون تأكيد الحجز #{$bid}"]);
+
+            $newPaid = round((float)$row['paid_total_sdg'] + $depAmt, 2);
+            $pdo->prepare("UPDATE bk_appointments SET status = 'confirmed', paid_total_sdg = ?, receipt_ref = ? WHERE id = ? AND tenant_id = ?")
+                ->execute([$newPaid, $bankRef, $bid, $tid]);
+
+            // Balanced Double-Entry Booking Deposit JV (Debit == Credit, 0.00 diff!)
+            $jvCheck = awPostBalancedJv($pdo, $tid, $jvNo, 'atomic_booking_deposit_2027', [
+                ['accountId' => 'bank-001', 'accountName' => 'البنك — تحصيل عربون حجز (تأكيد)', 'debit' => $depAmt, 'credit' => 0],
+                ['accountId' => 'liab-booking-deposits', 'accountName' => 'عرابين حجوزات عملاء مقدمة', 'debit' => 0, 'credit' => $depAmt]
+            ], "عربون حجز موثّق عبر تأكيد #{$bid} للعميل {$row['customer_name']} ({$bankRef})");
+
+            $seal = agSealEvent($pdo, $tid, 'bookings', 'booking_deposit_verified', 'info', $actor, "توثيق عربون حجز #{$bid} عبر تأكيد ({$bankRef}) بمبلغ " . number_format($depAmt, 2), $depAmt);
+            return ['booking_id' => $bid, 'paid_total_sdg' => $newPaid, 'jv_no' => $jvNo, 'jv_check' => $jvCheck, 'seal' => $seal];
+        });
+
+        bkJson(array_merge(['success' => true], $res));
+    }
+
+    if ($action === 'send_noshow_reminders') {
+        $st = $pdo->prepare("SELECT id, customer_name, customer_phone, start_at, paid_total_sdg, base_price_sdg FROM bk_appointments WHERE tenant_id = ? AND status IN ('booked','pending','confirmed') AND start_at BETWEEN NOW() AND DATE_ADD(NOW(), INTERVAL 48 HOUR) ORDER BY start_at ASC LIMIT 50");
+        $st->execute([$tid]);
+        $upcoming = $st->fetchAll(PDO::FETCH_ASSOC);
+        $links = [];
+        foreach ($upcoming as $u) {
+            $rem = max(0.0, (float)$u['base_price_sdg'] - (float)$u['paid_total_sdg']);
+            $txt = "📅 تذكير بموعدك يا {$u['customer_name']} في ({$u['start_at']})" . ($rem > 0 ? " • المتبقي: " . number_format($rem, 0) . " ج.س" : " • مدفوع ومؤكد ✓");
+            $ph = preg_replace('/[^\d]/', '', (string)($u['customer_phone'] ?? ''));
+            $links[] = ['booking_id' => (int)$u['id'], 'customer_name' => $u['customer_name'], 'start_at' => $u['start_at'], 'wa_link' => $ph !== '' ? ('https://wa.me/' . $ph . '?text=' . rawurlencode($txt)) : '', 'message' => $txt];
+        }
+        bkJson(['success' => true, 'reminded_count' => count($links), 'reminders' => $links]);
+    }
+
     bkJson(['success' => false, 'error' => 'إجراء غير معروف: ' . $action], 400);
 
 } catch (Throwable $e) {

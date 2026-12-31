@@ -110,29 +110,10 @@ function mfgLoadUsdRate($pdo, $tid) {
     } catch (Throwable $e) { return 2500.0; }
 }
 
+require_once __DIR__ . '/atomic_worldclass_lib.php';
+
 function mfgLoadItems($pdo, $tid) {
-    $list = [];
-    $st = $pdo->prepare("SELECT id, frontend_id, data, search_name FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC LIMIT 600");
-    $st->execute([$tid]);
-    while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
-        $d = json_decode((string)$r['data'], true) ?: [];
-        $nm = trim((string)($d['name'] ?? $r['search_name'] ?? ''));
-        if ($nm === '') continue;
-        $qty = 0.0;
-        if (isset($d['quantity']) && is_numeric($d['quantity'])) $qty = (float)$d['quantity'];
-        elseif (!empty($d['stock']) && is_array($d['stock'])) {
-            foreach ($d['stock'] as $sk) $qty += (float)($sk['qty'] ?? $sk['quantity'] ?? 0);
-        }
-        $list[] = [
-            'db_id' => (int)$r['id'],
-            'name' => $nm,
-            'unit' => (string)($d['unit'] ?? 'قطعة'),
-            'stock' => round($qty, 3),
-            'cost' => round((float)($d['avgCost'] ?? $d['costPrice'] ?? $d['buyPrice'] ?? 0), 2),
-            'sell_price' => round((float)($d['sellPrice'] ?? $d['sellingPrice'] ?? $d['price'] ?? 0), 2)
-        ];
-    }
-    return $list;
+    return awLoadItemsSafe($pdo, (int)$tid);
 }
 
 // ============================================================================
@@ -542,16 +523,29 @@ if ($action === 'execute_work_order') {
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
             ->execute([$activeTid, $woNo, $bomId, $bom['bom_name'], $bom['mfg_type'], $outDbId, $bom['output_item_name'], $lotNo, $expDate, $plannedQty, $goodQty, $scrapQty, json_encode($rawPlan, JSON_UNESCAPED_UNICODE), round($stdRawCost, 2), round($actRawCost, 2), $laborCost, $overCost, $byCredit, $totCost, $unitCogs, $varPct, $varFlagged, $operator, $seal]);
         $woId = (int)$pdo->lastInsertId();
+
+        // 3. Strict Double-Entry Manufacturing WIP Journal Posting (Debit == Credit, 0.00 diff!)
+        if ($totCost > 0 || $actRawCost > 0) {
+            $jvEntries = [];
+            if ($totCost > 0) $jvEntries[] = ['accountId' => 'asset-finished-goods', 'accountName' => 'مخزون الإنتاج التام — مصنعي', 'debit' => $totCost, 'credit' => 0, 'description' => "إنتاج تام {$woNo} ({$bom['output_item_name']}) تشغيلة {$lotNo}"];
+            if ($byCredit > 0) $jvEntries[] = ['accountId' => 'asset-byproduct', 'accountName' => 'مخزون المخلفات القابلة للبيع', 'debit' => $byCredit, 'credit' => 0, 'description' => "وفر مخلفات {$woNo}"];
+            if ($actRawCost > 0) $jvEntries[] = ['accountId' => 'asset-raw-materials', 'accountName' => 'مخزون المواد الخام — مصنعي', 'debit' => 0, 'credit' => round($actRawCost, 2), 'description' => "صرف خامات {$woNo}"];
+            if ($laborCost > 0) $jvEntries[] = ['accountId' => 'exp-mfg-labor', 'accountName' => 'عمالة التصنيع المباشرة (محمّلة)', 'debit' => 0, 'credit' => $laborCost, 'description' => "تحميل عمالة {$woNo}"];
+            if ($overCost > 0) $jvEntries[] = ['accountId' => 'exp-mfg-overhead', 'accountName' => 'مصاريف التشغيل والورشة (محمّلة)', 'debit' => 0, 'credit' => $overCost, 'description' => "تحميل كهرباء/ورشة {$woNo}"];
+            if (!empty($jvEntries)) {
+                awPostBalancedJv($pdo, $activeTid, 'JV-MFG-' . $woNo, 'atomic_mfg_wip_2027', $jvEntries, "قيد تحويل تصنيع ذري {$woNo} ({$bom['bom_name']})", mfgLoadUsdRate($pdo, $activeTid));
+            }
+        }
     });
 
-    $resp = ['success' => true, 'wo_id' => $woId, 'wo_no' => $woNo, 'batch_lot_no' => $lotNo, 'total_mfg_cost_sdg' => $totCost, 'unit_cogs_sdg' => $unitCogs, 'variance_pct' => $varPct, 'seal' => $seal];
+    $resp = ['success' => true, 'wo_id' => $woId, 'wo_no' => $woNo, 'jv_no' => ($totCost > 0 || $actRawCost > 0) ? ('JV-MFG-' . $woNo) : null, 'batch_lot_no' => $lotNo, 'total_mfg_cost_sdg' => $totCost, 'unit_cogs_sdg' => $unitCogs, 'variance_pct' => $varPct, 'seal' => $seal];
     agSaveIdempotency($pdo, $activeTid, 'mfg', $txUuid, $resp);
     echo json_encode($resp, JSON_UNESCAPED_UNICODE);
     exit;
 }
 
 // ============================================================================
-// 5. ATOMIC WORK ORDER REVERSAL / DISASSEMBLY (Cin7 + Manager PIN)
+// 5. ATOMIC WORK ORDER REVERSAL / DISASSEMBLY (Cin7 + Manager PIN + Balanced Reversal JV)
 // ============================================================================
 if ($action === 'reverse_work_order') {
     $woId = (int)($jsonBody['wo_id'] ?? 0);
@@ -569,7 +563,6 @@ if ($action === 'reverse_work_order') {
     $rawPlan = json_decode((string)$wo['raw_materials_json'], true) ?: [];
     $seal = '';
     agRunAtomic($pdo, function() use ($pdo, $activeTid, $woId, $wo, $rawPlan, &$seal) {
-        // Restore raw materials
         foreach ($rawPlan as $rp) {
             if ((int)$rp['item_db_id'] <= 0) continue;
             $stI = $pdo->prepare("SELECT data FROM items WHERE id = ? AND tenant_id = ? LIMIT 1 FOR UPDATE");
@@ -583,7 +576,6 @@ if ($action === 'reverse_work_order') {
                 $pdo->prepare("UPDATE items SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($d, JSON_UNESCAPED_UNICODE), $rp['item_db_id'], $activeTid]);
             }
         }
-        // Deduct produced finished goods
         if ((int)$wo['output_item_db_id'] > 0) {
             $stO = $pdo->prepare("SELECT data FROM items WHERE id = ? AND tenant_id = ? LIMIT 1 FOR UPDATE");
             $stO->execute([$wo['output_item_db_id'], $activeTid]);
@@ -596,13 +588,108 @@ if ($action === 'reverse_work_order') {
                 $pdo->prepare("UPDATE items SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($d, JSON_UNESCAPED_UNICODE), $wo['output_item_db_id'], $activeTid]);
             }
         }
-        $seal = agSealEvent($pdo, $activeTid, 'mfg', 'work_order_reversed', 'warn', 'المدير التنفيذي', "⏪ عكس/تفكيك أمر التصنيع {$wo['wo_no']} ({$wo['bom_name']}) واستعادة الخامات للمخزن", (float)$wo['total_mfg_cost_sdg']);
+        $totCost = round((float)$wo['total_mfg_cost_sdg'], 2);
+        $actRaw = round((float)$wo['actual_raw_cost_sdg'], 2);
+        $labC = round((float)$wo['labor_cost_sdg'], 2);
+        $ovhC = round((float)$wo['overhead_cost_sdg'], 2);
+        $byC = round((float)$wo['byproduct_credit_sdg'], 2);
+        if ($totCost > 0 || $actRaw > 0) {
+            $revEntries = [];
+            if ($actRaw > 0) $revEntries[] = ['accountId' => 'asset-raw-materials', 'accountName' => 'استرداد خامات — عكس تصنيع', 'debit' => $actRaw, 'credit' => 0];
+            if ($labC > 0) $revEntries[] = ['accountId' => 'exp-mfg-labor', 'accountName' => 'عكس عمالة تصنيع', 'debit' => $labC, 'credit' => 0];
+            if ($ovhC > 0) $revEntries[] = ['accountId' => 'exp-mfg-overhead', 'accountName' => 'عكس مصاريف ورشة', 'debit' => $ovhC, 'credit' => 0];
+            if ($totCost > 0) $revEntries[] = ['accountId' => 'asset-finished-goods', 'accountName' => 'عكس إنتاج تام', 'debit' => 0, 'credit' => $totCost];
+            if ($byC > 0) $revEntries[] = ['accountId' => 'asset-byproduct', 'accountName' => 'عكس مخلفات', 'debit' => 0, 'credit' => $byC];
+            if (!empty($revEntries)) {
+                awPostBalancedJv($pdo, $activeTid, 'JV-MFG-REV-' . $wo['wo_no'], 'atomic_mfg_rev_2027', $revEntries, "قيد عكسي لتفكيك أمر التصنيع {$wo['wo_no']}", mfgLoadUsdRate($pdo, $activeTid));
+            }
+        }
+        $seal = agSealEvent($pdo, $activeTid, 'mfg', 'work_order_reversed', 'warn', 'المدير التنفيذي', "⏪ عكس/تفكيك أمر التصنيع {$wo['wo_no']} ({$wo['bom_name']}) واستعادة الخامات للمخزن", $totCost);
         $pdo->prepare("UPDATE mfg_work_orders SET status = 'reversed', seal_hash = ? WHERE id = ? AND tenant_id = ?")->execute([$seal, $woId, $activeTid]);
     });
 
-    $resp = ['success' => true, 'wo_no' => $wo['wo_no'], 'seal' => $seal];
+    $resp = ['success' => true, 'wo_no' => $wo['wo_no'], 'reversal_jv_no' => 'JV-MFG-REV-' . $wo['wo_no'], 'seal' => $seal];
     agSaveIdempotency($pdo, $activeTid, 'mfg', $txUuid, $resp);
     echo json_encode($resp, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// ============================================================================
+// 6. WORLD-CLASS MRP SIMULATOR ("هل المواد تكفي لإنتاج X وحدة؟") + AUTO-RFQ FOR SHORTAGES
+// ============================================================================
+if ($action === 'mrp_simulate') {
+    $bomId = (int)($jsonBody['bom_id'] ?? $_GET['bom_id'] ?? 0);
+    $targetUnits = max(0.01, (float)($jsonBody['target_units'] ?? $_GET['target_units'] ?? 1));
+    $stB = $pdo->prepare("SELECT * FROM mfg_boms WHERE id = ? AND tenant_id = ? LIMIT 1");
+    $stB->execute([$bomId, $activeTid]);
+    $bom = $stB->fetch(PDO::FETCH_ASSOC);
+    if (!$bom) { echo json_encode(['success' => false, 'error' => 'الوصفة غير موجودة'], JSON_UNESCAPED_UNICODE); exit; }
+
+    $stdOut = max(0.001, (float)$bom['std_output_qty']);
+    $factor = $targetUnits / $stdOut;
+    $items = mfgLoadItems($pdo, $activeTid);
+    $byId = []; foreach ($items as $it) $byId[$it['db_id']] = $it;
+    $ings = json_decode((string)$bom['ingredients_json'], true) ?: [];
+
+    $maxUnits = PHP_FLOAT_MAX;
+    $lines = []; $shortages = []; $estShortCost = 0.0; $estTotalCost = 0.0;
+    foreach ($ings as $ig) {
+        $dbId = (int)($ig['item_db_id'] ?? 0);
+        $perStd = (float)($ig['std_qty'] ?? 0);
+        $req = round($perStd * $factor, 3);
+        $avail = isset($byId[$dbId]) ? (float)$byId[$dbId]['stock'] : 0.0;
+        $uCost = isset($byId[$dbId]) && $byId[$dbId]['cost'] > 0 ? (float)$byId[$dbId]['cost'] : (float)($ig['unit_cost'] ?? 0);
+        $short = max(0.0, round($req - $avail, 3));
+        if ($perStd > 0) $maxUnits = min($maxUnits, floor(($avail / $perStd) * $stdOut * 100) / 100);
+        $estTotalCost += ($req * $uCost);
+        $estShortCost += ($short * $uCost);
+        $row = ['item_db_id' => $dbId, 'item_name' => $ig['item_name'], 'unit' => $ig['unit'] ?? 'وحدة', 'required_qty' => $req, 'available_qty' => $avail, 'shortage_qty' => $short, 'unit_cost' => round($uCost, 2), 'shortage_cost' => round($short * $uCost, 2)];
+        $lines[] = $row;
+        if ($short > 0) $shortages[] = $row;
+    }
+    if ($maxUnits === PHP_FLOAT_MAX) $maxUnits = 0.0;
+    $estTotalCost += ((float)$bom['std_labor_sdg'] + (float)$bom['std_overhead_sdg']) * $factor;
+
+    echo json_encode([
+        'success' => true, 'bom_id' => $bomId, 'bom_name' => $bom['bom_name'],
+        'target_units' => $targetUnits, 'can_produce_now' => empty($shortages),
+        'max_producible_units' => round($maxUnits, 2),
+        'est_total_cost_sdg' => round($estTotalCost, 2),
+        'est_unit_cost_sdg' => round($estTotalCost / $targetUnits, 2),
+        'est_shortage_purchase_cost' => round($estShortCost, 2),
+        'ingredients' => $lines, 'shortages' => $shortages
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'mrp_create_rfq') {
+    $bomId = (int)($jsonBody['bom_id'] ?? 0);
+    $shortages = is_array($jsonBody['shortages'] ?? null) ? $jsonBody['shortages'] : [];
+    if (empty($shortages)) { echo json_encode(['success' => false, 'error' => 'لا توجد نواقص لإنشاء طلب شراء'], JSON_UNESCAPED_UNICODE); exit; }
+    $pdo->exec("CREATE TABLE IF NOT EXISTS procurement_rfqs (id INT AUTO_INCREMENT PRIMARY KEY, tenant_id INT NOT NULL, rfq_no VARCHAR(50) NOT NULL, title VARCHAR(200) NOT NULL, items_json LONGTEXT NOT NULL, status VARCHAR(30) DEFAULT 'open', created_by VARCHAR(100) DEFAULT 'محرك MRP', seal_hash VARCHAR(32) NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, INDEX idx_pr_t (tenant_id, status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $rfqNo = 'RFQ-MRP-' . date('ymd-His');
+    $title = trim((string)($jsonBody['title'] ?? ("توريد نواقص تصنيع BOM #{$bomId}")));
+    $totEst = 0.0;
+    foreach ($shortages as $s) $totEst += (float)($s['shortage_cost'] ?? ((float)($s['shortage_qty'] ?? 0) * (float)($s['unit_cost'] ?? 0)));
+    $seal = agSealEvent($pdo, $activeTid, 'mfg', 'mrp_auto_rfq', 'info', 'محرك MRP الذكي', "إنشاء طلب عرض أسعار تلقائي {$rfqNo} لنواقص تصنيع ({$title}) بـ " . count($shortages) . " صنف", $totEst);
+    $pdo->prepare("INSERT INTO procurement_rfqs (tenant_id, rfq_no, title, items_json, status, created_by, seal_hash) VALUES (?, ?, ?, ?, 'open', 'محرك MRP', ?)")
+        ->execute([$activeTid, $rfqNo, $title, json_encode($shortages, JSON_UNESCAPED_UNICODE), $seal]);
+    echo json_encode(['success' => true, 'rfq_id' => (int)$pdo->lastInsertId(), 'rfq_no' => $rfqNo, 'est_cost' => round($totEst, 2), 'seal' => $seal], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// ============================================================================
+// 7. BATCH / LOT TRACEABILITY & RECALL VAULT (Katana + BatchMaster)
+// ============================================================================
+if ($action === 'trace_lot') {
+    $lot = trim((string)($_GET['lot'] ?? $jsonBody['lot'] ?? ''));
+    if ($lot === '') { echo json_encode(['success' => false, 'error' => 'أدخل رقم التشغيلة (Batch/Lot) للبحث'], JSON_UNESCAPED_UNICODE); exit; }
+    $st = $pdo->prepare("SELECT * FROM mfg_work_orders WHERE tenant_id = ? AND batch_lot_no LIKE ? ORDER BY id DESC LIMIT 20");
+    $st->execute([$activeTid, '%' . $lot . '%']);
+    $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as &$r) $r['raw_materials'] = json_decode((string)$r['raw_materials_json'], true) ?: [];
+    unset($r);
+    echo json_encode(['success' => true, 'lot_query' => $lot, 'count' => count($rows), 'batches' => $rows], JSON_UNESCAPED_UNICODE);
     exit;
 }
 

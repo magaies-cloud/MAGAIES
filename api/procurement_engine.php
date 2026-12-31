@@ -919,4 +919,107 @@ if ($action === 'verify_3way_match') {
     exit;
 }
 
+// ============================================================================
+// 9. ATOMIC LANDED COST ENGINE (Customs + Freight + Clearance + Insurance -> WAC + Balanced JV!)
+// ============================================================================
+require_once __DIR__ . '/atomic_worldclass_lib.php';
+
+if ($action === 'allocate_landed_cost') {
+    $poId = (int)($jsonBody['po_id'] ?? 0);
+    $method = in_array($jsonBody['allocation_method'] ?? '', ['value', 'weight', 'volume'], true) ? (string)$jsonBody['allocation_method'] : 'value';
+    $customs = max(0.0, round((float)($jsonBody['customs_sdg'] ?? 0), 2));
+    $freight = max(0.0, round((float)($jsonBody['freight_sdg'] ?? 0), 2));
+    $clearance = max(0.0, round((float)($jsonBody['clearance_sdg'] ?? 0), 2));
+    $insurance = max(0.0, round((float)($jsonBody['insurance_sdg'] ?? 0), 2));
+    $totalExtra = round($customs + $freight + $clearance + $insurance, 2);
+    $items = is_array($jsonBody['items'] ?? null) ? $jsonBody['items'] : [];
+    if ($totalExtra <= 0 || empty($items)) {
+        echo json_encode(['success' => false, 'error' => 'أدخل مصاريف الوصول (جمارك/شحن/تخليص/تأمين) والأصناف المستوردة'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    $pdo->exec("CREATE TABLE IF NOT EXISTS procurement_landed_allocations (
+        id INT AUTO_INCREMENT PRIMARY KEY, tenant_id INT NOT NULL, alloc_no VARCHAR(60) NOT NULL,
+        po_id INT NOT NULL DEFAULT 0, allocation_method VARCHAR(20) NOT NULL,
+        customs_sdg DECIMAL(15,2) DEFAULT 0, freight_sdg DECIMAL(15,2) DEFAULT 0,
+        clearance_sdg DECIMAL(15,2) DEFAULT 0, insurance_sdg DECIMAL(15,2) DEFAULT 0,
+        total_extra_sdg DECIMAL(15,2) DEFAULT 0, breakdown_json LONGTEXT NOT NULL,
+        jv_no VARCHAR(80) NULL, seal_hash VARCHAR(32) NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_pla_t (tenant_id, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    $baseSum = 0.0;
+    foreach ($items as &$it) {
+        $q = max(0.001, (float)($it['qty'] ?? 1));
+        $uCost = max(0.0, (float)($it['base_unit_cost'] ?? $it['unit_cost'] ?? 0));
+        $w = ($method === 'weight') ? max(0.001, (float)($it['weight_kg'] ?? 1) * $q)
+            : (($method === 'volume') ? max(0.001, (float)($it['volume_cbm'] ?? 1) * $q) : max(0.01, $uCost * $q));
+        $it['_basis'] = $w;
+        $baseSum += $w;
+    }
+    unset($it);
+
+    $allocNo = 'LC-' . date('ymd-His');
+    $jvNo = 'JV-' . $allocNo;
+    $breakdown = []; $allocRunning = 0.0;
+
+    agRunAtomic($pdo, function() use ($pdo, $activeTid, $poId, $method, $customs, $freight, $clearance, $insurance, $totalExtra, $items, $baseSum, $allocNo, $jvNo, &$breakdown, &$allocRunning) {
+        $n = count($items);
+        foreach ($items as $idx => $it) {
+            $share = ($idx === $n - 1) ? round($totalExtra - $allocRunning, 2) : round($totalExtra * ($it['_basis'] / max(0.0001, $baseSum)), 2);
+            $allocRunning = round($allocRunning + $share, 2);
+            $q = max(0.001, (float)($it['qty'] ?? 1));
+            $baseU = round((float)($it['base_unit_cost'] ?? $it['unit_cost'] ?? 0), 2);
+            $extraPerUnit = round($share / $q, 2);
+            $landedUnit = round($baseU + $extraPerUnit, 2);
+            $dbId = (int)($it['item_db_id'] ?? $it['db_id'] ?? 0);
+            if ($dbId > 0) {
+                $stI = $pdo->prepare("SELECT data FROM items WHERE id = ? AND tenant_id = ? LIMIT 1 FOR UPDATE");
+                $stI->execute([$dbId, $activeTid]);
+                if ($raw = $stI->fetchColumn()) {
+                    $d = json_decode((string)$raw, true) ?: [];
+                    $d['avgCost'] = $landedUnit;
+                    $d['costPrice'] = $landedUnit;
+                    $d['lastLandedCost'] = $landedUnit;
+                    $pdo->prepare("UPDATE items SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($d, JSON_UNESCAPED_UNICODE), $dbId, $activeTid]);
+                }
+            }
+            $breakdown[] = ['item_db_id' => $dbId, 'item_name' => (string)($it['item_name'] ?? 'صنف'), 'qty' => $q, 'base_unit_cost' => $baseU, 'allocated_extra_sdg' => $share, 'extra_per_unit' => $extraPerUnit, 'new_wac_landed_cost' => $landedUnit];
+        }
+        // Strict Balanced Double-Entry Landed Cost Capitalization JV (Debit == Credit, 0.00 diff!)
+        $jvEntries = [
+            ['accountId' => 'asset-inventory', 'accountName' => 'رسملة تكلفة الوصول بالمخزون', 'debit' => $totalExtra, 'credit' => 0, 'description' => "توزيع تكاليف وصول {$allocNo} ({$method})"]
+        ];
+        if ($customs > 0) $jvEntries[] = ['accountId' => 'exp-customs-clearing', 'accountName' => 'ذمة الجمارك والرسوم', 'debit' => 0, 'credit' => $customs];
+        if ($freight > 0) $jvEntries[] = ['accountId' => 'exp-freight-clearing', 'accountName' => 'ذمة الشحن والنولون', 'debit' => 0, 'credit' => $freight];
+        if ($clearance > 0) $jvEntries[] = ['accountId' => 'exp-clearance-clearing', 'accountName' => 'ذمة التخليص الجمركي', 'debit' => 0, 'credit' => $clearance];
+        if ($insurance > 0) $jvEntries[] = ['accountId' => 'exp-insurance-clearing', 'accountName' => 'ذمة التأمين البحري/البري', 'debit' => 0, 'credit' => $insurance];
+        awPostBalancedJv($pdo, $activeTid, $jvNo, 'atomic_landed_cost_2027', $jvEntries, "قيد رسملة تكاليف الوصول الذري {$allocNo}");
+
+        $seal = agSealEvent($pdo, $activeTid, 'procurement', 'landed_cost_capitalized', 'info', 'إدارة الاستيراد', "توزيع تكلفة وصول {$allocNo} بطريقة ({$method}) بإجمالي " . number_format($totalExtra, 2) . " ج.س وتحديث متوسط التكلفة WAC", $totalExtra);
+        $pdo->prepare("INSERT INTO procurement_landed_allocations (tenant_id, alloc_no, po_id, allocation_method, customs_sdg, freight_sdg, clearance_sdg, insurance_sdg, total_extra_sdg, breakdown_json, jv_no, seal_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+            ->execute([$activeTid, $allocNo, $poId, $method, $customs, $freight, $clearance, $insurance, $totalExtra, json_encode($breakdown, JSON_UNESCAPED_UNICODE), $jvNo, $seal]);
+    });
+
+    echo json_encode(['success' => true, 'alloc_no' => $allocNo, 'jv_no' => $jvNo, 'allocation_method' => $method, 'total_extra_sdg' => $totalExtra, 'breakdown' => $breakdown], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'get_rfq_portal_link') {
+    $rfqId = (int)($_GET['rfq_id'] ?? $jsonBody['rfq_id'] ?? 0);
+    $st = $pdo->prepare("SELECT id, rfq_no, title FROM procurement_rfqs WHERE id = ? AND tenant_id = ? LIMIT 1");
+    $st->execute([$rfqId, $activeTid]);
+    $rfq = $st->fetch(PDO::FETCH_ASSOC);
+    if (!$rfq) { echo json_encode(['success' => false, 'error' => 'طلب التسعير RFQ غير موجود'], JSON_UNESCAPED_UNICODE); exit; }
+    $secret = (defined('SAAS_ADMIN_TOKEN') ? SAAS_ADMIN_TOKEN : (getenv('SAAS_ADMIN_TOKEN') ?: 'MAGAIEES_RFQ_2027')) . '_RFQ';
+    $sig = substr(hash_hmac('sha256', "RFQ|{$activeTid}|{$rfqId}", $secret), 0, 22);
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $host = $_SERVER['HTTP_HOST'] ?? '127.0.0.1';
+    $baseDir = rtrim(str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/api/procurement_engine.php'))), '/');
+    if ($baseDir === '.' || $baseDir === '/') $baseDir = '';
+    $url = "{$scheme}://{$host}{$baseDir}/rfq-portal.php?t={$activeTid}&rfq={$rfqId}&sig={$sig}";
+    echo json_encode(['success' => true, 'rfq_id' => $rfqId, 'rfq_no' => $rfq['rfq_no'], 'sig' => $sig, 'portal_url' => $url], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 echo json_encode(['success' => false, 'error' => 'إجراء غير معروف في محرك المشتريات الذكية'], JSON_UNESCAPED_UNICODE);

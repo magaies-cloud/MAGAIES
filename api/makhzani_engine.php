@@ -322,6 +322,137 @@ if ($action === 'build_bundle') {
     exit;
 }
 
+// 5. WORLD-CLASS IMEI / SERIAL NUMBER & DIGITAL WARRANTY VAULT + AI MIN-MAX AUTO-REPLENISHMENT
+require_once __DIR__ . '/atomic_worldclass_lib.php';
+awEnsureErpMirrorTables($pdo);
+try {
+    $pdo->exec("CREATE TABLE IF NOT EXISTS makhzani_serial_warranty (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        tenant_id INT NOT NULL,
+        serial_no VARCHAR(100) NOT NULL,
+        item_db_id INT NOT NULL DEFAULT 0,
+        item_name VARCHAR(200) NOT NULL,
+        status ENUM('in_stock','sold','warranty_claim','replaced') NOT NULL DEFAULT 'in_stock',
+        customer_name VARCHAR(160) NULL,
+        customer_phone VARCHAR(50) NULL,
+        invoice_no VARCHAR(80) NULL,
+        warranty_months INT NOT NULL DEFAULT 12,
+        sold_at DATETIME NULL,
+        warranty_expires_at DATE NULL,
+        notes VARCHAR(300) NULL,
+        seal_hash VARCHAR(32) NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_msw_serial (tenant_id, serial_no),
+        INDEX idx_msw_phone (tenant_id, customer_phone)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+} catch (Throwable $e) {}
+
+if ($action === 'register_serial') {
+    $sn = strtoupper(trim((string)($jsonBody['serial_no'] ?? '')));
+    $itemId = (int)($jsonBody['item_db_id'] ?? 0);
+    $itemNm = trim((string)($jsonBody['item_name'] ?? ''));
+    $wMonths = max(0, min(120, (int)($jsonBody['warranty_months'] ?? 12)));
+    if (strlen($sn) < 4 || $itemNm === '') { echo json_encode(['success' => false, 'error' => 'أدخل الرقم التسلسلي/IMEI (4 خانات فأكثر) واسم الصنف'], JSON_UNESCAPED_UNICODE); exit; }
+    try {
+        $seal = agSealEvent($pdo, $activeTid, 'makhzani', 'serial_registered', 'info', 'أمين المخزن', "تسجيل سيريال/IMEI [{$sn}] للصنف {$itemNm} بضمان {$wMonths} شهراً", 0);
+        $pdo->prepare("INSERT INTO makhzani_serial_warranty (tenant_id, serial_no, item_db_id, item_name, status, warranty_months, seal_hash) VALUES (?, ?, ?, ?, 'in_stock', ?, ?)")
+            ->execute([$activeTid, $sn, $itemId, $itemNm, $wMonths, $seal]);
+        echo json_encode(['success' => true, 'id' => (int)$pdo->lastInsertId(), 'serial_no' => $sn, 'seal' => $seal], JSON_UNESCAPED_UNICODE);
+    } catch (Throwable $e) {
+        echo json_encode(['success' => false, 'error' => 'الرقم التسلسلي/IMEI مسجل مسبقاً في خزنة الضمان!'], JSON_UNESCAPED_UNICODE);
+    }
+    exit;
+}
+
+if ($action === 'assign_serial_sale') {
+    $sn = strtoupper(trim((string)($jsonBody['serial_no'] ?? '')));
+    $cName = trim((string)($jsonBody['customer_name'] ?? ''));
+    $cPhone = preg_replace('/[^0-9+]/', '', (string)($jsonBody['customer_phone'] ?? ''));
+    $invNo = trim((string)($jsonBody['invoice_no'] ?? ''));
+    $st = $pdo->prepare("SELECT * FROM makhzani_serial_warranty WHERE tenant_id = ? AND serial_no = ? LIMIT 1");
+    $st->execute([$activeTid, $sn]);
+    $row = $st->fetch(PDO::FETCH_ASSOC);
+    if (!$row) { echo json_encode(['success' => false, 'error' => 'الرقم التسلسلي غير مسجل في المخزن'], JSON_UNESCAPED_UNICODE); exit; }
+    if ($row['status'] === 'sold') { echo json_encode(['success' => false, 'error' => '🚨 هذا الرقم التسلسلي/IMEI مباع مسبقاً للعميل: ' . $row['customer_name']], JSON_UNESCAPED_UNICODE); exit; }
+    $months = max(0, (int)($jsonBody['warranty_months'] ?? $row['warranty_months']));
+    $expDate = $months > 0 ? date('Y-m-d', strtotime("+{$months} months")) : null;
+    $seal = agSealEvent($pdo, $activeTid, 'makhzani', 'serial_warranty_activated', 'info', 'المبيعات', "تفعيل ضمان سيريال [{$sn}] للعميل {$cName} حتى {$expDate}", 0);
+    $pdo->prepare("UPDATE makhzani_serial_warranty SET status = 'sold', customer_name = ?, customer_phone = ?, invoice_no = ?, warranty_months = ?, sold_at = NOW(), warranty_expires_at = ?, seal_hash = ? WHERE id = ? AND tenant_id = ?")
+        ->execute([$cName, $cPhone, $invNo ?: null, $months, $expDate, $seal, (int)$row['id'], $activeTid]);
+    echo json_encode(['success' => true, 'serial_no' => $sn, 'warranty_expires_at' => $expDate, 'seal' => $seal], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'lookup_serial') {
+    $q = trim((string)($_GET['q'] ?? $jsonBody['q'] ?? ''));
+    $st = $pdo->prepare("SELECT * FROM makhzani_serial_warranty WHERE tenant_id = ? AND (serial_no LIKE ? OR customer_phone LIKE ?) ORDER BY id DESC LIMIT 20");
+    $st->execute([$activeTid, '%' . strtoupper($q) . '%', '%' . $q . '%']);
+    $list = $st->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($list as &$r) {
+        $r['warranty_valid'] = (!empty($r['warranty_expires_at']) && $r['warranty_expires_at'] >= date('Y-m-d'));
+    }
+    unset($r);
+    echo json_encode(['success' => true, 'results' => $list], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'ai_replenish_radar') {
+    $leadDays = max(1, min(90, (int)($_GET['lead_days'] ?? $jsonBody['lead_days'] ?? 7)));
+    $items = awLoadItemsSafe($pdo, $activeTid);
+    // Calculate 30-day outflow burn velocity from movements & store orders
+    $burnByItem = [];
+    try {
+        $stM = $pdo->prepare("SELECT item_db_id, SUM(ABS(qty_delta)) AS q FROM makhzani_movements WHERE tenant_id = ? AND qty_delta < 0 AND created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY) GROUP BY item_db_id");
+        $stM->execute([$activeTid]);
+        while ($mr = $stM->fetch(PDO::FETCH_ASSOC)) $burnByItem[(int)$mr['item_db_id']] = (float)$mr['q'];
+    } catch (Throwable $e) {}
+    try {
+        $stS = $pdo->prepare("SELECT items_json FROM store_orders WHERE tenant_id = ? AND order_status NOT IN ('cancelled','returned') AND created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)");
+        $stS->execute([$activeTid]);
+        while ($sr = $stS->fetch(PDO::FETCH_ASSOC)) {
+            foreach (json_decode((string)$sr['items_json'], true) ?: [] as $it) {
+                $id = (int)($it['db_id'] ?? 0);
+                if ($id > 0) $burnByItem[$id] = ($burnByItem[$id] ?? 0.0) + (float)($it['qty'] ?? 0);
+            }
+        }
+    } catch (Throwable $e) {}
+
+    $radar = [];
+    foreach ($items as $it) {
+        $b30 = (float)($burnByItem[$it['db_id']] ?? 0.0);
+        $daily = round($b30 / 30.0, 3);
+        $dos = ($daily > 0.001) ? round($it['stock'] / $daily, 1) : (($it['stock'] <= $it['min_stock']) ? 0.0 : 999.0);
+        $targetStock = max($it['min_stock'] * 2, ceil($daily * ($leadDays * 2)));
+        $suggestQty = max(0.0, round($targetStock - $it['stock'], 2));
+        if ($dos <= $leadDays || $it['stock'] <= $it['min_stock']) {
+            $radar[] = [
+                'item_db_id' => $it['db_id'], 'item_name' => $it['name'], 'unit' => $it['unit'],
+                'current_stock' => $it['stock'], 'min_stock' => $it['min_stock'],
+                'sold_30d' => round($b30, 2), 'daily_velocity' => $daily,
+                'days_of_stock' => $dos, 'suggested_order_qty' => max(1.0, $suggestQty),
+                'est_cost_sdg' => round(max(1.0, $suggestQty) * $it['cost'], 2),
+                'urgency' => ($it['stock'] <= 0 || $dos <= 3) ? 'critical' : 'warn'
+            ];
+        }
+    }
+    usort($radar, fn($a, $b) => $a['days_of_stock'] <=> $b['days_of_stock']);
+    echo json_encode(['success' => true, 'lead_days' => $leadDays, 'critical_count' => count($radar), 'recommendations' => $radar], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'generate_replenish_rfq') {
+    $recs = is_array($jsonBody['recommendations'] ?? null) ? $jsonBody['recommendations'] : [];
+    if (empty($recs)) { echo json_encode(['success' => false, 'error' => 'لا توجد نواقص محددة لإنشاء طلب توريد'], JSON_UNESCAPED_UNICODE); exit; }
+    $pdo->exec("CREATE TABLE IF NOT EXISTS procurement_rfqs (id INT AUTO_INCREMENT PRIMARY KEY, tenant_id INT NOT NULL, rfq_no VARCHAR(50) NOT NULL, title VARCHAR(200) NOT NULL, items_json LONGTEXT NOT NULL, status VARCHAR(30) DEFAULT 'open', created_by VARCHAR(100) DEFAULT 'مخزني AI', seal_hash VARCHAR(32) NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, INDEX idx_pr_t (tenant_id, status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $rfqNo = 'RFQ-AI-' . date('ymd-His');
+    $tot = 0.0; foreach ($recs as $r) $tot += (float)($r['est_cost_sdg'] ?? 0);
+    $seal = agSealEvent($pdo, $activeTid, 'makhzani', 'ai_auto_replenish_rfq', 'info', 'رادار التوريد الذكي', "إنشاء RFQ تلقائي {$rfqNo} لـ " . count($recs) . " صنف تحت حد إعادة الطلب", $tot);
+    $pdo->prepare("INSERT INTO procurement_rfqs (tenant_id, rfq_no, title, items_json, status, created_by, seal_hash) VALUES (?, ?, ?, ?, 'open', 'رادار مخزني AI', ?)")
+        ->execute([$activeTid, $rfqNo, 'إعادة تزويد تلقائية AI (' . count($recs) . ' أصناف)', json_encode($recs, JSON_UNESCAPED_UNICODE), $seal]);
+    echo json_encode(['success' => true, 'rfq_id' => (int)$pdo->lastInsertId(), 'rfq_no' => $rfqNo, 'est_cost_sdg' => round($tot, 2), 'seal' => $seal], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 // BOOTSTRAP: Full Warehouse Snapshot + FEFO Expiry Radar + In-Transit + Blind Audits + Valuation
 $items = makhzaniLoadItems($pdo, $activeTid);
 $totalValuationSdg = 0.0; $lowStockCount = 0;

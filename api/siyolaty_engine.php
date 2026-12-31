@@ -183,6 +183,110 @@ $proj30 = round($liquidNow - $whatIfPurchase - $monthlyObligationBurn + ($totalA
 $proj60 = round($proj30 - $monthlyObligationBurn + ($totalAr * 0.3), 2);
 $proj90 = round($proj60 - $monthlyObligationBurn, 2);
 
+// ============================================================================
+// WORLD-CLASS 30-DAY AI DAILY CASHFLOW & LIQUIDITY GAP RADAR (Treasury + PDC + «طلب» COD)
+// ============================================================================
+function siyolatyBuild30DayRadar(PDO $pdo, int $tid, float $openingCash, float $dailyBurn): array {
+    $todayTs = strtotime(date('Y-m-d'));
+    $daysMap = [];
+    for ($d = 0; $d < 30; $d++) {
+        $dt = date('Y-m-d', $todayTs + ($d * 86400));
+        $daysMap[$dt] = ['day' => $d + 1, 'date' => $dt, 'inflows_sdg' => 0.0, 'outflows_sdg' => round($dailyBurn, 2), 'events' => []];
+    }
+
+    // 1. Incoming & Outgoing PDC Cheques due in next 30 days
+    $pdcInTot = 0.0; $pdcOutTot = 0.0;
+    try {
+        $stP = $pdo->prepare("SELECT instrument_type, amount_sdg, paid_sdg, due_date, party_name, check_no FROM pdc_instruments WHERE tenant_id = ? AND status IN ('in_vault','under_collection') AND due_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 29 DAY)");
+        $stP->execute([$tid]);
+        while ($pr = $stP->fetch(PDO::FETCH_ASSOC)) {
+            $dt = substr((string)$pr['due_date'], 0, 10);
+            if (!isset($daysMap[$dt])) continue;
+            $amt = round(max(0.0, (float)$pr['amount_sdg'] - (float)($pr['paid_sdg'] ?? 0)), 2);
+            if ($amt <= 0) continue;
+            if ($pr['instrument_type'] === 'incoming_check') {
+                $daysMap[$dt]['inflows_sdg'] = round($daysMap[$dt]['inflows_sdg'] + $amt, 2);
+                $pdcInTot += $amt;
+                $daysMap[$dt]['events'][] = "شيك وارد #{$pr['check_no']} (+{$amt})";
+            } elseif (in_array($pr['instrument_type'], ['outgoing_check', 'promissory_note'], true)) {
+                $daysMap[$dt]['outflows_sdg'] = round($daysMap[$dt]['outflows_sdg'] + $amt, 2);
+                $pdcOutTot += $amt;
+                $daysMap[$dt]['events'][] = "شيك/كمبيالة صادر #{$pr['check_no']} (-{$amt})";
+            }
+        }
+    } catch (Throwable $e) {}
+
+    // 2. «طلب» Online Store COD Receivables with Couriers (expected settlement in +3 days)
+    $storeCodTot = 0.0;
+    try {
+        $stC = $pdo->prepare("SELECT COALESCE(SUM(grand_total_sdg),0) FROM store_orders WHERE tenant_id = ? AND pay_method = 'cod' AND payment_status = 'cod_with_courier' AND order_status IN ('shipped','delivered')");
+        $stC->execute([$tid]);
+        $storeCodTot = round((float)$stC->fetchColumn(), 2);
+        if ($storeCodTot > 0) {
+            $codDt = date('Y-m-d', $todayTs + (3 * 86400));
+            if (isset($daysMap[$codDt])) {
+                $daysMap[$codDt]['inflows_sdg'] = round($daysMap[$codDt]['inflows_sdg'] + $storeCodTot, 2);
+                $daysMap[$codDt]['events'][] = "تحصيل عهد COD «طلب» (+{$storeCodTot})";
+            }
+        }
+    } catch (Throwable $e) {}
+
+    // 3. Project BOQ Unreleased Claims Receivable (expected in +10 days)
+    $projClaimsTot = 0.0;
+    try {
+        $stB = $pdo->prepare("SELECT COALESCE(SUM(net_payable_sdg),0) FROM proj_boq_claims WHERE tenant_id = ? AND created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)");
+        $stB->execute([$tid]);
+        $projClaimsTot = round((float)$stB->fetchColumn(), 2);
+        if ($projClaimsTot > 0) {
+            $clDt = date('Y-m-d', $todayTs + (10 * 86400));
+            if (isset($daysMap[$clDt])) {
+                $daysMap[$clDt]['inflows_sdg'] = round($daysMap[$clDt]['inflows_sdg'] + $projClaimsTot, 2);
+                $daysMap[$clDt]['events'][] = "مستخلصات مشاريعي (+{$projClaimsTot})";
+            }
+        }
+    } catch (Throwable $e) {}
+
+    $running = round($openingCash, 2);
+    $firstGapDay = null; $firstGapDate = null; $minBal = $running; $timeline = [];
+    foreach ($daysMap as $dt => $row) {
+        $running = round($running + $row['inflows_sdg'] - $row['outflows_sdg'], 2);
+        $row['ending_balance_sdg'] = $running;
+        if ($running < $minBal) $minBal = $running;
+        if ($running < 0 && $firstGapDay === null) {
+            $firstGapDay = $row['day'];
+            $firstGapDate = $dt;
+        }
+        $timeline[] = $row;
+    }
+
+    $earlyWarn14 = ($firstGapDay !== null && $firstGapDay <= 14);
+    if ($earlyWarn14) {
+        agSealEvent($pdo, $tid, 'siyolaty', 'liquidity_gap_14d_warning', 'critical', 'رادار السيولة 30 يوم', "🚨 إنذار فجوة سيولة مبكر: متوقع عجز نقدي في اليوم {$firstGapDay} ({$firstGapDate}) بحد أدنى " . number_format($minBal, 0) . " ج.س!", abs($minBal));
+    }
+
+    return [
+        'opening_cash_sdg' => round($openingCash, 2),
+        'daily_burn_sdg' => round($dailyBurn, 2),
+        'pdc_incoming_30d' => round($pdcInTot, 2),
+        'pdc_outgoing_30d' => round($pdcOutTot, 2),
+        'store_cod_expected' => $storeCodTot,
+        'project_claims_expected' => $projClaimsTot,
+        'ending_day30_sdg' => $running,
+        'min_balance_30d_sdg' => round($minBal, 2),
+        'has_liquidity_gap' => ($firstGapDay !== null),
+        'early_warning_14d' => $earlyWarn14,
+        'first_gap_day' => $firstGapDay,
+        'first_gap_date' => $firstGapDate,
+        'timeline_30d' => $timeline
+    ];
+}
+
+$radar30d = siyolatyBuild30DayRadar($pdo, $activeTid, (float)($liquidNow ?? 0), (float)($dailyBurn ?? 0));
+if ($action === 'forecast_30d_radar') {
+    echo json_encode(['success' => true, 'radar_30d' => $radar30d], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 echo json_encode([
     'success' => true,
     'tenant_id' => $activeTid,
@@ -224,8 +328,9 @@ echo json_encode([
         'day_30_sdg' => $proj30,
         'day_60_sdg' => $proj60,
         'day_90_sdg' => $proj90,
-        'shortfall_alert' => ($proj30 < 0 || $proj60 < 0 || $proj90 < 0)
+        'shortfall_alert' => ($proj30 < 0 || $proj60 < 0 || $proj90 < 0 || !empty($radar30d['has_liquidity_gap']))
     ],
+    'radar_30d' => $radar30d,
     'governance_chain' => agVerifyChainIntegrity($pdo, $activeTid),
     'positions' => $positions
 ], JSON_UNESCAPED_UNICODE);

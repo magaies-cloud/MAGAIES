@@ -96,6 +96,7 @@ html[data-mode="light"] .pbtn.on{color:#92400e;background:#fef3c7}
     <button type="button" class="ibtn" onclick="reprintLastReceipt()" title="إعادة طباعة آخر إيصال أو إرساله واتساب">🖨️ آخر إيصال</button>
     <button type="button" class="ibtn" id="retModeBtn" onclick="toggleReturnMode()">↩ مرتجع</button>
     <button type="button" class="ibtn" onclick="toggleProfitEye()" title="إظهار/إخفاء رادار الربح اللحظي للمدير">👁 الربح</button>
+    <a class="ibtn" href="mobile-store.php" style="border-color:#10b981;color:#34d399">🛍️ طلب (المتجر)</a>
     <a class="ibtn" href="mobile-takeed.php" style="border-color:#f59e0b;color:#fbbf24">✓ تأكيد</a>
     <a class="ibtn" href="mobile-dashboard.php">↩ الرئيسية</a>
     <?php endif; ?>
@@ -198,11 +199,12 @@ html[data-mode="light"] .pbtn.on{color:#92400e;background:#fef3c7}
 </div>
 
 <?php if (!$isPublicCatalog): ?>
-<!-- 2. KYTE-STYLE CATALOG & WHATSAPP ORDER INBOX -->
+<!-- 2. KYTE-STYLE CATALOG, «طلب» BOPIS PICKUP & WHATSAPP ORDER INBOX -->
 <div id="view-inbox" style="display:none;max-width:760px;margin:12px auto;padding:0 12px">
   <div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center"><span>📲 طلبات الزبائن الواردة من الكتالوج الرقمي والواتساب</span><button class="ibtn" onclick="bootstrapCashier()">🔄 تحديث</button></div>
+    <div style="display:flex;justify-content:space-between;align-items:center"><span>📲 طلبات الزبائن الواردة من «طلب» (استلام من الفرع BOPIS) وشباك الصالة</span><button class="ibtn" onclick="bootstrapCashier()">🔄 تحديث</button></div>
     <div id="inboxList" style="display:grid;gap:8px"></div>
+    <div id="bopisBox" style="display:grid;gap:8px;margin-top:6px"></div>
   </div>
 </div>
 
@@ -238,7 +240,10 @@ html[data-mode="light"] .pbtn.on{color:#92400e;background:#fef3c7}
       <img id="catQrImg" src="" alt="Catalog QR" style="width:180px;height:180px;display:block;margin:0 auto">
     </div>
     <input id="catUrlInput" dir="ltr" readonly onclick="this.select()">
-    <button type="button" class="btn b-sky" onclick="navigator.clipboard.writeText(document.getElementById('catUrlInput').value)">📋 نسخ رابط الكتالوج الرقمي للمتجر</button>
+    <div class="row2">
+      <button type="button" class="btn b-sky" onclick="navigator.clipboard.writeText(document.getElementById('catUrlInput').value)">📋 نسخ رابط المتجر</button>
+      <a class="btn b-pay" href="mobile-store.php" style="text-decoration:none">🛍️ فتح إدارة «طلب» والمتجر الذري</a>
+    </div>
   </div>
 </div>
 
@@ -435,8 +440,24 @@ async function bootstrapCashier() {
     document.getElementById('shiftCloseBox').style.display = sh ? 'grid' : 'none';
     if (sh) document.getElementById('shActiveBadge').textContent = '🟢 وردية مفتوحة: ' + sh.cashier_name + ' (' + sh.branch_name + ')';
     renderOrdersAndKds(j.orders || []);
+    const bp = document.getElementById('bopisBox');
+    if (bp) {
+      const picks = j.store_pickups || [];
+      bp.innerHTML = picks.length ? ('<div style="font-size:.82rem;color:#34d399;margin-top:4px">🛍️ طلبات «طلب» الأونلاين (جاهزة للاستلام من الفرع BOPIS):</div>' + picks.map(p => `
+        <div class="cline" style="border-color:#10b981">
+          <div class="ctop"><span>🛍️ طلب #${p.order_no} — ${p.customer_name} (${p.customer_phone||'-'})</span><b style="color:var(--ok)">${fmt(p.grand_total_sdg)} ج.س</b></div>
+          <button type="button" class="btn b-pay" style="padding:8px;font-size:.82rem" onclick="completeBopisPickup('${p.order_no}')">✅ تسليم للعميل من الفرع (BOPIS)</button>
+        </div>`).join('')) : '';
+    }
   } catch (e) {}
   renderCats(); renderGrid(); renderParks(); renderCart();
+}
+async function completeBopisPickup(orderNo) {
+  if (!confirm('تأكيد تسليم طلب «طلب» #' + orderNo + ' للعميل من الفرع الآن؟')) return;
+  const r = await fetch('api/cashier_engine.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'complete_store_pickup', order_no: orderNo, cashier_name: document.getElementById('shCashier')?.value || 'الكاشير' }) });
+  const j = await r.json();
+  if (j.success) { alert('✅ تم تسليم طلب «طلب» #' + orderNo + ' بنجاح!'); bootstrapCashier(); }
+  else alert(j.error || 'تعذر التسليم');
 }
 
 function renderCats() {
@@ -961,5 +982,6 @@ bootstrapCashier();
 </script>
 <script src="js/mobile-14-constitution.js?v=2027_12_27_v182"></script>
 <script src="js/mobile-top-chrome-2027.js?v=2027_12_27_v182" defer></script>
+<script src="js/atomic-worldclass-addons.js?v=2027_v201" defer></script>
 </body>
 </html>

@@ -82,6 +82,7 @@ th{background:var(--card2);color:var(--mut);font-size:.76rem}
   <button type="button" class="ntab on" id="tb-wo" onclick="showTab('wo')">⚙️ تشغيل أمر تصنيع / خلطة (ACID)</button>
   <button type="button" class="ntab" id="tb-cut" onclick="showTab('cut')">✂️ محرك التقطيع الذكي (1D حديد / 2D ألواح وقماش)</button>
   <button type="button" class="ntab" id="tb-bom" onclick="showTab('bom')">🧪 بناء وصفة / خلطة جديدة (BOM)</button>
+  <button type="button" class="ntab" id="tb-mrp" onclick="showTab('mrp')">🔮 محاكي MRP وتتبع التشغيلة</button>
   <button type="button" class="ntab" id="tb-hist" onclick="showTab('hist')">📜 سجل التشغيلات وخطط القص والحوكمة</button>
 </nav>
 
@@ -177,7 +178,28 @@ th{background:var(--card2);color:var(--mut);font-size:.76rem}
     <button type="button" class="btn b-vio" onclick="createBom()">💾 اعتماد وحفظ الوصفة (BOM)</button>
   </section>
 
-  <!-- TAB 4: WORK ORDERS HISTORY & SAVED CUT PLANS -->
+  <!-- TAB 4: WORLD-CLASS MRP SIMULATOR & BATCH/LOT TRACEABILITY -->
+  <section id="pane-mrp" class="lst hide">
+    <div class="card" style="border-color:#0284c7">
+      <div class="chdr"><span>🔮 محاكي جاهزية المواد الخام (MRP — هل تكفي خامات مخزني لإنتاج X وحدة؟)</span></div>
+      <div class="row3">
+        <div><label>الوصفة (BOM)</label><select id="mrpBom"></select></div>
+        <div><label>الكمية المستهدف إنتاجها</label><input id="mrpQty" type="number" step="1" min="1" value="10"></div>
+        <div style="display:flex;align-items:end"><button type="button" class="btn b-sky" onclick="runMrpSim()">⚡ احسب الجاهزية والنواقص</button></div>
+      </div>
+      <div id="mrpResult" class="lst"></div>
+    </div>
+    <div class="card" style="border-color:#10b981">
+      <div class="chdr"><span>🔎 خزنة تتبع التشغيلات والاستدعاء (Batch / Lot Traceability)</span></div>
+      <div class="row2">
+        <input id="lotQuery" dir="ltr" placeholder="أدخل رقم التشغيلة (مثال: LOT-261231)...">
+        <button type="button" class="btn b-ok" onclick="runLotTrace()">🔎 تتبع التشغيلة وخاماتها</button>
+      </div>
+      <div id="lotResult" class="lst"></div>
+    </div>
+  </section>
+
+  <!-- TAB 5: WORK ORDERS HISTORY & SAVED CUT PLANS -->
   <section id="pane-hist" class="lst hide">
     <div class="card">
       <div class="chdr"><span>⚙️ سجل أوامر التصنيع وتكلفة الوحدة الفعلية (مع عكس/تفكيك بـ PIN)</span></div>
@@ -194,7 +216,7 @@ th{background:var(--card2);color:var(--mut);font-size:.76rem}
 <script>
 window.TID = <?= (int)$activeTid ?>;
 let D = { usd_rate: 2500, kpis: {}, items: [], boms: [], work_orders: [], cut_plans: [], gov_alerts: [] };
-let CUR = 'SDG';
+let CUR = 'SDG', LAST_MRP = null;
 let BOM_INGS = [{ item_db_id: 0, item_name: '', std_qty: 1, unit_cost: 0 }];
 let CUT_ROWS = [{ length_cm: 210, width_cm: 60, qty: 4 }, { length_cm: 140, width_cm: 40, qty: 6 }];
 
@@ -204,7 +226,38 @@ function toast(msg, err){ const t=document.getElementById('toast'); t.textConten
 function toggleMode(){ const n=document.documentElement.getAttribute('data-mode')==='light'?'dark':'light'; document.documentElement.setAttribute('data-mode',n); localStorage.setItem('magaies_takeed_mode',n); }
 document.documentElement.setAttribute('data-mode', localStorage.getItem('magaies_takeed_mode') || 'dark');
 function toggleCur(){ CUR = CUR === 'SDG' ? 'USD' : 'SDG'; document.getElementById('curBtn').textContent = CUR === 'USD' ? '$ ⇄ ج.س' : 'ج.س ⇄ $'; renderAll(); }
-function showTab(id){ ['wo','cut','bom','hist'].forEach(k=>{ document.getElementById('pane-'+k).classList.toggle('hide', k!==id); document.getElementById('tb-'+k).classList.toggle('on', k===id); }); }
+function showTab(id){ ['wo','cut','bom','mrp','hist'].forEach(k=>{ document.getElementById('pane-'+k).classList.toggle('hide', k!==id); document.getElementById('tb-'+k).classList.toggle('on', k===id); }); }
+
+async function runMrpSim(){
+  const bid = parseInt(document.getElementById('mrpBom').value || '0', 10);
+  const qty = parseFloat(document.getElementById('mrpQty').value || '1') || 1;
+  const j = await apiPost({ action: 'mrp_simulate', bom_id: bid, target_units: qty });
+  if (!j.success) { toast(j.error || 'تعذر المحاكاة', true); return; }
+  LAST_MRP = j;
+  document.getElementById('mrpResult').innerHTML = `
+    <div class="lrow" style="border-color:${j.can_produce_now?'#10b981':'#ef4444'}">
+      <div><b>${j.can_produce_now?'✅ الخامات كافية 100% للإنتاج الفوري':'🚨 نقص خامات بالمخزن'}</b> • أقصى كمية يمكن إنتاجها الآن: <b style="color:#38bdf8">${j.max_producible_units}</b> • التكلفة التقديرية للوحدة: <b>${fmt(j.est_unit_cost_sdg)}</b></div>
+      ${!j.can_produce_now ? `<button type="button" class="ibtn" style="border-color:#f59e0b;color:#fbbf24" onclick="createMrpRfq()">⚡ إنشاء RFQ شراء للنواقص (${fmt(j.est_shortage_purchase_cost)})</button>` : ''}
+    </div>` + (j.ingredients || []).map(x => `<div class="lrow" style="border-color:${x.shortage_qty>0?'#ef4444':'#334155'}"><span>${esc(x.item_name)} — المطلوب: <b>${x.required_qty}</b> | المتاح: <b>${x.available_qty}</b></span><b style="color:${x.shortage_qty>0?'#ef4444':'#10b981'}">${x.shortage_qty>0?('نقص: '+x.shortage_qty):'متوفر ✓'}</b></div>`).join('');
+}
+async function createMrpRfq(){
+  if (!LAST_MRP || !LAST_MRP.shortages?.length) return;
+  const j = await apiPost({ action: 'mrp_create_rfq', bom_id: LAST_MRP.bom_id, title: 'نواقص تصنيع: ' + LAST_MRP.bom_name, shortages: LAST_MRP.shortages });
+  if (j.success) toast('✅ تم إنشاء طلب عروض الأسعار ' + j.rfq_no + ' تلقائياً في الدرع الذكي للمشتريات!');
+  else toast(j.error || 'تعذر الإنشاء', true);
+}
+async function runLotTrace(){
+  const q = document.getElementById('lotQuery').value.trim();
+  const r = await fetch('api/mfg_engine.php?action=trace_lot&lot=' + encodeURIComponent(q));
+  const j = await r.json();
+  if (!j.success) { toast(j.error || 'تعذر البحث', true); return; }
+  document.getElementById('lotResult').innerHTML = (j.batches || []).map(b => `
+    <div class="lrow" style="border-color:#10b981">
+      <div><b>تشغيلة ${esc(b.batch_lot_no)}</b> • أمر ${esc(b.wo_no)} (${esc(b.bom_name)}) • منتج سليم: <b>${b.produced_good_qty}</b> • هالك: ${b.scrap_qty} • صلاحية: ${esc(b.expiry_date || '-')}
+      <div style="font-size:.75rem;color:var(--mut)">الخامات المستهلكة: ${(b.raw_materials||[]).map(x=>`${esc(x.item_name)} (${x.actual_qty})`).join(' ، ')}</div></div>
+      <span class="pill p-sky">#${esc(b.seal_hash || '')}</span>
+    </div>`).join('') || '<div style="color:var(--mut);padding:10px">لا توجد تشغيلات مطابقة لهذا الرقم.</div>';
+}
 
 function toggleCutMode(){
   const is2d = document.getElementById('cutMode').value === '2d_sheet';
@@ -246,7 +299,9 @@ function renderAll(){
 
   const wb = document.getElementById('woBom');
   const pv = wb.value;
-  wb.innerHTML = D.boms.map(b=>`<option value="${b.id}">${esc(b.bom_code)} — ${esc(b.bom_name)} (ينتج ${b.std_output_qty} • تكلفة وحدة: ${fmt(b.est_unit_cogs_sdg)})</option>`).join('') || '<option value="0">أنشئ أول وصفة من تبويب 🧪</option>';
+  const bomOpts = D.boms.map(b=>`<option value="${b.id}">${esc(b.bom_code)} — ${esc(b.bom_name)} (ينتج ${b.std_output_qty} • تكلفة وحدة: ${fmt(b.est_unit_cogs_sdg)})</option>`).join('') || '<option value="0">أنشئ أول وصفة من تبويب 🧪</option>';
+  wb.innerHTML = bomOpts;
+  const mb = document.getElementById('mrpBom'); if (mb) mb.innerHTML = bomOpts;
   if(pv && D.boms.some(b=>String(b.id)===pv)) wb.value = pv;
 
   renderWoPreview();

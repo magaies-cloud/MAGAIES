@@ -102,6 +102,12 @@ input,select{width:100%;background:var(--inp);color:var(--txt);border:var(--bw) 
     <button type="button" class="btn b-save" id="btnSubmit" onclick="addPos()">✓ حفظ في ميزانية «سيولتي» فوراً</button>
     <div id="posList" style="display:grid;gap:6px"></div>
   </section>
+
+  <!-- 6. UNIFIED 30-DAY AI LIQUIDITY GAP RADAR (Cash + PDC + «طلب» COD + Projects) -->
+  <section class="card" style="border-color:#0284c7">
+    <div style="font-size:.95rem">📡 رادار توقع السيولة اليومي لـ 30 يوماً (شيكات PDC + عهد COD «طلب» + مستخلصات مشاريعي)</div>
+    <div id="radar30Box" style="display:grid;gap:7px"></div>
+  </section>
 </main>
 
 <script>
@@ -167,6 +173,22 @@ async function loadSiyolaty() {
     <div class="item"><span class="kl">📈 الربح الدفتري للشهر</span><b class="kv" style="color:var(--ok)">${valStr(g.book_profit, totA)}</b></div>
     <div class="item"><span class="kl">💵 صافي النقد الفعلي الداخل</span><b class="kv" style="color:#38bdf8">${valStr(g.actual_cash_net, totA)}</b></div>
     <div class="item"><span class="kl">🔒 محبوس في المخزون والذمم</span><b class="kv" style="color:var(--gold)">${valStr(g.locked_in_inventory + g.locked_in_receivables, totA)}</b></div>`;
+
+  const r30 = j.radar_30d;
+  const rBox = document.getElementById('radar30Box');
+  if (r30 && rBox) {
+    rBox.innerHTML = `
+      <div class="item" style="border-color:${r30.has_liquidity_gap?'#ef4444':'#10b981'}">
+        <span>${r30.has_liquidity_gap ? ('🚨 فجوة سيولة متوقعة في اليوم ' + r30.first_gap_day + ' (' + r30.first_gap_date + ')') : '✅ لا توجد فجوة سيولة خلال الـ 30 يوماً القادمة'}</span>
+        <b style="color:${r30.min_balance_30d_sdg<0?'#ef4444':'#10b981'}">أدنى رصيد: ${valStr(r30.min_balance_30d_sdg, totA)}</b>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:6px;font-size:.78rem">
+        <div class="item"><span>شيكات PDC واردة:</span><b style="color:var(--ok)">+${valStr(r30.pdc_incoming_30d, totA)}</b></div>
+        <div class="item"><span>شيكات PDC صادرة:</span><b style="color:var(--err)">-${valStr(r30.pdc_outgoing_30d, totA)}</b></div>
+        <div class="item"><span>عهد COD «طلب»:</span><b style="color:#38bdf8">+${valStr(r30.store_cod_expected, totA)}</b></div>
+        <div class="item"><span>مستخلصات مشاريعي:</span><b style="color:var(--gold)">+${valStr(r30.project_claims_expected, totA)}</b></div>
+      </div>`;
+  }
 
   const fh = j.forecast_horizon || {};
   document.getElementById('f30').textContent = valStr(fh.day_30_sdg, totA);

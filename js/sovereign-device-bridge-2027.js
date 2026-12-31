@@ -284,6 +284,221 @@
     }
   }
 
+  // ── SOVEREIGN MOBILE SUITE VISUAL DNA MIRROR (Theme, Colors, Font Family, Scale, Weight & Bourse Pills) ──
+  const MOBILE_THEME_CANON = {
+    'warm_cream': 'warm-alabaster', 'ivory_default': 'warm-alabaster', 'royal_bronze': 'warm-alabaster',
+    'warm-alabaster': 'warm-alabaster', 'beige': 'warm-alabaster', 'ivory': 'warm-alabaster',
+    'offwhite': 'warm-alabaster', 'light-linen': 'warm-alabaster', 'nordic-paper': 'warm-alabaster',
+    'paper-ivory': 'warm-alabaster', 'sand-linen': 'warm-alabaster', 'sage_pearl': 'warm-alabaster', 'rose_blossom': 'warm-alabaster',
+    'ultra_white': 'pure-platinum', 'crystal_silver': 'pure-platinum', 'sky_alabaster': 'pure-platinum',
+    'pure-platinum': 'pure-platinum', 'light': 'pure-platinum', 'white': 'pure-platinum',
+    'exec_gray': 'pearl-platinum', 'platinum_gray': 'pearl-platinum', 'pearl-platinum': 'pearl-platinum',
+    'midnight_obsidian': 'midnight-executive', 'dark_midnight': 'midnight-executive',
+    'midnight-executive': 'midnight-executive', 'dark': 'midnight-executive', 'navy': 'midnight-executive',
+    'mocha_brown': 'sepia-brown', 'dark_mocha': 'sepia-brown', 'warm_mocha_dark': 'sepia-brown', 'sepia-brown': 'sepia-brown',
+    'pure_oled': 'obsidian-charcoal', 'dark_oled': 'obsidian-charcoal', 'obsidian-charcoal': 'obsidian-charcoal', 'midnight': 'obsidian-charcoal',
+    'slate_twilight': 'twilight-indigo', 'dark_slate': 'twilight-indigo', 'deep_slate_dark': 'twilight-indigo', 'twilight-indigo': 'twilight-indigo'
+  };
+  const MOBILE_LIGHT_THEMES = { 'warm-alabaster': true, 'pure-platinum': true, 'pearl-platinum': true };
+  const MOBILE_THEME_BG = {
+    'warm-alabaster': '#F3E6CC', 'pure-platinum': '#EEF3F9', 'pearl-platinum': '#DCE4EE',
+    'midnight-executive': '#04091A', 'sepia-brown': '#18100C', 'obsidian-charcoal': '#000000', 'twilight-indigo': '#111827'
+  };
+  const MOBILE_FONT_STACKS = {
+    'default': "'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif",
+    'ibm_plex': "'IBM Plex Sans Arabic', 'Cairo', system-ui, sans-serif",
+    'readex_pro': "'Readex Pro', 'Cairo', system-ui, sans-serif",
+    'almarai': "'Almarai', 'Cairo', system-ui, sans-serif"
+  };
+  let _syncingMobileDna = false;
+
+  function readCookieVal(name) {
+    try {
+      const m = document.cookie.match(new RegExp('(?:^|;\\s*)' + name + '=([^;]*)'));
+      return m ? decodeURIComponent(m[1]) : '';
+    } catch (_) { return ''; }
+  }
+
+  function resolveMobileVisualConfig(preferRootAttr) {
+    let rawTheme = '';
+    try {
+      if (preferRootAttr) {
+        rawTheme = document.documentElement.getAttribute('data-theme') || '';
+      }
+      if (!rawTheme) {
+        rawTheme = localStorage.getItem('magaiees_mobile_theme') ||
+          readCookieVal('magaiees_mobile_theme') ||
+          document.documentElement.getAttribute('data-theme') ||
+          localStorage.getItem('magaies_active_theme') ||
+          localStorage.getItem('magaiees_global_theme') ||
+          'midnight-executive';
+      }
+    } catch (_) { rawTheme = 'midnight-executive'; }
+    const mobTheme = MOBILE_THEME_CANON[String(rawTheme).trim()] || 'midnight-executive';
+    const isLight = !!MOBILE_LIGHT_THEMES[mobTheme];
+
+    let font = 'default';
+    let scalePct = 100;
+    let weight = 'auto';
+    let boldFlag = false;
+    let sunlight = false;
+    try {
+      const h = JSON.parse(localStorage.getItem('magaiees_typography_hierarchy_v1') || '{}');
+      const mobCfg = (h && h.mobile) ? h.mobile : {};
+      font = (mobCfg.font && mobCfg.font !== 'inherit' ? mobCfg.font : '') ||
+        localStorage.getItem('magaiees_font_family') ||
+        localStorage.getItem('magaies_mobile_font_family') || 'default';
+      if (!MOBILE_FONT_STACKS[font]) font = 'default';
+
+      const globalScale = parseInt(localStorage.getItem('magaiees_font_scale') || '0', 10) ||
+        parseInt(localStorage.getItem('magaies_mobile_font_scale_pct') || '100', 10) || 100;
+      const mobScale = parseInt(mobCfg.scale || '100', 10) || 100;
+      scalePct = Math.min(150, Math.max(75, Math.round((globalScale * mobScale) / 100)));
+
+      weight = (mobCfg.weight && mobCfg.weight !== 'auto' ? String(mobCfg.weight) : '') ||
+        localStorage.getItem('magaiees_font_weight') || 'auto';
+      boldFlag = (localStorage.getItem('magaies_mobile_font_weight') === 'bold');
+      sunlight = (localStorage.getItem('magaies_mobile_sunlight_mode') === 'true');
+    } catch (_) {}
+
+    return { mobTheme, isLight, font, fontStack: MOBILE_FONT_STACKS[font] || MOBILE_FONT_STACKS.default, scalePct, weight, boldFlag, sunlight };
+  }
+
+  function applyMobileBourseDnaToTracks(cfg) {
+    const root = document.documentElement;
+    if (!root || !root.classList.contains('mg-dom-enabled')) return;
+    const c = cfg || resolveMobileVisualConfig(true);
+    const bFont = c.fontStack;
+    const bPx = (16 * (c.scalePct / 100)).toFixed(1) + 'px';
+    const isWarmLight = c.mobTheme === 'warm-alabaster';
+
+    const styleTrack = (trackId, isOrdersRow) => {
+      const tr = document.getElementById(trackId);
+      if (!tr) return;
+      const txtColor = c.isLight ? (isWarmLight ? (isOrdersRow ? '#fff7ed' : '#f0fdfa') : '#ffffff') : (isOrdersRow ? '#fee2e2' : '#d1fae5');
+      tr.style.setProperty('font-family', bFont, 'important');
+      tr.style.setProperty('font-size', bPx, 'important');
+      tr.style.setProperty('font-weight', '900', 'important');
+      tr.querySelectorAll('span[onclick]').forEach((pill) => {
+        pill.style.setProperty('background', c.isLight ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.28)', 'important');
+        pill.style.setProperty('border', c.isLight ? '1px solid rgba(255,255,255,0.48)' : '1.2px solid rgba(255,255,255,0.36)', 'important');
+        pill.style.setProperty('border-radius', '999px', 'important');
+        pill.style.setProperty('height', '26px', 'important');
+        pill.style.setProperty('padding', '0 10px', 'important');
+        pill.style.setProperty('gap', '5px', 'important');
+        pill.style.setProperty('font-family', bFont, 'important');
+        pill.style.setProperty('font-size', bPx, 'important');
+        pill.style.setProperty('font-weight', '900', 'important');
+        pill.style.setProperty('line-height', '1.15', 'important');
+        pill.style.setProperty('word-spacing', 'normal', 'important');
+        pill.style.setProperty('color', txtColor, 'important');
+        pill.style.setProperty('-webkit-text-fill-color', txtColor, 'important');
+        pill.querySelectorAll('span:not(.brk-new-chip), small').forEach((child) => {
+          child.style.setProperty('font-family', bFont, 'important');
+          child.style.setProperty('font-size', child.tagName === 'SMALL' ? (12 * (c.scalePct / 100)).toFixed(1) + 'px' : bPx, 'important');
+          child.style.setProperty('font-weight', '900', 'important');
+          child.style.setProperty('word-spacing', 'normal', 'important');
+          child.style.setProperty('color', txtColor, 'important');
+          child.style.setProperty('-webkit-text-fill-color', txtColor, 'important');
+        });
+      });
+      // Hide diamond desktop separators between rounded mobile pills
+      tr.querySelectorAll('span').forEach((sp) => {
+        if (!sp.hasAttribute('onclick') && sp.textContent && sp.textContent.trim() === '❖') {
+          sp.style.setProperty('display', 'none', 'important');
+        }
+      });
+    };
+
+    styleTrack('market-broker-ticker-track', false);
+    styleTrack('market-broker-orders-track', true);
+
+    const gTr = document.getElementById('global-screens-broker-ticker-track');
+    if (gTr) {
+      const gClr = c.isLight ? '#ffffff' : '#d1fae5';
+      gTr.style.setProperty('font-family', bFont, 'important');
+      gTr.style.setProperty('font-size', bPx, 'important');
+      gTr.style.setProperty('font-weight', '900', 'important');
+      gTr.style.setProperty('color', gClr, 'important');
+      gTr.style.setProperty('-webkit-text-fill-color', gClr, 'important');
+    }
+  }
+
+  let _bourseTrackObs = false;
+  function observeBourseTracksForMobileDna() {
+    if (_bourseTrackObs || typeof MutationObserver !== 'function') return;
+    const targets = ['market-broker-ticker-track', 'market-broker-orders-track', 'global-screens-broker-ticker-track']
+      .map(id => document.getElementById(id)).filter(Boolean);
+    if (!targets.length) return;
+    _bourseTrackObs = true;
+    const mo = new MutationObserver(() => {
+      if (document.documentElement.classList.contains('mg-dom-enabled')) {
+        applyMobileBourseDnaToTracks();
+      }
+    });
+    targets.forEach((el) => mo.observe(el, { childList: true }));
+  }
+
+  function syncMobileVisualDnaToDom(preferRootAttr) {
+    if (_syncingMobileDna) return null;
+    const root = document.documentElement;
+    if (!root || !root.classList.contains('mg-dom-enabled')) return null;
+    _syncingMobileDna = true;
+    try {
+      const c = resolveMobileVisualConfig(preferRootAttr);
+      const isAdaptive = root.classList.contains('mg-dom-adaptive');
+      root.classList.add('mg-dom-mobile-dna');
+      root.setAttribute('data-mobile-theme', c.mobTheme);
+      root.setAttribute('data-theme-mode', c.isLight ? 'light' : 'dark');
+      root.classList.toggle('light-theme', c.isLight);
+      root.classList.toggle('dark-theme', !c.isLight);
+      if (document.body) {
+        document.body.setAttribute('data-mobile-theme', c.mobTheme);
+        document.body.setAttribute('data-theme-mode', c.isLight ? 'light' : 'dark');
+        document.body.classList.toggle('light-theme', c.isLight);
+        document.body.classList.toggle('dark-theme', !c.isLight);
+      }
+
+      // Sync exact Mobile Suite Font Family, Scale % & Weight
+      if (c.font !== 'default') {
+        root.setAttribute('data-mobile-font', c.font);
+        root.setAttribute('data-magaiees-font', c.font);
+      } else {
+        root.removeAttribute('data-mobile-font');
+      }
+      root.style.setProperty('--mg-dom-font-family', c.fontStack);
+      root.style.setProperty('--mobile-font-scale', (c.scalePct / 100).toFixed(3));
+      root.setAttribute('data-mobile-scale-pct', String(c.scalePct));
+      if (isAdaptive) {
+        root.style.setProperty('font-size', (16 * (c.scalePct / 100)).toFixed(2) + 'px', 'important');
+      } else {
+        root.style.removeProperty('font-size');
+      }
+
+      if (c.weight && c.weight !== 'auto') {
+        root.setAttribute('data-mg-master-weight', c.weight);
+        root.style.setProperty('--mg-master-weight', c.weight);
+      } else {
+        root.removeAttribute('data-mg-master-weight');
+        root.style.removeProperty('--mg-master-weight');
+      }
+      if (c.boldFlag) root.setAttribute('data-font-weight', 'bold');
+      else root.removeAttribute('data-font-weight');
+      if (c.sunlight) root.setAttribute('data-sunlight-mode', 'true');
+      else root.removeAttribute('data-sunlight-mode');
+
+      // Update browser address bar theme-color to exact active Mobile theme canvas
+      const mt = document.querySelector('meta[name="theme-color"]');
+      if (mt && MOBILE_THEME_BG[c.mobTheme]) mt.setAttribute('content', MOBILE_THEME_BG[c.mobTheme]);
+
+      applyMobileBourseDnaToTracks(c);
+      observeBourseTracksForMobileDna();
+      return c;
+    } finally {
+      _syncingMobileDna = false;
+    }
+  }
+
   function applyFitMode(mode) {
     const root = document.documentElement;
     const prevWasFull = root.classList.contains('mg-dom-full-canvas');
@@ -298,6 +513,8 @@
     root.classList.toggle('mg-dom-adaptive', !isFull);
     root.classList.toggle('mg-dom-full-canvas', isFull);
     root.classList.toggle('mg-dom-tablet-pro', isTabletPro);
+    // Clone exact Mobile Suite theme, colors, typography & bourse DNA into Desktop-on-Mobile
+    syncMobileVisualDnaToDom(false);
     // Sidebar starts hidden (0px reserved) in BOTH Adaptive & Full-Screen modes!
     toggleSidebarDrawer(false);
     if (document.body) {
@@ -410,9 +627,15 @@
   function exitDesktopOnMobileShell() {
     resetInlineGovernorStyles();
     const root = document.documentElement;
-    root.classList.remove('mg-dom-enabled', 'mg-dom-adaptive', 'mg-dom-full-canvas', 'mg-dom-tablet-pro', 'mg-dom-sidebar-open');
+    root.classList.remove('mg-dom-enabled', 'mg-dom-adaptive', 'mg-dom-full-canvas', 'mg-dom-tablet-pro', 'mg-dom-sidebar-open', 'mg-dom-mobile-dna');
+    root.removeAttribute('data-mobile-theme');
+    root.removeAttribute('data-mobile-font');
+    root.removeAttribute('data-mobile-scale-pct');
+    root.style.removeProperty('font-size');
+    root.style.removeProperty('--mg-dom-font-family');
     if (document.body) {
       document.body.classList.remove('sidebar-open');
+      document.body.removeAttribute('data-mobile-theme');
       ['margin-right', 'margin-left', 'padding-right', 'padding-left', 'width', 'max-width', 'overflow-x', 'overflow-y', 'height'].forEach((p) => {
         document.body.style.removeProperty(p);
       });
@@ -872,9 +1095,10 @@
 
     enforceAtomicZeroDriftLayout();
     enforceStandaloneContrastSweep();
+    syncMobileVisualDnaToDom(false);
     syncQARows();
-    setTimeout(() => { enforceAtomicZeroDriftLayout(); enforceStandaloneContrastSweep(); syncQARows(); }, 260);
-    setTimeout(() => { enforceAtomicZeroDriftLayout(); enforceStandaloneContrastSweep(); syncQARows(); }, 850);
+    setTimeout(() => { enforceAtomicZeroDriftLayout(); enforceStandaloneContrastSweep(); applyMobileBourseDnaToTracks(); syncQARows(); }, 260);
+    setTimeout(() => { enforceAtomicZeroDriftLayout(); enforceStandaloneContrastSweep(); applyMobileBourseDnaToTracks(); syncQARows(); }, 850);
 
     if (!_domObserverAttached && document.body && typeof MutationObserver === 'function') {
       _domObserverAttached = true;
@@ -891,10 +1115,19 @@
         mo.observe(document.body, { childList: true, subtree: true });
 
         const themeMo = new MutationObserver(() => {
+          if (document.documentElement.classList.contains('mg-dom-enabled')) {
+            syncMobileVisualDnaToDom(true);
+          }
           setTimeout(enforceStandaloneContrastSweep, 40);
           setTimeout(enforceStandaloneContrastSweep, 320);
         });
         themeMo.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'data-light-tone'] });
+        window.addEventListener('storage', (ev) => {
+          if (!ev || !ev.key) return;
+          if (/magaiees_mobile_theme|magaies_active_theme|magaiees_font|magaies_mobile_font|magaiees_typography/.test(ev.key)) {
+            if (document.documentElement.classList.contains('mg-dom-enabled')) syncMobileVisualDnaToDom(false);
+          }
+        });
       } catch (_) {}
     }
   }
@@ -1192,6 +1425,9 @@
     toggleGoldenBarDrawer,
     enforceAtomicZeroDriftLayout,
     enforceStandaloneContrastSweep,
+    syncMobileVisualDnaToDom,
+    applyMobileBourseDnaToTracks,
+    resolveMobileVisualConfig,
     getQaVisibleRows: readSavedQaRows,
     setQaVisibleRows,
     stepQaVisibleRows,

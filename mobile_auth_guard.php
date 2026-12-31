@@ -357,9 +357,9 @@ if (!function_exists('mg_is_loopback_request')) {
                 'mobile-labor.php' => 'labor', 'mobile-projects.php' => 'projects',
                 'mobile-mfg.php' => 'mfg', 'mobile-rentals.php' => 'rentals',
                 'mobile-zakat.php' => 'zakat', 'mobile-schedule.php' => 'schedule',
-                'mobile-crm.php' => 'crm', 'mobile-bookings.php' => 'bookings'
+                'mobile-crm.php' => 'crm', 'mobile-bookings.php' => 'bookings', 'mobile-store.php' => 'store'
             ];
-            $smartNewSlugs = ['procurement','pricing','fleet','pdc','jv','labor','projects','mfg','rentals','zakat','schedule','crm','bookings'];
+            $smartNewSlugs = ['store','procurement','pricing','fleet','pdc','jv','labor','projects','mfg','rentals','zakat','schedule','crm','bookings'];
             $curScr = basename($_SERVER['SCRIPT_NAME'] ?? '');
             if (isset($scriptSlugMap[$curScr])) {
                 $slug = $scriptSlugMap[$curScr];

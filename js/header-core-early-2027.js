@@ -60,12 +60,14 @@ if (window.self !== window.top && !(function(){ try { return !!(window.frameElem
     // ═══════════════════════════════════════════════════════════════════
     (function initMaster7ThemeEarly() {
         var getCk = function(n) { var m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : ""; };
+        var isMobNarrow = (window.innerWidth || document.documentElement.clientWidth || 1280) <= 920;
+        var mobThemePref = isMobNarrow ? (localStorage.getItem("magaiees_mobile_theme") || getCk("magaiees_mobile_theme") || "") : "";
         var savedTone = getCk("magaies_light_tone") || localStorage.getItem("magaies_light_tone") || localStorage.getItem("pur_light_tone_palette") || "";
-        var rawTheme = getCk("magaies_active_theme") || localStorage.getItem("magaies_active_theme") || localStorage.getItem("magaiees_global_theme") || localStorage.getItem("ui_theme") || "midnight_obsidian";
+        var rawTheme = mobThemePref || getCk("magaies_active_theme") || localStorage.getItem("magaies_active_theme") || localStorage.getItem("magaiees_global_theme") || localStorage.getItem("ui_theme") || "midnight_obsidian";
         var aliasMap = {
             "dark_midnight": "midnight_obsidian", "dark_mocha": "mocha_brown", "dark_oled": "pure_oled", "dark_slate": "slate_twilight",
             "ivory_default": "warm_cream", "royal_bronze": "warm_cream", "platinum_gray": "exec_gray", "crystal_silver": "ultra_white",
-            "sage_pearl": "warm_cream", "sky_alabaster": "ultra_white", "rose_blossom": "warm_cream", "warm_mocha_dark": "warm_cream", "deep_slate_dark": "exec_gray",
+            "sage_pearl": "warm_cream", "sky_alabaster": "ultra_white", "rose_blossom": "warm_cream", "warm_mocha_dark": "mocha_brown", "deep_slate_dark": "slate_twilight",
             "warm-alabaster": "warm_cream", "beige": "warm_cream", "ivory": "warm_cream", "light-linen": "warm_cream",
             "pure-platinum": "ultra_white", "offwhite": "ultra_white", "white": "ultra_white", "light": "ultra_white",
             "pearl-platinum": "exec_gray", "nordic-paper": "warm_cream", "solar_contrast": "warm_cream",
@@ -75,7 +77,7 @@ if (window.self !== window.top && !(function(){ try { return !!(window.frameElem
             "twilight-indigo": "slate_twilight", "emerald-forest": "slate_twilight", "forest": "slate_twilight",
             "theme-imperial": "midnight_obsidian"
         };
-        var activeKey = (savedTone && aliasMap[savedTone]) ? aliasMap[savedTone] : (aliasMap[rawTheme] || rawTheme);
+        var activeKey = mobThemePref ? (aliasMap[mobThemePref] || mobThemePref) : ((savedTone && aliasMap[savedTone]) ? aliasMap[savedTone] : (aliasMap[rawTheme] || rawTheme));
         var valid7 = ['warm_cream', 'ultra_white', 'exec_gray', 'midnight_obsidian', 'mocha_brown', 'pure_oled', 'slate_twilight'];
         if (!valid7.includes(activeKey)) activeKey = 'midnight_obsidian';
 

@@ -466,4 +466,124 @@ if ($action === 'close_project') {
     exit;
 }
 
+// ============================================================================
+// 7. WORLD-CLASS BOQ PROGRESS BILLING, RETENTION HOLDBACK & EVM RADAR (Procore)
+// ============================================================================
+require_once __DIR__ . '/atomic_worldclass_lib.php';
+try {
+    $pdo->exec("CREATE TABLE IF NOT EXISTS proj_boq_claims (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        tenant_id INT NOT NULL,
+        project_id INT NOT NULL,
+        claim_no VARCHAR(60) NOT NULL,
+        period_label VARCHAR(140) NOT NULL,
+        physical_progress_pct DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+        gross_work_sdg DECIMAL(18,2) NOT NULL DEFAULT 0.00,
+        retention_pct DECIMAL(6,2) NOT NULL DEFAULT 10.00,
+        retention_held_sdg DECIMAL(18,2) NOT NULL DEFAULT 0.00,
+        advance_deduct_sdg DECIMAL(18,2) NOT NULL DEFAULT 0.00,
+        net_payable_sdg DECIMAL(18,2) NOT NULL DEFAULT 0.00,
+        jv_no VARCHAR(80) NULL,
+        retention_released TINYINT(1) NOT NULL DEFAULT 0,
+        release_jv_no VARCHAR(80) NULL,
+        seal_hash VARCHAR(32) NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_pbc_t (tenant_id, project_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+} catch (Throwable $e) {}
+
+if ($action === 'issue_boq_claim') {
+    $pid = (int)($jsonBody['project_id'] ?? 0);
+    $proj = pjLoadActiveOrFail($pdo, $activeTid, $pid);
+    $label = trim((string)($jsonBody['period_label'] ?? 'مستخلص جاري')) ?: 'مستخلص جاري';
+    $gross = round(max(0.0, (float)($jsonBody['gross_work_sdg'] ?? 0)), 2);
+    $retPct = max(0.0, min(30.0, (float)($jsonBody['retention_pct'] ?? 10.0)));
+    $advDeduct = round(max(0.0, (float)($jsonBody['advance_deduct_sdg'] ?? 0)), 2);
+    $physPct = max(0.0, min(100.0, (float)($jsonBody['physical_progress_pct'] ?? $proj['completion_pct'] ?? 0)));
+    if ($gross <= 0) { echo json_encode(['success' => false, 'error' => 'أدخل قيمة الأعمال المنجزة في المستخلص'], JSON_UNESCAPED_UNICODE); exit; }
+
+    $retHeld = round($gross * ($retPct / 100.0), 2);
+    $netPay = round(max(0.0, $gross - $retHeld - $advDeduct), 2);
+    $claimNo = 'CLM-' . date('ymd-His');
+    $jvNo = 'JV-' . $claimNo;
+    $claimId = 0; $seal = '';
+    awEnsureErpMirrorTables($pdo);
+
+    agRunAtomic($pdo, function() use ($pdo, $activeTid, $pid, $proj, $claimNo, $label, $physPct, $gross, $retPct, $retHeld, $advDeduct, $netPay, $jvNo, &$claimId, &$seal) {
+        // Strict Balanced Double-Entry Progress Billing JV (Debit == Credit, 0.00 diff!)
+        $entries = [];
+        if ($netPay > 0) $entries[] = ['accountId' => 'cust-proj-' . $pid, 'accountName' => 'ذمة المالك / مستخلصات (' . $proj['project_name'] . ')', 'debit' => $netPay, 'credit' => 0];
+        if ($retHeld > 0) $entries[] = ['accountId' => 'asset-proj-retention', 'accountName' => 'حجز ضمان الأعمال لدى المالك (' . $retPct . '%)', 'debit' => $retHeld, 'credit' => 0];
+        if ($advDeduct > 0) $entries[] = ['accountId' => 'liab-proj-advance', 'accountName' => 'استقطاع دفعة مقدمة مقاولات', 'debit' => $advDeduct, 'credit' => 0];
+        $entries[] = ['accountId' => 'rev-contracting', 'accountName' => 'إيرادات مستخلصات المقاولات', 'debit' => 0, 'credit' => $gross];
+        awPostBalancedJv($pdo, $activeTid, $jvNo, 'atomic_boq_claim_2027', $entries, "إصدار مستخلص أعمال {$claimNo} للمشروع {$proj['proj_code']} (ضمان {$retPct}%)");
+
+        $seal = agSealEvent($pdo, $activeTid, 'projects', 'boq_claim_issued', 'info', 'مهندس المستخلصات', "إصدار مستخلص {$claimNo} ({$label}) بقيمة " . number_format($gross, 2) . " (صافي مستحق: " . number_format($netPay, 2) . " | حجز ضمان: " . number_format($retHeld, 2) . ")", $gross);
+        $pdo->prepare("INSERT INTO proj_boq_claims (tenant_id, project_id, claim_no, period_label, physical_progress_pct, gross_work_sdg, retention_pct, retention_held_sdg, advance_deduct_sdg, net_payable_sdg, jv_no, seal_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+            ->execute([$activeTid, $pid, $claimNo, $label, $physPct, $gross, $retPct, $retHeld, $advDeduct, $netPay, $jvNo, $seal]);
+        $claimId = (int)$pdo->lastInsertId();
+        $pdo->prepare("UPDATE proj_projects SET completion_pct = GREATEST(completion_pct, ?) WHERE id = ? AND tenant_id = ?")->execute([$physPct, $pid, $activeTid]);
+    });
+
+    echo json_encode(['success' => true, 'claim_id' => $claimId, 'claim_no' => $claimNo, 'jv_no' => $jvNo, 'gross_work_sdg' => $gross, 'retention_held_sdg' => $retHeld, 'net_payable_sdg' => $netPay, 'seal' => $seal], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'release_retention') {
+    $claimId = (int)($jsonBody['claim_id'] ?? 0);
+    $destAcc = trim((string)($jsonBody['dest_account'] ?? 'bank-001')) ?: 'bank-001';
+    $st = $pdo->prepare("SELECT * FROM proj_boq_claims WHERE id = ? AND tenant_id = ? LIMIT 1");
+    $st->execute([$claimId, $activeTid]);
+    $cl = $st->fetch(PDO::FETCH_ASSOC);
+    if (!$cl) { echo json_encode(['success' => false, 'error' => 'المستخلص غير موجود'], JSON_UNESCAPED_UNICODE); exit; }
+    if (!empty($cl['retention_released'])) { echo json_encode(['success' => false, 'error' => 'تم الإفراج عن ضمان الأعمال لهذا المستخلص مسبقاً'], JSON_UNESCAPED_UNICODE); exit; }
+    $retAmt = round((float)$cl['retention_held_sdg'], 2);
+    if ($retAmt <= 0) { echo json_encode(['success' => false, 'error' => 'لا يوجد مبلغ ضمان محجوز'], JSON_UNESCAPED_UNICODE); exit; }
+    $relJv = 'JV-REL-' . $cl['claim_no'];
+    $seal = '';
+    awEnsureErpMirrorTables($pdo);
+    agRunAtomic($pdo, function() use ($pdo, $activeTid, $claimId, $cl, $destAcc, $retAmt, $relJv, &$seal) {
+        awPostBalancedJv($pdo, $activeTid, $relJv, 'atomic_retention_release_2027', [
+            ['accountId' => $destAcc, 'accountName' => 'تحصيل الإفراج عن ضمان الأعمال', 'debit' => $retAmt, 'credit' => 0],
+            ['accountId' => 'asset-proj-retention', 'accountName' => 'إقفال حجز ضمان الأعمال', 'debit' => 0, 'credit' => $retAmt]
+        ], "الإفراج وتحصيل ضمان الأعمال للمستخلص {$cl['claim_no']}");
+        $seal = agSealEvent($pdo, $activeTid, 'projects', 'retention_released', 'info', 'الإدارة المالية', "الإفراج عن ضمان أعمال المستخلص {$cl['claim_no']} بمبلغ " . number_format($retAmt, 2), $retAmt);
+        $pdo->prepare("UPDATE proj_boq_claims SET retention_released = 1, release_jv_no = ? WHERE id = ? AND tenant_id = ?")->execute([$relJv, $claimId, $activeTid]);
+    });
+    echo json_encode(['success' => true, 'release_jv_no' => $relJv, 'released_amount_sdg' => $retAmt, 'seal' => $seal], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'evm_radar') {
+    $pid = (int)($_GET['project_id'] ?? $jsonBody['project_id'] ?? 0);
+    $st = $pdo->prepare("SELECT * FROM proj_projects WHERE tenant_id = ?" . ($pid > 0 ? " AND id = ?" : "") . " ORDER BY id DESC");
+    $st->execute($pid > 0 ? [$activeTid, $pid] : [$activeTid]);
+    $projs = $st->fetchAll(PDO::FETCH_ASSOC);
+    $out = [];
+    foreach ($projs as $p) {
+        $calc = pjComputeProject($pdo, $activeTid, $p);
+        $s = $calc['summary'];
+        $bac = max(1.0, (float)($s['revised_contract_sdg'] ?? $s['total_contract_value_sdg'] ?? $p['contract_value_sdg'] ?? 1));
+        $physPct = max(0.0, min(100.0, (float)($p['completion_pct'] ?? 0)));
+        $ev = round($bac * ($physPct / 100.0), 2);
+        $ac = round((float)($s['total_actual_cost_sdg'] ?? $s['total_spent_sdg'] ?? 0), 2);
+        $costPct = round(($ac / $bac) * 100, 1);
+        $cpi = ($ac > 0) ? round($ev / $ac, 2) : 1.0;
+        $cv = round($ev - $ac, 2);
+        $overrunGap = round($costPct - $physPct, 1);
+        $overrunAlert = ($overrunGap > 5.0);
+        if ($overrunAlert) {
+            agSealEvent($pdo, $activeTid, 'projects', 'evm_cost_overrun_alert', 'critical', 'رادار EVM', "🚨 إنذار تجاوز الميزانية (EVM) للمشروع {$p['proj_code']}: الصرف الفعلي {$costPct}% يتجاوز الإنجاز الميداني {$physPct}% بفجوة +{$overrunGap}% (CPI={$cpi})!", abs($cv));
+        }
+        $out[] = [
+            'project_id' => (int)$p['id'], 'proj_code' => $p['proj_code'], 'project_name' => $p['project_name'],
+            'bac_sdg' => round($bac, 2), 'physical_progress_pct' => $physPct, 'actual_cost_pct' => $costPct,
+            'earned_value_ev' => $ev, 'actual_cost_ac' => $ac, 'cost_variance_cv' => $cv,
+            'cpi' => $cpi, 'overrun_gap_pct' => $overrunGap, 'overrun_alert' => $overrunAlert
+        ];
+    }
+    echo json_encode(['success' => true, 'evm_projects' => $out], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 echo json_encode(['success' => false, 'error' => 'إجراء غير معروف في محرك مشاريعي والمقاولات'], JSON_UNESCAPED_UNICODE);

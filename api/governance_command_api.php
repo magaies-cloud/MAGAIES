@@ -22,9 +22,9 @@ if (session_status() === PHP_SESSION_ACTIVE) { @session_write_close(); }
 agEnsureTables($pdo);
 
 if ($action === 'allowed_mobile_modules') {
-    $slugs = ['cashier', 'takeed', 'makhzani', 'masroofy', 'siyolaty', 'governance', 'vansales', 'procurement', 'pricing', 'fleet', 'pdc', 'jv', 'labor', 'projects', 'mfg', 'rentals', 'zakat', 'schedule', 'crm', 'bookings'];
+    $slugs = ['cashier', 'store', 'takeed', 'makhzani', 'masroofy', 'siyolaty', 'governance', 'vansales', 'procurement', 'pricing', 'fleet', 'pdc', 'jv', 'labor', 'projects', 'mfg', 'rentals', 'zakat', 'schedule', 'crm', 'bookings'];
     $baseSlugs = ['cashier', 'takeed', 'makhzani', 'masroofy', 'siyolaty', 'governance', 'vansales'];
-    $smartSlugs = ['procurement', 'pricing', 'fleet', 'pdc', 'jv', 'labor', 'projects', 'mfg', 'rentals', 'zakat', 'schedule', 'crm', 'bookings'];
+    $smartSlugs = ['store', 'procurement', 'pricing', 'fleet', 'pdc', 'jv', 'labor', 'projects', 'mfg', 'rentals', 'zakat', 'schedule', 'crm', 'bookings'];
     $allMob = array_map(function($s){ return 'mobile_' . $s; }, $slugs);
     $allDesk = array_map(function($s){ return 'desk_' . $s; }, $slugs);
     $allowedMob = $allMob;

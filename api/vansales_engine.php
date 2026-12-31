@@ -402,6 +402,70 @@ if ($action === 'van_blind_settle') {
     exit;
 }
 
+// 5. GEO-FENCED PROOF OF DELIVERY (GPS + CUSTOMER SIGNATURE + HAVERSINE DRIFT GUARD)
+try {
+    $pdo->exec("CREATE TABLE IF NOT EXISTS vansales_pod_records (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        tenant_id INT NOT NULL,
+        trip_id INT NOT NULL DEFAULT 0,
+        invoice_no VARCHAR(80) NOT NULL,
+        customer_name VARCHAR(160) NOT NULL,
+        customer_phone VARCHAR(50) NULL,
+        receiver_name VARCHAR(140) NOT NULL,
+        lat DECIMAL(10,7) NULL,
+        lng DECIMAL(10,7) NULL,
+        expected_lat DECIMAL(10,7) NULL,
+        expected_lng DECIMAL(10,7) NULL,
+        drift_meters INT NOT NULL DEFAULT 0,
+        geofence_ok TINYINT(1) NOT NULL DEFAULT 1,
+        signature_hash VARCHAR(64) NOT NULL,
+        notes VARCHAR(300) NULL,
+        seal_hash VARCHAR(32) NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_vpod_t (tenant_id, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+} catch (Throwable $e) {}
+
+if ($action === 'record_pod') {
+    $tripId = (int)($jsonBody['trip_id'] ?? 0);
+    $invNo = trim((string)($jsonBody['invoice_no'] ?? ('POD-' . date('ymd-His'))));
+    $cName = trim((string)($jsonBody['customer_name'] ?? ''));
+    $cPhone = preg_replace('/[^0-9+]/', '', (string)($jsonBody['customer_phone'] ?? ''));
+    $recvName = trim((string)($jsonBody['receiver_name'] ?? $cName));
+    $lat = isset($jsonBody['lat']) && is_numeric($jsonBody['lat']) ? (float)$jsonBody['lat'] : null;
+    $lng = isset($jsonBody['lng']) && is_numeric($jsonBody['lng']) ? (float)$jsonBody['lng'] : null;
+    $expLat = isset($jsonBody['expected_lat']) && is_numeric($jsonBody['expected_lat']) ? (float)$jsonBody['expected_lat'] : null;
+    $expLng = isset($jsonBody['expected_lng']) && is_numeric($jsonBody['expected_lng']) ? (float)$jsonBody['expected_lng'] : null;
+    $sigData = (string)($jsonBody['signature_data'] ?? ($recvName . '|' . $invNo));
+    if ($cName === '' || $recvName === '') { echo json_encode(['success' => false, 'error' => 'أدخل اسم العميل والمستلم لتوثيق التسليم'], JSON_UNESCAPED_UNICODE); exit; }
+
+    $driftM = 0; $geoOk = 1;
+    if ($lat !== null && $lng !== null && $expLat !== null && $expLng !== null) {
+        // Real Haversine spherical distance in meters
+        $R = 6371000.0;
+        $dLat = deg2rad($lat - $expLat);
+        $dLng = deg2rad($lng - $expLng);
+        $a = sin($dLat / 2) ** 2 + cos(deg2rad($expLat)) * cos(deg2rad($lat)) * (sin($dLng / 2) ** 2);
+        $driftM = (int)round(2 * $R * asin(min(1.0, sqrt($a))));
+        if ($driftM > 500) $geoOk = 0;
+    }
+    $sigHash = hash('sha256', $activeTid . '|' . $invNo . '|' . $recvName . '|' . $sigData);
+    $sev = $geoOk ? 'info' : 'warn';
+    $det = "إثبات تسليم ميداني POD للفاتورة #{$invNo} للعميل {$cName} (المستلم: {$recvName})" . ($geoOk ? " • GPS مطابق ({$driftM}م)" : " • ⚠️ انحراف جغرافي {$driftM}م خارج نطاق 500م!");
+    $seal = agSealEvent($pdo, $activeTid, 'vansales', $geoOk ? 'pod_verified' : 'pod_geofence_drift', $sev, $recvName, $det, 0);
+    $pdo->prepare("INSERT INTO vansales_pod_records (tenant_id, trip_id, invoice_no, customer_name, customer_phone, receiver_name, lat, lng, expected_lat, expected_lng, drift_meters, geofence_ok, signature_hash, notes, seal_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        ->execute([$activeTid, $tripId, $invNo, $cName, $cPhone ?: null, $recvName, $lat, $lng, $expLat, $expLng, $driftM, $geoOk, $sigHash, trim((string)($jsonBody['notes'] ?? '')) ?: null, $seal]);
+    echo json_encode(['success' => true, 'pod_id' => (int)$pdo->lastInsertId(), 'drift_meters' => $driftM, 'geofence_ok' => (bool)$geoOk, 'signature_hash' => substr($sigHash, 0, 16), 'seal' => $seal], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'list_pods') {
+    $st = $pdo->prepare("SELECT * FROM vansales_pod_records WHERE tenant_id = ? ORDER BY id DESC LIMIT 40");
+    $st->execute([$activeTid]);
+    echo json_encode(['success' => true, 'pods' => $st->fetchAll(PDO::FETCH_ASSOC)], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 // BOOTSTRAP: Active Trips + Truck Stock + Recent Visits + Customers for Route Selector
 $stTr = $pdo->prepare("SELECT * FROM makhzani_van_trips WHERE tenant_id = ? ORDER BY FIELD(status,'loaded_active','settled_closed'), id DESC LIMIT 20");
 $stTr->execute([$activeTid]);

@@ -913,10 +913,15 @@ window.addEventListener('keydown', function(e) {
                     : 'margin:1px 76px 1px 14px;width:auto;max-width:calc(100% - 90px);box-sizing:border-box;background:linear-gradient(135deg,#0f2140 0%,#162f59 50%,#0e1e3a 100%);border:1px solid rgba(245,208,97,0.45);border-radius:5px;padding:1px 8px;display:flex;align-items:center;justify-content:space-between;gap:5px;direction:rtl;color:#f8fafc;font-family:\'Readex Pro\',\'IBM Plex Sans Arabic\',sans-serif;font-size:12.5px;font-weight:700;letter-spacing:0;word-spacing:0.24em;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;line-height:1.05;box-shadow:0 2px 8px rgba(0,0,0,0.35);overflow:hidden;';
                 var sliceArr = listArr.slice(0, 14);
                 if (sliceArr.length % 2 !== 0 && sliceArr.length > 0) sliceArr = sliceArr.concat(sliceArr);
+                var isDomMobG = document.documentElement.classList.contains('mg-dom-enabled');
+                var domCfgG = (isDomMobG && window.MgSovereignDeviceBridge && typeof window.MgSovereignDeviceBridge.resolveMobileVisualConfig === 'function')
+                    ? window.MgSovereignDeviceBridge.resolveMobileVisualConfig(true)
+                    : null;
                 var txt = sliceArr.map(function(it, idx){
                     var isAd = (it.scope === 'ad' || it.type === 'ad');
                     var isInt = !isAd && (it.scope === 'internal' || it.type === 'internal');
                     var isGlb = !isAd && (it.scope === 'global' || it.type === 'global');
+                    var isOrd = !isAd && !isInt && !isGlb && it.type === 'order';
                     var clr = (idx % 2 === 0) ? '#f5d061' : '#cfefff';
                     var ageM = (!isGlb && !isAd && it.ts && Number(it.ts) > 1000000000) ? Math.max(0, (Date.now() - Number(it.ts) * 1000) / 60000) : 999;
                     var nBadgeStyle = ageM <= 90
@@ -925,10 +930,18 @@ window.addEventListener('keydown', function(e) {
                     var nBadge = ageM <= 270 ? '<span style="' + nBadgeStyle + 'color:#fff!important;-webkit-text-fill-color:#fff!important;padding:0 6px;border-radius:999px;font-size:11px;font-weight:900;line-height:1.05;margin-left:5px;display:inline-flex;align-items:center;">جديد</span>' : '';
                     var lbl = isAd
                         ? (it.kind === 'news' ? '📺 خبر: ' : '📢 إعلان: ')
-                        : (isInt ? '🏢 داخلي: ' : (isGlb ? '🌍 عالمي: ' : (it.type === 'order' ? '🟠 طلب: ' : '🟢 عرض: ')));
+                        : (isInt ? '🏢 داخلي: ' : (isGlb ? '🌍 عالمي: ' : (isOrd ? (isDomMobG ? '🔴 طلب: ' : '🟠 طلب: ') : '🟢 عرض: ')));
                     var safeTxt = String(it.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+                    if (isDomMobG) {
+                        var mFont = (domCfgG && domCfgG.fontStack) ? domCfgG.fontStack : "'Cairo','Tajawal',sans-serif";
+                        var mPx = (16 * (((domCfgG && domCfgG.scalePct) || 100) / 100)).toFixed(1);
+                        var mPillBg = isOrd ? 'rgba(127,29,29,0.72)' : 'rgba(0,0,0,0.28)';
+                        var mPillTxt = isOrd ? '#fee2e2' : '#d1fae5';
+                        if (domCfgG && domCfgG.isLight) mPillTxt = '#ffffff';
+                        return '<span style="display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:999px;background:' + mPillBg + ';border:1.2px solid rgba(255,255,255,0.38);font-family:' + mFont + '!important;font-size:' + mPx + 'px!important;font-weight:900!important;word-spacing:normal!important;color:' + mPillTxt + '!important;-webkit-text-fill-color:' + mPillTxt + '!important;">' + nBadge + lbl + safeTxt + '</span>';
+                    }
                     return '<span style="color:' + clr + '!important;-webkit-text-fill-color:' + clr + '!important;">' + nBadge + lbl + safeTxt + '</span>';
-                }).join(' <span style="color:rgba(255,255,255,0.45);">❖</span> ');
+                }).join(isDomMobG ? ' ' : ' <span style="color:rgba(255,255,255,0.45);">❖</span> ');
                 if (!document.getElementById('mkt-global-marquee-kf')) {
                     var stKf = document.createElement('style'); stKf.id = 'mkt-global-marquee-kf';
                     stKf.textContent = '@keyframes mktGlobalMarquee{0%{transform:translate3d(0,0,0)}100%{transform:translate3d(50%,0,0)}}#global-screens-broker-ticker-track{display:inline-flex!important;width:max-content!important;gap:22px!important;white-space:nowrap!important;animation:mktGlobalMarquee var(--mkt-dur, 120s) linear infinite!important;}#global-screens-broker-ticker:hover #global-screens-broker-ticker-track,#global-screens-broker-ticker.is-paused #global-screens-broker-ticker-track{animation-play-state:paused!important;}';
@@ -949,7 +962,7 @@ window.addEventListener('keydown', function(e) {
                     if (lblSpd) lblSpd.textContent = Math.round(spd);
                 };
                 var curSpd = Math.round(Number(localStorage.getItem('magaiees_broker_speed_px') || 48));
-                bar.innerHTML = '<a href="bourse-control.php" style="color:#fde047;flex-shrink:0;text-decoration:none;" title="فتح لوحة تحكم ودستور البورصة">🏛️ بورصة السيطرة:</a><div style="overflow:hidden;white-space:nowrap;flex:1;direction:rtl;"><div id="global-screens-broker-ticker-track"><span>' + txt + '</span><span style="color:#fb923c;">❖</span><span>' + txt + '</span></div></div>'
+                bar.innerHTML = '<a href="bourse-control.php" style="color:#fde047;flex-shrink:0;text-decoration:none;" title="فتح لوحة تحكم ودستور البورصة">🏛️ بورصة السيطرة:</a><div style="overflow:hidden;white-space:nowrap;flex:1;direction:rtl;"><div id="global-screens-broker-ticker-track"><span>' + txt + '</span>' + (isDomMobG ? '' : '<span style="color:#fb923c;">❖</span>') + '<span>' + txt + '</span></div></div>'
                     + '<div style="display:flex;gap:3px;flex-shrink:0;align-items:center;">'
                     + '<button type="button" onclick="window.applyGlobalBrokerTickerSpeed(Math.max(18,(Number(localStorage.getItem(\'magaiees_broker_speed_px\')||48)-12)))" style="padding:1px 6px;border-radius:5px;background:#0f172a;color:#34d399;border:1px solid #10b981;font-size:10.5px;font-weight:900;cursor:pointer;" title="تبطيء سرعة الشريط">🐢−</button>'
                     + '<span id="global-broker-spd-lbl" style="font-size:10px;color:#cbd5e1;min-width:20px;text-align:center;" title="السرعة (بكسل/ثانية)">' + curSpd + '</span>'
@@ -962,6 +975,9 @@ window.addEventListener('keydown', function(e) {
                 var hdr = document.querySelector('.unified-header');
                 if (dock === 'top' && hdr && hdr.parentNode) hdr.parentNode.insertBefore(bar, hdr.nextSibling);
                 else document.body.appendChild(bar);
+                if (isDomMobG && window.MgSovereignDeviceBridge && typeof window.MgSovereignDeviceBridge.applyMobileBourseDnaToTracks === 'function') {
+                    window.MgSovereignDeviceBridge.applyMobileBourseDnaToTracks();
+                }
                 requestAnimationFrame(function(){ window.applyGlobalBrokerTickerSpeed(curSpd); });
             };
             try {

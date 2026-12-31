@@ -505,6 +505,83 @@ try {
         crmJson($resp);
     }
 
+    // ========================================================================
+    // WORLD-CLASS AUTOMATED WIN-BACK FLOWS (HubSpot + «طلب» Store Coupon Synergy)
+    // ========================================================================
+    if ($action === 'launch_winback') {
+        $ckey = trim((string)($body['customer_key'] ?? ''));
+        $cname = trim((string)($body['customer_name'] ?? 'عميلنا العزيز'));
+        $cphone = preg_replace('/[^0-9+]/', '', (string)($body['customer_phone'] ?? ''));
+        $dormantDays = max(1, (int)($body['dormant_days'] ?? 30));
+        $discPct = max(1.0, min(40.0, (float)($body['discount_pct'] ?? 10.0)));
+        if ($ckey === '' || $cname === '') crmJson(['success' => false, 'error' => 'حدد بيانات العميل المنقطع لإطلاق حملة الاسترجاع'], 422);
+
+        $pdo->exec("CREATE TABLE IF NOT EXISTS crm_winback_campaigns (
+            id INT AUTO_INCREMENT PRIMARY KEY, tenant_id INT NOT NULL, campaign_no VARCHAR(60) NOT NULL,
+            customer_key VARCHAR(120) NOT NULL, customer_name VARCHAR(160) NOT NULL, customer_phone VARCHAR(60) NULL,
+            dormant_days INT DEFAULT 30, coupon_code VARCHAR(48) NOT NULL, discount_pct DECIMAL(6,2) DEFAULT 10.00,
+            wa_dispatched TINYINT(1) DEFAULT 0, status ENUM('sent','redeemed') DEFAULT 'sent',
+            recovered_revenue_sdg DECIMAL(15,2) DEFAULT 0.00, seal_hash VARCHAR(32) NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP, INDEX idx_cwb_t (tenant_id, status)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $pdo->exec("CREATE TABLE IF NOT EXISTS store_coupons (
+            id INT AUTO_INCREMENT PRIMARY KEY, tenant_id INT NOT NULL, code VARCHAR(48) NOT NULL,
+            coupon_type ENUM('pct','fixed','free_ship','bogo_2_1') NOT NULL DEFAULT 'pct',
+            discount_value DECIMAL(15,2) NOT NULL DEFAULT 0.00, min_order_sdg DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+            max_discount_sdg DECIMAL(15,2) NOT NULL DEFAULT 0.00, usage_limit INT NOT NULL DEFAULT 0,
+            used_count INT NOT NULL DEFAULT 0, expires_at DATE NULL, is_active TINYINT(1) NOT NULL DEFAULT 1,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_sfc_code (tenant_id, code)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+        $code = 'WB' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
+        $expDate = date('Y-m-d', strtotime('+14 days'));
+        $campNo = 'WB-' . date('ymd-His');
+
+        $campId = agRunAtomic($pdo, function() use ($pdo, $tid, $campNo, $ckey, $cname, $cphone, $dormantDays, $code, $discPct, $expDate, $actor) {
+            // Mint single-use Margin-Safe Coupon directly in «طلب» store_coupons!
+            $pdo->prepare("INSERT INTO store_coupons (tenant_id, code, coupon_type, discount_value, min_order_sdg, usage_limit, expires_at, is_active) VALUES (?, ?, 'pct', ?, 0, 1, ?, 1)")
+                ->execute([$tid, $code, $discPct, $expDate]);
+            $seal = agSealEvent($pdo, $tid, 'crm', 'winback_coupon_minted', 'info', $actor, "إطلاق حملة استرجاع {$campNo} للعميل المنقطع ({$cname} - {$dormantDays} يوم) بكوبون «طلب» شخصي [{$code}] خصم {$discPct}%", 0);
+            $pdo->prepare("INSERT INTO crm_winback_campaigns (tenant_id, campaign_no, customer_key, customer_name, customer_phone, dormant_days, coupon_code, discount_pct, wa_dispatched, status, seal_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 'sent', ?)")
+                ->execute([$tid, $campNo, $ckey, $cname, $cphone ?: null, $dormantDays, $code, $discPct, $seal]);
+            return (int)$pdo->lastInsertId();
+        });
+
+        $msg = "👋 اشتقنا لك يا {$cname}! خصم خاص *{$discPct}%* على طلبك القادم من متجرنا عبر «طلب» باستخدام الكود الشخصي: *{$code}* (صالح حتى {$expDate})";
+        $waLink = $cphone !== '' ? ('https://wa.me/' . preg_replace('/[^\d]/', '', $cphone) . '?text=' . rawurlencode($msg)) : '';
+        crmJson(['success' => true, 'campaign_id' => $campId, 'campaign_no' => $campNo, 'coupon_code' => $code, 'expires_at' => $expDate, 'wa_link' => $waLink, 'message' => $msg]);
+    }
+
+    if ($action === 'winback_roi_report') {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS crm_winback_campaigns (
+            id INT AUTO_INCREMENT PRIMARY KEY, tenant_id INT NOT NULL, campaign_no VARCHAR(60) NOT NULL,
+            customer_key VARCHAR(120) NOT NULL, customer_name VARCHAR(160) NOT NULL, customer_phone VARCHAR(60) NULL,
+            dormant_days INT DEFAULT 30, coupon_code VARCHAR(48) NOT NULL, discount_pct DECIMAL(6,2) DEFAULT 10.00,
+            wa_dispatched TINYINT(1) DEFAULT 0, status ENUM('sent','redeemed') DEFAULT 'sent',
+            recovered_revenue_sdg DECIMAL(15,2) DEFAULT 0.00, seal_hash VARCHAR(32) NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP, INDEX idx_cwb_t (tenant_id, status)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $st = $pdo->prepare("SELECT * FROM crm_winback_campaigns WHERE tenant_id = ? ORDER BY id DESC LIMIT 50");
+        $st->execute([$tid]);
+        $camps = $st->fetchAll(PDO::FETCH_ASSOC);
+        $totalRev = 0.0; $redeemed = 0;
+        foreach ($camps as &$cp) {
+            try {
+                $stO = $pdo->prepare("SELECT COALESCE(SUM(grand_total_sdg),0) FROM store_orders WHERE tenant_id = ? AND coupon_code = ? AND order_status NOT IN ('cancelled','returned')");
+                $stO->execute([$tid, $cp['coupon_code']]);
+                $rev = round((float)$stO->fetchColumn(), 2);
+                if ($rev > 0 && $cp['status'] !== 'redeemed') {
+                    $pdo->prepare("UPDATE crm_winback_campaigns SET status = 'redeemed', recovered_revenue_sdg = ? WHERE id = ? AND tenant_id = ?")->execute([$rev, (int)$cp['id'], $tid]);
+                    $cp['status'] = 'redeemed'; $cp['recovered_revenue_sdg'] = $rev;
+                }
+            } catch (Throwable $e) {}
+            if ($cp['status'] === 'redeemed') { $redeemed++; $totalRev += (float)$cp['recovered_revenue_sdg']; }
+        }
+        unset($cp);
+        $conv = count($camps) > 0 ? round(($redeemed / count($camps)) * 100, 1) : 0.0;
+        crmJson(['success' => true, 'campaigns_count' => count($camps), 'redeemed_count' => $redeemed, 'conversion_pct' => $conv, 'recovered_revenue_sdg' => round($totalRev, 2), 'campaigns' => $camps]);
+    }
+
     crmJson(['success' => false, 'error' => 'إجراء غير معروف: ' . $action], 400);
 
 } catch (Throwable $e) {

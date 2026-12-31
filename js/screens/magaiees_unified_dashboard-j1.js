@@ -665,6 +665,10 @@
                             if (days === 0) return `منذ ${fmtHr(hrs)}`;
                             return hrs > 0 ? `منذ ${fmtDay(days)} و${fmtHr(hrs)}` : `منذ ${fmtDay(days)}`;
                         };
+                        const isDomMob = document.documentElement.classList.contains('mg-dom-enabled');
+                        const domCfg = (isDomMob && window.MgSovereignDeviceBridge && typeof window.MgSovereignDeviceBridge.resolveMobileVisualConfig === 'function')
+                            ? window.MgSovereignDeviceBridge.resolveMobileVisualConfig(true)
+                            : null;
                         const renderPill = (it, idx, isBottomRow) => {
                             const isAd = (it.scope === 'ad' || it.type === 'ad');
                             const isInt = !isAd && (it.scope === 'internal' || it.type === 'internal');
@@ -674,7 +678,10 @@
                             const txtCls = isBottomRow ? (isEven ? 'brk-ord-bg-green' : 'brk-ord-bg-red') : ('brk-off-txt-' + (idx % 2));
                             const hdrCls = isBottomRow ? 'brk-pill-hdr-ord' : 'brk-pill-hdr-off';
                             const timeCls = isBottomRow ? 'brk-ord-time' : 'brk-off-time';
-                            const altClr = isBottomRow ? '#ffffff' : (isEven ? '#f5d061' : '#cfefff');
+                            const mobClr = domCfg
+                                ? (domCfg.isLight ? (domCfg.mobTheme === 'warm-alabaster' ? (isBottomRow ? '#fff7ed' : '#f0fdfa') : '#ffffff') : (isBottomRow ? '#fee2e2' : '#d1fae5'))
+                                : (isBottomRow ? '#fee2e2' : '#d1fae5');
+                            const altClr = isDomMob ? mobClr : (isBottomRow ? '#ffffff' : (isEven ? '#f5d061' : '#cfefff'));
                             const fontStyle = `color:${altClr}!important;-webkit-text-fill-color:${altClr}!important;`;
                             const getAgeMin = (item) => {
                                 if (!isGlb && !isAd && item.ts && Number(item.ts) > 1000000000) return Math.max(0, (Date.now() - Number(item.ts) * 1000) / 60000);
@@ -682,10 +689,15 @@
                             };
                             const ageMin = (it.id === window._justAddedBrokerId) ? 0 : getAgeMin(it);
                             const isMasked = it.privacy === 'masked';
-                            const badge = isAd ? (it.kind === 'news' ? '📺 خبر تجاري' : '📢 إعلان ودعاية') : (isInt ? '🏢 داخلي' : (isGlb ? '🌍 بورصة عالمية' : (isOrd ? '🟠 مطلوب' : '🟢 عرض')));
+                            const badge = isAd ? (it.kind === 'news' ? '📺 خبر تجاري' : '📢 إعلان ودعاية') : (isInt ? '🏢 داخلي' : (isGlb ? '🌍 بورصة عالمية' : (isOrd ? (isDomMob ? '🔴 طلب' : '🟠 مطلوب') : '🟢 عرض')));
                             const cleanSender = String(it.sender_name || '').replace(/\s*#?\d+\s*🔒?/g, '').trim();
-                            const fPx = (13.2 + (window._brokerFontStep || 0) * 1.6).toFixed(1);
-                            const fFam = window._brokerFontFamily || "'Readex Pro', 'IBM Plex Sans Arabic', sans-serif";
+                            const fPx = isDomMob
+                                ? (16 * ((domCfg?.scalePct || 100) / 100)).toFixed(1)
+                                : (13.2 + (window._brokerFontStep || 0) * 1.6).toFixed(1);
+                            const fFam = isDomMob
+                                ? (domCfg?.fontStack || "'Cairo', 'Tajawal', sans-serif")
+                                : (window._brokerFontFamily || "'Readex Pro', 'IBM Plex Sans Arabic', sans-serif");
+                            const fWt = isDomMob ? 900 : 700;
                             let newTag = '';
                             if (!isGlb && ageMin <= 270) {
                                 const stageBg = ageMin <= 90
@@ -697,11 +709,18 @@
                             }
                             const hdrTxt = (isGlb || window._brokerHideNames || isMasked || !cleanSender || /تاجر معتمد|مورد معتمد|مشتري معتمد/.test(cleanSender)) ? `${badge}:` : `${badge} (${cleanSender}):`;
                             const elapsedTxt = isGlb ? 'مباشر' : formatElapsed(it);
-                            const tailTxt = `<small class="${timeCls}" style="font-size:${(parseFloat(fPx)*0.86).toFixed(1)}px;font-weight:600;opacity:0.9;letter-spacing:0;${fontStyle}">⏱️ ${elapsedTxt}</small>`;
-                            const pillBg = isBottomRow ? (isEven ? 'linear-gradient(135deg,#0f4c3a,#0d3f31)' : 'linear-gradient(135deg,#6b1d2f,#571625)') : 'transparent';
+                            const tailTxt = `<small class="${timeCls}" style="font-size:${(parseFloat(fPx)*0.78).toFixed(1)}px;font-weight:${isDomMob ? 800 : 600};opacity:0.9;letter-spacing:0;${fontStyle}">⏱️ ${elapsedTxt}</small>`;
+                            const pillBg = isDomMob
+                                ? (domCfg?.isLight ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.28)')
+                                : (isBottomRow ? (isEven ? 'linear-gradient(135deg,#0f4c3a,#0d3f31)' : 'linear-gradient(135deg,#6b1d2f,#571625)') : 'transparent');
+                            const pillBorder = isDomMob ? (domCfg?.isLight ? '1px solid rgba(255,255,255,0.48)' : '1.2px solid rgba(255,255,255,0.36)') : 'none';
+                            const pillRadius = isDomMob ? '999px' : '0';
+                            const pillPad = isDomMob ? '0 10px' : (isBottomRow ? '0 14px' : '0 11px');
+                            const pillHeight = isDomMob ? 'height:26px;' : '';
+                            const pillWordSp = isDomMob ? 'normal' : '0.24em';
                             const clickAttr = (isInt || isGlb) ? `location.href='bourse-control.php?tab=${isGlb ? 'ai' : 'internal'}'` : `openBrokerDealAction('${it.sender_name}', '${it.text}', '${it.deal_code || ''}', '${it.privacy || 'public'}', '${it.phone || ''}')`;
-                            const sepHtml = isBottomRow ? '' : `<span style="color:rgba(245,208,97,0.45);font-size:11px;padding:0 4px;user-select:none;">❖</span>`;
-                            return `<span onclick="${clickAttr}" class="${txtCls}" style="display:inline-flex;align-items:center;gap:7px;padding:${isBottomRow ? '0 14px' : '0 11px'};background:${pillBg};border:none;border-radius:0;font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:700;letter-spacing:0!important;word-spacing:0.24em!important;font-variant-numeric:tabular-nums;cursor:pointer;line-height:1.06;${fontStyle}"><button type="button" onclick="hideSingleBrokerOffer('${it.id}', event)" title="إخفاء" style="width:12px;height:12px;padding:0;background:rgba(255,255,255,0.16);color:#ffffff;border:none;border-radius:50%;font-size:8px;font-weight:700;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">✕</button>${newTag}<span class="${hdrCls}" style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:700;letter-spacing:0!important;word-spacing:0.24em!important;${fontStyle}">${hdrTxt}</span><span style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:700;letter-spacing:0!important;word-spacing:0.24em!important;${fontStyle}">${it.text}</span>${tailTxt}</span>${sepHtml}`;
+                            const sepHtml = (isBottomRow || isDomMob) ? '' : `<span style="color:rgba(245,208,97,0.45);font-size:11px;padding:0 4px;user-select:none;">❖</span>`;
+                            return `<span onclick="${clickAttr}" class="${txtCls}" style="display:inline-flex;align-items:center;gap:${isDomMob ? '5px' : '7px'};${pillHeight}padding:${pillPad};background:${pillBg};border:${pillBorder};border-radius:${pillRadius};font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:${fWt};letter-spacing:0!important;word-spacing:${pillWordSp}!important;font-variant-numeric:tabular-nums;cursor:pointer;line-height:1.15;${fontStyle}"><button type="button" onclick="hideSingleBrokerOffer('${it.id}', event)" title="إخفاء" style="width:12px;height:12px;padding:0;background:rgba(255,255,255,0.16);color:#ffffff;border:none;border-radius:50%;font-size:8px;font-weight:700;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">✕</button>${newTag}<span class="${hdrCls}" style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:${fWt};letter-spacing:0!important;word-spacing:${pillWordSp}!important;${fontStyle}">${hdrTxt}</span><span style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:${fWt};letter-spacing:0!important;word-spacing:${pillWordSp}!important;${fontStyle}">${it.text}</span>${tailTxt}</span>${sepHtml}`;
                         };
                         const buildSeamlessHalves = (arr, isBottomRow) => {
                             const src = arr.length ? arr : [{
@@ -716,12 +735,15 @@
                             while (base.length < 4) base = base.concat(src);
                             if (base.length % 2 !== 0) base = base.concat(src);
                             const seg = base.map((it, idx) => renderPill(it, idx, isBottomRow)).join('');
-                            const rowGap = isBottomRow ? '0px' : '8px';
-                            const rowPad = isBottomRow ? '0px' : '16px';
+                            const rowGap = isDomMob ? '10px' : (isBottomRow ? '0px' : '8px');
+                            const rowPad = isDomMob ? '8px' : (isBottomRow ? '0px' : '16px');
                             return `<div style="display:inline-flex;align-items:center;gap:${rowGap};padding-left:${rowPad};">${seg}</div><div aria-hidden="true" style="display:inline-flex;align-items:center;gap:${rowGap};padding-left:${rowPad};">${seg}</div>`;
                         };
                         track.innerHTML = buildSeamlessHalves(offers, false);
                         if (ordTrack) ordTrack.innerHTML = buildSeamlessHalves(orders, true);
+                        if (isDomMob && window.MgSovereignDeviceBridge && typeof window.MgSovereignDeviceBridge.applyMobileBourseDnaToTracks === 'function') {
+                            window.MgSovereignDeviceBridge.applyMobileBourseDnaToTracks();
+                        }
                         requestAnimationFrame(() => applyMarketBrokerSpeed());
                         if (document.getElementById('broker-post-modal')?.style.display === 'flex') renderBrokerModalTable();
                     } catch (e) {} finally {
