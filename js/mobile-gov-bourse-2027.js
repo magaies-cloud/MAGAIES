@@ -153,6 +153,7 @@
         <button type="button" id="mgFxSaveMobBtn" style="padding:10px;border-radius:12px;border:none;background:#059669;color:#fff;font-size:12.5px;font-weight:900;cursor:pointer">💾 حفظ المصدر</button>
         <button type="button" id="mgFxOpenDbBtn" style="padding:10px;border-radius:12px;border:none;background:#0284c7;color:#fff;font-size:12.5px;font-weight:900;cursor:pointer">🌐 تحديث بالقاعدة</button>
       </div>
+      <button type="button" id="mgFxOpenDualPickerBtn" style="width:100%;padding:9px;border-radius:12px;border:1.5px solid rgba(56,189,248,.55);background:rgba(14,116,144,.22);color:#7dd3fc;font-size:12px;font-weight:900;cursor:pointer">💱 إعداد عملتي المنشأة (الأساسية والأجنبية)</button>
     </div>`;
     m.style.display = 'flex';
     document.getElementById('mgFxSaveMobBtn').onclick = () => {
@@ -170,6 +171,14 @@
       m.style.display = 'none';
       if (window.SuiteFXManager && typeof window.SuiteFXManager.openModal === 'function') window.SuiteFXManager.openModal();
     };
+    const dualPickerBtn = document.getElementById('mgFxOpenDualPickerBtn');
+    if (dualPickerBtn) {
+      dualPickerBtn.onclick = () => {
+        m.style.display = 'none';
+        if (window.MgDualCurrency && typeof window.MgDualCurrency.openPicker === 'function') window.MgDualCurrency.openPicker();
+        else if (window.SuiteFXManager && typeof window.SuiteFXManager.openModal === 'function') window.SuiteFXManager.openModal();
+      };
+    }
   }
 
   // ── Modern Mobile Bourse Ticker (Works on ALL 4 UIs + SaaS Master Lock + User Toggle) ──

@@ -445,6 +445,7 @@ try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(window
                                     <span class="op-sep">|</span>
                                     <span class="op-we-owe" data-sign="neg" onclick="window.setMdOpBalSign('cust', -1)" title="اضغط لجعل المبلغ سالب (−)">(−) دائن • له • علينا</span>
                                 </div>
+                                <div id="cust-op-fx-preview" style="display:none; margin-top:4px; padding:3px 7px; border-radius:6px; border:1px solid rgba(56,189,248,0.4); font-size:0.72rem; font-weight:800; text-align:center; direction:rtl;"></div>
                             </div>
 
                             <div class="pro-field-card">
@@ -545,7 +546,7 @@ try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(window
                                 <label class="pro-field-label" id="cust-ex-rate-label" style="color:#38bdf8 !important;">
                                     <span>💵 سعر الصرف</span>
                                 </label>
-                                <input type="number" id="cust-ex-rate" class="pro-num-input" step="any" value="1" placeholder="1">
+                                <input type="number" id="cust-ex-rate" class="pro-num-input" step="any" value="1" placeholder="1" oninput="if(typeof window.updateMdOpeningFxPreview==='function') window.updateMdOpeningFxPreview('cust')">
                             </div>
 
                             <div class="pro-field-card" id="cust-notes-card" style="grid-column: 1 / -1;">
@@ -757,6 +758,7 @@ try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(window
                                     <span class="op-sep">|</span>
                                     <span class="op-owe-us" data-sign="neg" onclick="window.setMdOpBalSign('sup', -1)" title="اضغط لجعل المبلغ سالب (−)">(−) مدين • عليه • لنا</span>
                                 </div>
+                                <div id="sup-op-fx-preview" style="display:none; margin-top:4px; padding:3px 7px; border-radius:6px; border:1px solid rgba(56,189,248,0.4); font-size:0.72rem; font-weight:800; text-align:center; direction:rtl;"></div>
                             </div>
                             <script>
                             window.setMdOpBalSign = function(role, dir) {
@@ -803,6 +805,9 @@ try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(window
                                     var bPos = wrap.querySelector('.step-pos'), bNeg = wrap.querySelector('.step-neg');
                                     if (bPos) bPos.classList.toggle('active', effPos);
                                     if (bNeg) bNeg.classList.toggle('active', effNeg);
+                                }
+                                if (typeof window.updateMdOpeningFxPreview === 'function') {
+                                    window.updateMdOpeningFxPreview(role);
                                 }
                             };
                             window.syncSupDualOpBalLabels = function() {
@@ -900,7 +905,7 @@ try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(window
                                 <label class="pro-field-label" id="sup-ex-rate-label" style="color:#38bdf8 !important;">
                                     <span>💵 سعر الصرف</span>
                                 </label>
-                                <input type="number" id="sup-ex-rate" class="pro-num-input" step="any" value="1" placeholder="1">
+                                <input type="number" id="sup-ex-rate" class="pro-num-input" step="any" value="1" placeholder="1" oninput="if(typeof window.updateMdOpeningFxPreview==='function') window.updateMdOpeningFxPreview('sup')">
                             </div>
 
                             <div class="pro-field-card" id="sup-notes-card" style="grid-column: span 3;">
@@ -976,14 +981,14 @@ try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(window
                             <div class="input-group"><label>اسم البنك *</label><input type="text" id="bank-name" list="sudan-banks-16-datalist" autocomplete="off" placeholder="اختر من البنوك أو اكتب اسم بنك جديد..." oninput="autoUpdateMasterBankIBAN()" onchange="autoUpdateMasterBankIBAN()" style="font-weight:800;"><datalist id="sudan-banks-16-datalist"><?php foreach ($sudanBanksDirectory as $sb): ?><option value="<?= htmlspecialchars($sb['name'], ENT_QUOTES, 'UTF-8') ?>"></option><?php endforeach; ?></datalist></div>
                             <div class="input-group" id="bank-branch-group"><label>الفرع (الخاص بي) *</label><input type="text" id="bank-branch" placeholder="مثال: القاهرة مدينة نصر" oninput="autoUpdateMasterBankIBAN()"></div>
                             <div class="input-group"><label>الاسم المختصر للحساب (يظهر في الحسابات)</label><input type="text" id="bank-short-name" maxlength="60" placeholder="مثال: الخرطوم مدينة نصر 20" style="font-weight:800;"></div>
-                            <div class="input-group"><label>الرصيد الافتتاحي</label><input type="number" id="bank-opening-balance" placeholder="0.00"></div>
+                            <div class="input-group"><label>الرصيد الافتتاحي</label><input type="number" id="bank-opening-balance" step="any" placeholder="0.00" oninput="if(typeof window.updateMdOpeningFxPreview==='function') window.updateMdOpeningFxPreview('bank')"><div id="bank-op-fx-preview" style="display:none; margin-top:4px; padding:3px 7px; border-radius:6px; border:1px solid rgba(56,189,248,0.4); font-size:0.72rem; font-weight:800; text-align:center; direction:rtl;"></div></div>
                             <div class="input-group"><label>تاريخ الرصيد</label><input type="date" id="bank-opening-date"></div>
                             <div class="input-group"><label>رقم الحساب البنكي *</label><input type="text" id="bank-gl-account" placeholder="رقم الحساب الخاص بي" oninput="autoUpdateMasterBankIBAN()"></div>
                             <div class="input-group bank-only-field"><label>رقم البيبان BBAN / IBAN (تلقائي)</label><input type="text" id="bank-iban" placeholder="يتولد تلقائياً حسب البنك ورقم الحساب" style="font-family:monospace; font-weight:900; letter-spacing:1px;"></div>
                             <div class="input-group bank-only-field"><label>SWIFT</label><input type="text" id="bank-swift" placeholder="SWIFT"></div>
                             
                             <div class="input-group"><label>العملة</label><select id="bank-currency" class="system-currency-select" onchange="updateBankExchangeRate()"></select></div>
-                            <div class="input-group" id="bank-ex-rate-group" style="display: none;"><label id="bank-ex-rate-label" style="color:#38bdf8; font-weight:800;">💵 سعر الصرف</label><input type="number" id="bank-ex-rate" step="any" value="1" placeholder="1" style="font-weight:800; color:#38bdf8;"></div>
+                            <div class="input-group" id="bank-ex-rate-group" style="display: none;"><label id="bank-ex-rate-label" style="color:#38bdf8; font-weight:800;">💵 سعر الصرف</label><input type="number" id="bank-ex-rate" step="any" value="1" placeholder="1" oninput="if(typeof window.updateMdOpeningFxPreview==='function') window.updateMdOpeningFxPreview('bank')" style="font-weight:800; color:#38bdf8;"></div>
                             <div class="input-group"><label>السرية</label><select id="bank-confidentiality"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></div>
                         </div>
                         <div style="margin-top:20px; border-top:1px dashed rgba(255,255,255,0.1); padding-top:15px;"><h5 style="color:var(--text-secondary); margin-top:0; margin-bottom:10px;">طرق الدفع</h5>
@@ -1029,7 +1034,7 @@ try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(window
                         <div class="form-grid">
                             <div class="input-group"><label>الرقم</label><input type="text" id="safe-code" placeholder="رقم الخزينة"></div>
                             <div class="input-group"><label>الاسم *</label><input type="text" id="safe-name" placeholder="مثال: الخزينة الرئيسية"></div>
-                            <div class="input-group"><label>الرصيد الافتتاحي</label><input type="number" id="safe-opening-balance" placeholder="0.00"></div>
+                            <div class="input-group"><label>الرصيد الافتتاحي</label><input type="number" id="safe-opening-balance" step="any" placeholder="0.00" oninput="if(typeof window.updateMdOpeningFxPreview==='function') window.updateMdOpeningFxPreview('safe')"><div id="safe-op-fx-preview" style="display:none; margin-top:4px; padding:3px 7px; border-radius:6px; border:1px solid rgba(56,189,248,0.4); font-size:0.72rem; font-weight:800; text-align:center; direction:rtl;"></div></div>
                             <div class="input-group"><label>تاريخ الرصيد</label><input type="date" id="safe-opening-date"></div>
                             <div class="input-group"><label>رقم حساب الأستاذ</label><input type="text" id="safe-gl-account" placeholder="110101"></div>
                             <div class="input-group" id="safe-responsible-group">
@@ -1040,7 +1045,7 @@ try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(window
                                 <select id="safe-responsible"><option value="">-- اختر --</option></select>
                             </div>
                             <div class="input-group"><label>العملة</label><select id="safe-currency" class="system-currency-select" onchange="updateSafeExchangeRate()"></select></div>
-                            <div class="input-group" id="safe-ex-rate-group" style="display: none;"><label id="safe-ex-rate-label" style="color:#38bdf8; font-weight:800;">💵 سعر الصرف</label><input type="number" id="safe-ex-rate" step="any" value="1" placeholder="1" style="font-weight:800; color:#38bdf8;"></div>
+                            <div class="input-group" id="safe-ex-rate-group" style="display: none;"><label id="safe-ex-rate-label" style="color:#38bdf8; font-weight:800;">💵 سعر الصرف</label><input type="number" id="safe-ex-rate" step="any" value="1" placeholder="1" oninput="if(typeof window.updateMdOpeningFxPreview==='function') window.updateMdOpeningFxPreview('safe')" style="font-weight:800; color:#38bdf8;"></div>
                             <div class="input-group" id="safe-max-limit-group"><label>الحد الأعلى</label><input type="number" id="safe-max-limit" placeholder="0.00"></div>
                             <div class="input-group" id="safe-min-limit-group"><label>الحد الأدنى</label><input type="number" id="safe-min-limit" placeholder="0.00"></div>
                             <div class="input-group"><label>السرية</label><select id="safe-confidentiality"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></div>

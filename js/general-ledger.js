@@ -2174,32 +2174,76 @@ function runReport() {
                          : (accPfx === 'exp-')  ? pickBestMaster(accounts)
                          : (pickBestMaster(custs) || matchedSupp || pickBestMaster(banks) || pickBestMaster(safes) || pickBestMaster(accounts));
             
+            let exactOpFcSigned = null;
             if (masterRec) {
                 let rawDate = String(masterRec.date || masterRec.createdAt || masterRec.created_at || masterRec.timestamp || masterRec.addedDate || '').trim();
                 if (rawDate.includes('T')) rawDate = rawDate.split('T')[0];
                 if (rawDate.includes(' ')) rawDate = rawDate.split(' ')[0];
                 entityDate = rawDate;
 
+                entityCurrency = String(masterRec.currency || 'SDG').trim().toUpperCase() || 'SDG';
+                const isForeignAcc = (entityCurrency !== 'SDG' && entityCurrency !== 'ج.س');
+                const savedAccountRate = parseNum(masterRec.exchangeRate || masterRec.exRate || masterRec.rate || 0);
+                if (savedAccountRate > 1) {
+                    entityExRate = savedAccountRate;
+                }
+                const preEffRate = isForeignAcc ? (savedAccountRate > 1 ? savedAccountRate : (systemUsdRate > 1 ? systemUsdRate : 1)) : (systemUsdRate > 1 ? systemUsdRate : 1);
+
+                const isV2 = (parseInt(masterRec._openingBaseVersion, 10) >= 2) || (masterRec.openingDebitFc !== undefined) || (masterRec.openingCreditFc !== undefined);
                 const opDebit = parseNum(masterRec.openingDebit ?? 0);
                 const opCredit = parseNum(masterRec.openingCredit ?? 0);
+                const hasRawBal = (masterRec.openingBalance !== undefined && masterRec.openingBalance !== null && masterRec.openingBalance !== '') ||
+                                  (masterRec.opening_balance !== undefined && masterRec.opening_balance !== null && masterRec.opening_balance !== '');
                 const rawBal = (masterRec.openingBalance !== undefined && masterRec.openingBalance !== null && masterRec.openingBalance !== '')
                     ? parseNum(masterRec.openingBalance)
                     : ((masterRec.opening_balance !== undefined && masterRec.opening_balance !== null && masterRec.opening_balance !== '')
                         ? parseNum(masterRec.opening_balance)
                         : 0);
-
+                const isCreditNature = (masterRec === matchedSupp) || masterRec.balance_type === 'credit' || masterRec.balanceType === 'credit';
                 const hasExplicitZeroOp = (masterRec.openingDebit !== undefined || masterRec.openingCredit !== undefined) && opDebit === 0 && opCredit === 0 && masterRec.openingBalanceFc === undefined;
-                if (opDebit > 0 || opCredit > 0) {
-                    intrinsicBal = opDebit - opCredit;
-                } else if (rawBal !== 0 && !hasExplicitZeroOp) {
-                    const isCreditNature = (masterRec === matchedSupp) || masterRec.balance_type === 'credit' || masterRec.balanceType === 'credit';
-                    intrinsicBal = isCreditNature ? -rawBal : rawBal;
-                }
-                entityCurrency = masterRec.currency || 'SDG';
-                // Read account-specific rate (only meaningful for foreign currency accounts)
-                const savedAccountRate = parseNum(masterRec.exchangeRate || masterRec.exRate || masterRec.rate || 0);
-                if (savedAccountRate > 1) {
-                    entityExRate = savedAccountRate;
+
+                if (isV2) {
+                    if (opDebit > 0 || opCredit > 0) {
+                        intrinsicBal = opDebit - opCredit;
+                    } else if (hasRawBal && rawBal !== 0 && !hasExplicitZeroOp) {
+                        intrinsicBal = isCreditNature ? -rawBal : rawBal;
+                    }
+                    if (isForeignAcc && preEffRate > 1) {
+                        if (masterRec.openingDebitFc !== undefined || masterRec.openingCreditFc !== undefined) {
+                            exactOpFcSigned = parseNum(masterRec.openingDebitFc ?? 0) - parseNum(masterRec.openingCreditFc ?? 0);
+                        } else if (masterRec.openingBalanceFc !== undefined && masterRec.openingBalanceFc !== null && masterRec.openingBalanceFc !== '') {
+                            const fcR = parseNum(masterRec.openingBalanceFc);
+                            exactOpFcSigned = isCreditNature ? -fcR : fcR;
+                        } else {
+                            exactOpFcSigned = intrinsicBal / preEffRate;
+                        }
+                    }
+                } else if (isForeignAcc && preEffRate > 1) {
+                    // Legacy v1 desktop record: openingDebit/openingCredit were stored in FC while openingBalance was SDG (= FC * exRate)
+                    const hasFc = (masterRec.openingBalanceFc !== undefined && masterRec.openingBalanceFc !== null && masterRec.openingBalanceFc !== '');
+                    const fcRaw = hasFc ? parseNum(masterRec.openingBalanceFc) : 0;
+                    const hasExplicitDC = (opDebit > 0 || opCredit > 0);
+                    const rawMatchesFc = hasFc && Math.abs(rawBal - (fcRaw * preEffRate)) <= Math.max(1, Math.abs(rawBal) * 0.01);
+                    const rawMatchesDc = hasExplicitDC && hasRawBal && Math.abs(Math.abs(rawBal) - Math.abs(opDebit - opCredit) * preEffRate) <= Math.max(1, Math.abs(rawBal) * 0.02);
+                    if (hasExplicitDC && (rawMatchesFc || rawMatchesDc)) {
+                        exactOpFcSigned = opDebit - opCredit;
+                        intrinsicBal = Math.round(exactOpFcSigned * preEffRate * 100) / 100;
+                    } else if (hasFc && rawMatchesFc) {
+                        intrinsicBal = isCreditNature ? -rawBal : rawBal;
+                        exactOpFcSigned = isCreditNature ? -fcRaw : fcRaw;
+                    } else if (hasExplicitDC) {
+                        intrinsicBal = opDebit - opCredit;
+                        exactOpFcSigned = intrinsicBal / preEffRate;
+                    } else if (hasRawBal && rawBal !== 0 && !hasExplicitZeroOp) {
+                        intrinsicBal = isCreditNature ? -rawBal : rawBal;
+                        exactOpFcSigned = intrinsicBal / preEffRate;
+                    }
+                } else {
+                    if (opDebit > 0 || opCredit > 0) {
+                        intrinsicBal = opDebit - opCredit;
+                    } else if (hasRawBal && rawBal !== 0 && !hasExplicitZeroOp) {
+                        intrinsicBal = isCreditNature ? -rawBal : rawBal;
+                    }
                 }
             }
         }
@@ -2221,9 +2265,10 @@ function runReport() {
         let opDebitLoc = intrinsicBal > 0 ? intrinsicBal : 0;
         let opCreditLoc = intrinsicBal < 0 ? Math.abs(intrinsicBal) : 0;
 
-        let opDebitFc = entityExRate > 1 ? (opDebitLoc / entityExRate) : 0;
-        let opCreditFc = entityExRate > 1 ? (opCreditLoc / entityExRate) : 0;
-        intrinsicBalFc = entityExRate > 1 ? (intrinsicBal / entityExRate) : 0;
+        const hasExactForeignOp = (entityCurrency !== 'SDG' && typeof exactOpFcSigned === 'number' && !isNaN(exactOpFcSigned));
+        let opDebitFc = hasExactForeignOp ? (exactOpFcSigned > 0 ? exactOpFcSigned : 0) : (entityExRate > 1 ? (opDebitLoc / entityExRate) : 0);
+        let opCreditFc = hasExactForeignOp ? (exactOpFcSigned < 0 ? Math.abs(exactOpFcSigned) : 0) : (entityExRate > 1 ? (opCreditLoc / entityExRate) : 0);
+        intrinsicBalFc = hasExactForeignOp ? exactOpFcSigned : (entityExRate > 1 ? (intrinsicBal / entityExRate) : 0);
 
         // Compute running balance in chronological order (oldest first); exclude opening balance when viewing UNPOSTED only
         let runningBal = (postedFilter === 'UNPOSTED') ? 0 : intrinsicBal;
@@ -2244,7 +2289,7 @@ function runReport() {
             chronological.unshift({
                 date: opDate, time: '', ref: 'OPENING', type: 'opening',
                 typeLabel: 'رصيد افتتاحي', account: accVal, counterAccount: '-',
-                statement: 'الرصيد الافتتاحي',
+                statement: entityCurrency !== 'SDG' ? ('الرصيد الافتتاحي (' + entityCurrency + ')') : 'الرصيد الافتتاحي',
                 transferNo: 'رصيد افتتاحي',
                 debit: opDebitLoc, credit: opCreditLoc,
                 debitForeign: opDebitFc, creditForeign: opCreditFc,
@@ -2254,28 +2299,39 @@ function runReport() {
             });
         }
 
-        const safeSysRate = (typeof systemUsdRate !== 'undefined' && systemUsdRate >= 500) ? systemUsdRate : (entityExRate >= 500 ? entityExRate : 12000);
-        const opRate = (entityExRate && entityExRate >= 500) ? entityExRate : safeSysRate;
-        opDebitFc = opRate > 1 ? (opDebitLoc / opRate) : 0;
-        opCreditFc = opRate > 1 ? (opCreditLoc / opRate) : 0;
-        intrinsicBalFc = opRate > 1 ? (intrinsicBal / opRate) : 0;
+        const safeSysRate = (typeof systemUsdRate !== 'undefined' && systemUsdRate > 1) ? systemUsdRate : (entityExRate > 1 ? entityExRate : 12000);
+        const opRate = (entityCurrency !== 'SDG' && entityExRate > 1) ? entityExRate : safeSysRate;
+        if (!hasExactForeignOp) {
+            opDebitFc = opRate > 1 ? (opDebitLoc / opRate) : 0;
+            opCreditFc = opRate > 1 ? (opCreditLoc / opRate) : 0;
+            intrinsicBalFc = opRate > 1 ? (intrinsicBal / opRate) : 0;
+        }
         runningBalFc = (postedFilter === 'UNPOSTED') ? 0 : intrinsicBalFc;
         chronological.forEach(t => {
             if (!t) return;
             let debLoc = parseNum(t.debit || t.dr || 0);
             let credLoc = parseNum(t.credit || t.cr || 0);
             let rate = parseNum(t.exchangeRate || t.exRate || t.rate || 0);
-            if (!rate || rate < 500) rate = safeSysRate;
+            if (t.isOpening) {
+                rate = opRate;
+            } else if (!rate || rate < 500) {
+                rate = safeSysRate;
+            }
             t.exchangeRate = rate;
 
             let df = parseNum(t.debitForeign || t.dr_foreign || 0);
             let cf = parseNum(t.creditForeign || t.cr_foreign || 0);
 
-            if (debLoc > 0 && (df <= 0 || Math.abs(df - debLoc) < 0.01 || (debLoc / df) < 500)) {
-                df = debLoc / rate;
-            }
-            if (credLoc > 0 && (cf <= 0 || Math.abs(cf - credLoc) < 0.01 || (credLoc / cf) < 500)) {
-                cf = credLoc / rate;
+            if (t.isOpening && hasExactForeignOp) {
+                df = opDebitFc;
+                cf = opCreditFc;
+            } else {
+                if (debLoc > 0 && (df <= 0 || Math.abs(df - debLoc) < 0.01 || (rate >= 500 && (debLoc / df) < 500))) {
+                    df = rate > 1 ? (debLoc / rate) : 0;
+                }
+                if (credLoc > 0 && (cf <= 0 || Math.abs(cf - credLoc) < 0.01 || (rate >= 500 && (credLoc / cf) < 500))) {
+                    cf = rate > 1 ? (credLoc / rate) : 0;
+                }
             }
 
             t.debitForeign = df;
@@ -2284,7 +2340,7 @@ function runReport() {
             if (accVal !== 'ALL') {
                 if (t.isOpening) {
                     t.balance = t.balance !== undefined ? t.balance : runningBal;
-                    runningBalFc = opRate > 1 ? (t.balance / opRate) : (df - cf);
+                    runningBalFc = hasExactForeignOp ? intrinsicBalFc : (opRate > 1 ? (t.balance / opRate) : (df - cf));
                     t.balanceForeign = runningBalFc;
                 } else {
                     runningBal += (debLoc - credLoc);

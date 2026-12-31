@@ -466,28 +466,7 @@
     const st = document.createElement('style');
     st.id = 'mgSovCoreCss2027';
     st.textContent = `
-      #mgOmniOrb {
-        position: fixed;
-        bottom: calc(68px + env(safe-area-inset-bottom, 0px));
-        left: 12px;
-        z-index: 2147483625;
-        height: 44px;
-        padding: 0 12px;
-        border-radius: 999px;
-        border: 1.8px solid rgba(56,189,248,.72);
-        background: linear-gradient(135deg, rgba(15,23,42,.95), rgba(30,41,59,.95));
-        color: #f8fafc;
-        font-family: Cairo, Tajawal, sans-serif;
-        font-size: .74rem;
-        font-weight: 900;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        box-shadow: 0 10px 26px rgba(0,0,0,.45);
-        cursor: pointer;
-        backdrop-filter: blur(8px);
-        direction: rtl;
-      }
+      #mgOmniOrb { display: none !important; }
       #mgOmniOrb .orb-dot {
         width: 9px; height: 9px; border-radius: 999px; background: #10b981;
         box-shadow: 0 0 8px #10b981; flex-shrink: 0;
@@ -550,17 +529,10 @@
     document.head.appendChild(st);
   }
 
-  // ── 6. One-Thumb Omni-Orb + Zero-Anxiety Pulse Sheet ──
+  // ── 6. One-Thumb Omni-Orb (Retired: Currency/FX control unified inside Row-2 Dollar Button) ──
   function ensureOmniOrb() {
-    if (document.getElementById('mgOmniOrb')) return;
-    const btn = document.createElement('button');
-    btn.id = 'mgOmniOrb';
-    btn.type = 'button';
-    btn.title = 'كرة الإبهام السيادية: عملتا المنشأة، الطمأنينة، الخصوصية، العدسة، ومحاكي ماذا لو';
-    btn.innerHTML = '<span class="orb-dot" id="mgOrbDot"></span><span id="mgOrbPair">💱 SDG/USD</span><span class="orb-badge" id="mgOrbWalCnt">0</span>';
-    btn.onclick = () => { Haptics.orb(); openOmniHubSheet(); };
-    document.body.appendChild(btn);
-    updateOrbBadge();
+    const existing = document.getElementById('mgOmniOrb');
+    if (existing) existing.remove();
   }
 
   async function updateOrbBadge() {

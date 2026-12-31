@@ -2847,6 +2847,10 @@ switch ($action) {
             $openingDebit = (float)($_POST['opening_debit'] ?? $jsonData['opening_debit'] ?? 0);
             $openingCredit = (float)($_POST['opening_credit'] ?? $jsonData['opening_credit'] ?? 0);
             $openingBalance = (float)($_POST['opening_balance'] ?? $jsonData['opening_balance'] ?? 0);
+            $openingDebitFc = $_POST['opening_debit_fc'] ?? $jsonData['opening_debit_fc'] ?? null;
+            $openingCreditFc = $_POST['opening_credit_fc'] ?? $jsonData['opening_credit_fc'] ?? null;
+            $openingBalanceFc = $_POST['opening_balance_fc'] ?? $jsonData['opening_balance_fc'] ?? null;
+            $openingBaseVersion = (int)($_POST['opening_base_version'] ?? $jsonData['opening_base_version'] ?? 0);
             $entCurrency = trim((string)($_POST['currency'] ?? $jsonData['currency'] ?? 'SDG')) ?: 'SDG';
             $entExRate = (float)($_POST['exchange_rate'] ?? $jsonData['exchange_rate'] ?? 0);
 
@@ -2866,6 +2870,10 @@ switch ($action) {
                             $openingCredit = (float)($dbEnt['openingCredit'] ?? 0);
                             $openingBalance = (float)($dbEnt['openingBalance'] ?? ($dbEnt['opening_balance'] ?? 0));
                         }
+                        if ($openingDebitFc === null && array_key_exists('openingDebitFc', $dbEnt)) $openingDebitFc = (float)$dbEnt['openingDebitFc'];
+                        if ($openingCreditFc === null && array_key_exists('openingCreditFc', $dbEnt)) $openingCreditFc = (float)$dbEnt['openingCreditFc'];
+                        if ($openingBalanceFc === null && array_key_exists('openingBalanceFc', $dbEnt)) $openingBalanceFc = (float)$dbEnt['openingBalanceFc'];
+                        if ($openingBaseVersion <= 0 && !empty($dbEnt['_openingBaseVersion'])) $openingBaseVersion = (int)$dbEnt['_openingBaseVersion'];
                         if (!empty($dbEnt['currency'])) $entCurrency = (string)$dbEnt['currency'];
                         if ($entExRate <= 1 && !empty($dbEnt['exRate'])) $entExRate = (float)$dbEnt['exRate'];
                     }
@@ -2919,6 +2927,17 @@ switch ($action) {
 
             $bourseWelcomeBlock = consumeBourse15DayGuidance($pdo, $activeTenantId, $cleanPhone);
 
+            $welcomeSysUsdRate = 0.0;
+            try {
+                $stFxW = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN (?, ?, 'currency_rate_usd', 'erp_rate_usd', 'erp_exchange_rate_usd') ORDER BY updated_at DESC LIMIT 5");
+                $stFxW->execute(['tenant_rate_' . (int)$activeTenantId, 'tenant_' . (int)$activeTenantId . '_erp_currency_rates_v1']);
+                while ($fxW = $stFxW->fetchColumn()) {
+                    if (is_numeric($fxW) && (float)$fxW > 1) { $welcomeSysUsdRate = (float)$fxW; break; }
+                    $dFxW = json_decode((string)$fxW, true);
+                    if (is_array($dFxW) && (float)($dFxW['USD'] ?? $dFxW['usd'] ?? 0) > 1) { $welcomeSysUsdRate = (float)($dFxW['USD'] ?? $dFxW['usd']); break; }
+                }
+            } catch (Throwable $eFxW) {}
+
             $welcomeMsg = buildRoyalEntityOnboardingWelcomeMessage([
                 'company_name' => $compTitle,
                 'entity_name' => $entName,
@@ -2931,8 +2950,13 @@ switch ($action) {
                 'opening_debit' => $openingDebit,
                 'opening_credit' => $openingCredit,
                 'opening_balance' => $openingBalance,
+                'opening_debit_fc' => $openingDebitFc,
+                'opening_credit_fc' => $openingCreditFc,
+                'opening_balance_fc' => $openingBalanceFc,
+                'opening_base_version' => $openingBaseVersion,
                 'currency' => $entCurrency,
                 'exchange_rate' => $entExRate,
+                'system_usd_rate' => $welcomeSysUsdRate,
                 'bourse_guide_block' => $bourseWelcomeBlock
             ]);
 
@@ -8148,30 +8172,69 @@ function _buildDetailedAccountStatementForWhatsAppImpl($pdo, $tenantId, $entityT
         return $cmp;
     });
 
-    // Opening balance calculation: STRICTLY explicit openingDebit/openingCredit/openingBalance ONLY (default 0 — NEVER fall back to running `balance` or `currentBalance`!)
+    // Canonical Dual-Currency Opening Balance Resolver (handles BOTH v2 SDG-base & legacy v1 records)
+    $entCurUp = strtoupper(trim((string)($entityCurrency ?: 'SDG'))) ?: 'SDG';
+    $isForeignEnt = ($entCurUp !== 'SDG' && $entCurUp !== 'ج.س');
+    $savedAccRate = $parseNum($entityObj['exchangeRate'] ?? $entityObj['exRate'] ?? $entityObj['rate'] ?? 0);
+    $entityExRate = !$isForeignEnt ? ($systemUsdRate > 1 ? $systemUsdRate : 1.0) : ($savedAccRate > 1 ? $savedAccRate : ($systemUsdRate > 1 ? $systemUsdRate : 1.0));
+
+    $isV2Wa = ((int)($entityObj['_openingBaseVersion'] ?? 0) >= 2) || array_key_exists('openingDebitFc', $entityObj) || array_key_exists('openingCreditFc', $entityObj);
     $opDebit = $parseNum($entityObj['openingDebit'] ?? 0);
     $opCredit = $parseNum($entityObj['openingCredit'] ?? 0);
+    $hasRawOpWa = (isset($entityObj['openingBalance']) && $entityObj['openingBalance'] !== '') || (isset($entityObj['opening_balance']) && $entityObj['opening_balance'] !== '');
     $rawOpBal = (isset($entityObj['openingBalance']) && $entityObj['openingBalance'] !== '')
         ? $parseNum($entityObj['openingBalance'])
         : ((isset($entityObj['opening_balance']) && $entityObj['opening_balance'] !== '') ? $parseNum($entityObj['opening_balance']) : 0.0);
-    $intrinsicBal = 0.0;
+    $defaultBType = $isCustomer ? 'debit' : 'credit';
+    $bType = strtolower((string)($entityObj['balance_type'] ?? $entityObj['balanceType'] ?? $defaultBType));
+    $isCreditNatWa = ($bType === 'credit');
     $hasExplicitZeroOp = (array_key_exists('openingDebit', $entityObj) || array_key_exists('openingCredit', $entityObj)) && $opDebit == 0.0 && $opCredit == 0.0 && !array_key_exists('openingBalanceFc', $entityObj);
-    if ($opDebit > 0 || $opCredit > 0) {
-        $intrinsicBal = $opDebit - $opCredit;
-    } elseif ($rawOpBal != 0 && !$hasExplicitZeroOp) {
-        $defaultBType = $isCustomer ? 'debit' : 'credit';
-        $bType = strtolower((string)($entityObj['balance_type'] ?? $entityObj['balanceType'] ?? $defaultBType));
-        $intrinsicBal = ($bType === 'credit') ? -$rawOpBal : $rawOpBal;
-    }
 
-    $savedAccRate = $parseNum($entityObj['exchangeRate'] ?? $entityObj['exRate'] ?? $entityObj['rate'] ?? 0);
-    $entityExRate = ($entityCurrency === 'SDG') ? ($systemUsdRate > 1 ? $systemUsdRate : 1.0) : ($savedAccRate > 1 ? $savedAccRate : ($systemUsdRate > 1 ? $systemUsdRate : 1.0));
+    $intrinsicBal = 0.0;
+    $exactFcWa = null;
+    if ($isV2Wa) {
+        if ($opDebit > 0 || $opCredit > 0) $intrinsicBal = $opDebit - $opCredit;
+        elseif ($hasRawOpWa && $rawOpBal != 0 && !$hasExplicitZeroOp) $intrinsicBal = $isCreditNatWa ? -$rawOpBal : $rawOpBal;
+        if ($isForeignEnt && $entityExRate > 1) {
+            if (array_key_exists('openingDebitFc', $entityObj) || array_key_exists('openingCreditFc', $entityObj)) {
+                $exactFcWa = $parseNum($entityObj['openingDebitFc'] ?? 0) - $parseNum($entityObj['openingCreditFc'] ?? 0);
+            } elseif (isset($entityObj['openingBalanceFc']) && $entityObj['openingBalanceFc'] !== '') {
+                $fcW = $parseNum($entityObj['openingBalanceFc']);
+                $exactFcWa = $isCreditNatWa ? -$fcW : $fcW;
+            } else {
+                $exactFcWa = $intrinsicBal / $entityExRate;
+            }
+        }
+    } elseif ($isForeignEnt && $entityExRate > 1) {
+        $hasFcW = array_key_exists('openingBalanceFc', $entityObj) && $entityObj['openingBalanceFc'] !== '' && $entityObj['openingBalanceFc'] !== null;
+        $fcRawW = $hasFcW ? $parseNum($entityObj['openingBalanceFc']) : 0.0;
+        $hasDCW = ($opDebit > 0 || $opCredit > 0);
+        $rawMatchesFcW = $hasFcW && abs($rawOpBal - ($fcRawW * $entityExRate)) <= max(1.0, abs($rawOpBal) * 0.01);
+        $rawMatchesDcW = $hasDCW && $hasRawOpWa && abs(abs($rawOpBal) - abs($opDebit - $opCredit) * $entityExRate) <= max(1.0, abs($rawOpBal) * 0.02);
+        if ($hasDCW && ($rawMatchesFcW || $rawMatchesDcW)) {
+            $exactFcWa = $opDebit - $opCredit;
+            $intrinsicBal = round($exactFcWa * $entityExRate, 2);
+        } elseif ($hasFcW && $rawMatchesFcW) {
+            $intrinsicBal = $isCreditNatWa ? -$rawOpBal : $rawOpBal;
+            $exactFcWa = $isCreditNatWa ? -$fcRawW : $fcRawW;
+        } elseif ($hasDCW) {
+            $intrinsicBal = $opDebit - $opCredit;
+            $exactFcWa = $intrinsicBal / $entityExRate;
+        } elseif ($hasRawOpWa && $rawOpBal != 0 && !$hasExplicitZeroOp) {
+            $intrinsicBal = $isCreditNatWa ? -$rawOpBal : $rawOpBal;
+            $exactFcWa = $intrinsicBal / $entityExRate;
+        }
+    } else {
+        if ($opDebit > 0 || $opCredit > 0) $intrinsicBal = $opDebit - $opCredit;
+        elseif ($hasRawOpWa && $rawOpBal != 0 && !$hasExplicitZeroOp) $intrinsicBal = $isCreditNatWa ? -$rawOpBal : $rawOpBal;
+    }
 
     $openingDebit = $intrinsicBal > 0 ? $intrinsicBal : 0.0;
     $openingCredit = $intrinsicBal < 0 ? abs($intrinsicBal) : 0.0;
-    $openingDebitUsd = $entityExRate > 1 ? ($openingDebit / $entityExRate) : 0.0;
-    $openingCreditUsd = $entityExRate > 1 ? ($openingCredit / $entityExRate) : 0.0;
-    $intrinsicBalFc = $entityExRate > 1 ? ($intrinsicBal / $entityExRate) : 0.0;
+    $hasExactFcWa = ($isForeignEnt && $exactFcWa !== null);
+    $intrinsicBalFc = $hasExactFcWa ? (float)$exactFcWa : ($entityExRate > 1 ? ($intrinsicBal / $entityExRate) : 0.0);
+    $openingDebitUsd = $intrinsicBalFc > 0 ? $intrinsicBalFc : 0.0;
+    $openingCreditUsd = $intrinsicBalFc < 0 ? abs($intrinsicBalFc) : 0.0;
 
     $runningNetDebit = $intrinsicBal;
     $runningNetDebitUsd = $intrinsicBalFc;

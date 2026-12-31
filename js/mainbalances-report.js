@@ -570,28 +570,11 @@ function calculateAccountLedgerBalance(p, allTxns, systemUsdRate, ccFilter = 'AL
     const normName = normalizeArabic(pName);
     const compactName = normName.replace(/\s+/g, '');
 
-    // 1. Opening balance calculation: STRICTLY explicit openingDebit/openingCredit/openingBalance ONLY (default 0 — NEVER fall back to running `p.balance`!)
-    const opDebit = parseNum(p.openingDebit ?? 0);
-    const opCredit = parseNum(p.openingCredit ?? 0);
-    const rawBal = (p.openingBalance !== undefined && p.openingBalance !== null && p.openingBalance !== '')
-        ? parseNum(p.openingBalance)
-        : ((p.opening_balance !== undefined && p.opening_balance !== null && p.opening_balance !== '') ? parseNum(p.opening_balance) : 0);
-
-    let intrinsicBal = 0;
-    const hasExplicitZeroOpMb = (p.openingDebit !== undefined || p.openingCredit !== undefined) && opDebit === 0 && opCredit === 0 && p.openingBalanceFc === undefined;
-    if (opDebit > 0 || opCredit > 0) {
-        intrinsicBal = opDebit - opCredit;
-    } else if (rawBal !== 0 && !hasExplicitZeroOpMb) {
-        if (p.balance_type === 'credit' || p.balanceType === 'credit' || p.type === 'SUPP') {
-            intrinsicBal = -rawBal;
-        } else {
-            intrinsicBal = rawBal;
-        }
-    }
-
-    const entityCurrency = p.currency || 'SDG';
+    // 1. Canonical Dual-Currency Opening Balance Resolver (handles BOTH v2 SDG-base & legacy v1 records)
+    const entityCurrency = String(p.currency || 'SDG').trim().toUpperCase() || 'SDG';
+    const isForeignAccMb = (entityCurrency !== 'SDG' && entityCurrency !== 'ج.س');
     let entityExRate = parseNum(p.exchangeRate || p.exRate || p.rate || 0);
-    if (entityCurrency === 'SDG') {
+    if (!isForeignAccMb) {
         entityExRate = systemUsdRate > 1 ? systemUsdRate : 1;
     } else if (!entityExRate || entityExRate <= 1) {
         if (typeof window.getExchangeRateForCurrency === 'function') {
@@ -602,7 +585,64 @@ function calculateAccountLedgerBalance(p, allTxns, systemUsdRate, ccFilter = 'AL
         }
     }
 
-    let intrinsicBalFc = entityExRate > 1 ? (intrinsicBal / entityExRate) : 0;
+    const isV2Mb = (parseInt(p._openingBaseVersion, 10) >= 2) || (p.openingDebitFc !== undefined) || (p.openingCreditFc !== undefined);
+    const opDebit = parseNum(p.openingDebit ?? 0);
+    const opCredit = parseNum(p.openingCredit ?? 0);
+    const hasRawBalMb = (p.openingBalance !== undefined && p.openingBalance !== null && p.openingBalance !== '') ||
+                        (p.opening_balance !== undefined && p.opening_balance !== null && p.opening_balance !== '');
+    const rawBal = (p.openingBalance !== undefined && p.openingBalance !== null && p.openingBalance !== '')
+        ? parseNum(p.openingBalance)
+        : ((p.opening_balance !== undefined && p.opening_balance !== null && p.opening_balance !== '') ? parseNum(p.opening_balance) : 0);
+    const isCreditNatureMb = (p.balance_type === 'credit' || p.balanceType === 'credit' || p.type === 'SUPP');
+    const hasExplicitZeroOpMb = (p.openingDebit !== undefined || p.openingCredit !== undefined) && opDebit === 0 && opCredit === 0 && p.openingBalanceFc === undefined;
+
+    let intrinsicBal = 0;
+    let exactFcSignedMb = null;
+    if (isV2Mb) {
+        if (opDebit > 0 || opCredit > 0) {
+            intrinsicBal = opDebit - opCredit;
+        } else if (hasRawBalMb && rawBal !== 0 && !hasExplicitZeroOpMb) {
+            intrinsicBal = isCreditNatureMb ? -rawBal : rawBal;
+        }
+        if (isForeignAccMb && entityExRate > 1) {
+            if (p.openingDebitFc !== undefined || p.openingCreditFc !== undefined) {
+                exactFcSignedMb = parseNum(p.openingDebitFc ?? 0) - parseNum(p.openingCreditFc ?? 0);
+            } else if (p.openingBalanceFc !== undefined && p.openingBalanceFc !== null && p.openingBalanceFc !== '') {
+                const fcR = parseNum(p.openingBalanceFc);
+                exactFcSignedMb = isCreditNatureMb ? -fcR : fcR;
+            } else {
+                exactFcSignedMb = intrinsicBal / entityExRate;
+            }
+        }
+    } else if (isForeignAccMb && entityExRate > 1) {
+        const hasFcMb = (p.openingBalanceFc !== undefined && p.openingBalanceFc !== null && p.openingBalanceFc !== '');
+        const fcRawMb = hasFcMb ? parseNum(p.openingBalanceFc) : 0;
+        const hasExplicitDC = (opDebit > 0 || opCredit > 0);
+        const rawMatchesFc = hasFcMb && Math.abs(rawBal - (fcRawMb * entityExRate)) <= Math.max(1, Math.abs(rawBal) * 0.01);
+        const rawMatchesDc = hasExplicitDC && hasRawBalMb && Math.abs(Math.abs(rawBal) - Math.abs(opDebit - opCredit) * entityExRate) <= Math.max(1, Math.abs(rawBal) * 0.02);
+        if (hasExplicitDC && (rawMatchesFc || rawMatchesDc)) {
+            exactFcSignedMb = opDebit - opCredit;
+            intrinsicBal = Math.round(exactFcSignedMb * entityExRate * 100) / 100;
+        } else if (hasFcMb && rawMatchesFc) {
+            intrinsicBal = isCreditNatureMb ? -rawBal : rawBal;
+            exactFcSignedMb = isCreditNatureMb ? -fcRawMb : fcRawMb;
+        } else if (hasExplicitDC) {
+            intrinsicBal = opDebit - opCredit;
+            exactFcSignedMb = intrinsicBal / entityExRate;
+        } else if (hasRawBalMb && rawBal !== 0 && !hasExplicitZeroOpMb) {
+            intrinsicBal = isCreditNatureMb ? -rawBal : rawBal;
+            exactFcSignedMb = intrinsicBal / entityExRate;
+        }
+    } else {
+        if (opDebit > 0 || opCredit > 0) {
+            intrinsicBal = opDebit - opCredit;
+        } else if (hasRawBalMb && rawBal !== 0 && !hasExplicitZeroOpMb) {
+            intrinsicBal = isCreditNatureMb ? -rawBal : rawBal;
+        }
+    }
+
+    const hasExactFcMb = (isForeignAccMb && typeof exactFcSignedMb === 'number' && !isNaN(exactFcSignedMb));
+    let intrinsicBalFc = hasExactFcMb ? exactFcSignedMb : (entityExRate > 1 ? (intrinsicBal / entityExRate) : 0);
 
     // 2. Exact General-Ledger Account Filter (100% 1-to-1 Identical to js/general-ledger.js lines 1898-1927)
     const SYS_COUNTER_ACCS = /^(walk-in|walk-in-supplier|unknown|-|all|حسابات فرعية متعددة|revenue-sales|cost-purchases|tax-payable|tax-receivable|discount-allowed|discount-received|shipping-expense|labor-expense|extra-additions)$/i;
@@ -646,10 +686,10 @@ function calculateAccountLedgerBalance(p, allTxns, systemUsdRate, ccFilter = 'AL
     });
 
     // 4. Compute cumulative ledger balance (100% atomic 1-to-1 match with general-ledger.js & preview-ledger.js last row in BOTH Local & Foreign)
-    const safeSysRate = (systemUsdRate && systemUsdRate >= 500) ? systemUsdRate : (entityExRate >= 500 ? entityExRate : 12000);
-    const opRate = (entityExRate && entityExRate >= 500) ? entityExRate : safeSysRate;
+    const safeSysRate = (systemUsdRate && systemUsdRate > 1) ? systemUsdRate : (entityExRate > 1 ? entityExRate : 12000);
+    const opRate = (isForeignAccMb && entityExRate > 1) ? entityExRate : safeSysRate;
     let runningBal = (postedFilter === 'UNPOSTED') ? 0 : intrinsicBal;
-    let runningBalFc = (postedFilter === 'UNPOSTED') ? 0 : (opRate > 1 ? (intrinsicBal / opRate) : intrinsicBalFc);
+    let runningBalFc = (postedFilter === 'UNPOSTED') ? 0 : (hasExactFcMb ? intrinsicBalFc : (opRate > 1 ? (intrinsicBal / opRate) : intrinsicBalFc));
     let lastDate = null;
 
     partnerTxns.forEach(t => {
@@ -760,6 +800,10 @@ function loadData(forceRebuild = false) {
             phone: c.phone || '', taxNumber: c.taxNumber || '', currency: cur, exRate: rate,
             openingDebit: parseNum(c.openingDebit || c.debit || 0),
             openingCredit: parseNum(c.openingCredit || c.credit || 0),
+            openingDebitFc: c.openingDebitFc,
+            openingCreditFc: c.openingCreditFc,
+            openingBalanceFc: c.openingBalanceFc,
+            _openingBaseVersion: c._openingBaseVersion,
             openingBalance: extractOpeningBal(c),
             creditLimit: parseNum(c.creditLimit || c.credit_limit || 0),
             balanceType: c.balance_type || c.balanceType || 'debit',
@@ -777,6 +821,10 @@ function loadData(forceRebuild = false) {
             phone: s.phone || '', taxNumber: s.taxNumber || '', currency: cur, exRate: rate,
             openingDebit: parseNum(s.openingDebit || s.debit || 0),
             openingCredit: parseNum(s.openingCredit || s.credit || 0),
+            openingDebitFc: s.openingDebitFc,
+            openingCreditFc: s.openingCreditFc,
+            openingBalanceFc: s.openingBalanceFc,
+            _openingBaseVersion: s._openingBaseVersion,
             openingBalance: extractOpeningBal(s),
             creditLimit: parseNum(s.creditLimit || s.credit_limit || 0),
             balanceType: s.balance_type || s.balanceType || 'credit',
@@ -802,6 +850,10 @@ function loadData(forceRebuild = false) {
             phone: b.branch || '', taxNumber: b.accountNo || b.accountNumber || '', currency: cur, exRate: rate,
             openingDebit: parseNum(b.openingDebit || b.debit || 0),
             openingCredit: parseNum(b.openingCredit || b.credit || 0),
+            openingDebitFc: b.openingDebitFc,
+            openingCreditFc: b.openingCreditFc,
+            openingBalanceFc: b.openingBalanceFc,
+            _openingBaseVersion: b._openingBaseVersion,
             openingBalance: extractOpeningBal(b),
             balanceType: b.balance_type || b.balanceType || 'debit',
             balance_type: b.balance_type || b.balanceType || 'debit',
@@ -818,6 +870,10 @@ function loadData(forceRebuild = false) {
             phone: '', taxNumber: '', currency: cur, exRate: rate,
             openingDebit: parseNum(s.openingDebit || s.debit || 0),
             openingCredit: parseNum(s.openingCredit || s.credit || 0),
+            openingDebitFc: s.openingDebitFc,
+            openingCreditFc: s.openingCreditFc,
+            openingBalanceFc: s.openingBalanceFc,
+            _openingBaseVersion: s._openingBaseVersion,
             openingBalance: extractOpeningBal(s),
             balanceType: s.balance_type || s.balanceType || 'debit',
             balance_type: s.balance_type || s.balanceType || 'debit',

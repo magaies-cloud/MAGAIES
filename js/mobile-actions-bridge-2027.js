@@ -822,23 +822,28 @@
       if (!strip) {
         strip = document.createElement('div');
         strip.id = 'mgAiPinnedOpsStrip';
-        strip.style.cssText = 'margin-bottom:6px;padding:5px 6px;border-radius:14px;border:1.4px solid rgba(56,189,248,.38);background:linear-gradient(135deg,rgba(2,132,199,.12),rgba(15,23,42,.86));direction:rtl;display:grid;gap:4px';
+        strip.style.cssText = 'margin-bottom:6px;padding:5px 6px;border-radius:14px;border:1px solid rgba(125,211,252,.28);background:linear-gradient(135deg,rgba(56,189,248,.10),rgba(16,185,129,.07));box-shadow:0 4px 14px rgba(15,23,42,.18);direction:rtl;display:grid;gap:4px';
         grid.parentNode.insertBefore(strip, grid);
       }
       const isLight = document.documentElement.getAttribute('data-theme-mode') === 'light';
       if (isLight) {
-        strip.style.background = 'linear-gradient(135deg,#f0f9ff,#ffffff)';
-        strip.style.borderColor = '#0284c7';
+        strip.style.background = 'linear-gradient(135deg,#f0f9ff,#ecfdf5)';
+        strip.style.borderColor = 'rgba(14,165,233,.32)';
+        strip.style.boxShadow = '0 4px 12px rgba(2,132,199,.10)';
+      } else {
+        strip.style.background = 'linear-gradient(135deg,rgba(56,189,248,.10),rgba(16,185,129,.07))';
+        strip.style.borderColor = 'rgba(125,211,252,.28)';
+        strip.style.boxShadow = '0 4px 14px rgba(15,23,42,.18)';
       }
-      // Clean icon-only most-used strip (no header caption or reset label per user preference)
+      // Distinct soft-tinted shortcut buttons with crisp compact text (clear separation from main operations grid)
       strip.innerHTML = `<div style="display:grid;grid-template-columns:repeat(${ranked.length},minmax(0,1fr));gap:5px" id="mgAiPinsRow"></div>`;
       const row = strip.querySelector('#mgAiPinsRow');
       ranked.forEach((item) => {
         const clone = document.createElement('button');
         clone.type = 'button';
-        clone.style.cssText = `padding:7px 4px;border-radius:12px;border:1.4px solid ${isLight ? '#0f172a' : 'rgba(56,189,248,.45)'};background:${isLight ? '#ffffff' : 'rgba(15,23,42,.92)'};color:${isLight ? '#020617' : '#f8fafc'};font-size:.68rem;font-weight:900;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.15;min-height:48px`;
+        clone.style.cssText = `padding:6px 4px;border-radius:12px;border:1px solid ${isLight ? 'rgba(14,165,233,.35)' : 'rgba(125,211,252,.34)'};background:${isLight ? 'linear-gradient(180deg,#ffffff,#f0f9ff)' : 'linear-gradient(180deg,rgba(56,189,248,.16),rgba(30,41,59,.58))'};color:${isLight ? '#0c4a6e' : '#e0f2fe'};box-shadow:${isLight ? '0 2px 6px rgba(14,165,233,.10)' : '0 2px 8px rgba(14,165,233,.14)'};font-size:.60rem;font-weight:800;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18;min-height:46px`;
         const iconHtml = item.btn.querySelector('i')?.outerHTML || item.btn.querySelector('svg')?.outerHTML || '<span>⚡</span>';
-        clone.innerHTML = `<span style="font-size:.95rem;line-height:1">${iconHtml}</span><span style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(item.key)}</span>`;
+        clone.innerHTML = `<span style="font-size:.86rem;line-height:1;opacity:.95">${iconHtml}</span><span style="max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word">${escHtml(item.key)}</span>`;
         clone.onclick = () => {
           if (navigator.vibrate) try { navigator.vibrate(14); } catch (_) {}
           item.btn.click();

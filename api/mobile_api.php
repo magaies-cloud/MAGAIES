@@ -172,17 +172,17 @@ if ($reqMethod === 'POST' && file_exists(__DIR__ . '/atomic_governance_core.php'
  * Helper: Normalize balance into SDG and USD accurately
  * Note: In Magaiees DB, `applyInvoiceEffectsInDB` posts invoice/voucher deltas in SDG directly into `currentBalance`.
  */
-function normalizeEntityBalance($rawBal, $currency, $rateUsd, $secondaryCode = 'USD', $primaryDecimals = 2) {
+function normalizeEntityBalance($rawBal, $currency, $rateUsd, $secondaryCode = 'USD', $primaryDecimals = 2, $isAlreadyBase = false, $entityRate = 0.0) {
     $bal = (float)$rawBal;
     // Guard against corrupted test phone-number/barcode entries (> 500 Billion)
     if (abs($bal) > 500000000000) {
         $bal = 0.0;
     }
-    $rate = max(0.000001, (float)$rateUsd);
+    $rate = max(0.000001, ((float)$entityRate > 1 ? (float)$entityRate : (float)$rateUsd));
     $sec = strtoupper(trim((string)$secondaryCode)) ?: 'USD';
     $pDec = max(0, min(3, (int)$primaryDecimals));
-    // If currency is marked as the secondary currency and raw is small, convert to primary; otherwise raw is primary
-    if (strtoupper((string)$currency) === $sec && abs($bal) > 0 && abs($bal) <= 50000 && $rate > 10) {
+    // If record already stores SDG base (v2 or openingBalanceFc present), NEVER guess via <= 50000 heuristic
+    if (!$isAlreadyBase && strtoupper((string)$currency) === $sec && abs($bal) > 0 && abs($bal) <= 50000 && $rate > 10) {
         $balUsd = round($bal, 2);
         $balSdg = round($bal * $rate, $pDec);
     } else {
@@ -425,10 +425,11 @@ try {
                 }
                 return '';
             };
-            $resolvePartyMovements = function($partyId, $numericId, $partyName, $openingBalSdg, $currency, $rateUsd) use (&$accountMovementsById, &$accountMovementsByName) {
+            $resolvePartyMovements = function($partyId, $numericId, $partyName, $openingBalSdg, $currency, $rateUsd, $isAlreadyBase = false, $entityRate = 0.0) use (&$accountMovementsById, &$accountMovementsByName) {
                 $movs = [];
                 $seen = [];
                 $baseRate = round(max(1.0, (float)$rateUsd), 2);
+                $opEffRate = ((float)$entityRate > 1) ? round((float)$entityRate, 2) : $baseRate;
                 $appendUnique = function($list) use (&$movs, &$seen, $baseRate) {
                     foreach ($list as $m) {
                         $txRate = (isset($m['rate']) && (float)$m['rate'] > 1) ? round((float)$m['rate'], 2) : $baseRate;
@@ -465,7 +466,7 @@ try {
                     return strcmp((string)($a['date'] ?? ''), (string)($b['date'] ?? ''));
                 });
                 if (abs((float)$openingBalSdg) > 0.001) {
-                    $opNorm = normalizeEntityBalance($openingBalSdg, $currency, $baseRate);
+                    $opNorm = normalizeEntityBalance($openingBalSdg, $currency, $baseRate, 'USD', 2, $isAlreadyBase, $opEffRate);
                     $opSdg = (float)$opNorm['sdg'];
                     $opUsd = (float)$opNorm['usd'];
                     array_unshift($movs, [
@@ -474,7 +475,7 @@ try {
                         'type' => 'opening',
                         'typeLabel' => 'رصيد افتتاحي',
                         'desc' => 'الرصيد الافتتاحي للحساب',
-                        'rate' => $baseRate,
+                        'rate' => $opEffRate,
                         'debitSdg' => $opSdg > 0 ? round(abs($opSdg), 2) : 0.0,
                         'creditSdg' => $opSdg < 0 ? round(abs($opSdg), 2) : 0.0,
                         'debitUsd' => $opUsd > 0 ? round(abs($opUsd), 2) : 0.0,
@@ -1052,9 +1053,11 @@ try {
                 $phone = trim((string)($d['phone'] ?? ($d['whatsapp'] ?? '')));
                 $openingBal = (float)($d['openingBalance'] ?? ($d['opening_balance'] ?? 0));
                 $rawBal = isset($d['currentBalance']) ? (float)$d['currentBalance'] : $openingBal;
-                $currency = $d['currency'] ?? 'SDG';
+                $currency = strtoupper(trim((string)($d['currency'] ?? 'SDG'))) ?: 'SDG';
+                $entExRate = (float)($d['exRate'] ?? ($d['exchangeRate'] ?? 0));
+                $isBaseCust = ((int)($d['_openingBaseVersion'] ?? 0) >= 2) || array_key_exists('openingBalanceFc', $d) || array_key_exists('openingDebitFc', $d);
 
-                $norm = normalizeEntityBalance($rawBal, $currency, $currencyRateUSD);
+                $norm = normalizeEntityBalance($rawBal, $currency, $currencyRateUSD, 'USD', 2, $isBaseCust, ($currency !== 'SDG' ? $entExRate : 0.0));
                 $balSdg = $norm['sdg'];
                 $balUsd = $norm['usd'];
 
@@ -1066,7 +1069,7 @@ try {
                 $natureClass = ($balSdg > 0) ? 'text-rose-400 bg-rose-950/60 border-rose-500/30' : (($balSdg < 0) ? 'text-cyan-400 bg-cyan-950/60 border-cyan-500/30' : 'text-slate-400 bg-slate-900 border-slate-700/40');
 
                 $custId = $row['frontend_id'] ?: ($d['id'] ?? ('CUST-' . $row['id']));
-                $movs = $resolvePartyMovements($custId, $row['id'], $name, $openingBal, $currency, $currencyRateUSD);
+                $movs = $resolvePartyMovements($custId, $row['id'], $name, $openingBal, $currency, $currencyRateUSD, $isBaseCust, ($currency !== 'SDG' ? $entExRate : 0.0));
 
                 $customers[] = [
                     'id' => $custId,
@@ -1134,9 +1137,11 @@ try {
                 $phone = trim((string)($d['phone'] ?? ($d['whatsapp'] ?? '')));
                 $openingBal = (float)($d['openingBalance'] ?? ($d['opening_balance'] ?? 0));
                 $rawBal = isset($d['currentBalance']) ? (float)$d['currentBalance'] : $openingBal;
-                $currency = $d['currency'] ?? 'SDG';
+                $currency = strtoupper(trim((string)($d['currency'] ?? 'SDG'))) ?: 'SDG';
+                $entExRateS = (float)($d['exRate'] ?? ($d['exchangeRate'] ?? 0));
+                $isBaseSup = ((int)($d['_openingBaseVersion'] ?? 0) >= 2) || array_key_exists('openingBalanceFc', $d) || array_key_exists('openingCreditFc', $d);
 
-                $norm = normalizeEntityBalance($rawBal, $currency, $currencyRateUSD);
+                $norm = normalizeEntityBalance($rawBal, $currency, $currencyRateUSD, 'USD', 2, $isBaseSup, ($currency !== 'SDG' ? $entExRateS : 0.0));
                 $balSdg = $norm['sdg'];
                 $balUsd = $norm['usd'];
 
@@ -1160,13 +1165,15 @@ try {
                     'type' => 'مورد',
                     'typeLabel' => 'مورد (دائن)',
                     'currency' => 'SDG',
+                    'entityCurrency' => $currency,
+                    'exRate' => $entExRateS > 1 ? $entExRateS : 1,
                     'balanceNum' => abs($balUsd),
                     'balanceSdg' => abs($balSdg),
                     'balanceFormatted' => '$' . number_format(abs($balUsd), 2),
                     'sdgFormatted' => number_format(abs($balSdg)) . ' ج.س',
                     'nature' => $nature,
                     'natureClass' => $natureClass,
-                    'movements' => $resolvePartyMovements($suppId, $row['id'], $name, -$openingBal, $currency, $currencyRateUSD)
+                    'movements' => $resolvePartyMovements($suppId, $row['id'], $name, -$openingBal, $currency, $currencyRateUSD, $isBaseSup, ($currency !== 'SDG' ? $entExRateS : 0.0))
                 ];
             }
 
@@ -1180,10 +1187,12 @@ try {
                 if (!empty($d['deleted'])) continue;
                 $name = trim((string)($d['name'] ?? ('حساب مصرفي #' . $row['id'])));
                 $rawBal = isset($d['currentBalance']) ? (float)$d['currentBalance'] : (float)($d['openingBalance'] ?? 0);
-                $currency = $d['currency'] ?? 'SDG';
+                $currency = strtoupper(trim((string)($d['currency'] ?? 'SDG'))) ?: 'SDG';
+                $entExRateB = (float)($d['exRate'] ?? ($d['exchangeRate'] ?? 0));
+                $isBaseBank = ((int)($d['_openingBaseVersion'] ?? 0) >= 2) || array_key_exists('openingBalanceFc', $d);
                 $type = $d['type'] ?? 'bank';
 
-                $norm = normalizeEntityBalance($rawBal, $currency, $currencyRateUSD);
+                $norm = normalizeEntityBalance($rawBal, $currency, $currencyRateUSD, 'USD', 2, $isBaseBank, ($currency !== 'SDG' ? $entExRateB : 0.0));
                 $balSdg = $norm['sdg'];
                 $balUsd = $norm['usd'];
 
@@ -1208,7 +1217,7 @@ try {
                     'sdgFormatted' => number_format($balSdg) . ' ج.س',
                     'nature' => 'رصيد بنكي متاح',
                     'natureClass' => 'text-emerald-400 bg-emerald-950/60 border-emerald-500/30',
-                    'movements' => $resolvePartyMovements($row['frontend_id'] ?: ($d['id'] ?? ('BANK-' . $row['id'])), $row['id'], $name, (float)($d['openingBalance'] ?? 0), $currency, $currencyRateUSD)
+                    'movements' => $resolvePartyMovements($row['frontend_id'] ?: ($d['id'] ?? ('BANK-' . $row['id'])), $row['id'], $name, (float)($d['openingBalance'] ?? 0), $currency, $currencyRateUSD, $isBaseBank, ($currency !== 'SDG' ? $entExRateB : 0.0))
                 ];
             }
 
@@ -1225,9 +1234,11 @@ try {
                 if (!empty($d['deleted'])) continue;
                 $name = trim((string)($d['name'] ?? ('خزينة #' . $row['id'])));
                 $rawBal = isset($d['currentBalance']) ? (float)$d['currentBalance'] : (float)($d['openingBalance'] ?? 0);
-                $currency = $d['currency'] ?? 'SDG';
+                $currency = strtoupper(trim((string)($d['currency'] ?? 'SDG'))) ?: 'SDG';
+                $entExRateSf = (float)($d['exRate'] ?? ($d['exchangeRate'] ?? 0));
+                $isBaseSf = ((int)($d['_openingBaseVersion'] ?? 0) >= 2) || array_key_exists('openingBalanceFc', $d);
 
-                $norm = normalizeEntityBalance($rawBal, $currency, $currencyRateUSD);
+                $norm = normalizeEntityBalance($rawBal, $currency, $currencyRateUSD, 'USD', 2, $isBaseSf, ($currency !== 'SDG' ? $entExRateSf : 0.0));
                 $balSdg = $norm['sdg'];
                 $balUsd = $norm['usd'];
 
@@ -1256,7 +1267,7 @@ try {
                     'sdgFormatted' => number_format($balSdg) . ' ج.س',
                     'nature' => 'نقدية بالصندوق',
                     'natureClass' => 'text-amber-400 bg-amber-950/60 border-amber-500/30',
-                    'movements' => $resolvePartyMovements($row['frontend_id'] ?: ($d['id'] ?? ('SAFE-' . $row['id'])), $row['id'], $name, (float)($d['openingBalance'] ?? 0), $currency, $currencyRateUSD)
+                    'movements' => $resolvePartyMovements($row['frontend_id'] ?: ($d['id'] ?? ('SAFE-' . $row['id'])), $row['id'], $name, (float)($d['openingBalance'] ?? 0), $currency, $currencyRateUSD, $isBaseSf, ($currency !== 'SDG' ? $entExRateSf : 0.0))
                 ];
             }
 

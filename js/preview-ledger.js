@@ -389,29 +389,64 @@ function calculateLedgerTxns() {
         let exchangeRate = 0;
 
         let entityDate = '';
+        let exactOpFcSignedPl = null;
         if (masterRec) {
             let rawDate = String(masterRec.date || masterRec.createdAt || masterRec.created_at || masterRec.timestamp || masterRec.addedDate || '').trim();
             if (rawDate.includes('T')) rawDate = rawDate.split('T')[0];
             if (rawDate.includes(' ')) rawDate = rawDate.split(' ')[0];
             entityDate = rawDate;
+            currency = String(masterRec.currency || 'SDG').trim().toUpperCase() || 'SDG';
+            const isForeignPl = (currency !== 'SDG' && currency !== 'ج.س');
+            const savedAccountRate = parseFloat(masterRec.exchangeRate || masterRec.exRate || masterRec.rate || 0);
+            if (savedAccountRate > 1) exchangeRate = savedAccountRate;
+            const preRatePl = isForeignPl ? (savedAccountRate > 1 ? savedAccountRate : (systemUsdRate > 1 ? systemUsdRate : 1)) : (systemUsdRate > 1 ? systemUsdRate : 1);
+
+            const isV2Pl = (parseInt(masterRec._openingBaseVersion, 10) >= 2) || (masterRec.openingDebitFc !== undefined) || (masterRec.openingCreditFc !== undefined);
             let opDebit = parseFloat(masterRec.openingDebit ?? 0) || 0;
             let opCredit = parseFloat(masterRec.openingCredit ?? 0) || 0;
+            const hasRawBalPl = (masterRec.openingBalance !== undefined && masterRec.openingBalance !== null && masterRec.openingBalance !== '') ||
+                                (masterRec.opening_balance !== undefined && masterRec.opening_balance !== null && masterRec.opening_balance !== '');
             let rawBal = (masterRec.openingBalance !== undefined && masterRec.openingBalance !== null && masterRec.openingBalance !== '')
                 ? (parseFloat(masterRec.openingBalance) || 0)
                 : ((masterRec.opening_balance !== undefined && masterRec.opening_balance !== null && masterRec.opening_balance !== '') ? (parseFloat(masterRec.opening_balance) || 0) : 0);
-            
+            const isCreditNaturePl = (masterRec === matchedSuppPl) || masterRec.balance_type === 'credit' || masterRec.balanceType === 'credit';
             const hasExplicitZeroOpPl = (masterRec.openingDebit !== undefined || masterRec.openingCredit !== undefined) && opDebit === 0 && opCredit === 0 && masterRec.openingBalanceFc === undefined;
-            if (opDebit > 0 || opCredit > 0) {
-                intrinsicBal = opDebit - opCredit;
-            } else if (rawBal !== 0 && !hasExplicitZeroOpPl) {
-                const isCreditNature = (masterRec === matchedSuppPl) || masterRec.balance_type === 'credit' || masterRec.balanceType === 'credit';
-                intrinsicBal = isCreditNature ? -rawBal : rawBal;
-            }
-            currency = masterRec.currency || 'SDG';
-            // Read account-specific rate (only meaningful for foreign currency accounts)
-            const savedAccountRate = parseFloat(masterRec.exchangeRate || masterRec.exRate || masterRec.rate || 0);
-            if (savedAccountRate > 1) {
-                exchangeRate = savedAccountRate;
+
+            if (isV2Pl) {
+                if (opDebit > 0 || opCredit > 0) intrinsicBal = opDebit - opCredit;
+                else if (hasRawBalPl && rawBal !== 0 && !hasExplicitZeroOpPl) intrinsicBal = isCreditNaturePl ? -rawBal : rawBal;
+                if (isForeignPl && preRatePl > 1) {
+                    if (masterRec.openingDebitFc !== undefined || masterRec.openingCreditFc !== undefined) {
+                        exactOpFcSignedPl = (parseFloat(masterRec.openingDebitFc ?? 0) || 0) - (parseFloat(masterRec.openingCreditFc ?? 0) || 0);
+                    } else if (masterRec.openingBalanceFc !== undefined && masterRec.openingBalanceFc !== null && masterRec.openingBalanceFc !== '') {
+                        const fcR = parseFloat(masterRec.openingBalanceFc) || 0;
+                        exactOpFcSignedPl = isCreditNaturePl ? -fcR : fcR;
+                    } else {
+                        exactOpFcSignedPl = intrinsicBal / preRatePl;
+                    }
+                }
+            } else if (isForeignPl && preRatePl > 1) {
+                const hasFcPl = (masterRec.openingBalanceFc !== undefined && masterRec.openingBalanceFc !== null && masterRec.openingBalanceFc !== '');
+                const fcRawPl = hasFcPl ? (parseFloat(masterRec.openingBalanceFc) || 0) : 0;
+                const hasExplicitDC = (opDebit > 0 || opCredit > 0);
+                const rawMatchesFc = hasFcPl && Math.abs(rawBal - (fcRawPl * preRatePl)) <= Math.max(1, Math.abs(rawBal) * 0.01);
+                const rawMatchesDc = hasExplicitDC && hasRawBalPl && Math.abs(Math.abs(rawBal) - Math.abs(opDebit - opCredit) * preRatePl) <= Math.max(1, Math.abs(rawBal) * 0.02);
+                if (hasExplicitDC && (rawMatchesFc || rawMatchesDc)) {
+                    exactOpFcSignedPl = opDebit - opCredit;
+                    intrinsicBal = Math.round(exactOpFcSignedPl * preRatePl * 100) / 100;
+                } else if (hasFcPl && rawMatchesFc) {
+                    intrinsicBal = isCreditNaturePl ? -rawBal : rawBal;
+                    exactOpFcSignedPl = isCreditNaturePl ? -fcRawPl : fcRawPl;
+                } else if (hasExplicitDC) {
+                    intrinsicBal = opDebit - opCredit;
+                    exactOpFcSignedPl = intrinsicBal / preRatePl;
+                } else if (hasRawBalPl && rawBal !== 0 && !hasExplicitZeroOpPl) {
+                    intrinsicBal = isCreditNaturePl ? -rawBal : rawBal;
+                    exactOpFcSignedPl = intrinsicBal / preRatePl;
+                }
+            } else {
+                if (opDebit > 0 || opCredit > 0) intrinsicBal = opDebit - opCredit;
+                else if (hasRawBalPl && rawBal !== 0 && !hasExplicitZeroOpPl) intrinsicBal = isCreditNaturePl ? -rawBal : rawBal;
             }
         }
 
@@ -432,9 +467,10 @@ function calculateLedgerTxns() {
         let opDebitLoc = intrinsicBal > 0 ? intrinsicBal : 0;
         let opCreditLoc = intrinsicBal < 0 ? Math.abs(intrinsicBal) : 0;
 
-        let opDebitFc = exchangeRate > 1 ? (opDebitLoc / exchangeRate) : 0;
-        let opCreditFc = exchangeRate > 1 ? (opCreditLoc / exchangeRate) : 0;
-        let opBalFc = exchangeRate > 1 ? (intrinsicBal / exchangeRate) : 0;
+        const hasExactFcPl = (currency !== 'SDG' && typeof exactOpFcSignedPl === 'number' && !isNaN(exactOpFcSignedPl));
+        let opDebitFc = hasExactFcPl ? (exactOpFcSignedPl > 0 ? exactOpFcSignedPl : 0) : (exchangeRate > 1 ? (opDebitLoc / exchangeRate) : 0);
+        let opCreditFc = hasExactFcPl ? (exactOpFcSignedPl < 0 ? Math.abs(exactOpFcSignedPl) : 0) : (exchangeRate > 1 ? (opCreditLoc / exchangeRate) : 0);
+        let opBalFc = hasExactFcPl ? exactOpFcSignedPl : (exchangeRate > 1 ? (intrinsicBal / exchangeRate) : 0);
 
         opInfo = {
             intrinsicBal,

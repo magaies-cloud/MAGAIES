@@ -75,3 +75,6 @@ jobs:
 
       - name: Run Mobile Shortcuts & Master Data Governance Suite (PHP)
         run: php tests/verify_mobile_shortcuts_and_master_data.php
+
+      - name: Run Dual-Currency Opening Balance Sovereign Parity Suite (PHP)
+        run: php tests/verify_opening_balance_dual_currency.php

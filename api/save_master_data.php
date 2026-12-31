@@ -221,6 +221,174 @@ function deleteEntityByTenantSafe(PDO $pdo, string $table, int $tenant_id, strin
     return $st->rowCount();
 }
 
+function mgGetTenantUsdRateForMaster(PDO $pdo, int $tenantId): float {
+    $fallback = 6000.0;
+    try {
+        $tRateKey = 'tenant_rate_' . $tenantId;
+        $tJsonKey = 'tenant_' . $tenantId . '_erp_currency_rates_v1';
+        $tSetKey  = 'tenant_' . $tenantId . '_erp_settings_v1';
+        $st = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN (?, ?, ?, 'currency_rate_usd', 'erp_rate_usd', 'erp_exchange_rate_usd', 'erp_currency_rates_v1') ORDER BY updated_at DESC");
+        $st->execute([$tRateKey, $tJsonKey, $tSetKey]);
+        $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        foreach ([$tRateKey, $tJsonKey, $tSetKey, 'currency_rate_usd', 'erp_rate_usd', 'erp_exchange_rate_usd', 'erp_currency_rates_v1'] as $prefK) {
+            foreach ($rows as $r) {
+                if (($r['setting_key'] ?? '') !== $prefK) continue;
+                $v = $r['setting_value'] ?? '';
+                if (is_numeric($v) && (float)$v > 1) return (float)$v;
+                $dec = json_decode((string)$v, true);
+                if (is_array($dec)) {
+                    $cand = (float)($dec['USD'] ?? $dec['usd'] ?? $dec['rateUSD'] ?? $dec['usd_rate'] ?? $dec['rate'] ?? 0);
+                    if ($cand > 1) return $cand;
+                }
+            }
+        }
+    } catch (Throwable $e) {}
+    return $fallback;
+}
+
+function mgResolveMasterOpeningDualPHP(array $row, string $kind, float $sysUsd = 6000.0): array {
+    $isSup = ($kind === 'supplier');
+    $cur = strtoupper(trim((string)($row['currency'] ?? 'SDG'))) ?: 'SDG';
+    $isForeign = ($cur !== 'SDG' && $cur !== 'ج.س');
+    $savedRate = (float)($row['exchangeRate'] ?? $row['exRate'] ?? $row['rate'] ?? 0);
+    $exRate = $isForeign ? ($savedRate > 1 ? $savedRate : ($sysUsd > 1 ? $sysUsd : 1.0)) : 1.0;
+
+    $isV2 = ((int)($row['_openingBaseVersion'] ?? 0) >= 2) || array_key_exists('openingDebitFc', $row) || array_key_exists('openingCreditFc', $row);
+    $opD = (float)($row['openingDebit'] ?? 0);
+    $opC = (float)($row['openingCredit'] ?? 0);
+    $hasRawOp = (isset($row['openingBalance']) && $row['openingBalance'] !== '' && $row['openingBalance'] !== null)
+             || (isset($row['opening_balance']) && $row['opening_balance'] !== '' && $row['opening_balance'] !== null);
+    $rawOp = (isset($row['openingBalance']) && $row['openingBalance'] !== '' && $row['openingBalance'] !== null)
+        ? (float)$row['openingBalance']
+        : ((isset($row['opening_balance']) && $row['opening_balance'] !== '' && $row['opening_balance'] !== null) ? (float)$row['opening_balance'] : 0.0);
+
+    $baseD = 0.0; $baseC = 0.0; $entD = 0.0; $entC = 0.0;
+    if ($isV2) {
+        $baseD = round($opD, 2);
+        $baseC = round($opC, 2);
+        if ($baseD == 0.0 && $baseC == 0.0 && $hasRawOp && $rawOp != 0.0) {
+            $netD = $isSup ? -$rawOp : $rawOp;
+            if ($netD >= 0) $baseD = round($netD, 2); else $baseC = round(abs($netD), 2);
+        }
+        if ($isForeign && $exRate > 1) {
+            $entD = array_key_exists('openingDebitFc', $row) ? round((float)$row['openingDebitFc'], 2) : round($baseD / $exRate, 2);
+            $entC = array_key_exists('openingCreditFc', $row) ? round((float)$row['openingCreditFc'], 2) : round($baseC / $exRate, 2);
+        } else {
+            $entD = $baseD; $entC = $baseC;
+        }
+    } elseif ($isForeign && $exRate > 1) {
+        $hasFc = array_key_exists('openingBalanceFc', $row) && $row['openingBalanceFc'] !== '' && $row['openingBalanceFc'] !== null;
+        $opFc = $hasFc ? (float)$row['openingBalanceFc'] : 0.0;
+        $hasDC = ($opD > 0 || $opC > 0);
+        $rawMatchesFc = $hasFc && abs($rawOp - ($opFc * $exRate)) <= max(1.0, abs($rawOp) * 0.01);
+        $rawMatchesDc = $hasDC && $hasRawOp && abs(abs($rawOp) - abs($opD - $opC) * $exRate) <= max(1.0, abs($rawOp) * 0.02);
+        if ($hasDC && ($rawMatchesFc || $rawMatchesDc)) {
+            $entD = round($opD, 2); $entC = round($opC, 2);
+            $baseD = round($opD * $exRate, 2); $baseC = round($opC * $exRate, 2);
+        } elseif ($hasFc && $rawMatchesFc) {
+            $netFcD = $isSup ? -$opFc : $opFc;
+            $netSdgD = $isSup ? -$rawOp : $rawOp;
+            if ($netFcD >= 0) $entD = round($netFcD, 2); else $entC = round(abs($netFcD), 2);
+            if ($netSdgD >= 0) $baseD = round($netSdgD, 2); else $baseC = round(abs($netSdgD), 2);
+        } else {
+            $netD = $hasDC ? ($opD - $opC) : ($isSup ? -$rawOp : $rawOp);
+            if ($netD >= 0) $baseD = round($netD, 2); else $baseC = round(abs($netD), 2);
+            $entD = round($baseD / $exRate, 2); $entC = round($baseC / $exRate, 2);
+        }
+    } else {
+        $netD = ($opD > 0 || $opC > 0) ? ($opD - $opC) : ($isSup ? -$rawOp : $rawOp);
+        if ($netD >= 0) $baseD = round($netD, 2); else $baseC = round(abs($netD), 2);
+        $entD = $baseD; $entC = $baseC;
+    }
+
+    return [
+        'currency' => $cur,
+        'isForeign' => $isForeign,
+        'exRate' => $exRate,
+        'baseDebitSdg' => $baseD,
+        'baseCreditSdg' => $baseC,
+        'baseSdgSigned' => $isSup ? round($baseC - $baseD, 2) : round($baseD - $baseC, 2),
+        'enteredDebit' => $entD,
+        'enteredCredit' => $entC,
+        'enteredSigned' => $isSup ? round($entC - $entD, 2) : round($entD - $entC, 2),
+    ];
+}
+
+function mgNormalizeMasterOpeningForSave(array $data, string $kind, PDO $pdo, int $tenantId, ?array $prevObj = null): array {
+    $isSup = ($kind === 'supplier');
+    $sysUsd = mgGetTenantUsdRateForMaster($pdo, $tenantId);
+    $cur = strtoupper(trim((string)($data['currency'] ?? 'SDG'))) ?: 'SDG';
+    $isForeign = ($cur !== 'SDG' && $cur !== 'ج.س');
+    $exRate = (float)($data['exRate'] ?? $data['exchangeRate'] ?? $data['rate'] ?? 0);
+    if (!$isForeign) {
+        $exRate = 1.0;
+    } elseif ($exRate <= 1.0) {
+        $exRate = $sysUsd > 1.0 ? $sysUsd : 6000.0;
+    }
+    $data['currency'] = $cur;
+    $data['exRate'] = $exRate;
+    $data['exchangeRate'] = $exRate;
+
+    $isV2In = ((int)($data['_openingBaseVersion'] ?? 0) >= 2) || array_key_exists('openingDebitFc', $data) || array_key_exists('openingCreditFc', $data);
+    $hasFcIn = array_key_exists('openingBalanceFc', $data) && $data['openingBalanceFc'] !== '' && $data['openingBalanceFc'] !== null;
+
+    // Legacy / raw API caller creating a brand-new foreign-currency account with unconverted openingBalance (no _openingBaseVersion & no openingBalanceFc)
+    if ($isForeign && $exRate > 1 && !$isV2In && !$hasFcIn && $prevObj === null) {
+        $rawOp = (float)($data['openingBalance'] ?? ($data['opening_balance'] ?? 0));
+        $opDIn = (float)($data['openingDebit'] ?? 0);
+        $opCIn = (float)($data['openingCredit'] ?? 0);
+        if ($opDIn > 0 || $opCIn > 0) {
+            $entD = round($opDIn, 2);
+            $entC = round($opCIn, 2);
+        } else {
+            $netFcD = $isSup ? -$rawOp : $rawOp;
+            $entD = $netFcD >= 0 ? round($netFcD, 2) : 0.0;
+            $entC = $netFcD < 0 ? round(abs($netFcD), 2) : 0.0;
+        }
+        $baseD = round($entD * $exRate, 2);
+        $baseC = round($entC * $exRate, 2);
+        $baseSigned = $isSup ? round($baseC - $baseD, 2) : round($baseD - $baseC, 2);
+        $entSigned  = $isSup ? round($entC - $entD, 2) : round($entD - $entC, 2);
+    } else {
+        $res = mgResolveMasterOpeningDualPHP($data, $kind, $sysUsd);
+        $entD = $res['enteredDebit'];
+        $entC = $res['enteredCredit'];
+        if ($isForeign && $exRate > 1 && $isV2In) {
+            // Re-derive base SDG deterministically from exact FC * exRate so rounding stays 100% consistent
+            $baseD = round($entD * $exRate, 2);
+            $baseC = round($entC * $exRate, 2);
+        } else {
+            $baseD = $res['baseDebitSdg'];
+            $baseC = $res['baseCreditSdg'];
+        }
+        $baseSigned = $isSup ? round($baseC - $baseD, 2) : round($baseD - $baseC, 2);
+        $entSigned  = $isSup ? round($entC - $entD, 2) : round($entD - $entC, 2);
+    }
+
+    $data['openingDebit'] = $baseD;
+    $data['openingCredit'] = $baseC;
+    $data['openingDebitFc'] = $entD;
+    $data['openingCreditFc'] = $entC;
+    $data['openingBalanceFc'] = $entSigned;
+    $data['openingBalance'] = $baseSigned;
+    $data['opening_balance'] = $baseSigned;
+    $data['_openingBaseVersion'] = 2;
+
+    if ($prevObj !== null && empty($data['_forceBalanceOverride'])) {
+        if (isset($prevObj['currentBalance']) && is_numeric($prevObj['currentBalance'])) {
+            $oldRes = mgResolveMasterOpeningDualPHP($prevObj, $kind, $sysUsd);
+            $oldOp = $oldRes['baseSdgSigned'];
+            $data['currentBalance'] = round((float)$prevObj['currentBalance'] + ($baseSigned - $oldOp), 2);
+            $data['balance'] = $data['currentBalance'];
+        }
+    } elseif ($prevObj === null) {
+        $data['currentBalance'] = $baseSigned;
+        $data['balance'] = $baseSigned;
+    }
+
+    return $data;
+}
+
 try {
     if ($pdo instanceof PDO && !$pdo->inTransaction() && !in_array($type, ['check_entity_usage', 'check_item_usage'], true)) {
         $pdo->beginTransaction();
@@ -665,28 +833,16 @@ try {
                 if (empty($data['whatsapp']) && !empty($data['phone'])) $data['whatsapp'] = $data['phone'];
                 if (isset($data['creditLimit']) && !isset($data['credit_limit'])) $data['credit_limit'] = (float)$data['creditLimit'];
                 if (isset($data['credit_limit']) && !isset($data['creditLimit'])) $data['creditLimit'] = (float)$data['credit_limit'];
-                if (!isset($data['openingBalance']) || $data['openingBalance'] === '' || $data['openingBalance'] === null) $data['openingBalance'] = 0;
-                if (!isset($data['opening_balance']) || $data['opening_balance'] === '' || $data['opening_balance'] === null) $data['opening_balance'] = (float)$data['openingBalance'];
-                if (!isset($data['openingDebit']) || $data['openingDebit'] === '') $data['openingDebit'] = 0;
-                if (!isset($data['openingCredit']) || $data['openingCredit'] === '') $data['openingCredit'] = 0;
                 if (!isset($data['balance_type'])) $data['balance_type'] = 'debit';
                 $data['deleted'] = 0;
-                $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
                 $stmtCheck = $pdo->prepare("SELECT id, data FROM customers WHERE tenant_id = ? AND (frontend_id = ? OR customer_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
                 $stmtCheck->execute([$tenant_id, $cId, $cId, $cId]);
                 $existRow = $stmtCheck->fetch(PDO::FETCH_ASSOC);
                 $existingId = $existRow ? $existRow['id'] : false;
+                $prevObjC = $existingId ? (json_decode($existRow['data'] ?? '{}', true) ?: []) : null;
+                $data = mgNormalizeMasterOpeningForSave($data, 'customer', $pdo, (int)$tenant_id, $prevObjC);
+                $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
                 if ($existingId) {
-                    if (empty($data['_forceBalanceOverride'])) {
-                        $prevObj = json_decode($existRow['data'] ?? '{}', true) ?: [];
-                        if (isset($prevObj['currentBalance']) && is_numeric($prevObj['currentBalance'])) {
-                            $oldOp = (float)($prevObj['openingBalance'] ?? ($prevObj['opening_balance'] ?? 0));
-                            $newOp = (float)($data['openingBalance'] ?? ($data['opening_balance'] ?? $oldOp));
-                            $data['currentBalance'] = round((float)$prevObj['currentBalance'] + ($newOp - $oldOp), 2);
-                            $data['balance'] = $data['currentBalance'];
-                            $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
-                        }
-                    }
                     $stmtUp = $pdo->prepare("UPDATE customers SET customer_id = ?, data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
                     $stmtUp->execute([$cId, $jsonData, $existingId, $tenant_id]);
                 } else {
@@ -873,29 +1029,17 @@ try {
                 if (empty($data['whatsapp']) && !empty($data['phone'])) $data['whatsapp'] = $data['phone'];
                 if (isset($data['creditLimit']) && !isset($data['credit_limit'])) $data['credit_limit'] = (float)$data['creditLimit'];
                 if (isset($data['credit_limit']) && !isset($data['creditLimit'])) $data['creditLimit'] = (float)$data['credit_limit'];
-                if (!isset($data['openingBalance']) || $data['openingBalance'] === '' || $data['openingBalance'] === null) $data['openingBalance'] = 0;
-                if (!isset($data['opening_balance']) || $data['opening_balance'] === '' || $data['opening_balance'] === null) $data['opening_balance'] = (float)$data['openingBalance'];
-                if (!isset($data['openingDebit']) || $data['openingDebit'] === '') $data['openingDebit'] = 0;
-                if (!isset($data['openingCredit']) || $data['openingCredit'] === '') $data['openingCredit'] = 0;
                 if (!isset($data['balance_type'])) $data['balance_type'] = 'credit';
                 $data['deleted'] = 0;
                 $sPhoneVal = trim((string)($data['phone'] ?? $data['whatsapp'] ?? ''));
-                $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
                 $stmtCheck = $pdo->prepare("SELECT id, data FROM suppliers WHERE tenant_id = ? AND (frontend_id = ? OR supplier_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
                 $stmtCheck->execute([$tenant_id, $sId, $sId, $sId]);
                 $existRow = $stmtCheck->fetch(PDO::FETCH_ASSOC);
                 $existingId = $existRow ? $existRow['id'] : false;
+                $prevObjS = $existingId ? (json_decode($existRow['data'] ?? '{}', true) ?: []) : null;
+                $data = mgNormalizeMasterOpeningForSave($data, 'supplier', $pdo, (int)$tenant_id, $prevObjS);
+                $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
                 if ($existingId) {
-                    if (empty($data['_forceBalanceOverride'])) {
-                        $prevObj = json_decode($existRow['data'] ?? '{}', true) ?: [];
-                        if (isset($prevObj['currentBalance']) && is_numeric($prevObj['currentBalance'])) {
-                            $oldOp = (float)($prevObj['openingBalance'] ?? ($prevObj['opening_balance'] ?? 0));
-                            $newOp = (float)($data['openingBalance'] ?? ($data['opening_balance'] ?? $oldOp));
-                            $data['currentBalance'] = round((float)$prevObj['currentBalance'] + ($newOp - $oldOp), 2);
-                            $data['balance'] = $data['currentBalance'];
-                            $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
-                        }
-                    }
                     $stmtUp = $pdo->prepare("UPDATE suppliers SET supplier_id = ?, data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
                     $stmtUp->execute([$sId, $jsonData, $existingId, $tenant_id]);
                 } else {
@@ -1006,22 +1150,14 @@ try {
                     }
                 }
                 $data['deleted'] = 0;
-                $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
                 $stmtCheck = $pdo->prepare("SELECT id, data FROM banks WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
                 $stmtCheck->execute([$tenant_id, $bId, $bId]);
                 $existRow = $stmtCheck->fetch(PDO::FETCH_ASSOC);
                 $existingId = $existRow ? $existRow['id'] : false;
+                $prevObjB = $existingId ? (json_decode($existRow['data'] ?? '{}', true) ?: []) : null;
+                $data = mgNormalizeMasterOpeningForSave($data, 'bank', $pdo, (int)$tenant_id, $prevObjB);
+                $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
                 if ($existingId) {
-                    if (empty($data['_forceBalanceOverride'])) {
-                        $prevObj = json_decode($existRow['data'] ?? '{}', true) ?: [];
-                        if (isset($prevObj['currentBalance']) && is_numeric($prevObj['currentBalance'])) {
-                            $oldOp = (float)($prevObj['openingBalance'] ?? ($prevObj['opening_balance'] ?? 0));
-                            $newOp = (float)($data['openingBalance'] ?? ($data['opening_balance'] ?? $oldOp));
-                            $data['currentBalance'] = round((float)$prevObj['currentBalance'] + ($newOp - $oldOp), 2);
-                            $data['balance'] = $data['currentBalance'];
-                            $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
-                        }
-                    }
                     $stmtUp = $pdo->prepare("UPDATE banks SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
                     $stmtUp->execute([$jsonData, $existingId, $tenant_id]);
                 } else {
@@ -1122,22 +1258,14 @@ try {
                     exit;
                 }
                 $data['deleted'] = 0;
-                $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
                 $stmtCheck = $pdo->prepare("SELECT id, data FROM safes WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
                 $stmtCheck->execute([$tenant_id, $sId, $sId]);
                 $existRow = $stmtCheck->fetch(PDO::FETCH_ASSOC);
                 $existingId = $existRow ? $existRow['id'] : false;
+                $prevObjSf = $existingId ? (json_decode($existRow['data'] ?? '{}', true) ?: []) : null;
+                $data = mgNormalizeMasterOpeningForSave($data, 'safe', $pdo, (int)$tenant_id, $prevObjSf);
+                $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
                 if ($existingId) {
-                    if (empty($data['_forceBalanceOverride'])) {
-                        $prevObj = json_decode($existRow['data'] ?? '{}', true) ?: [];
-                        if (isset($prevObj['currentBalance']) && is_numeric($prevObj['currentBalance'])) {
-                            $oldOp = (float)($prevObj['openingBalance'] ?? ($prevObj['opening_balance'] ?? 0));
-                            $newOp = (float)($data['openingBalance'] ?? ($data['opening_balance'] ?? $oldOp));
-                            $data['currentBalance'] = round((float)$prevObj['currentBalance'] + ($newOp - $oldOp), 2);
-                            $data['balance'] = $data['currentBalance'];
-                            $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
-                        }
-                    }
                     $stmtUp = $pdo->prepare("UPDATE safes SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
                     $stmtUp->execute([$jsonData, $existingId, $tenant_id]);
                 } else {

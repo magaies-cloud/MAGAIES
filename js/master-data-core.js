@@ -971,12 +971,18 @@
                 filename = 'customers_العملاء';
                 const list = (JSON.parse(localStorage.getItem('erp_customers_v1') || '[]') || []).filter(x => !x.deleted);
                 rows.push(['الكود', 'اسم العميل', 'الباسورد السري', 'رقم الواتساب', 'الرصيد الافتتاحي', 'الرصيد الحالي', 'حد الائتمان', 'شريحة التسعير', 'فترة السداد (يوم)', 'العملة', 'المسؤول', 'العنوان', 'الحالة']);
-                list.forEach(c => rows.push([c.id, c.name, c.statementPin || '', c.whatsapp || c.phone || '', (c.openingDebit || 0) - (c.openingCredit || 0), c.currentBalance || 0, c.creditLimit || 0, c.priceTier || 'cash', c.paymentTermsDays || 0, c.currency || 'SDG', c.contactPerson || '', c.address || '', c.status || 'active']));
+                list.forEach(c => {
+                    const opInfo = typeof window.resolveMdOpeningDual === 'function' ? window.resolveMdOpeningDual(c, false) : { baseSdgSigned: (parseFloat(c.openingBalance) || 0) };
+                    rows.push([c.id, c.name, c.statementPin || '', c.whatsapp || c.phone || '', opInfo.baseSdgSigned, c.currentBalance || 0, c.creditLimit || 0, c.priceTier || 'cash', c.paymentTermsDays || 0, c.currency || 'SDG', c.contactPerson || '', c.address || '', c.status || 'active']);
+                });
             } else if (tabId === 'tab-suppliers') {
                 filename = 'suppliers_الموردين';
                 const list = (JSON.parse(localStorage.getItem('erp_suppliers_v1') || '[]') || []).filter(x => !x.deleted);
                 rows.push(['الكود', 'اسم المورد', 'الباسورد السري', 'رقم الواتساب', 'الرصيد الافتتاحي', 'الرصيد الحالي', 'حد الائتمان', 'فترة السداد (يوم)', 'العملة', 'العنوان', 'الحالة']);
-                list.forEach(s => rows.push([s.id, s.name, s.statementPin || '', s.whatsapp || s.phone || '', (s.openingCredit || 0) - (s.openingDebit || 0), s.currentBalance || 0, s.creditLimit || 0, s.paymentTermsDays || 0, s.currency || 'SDG', s.address || '', s.status || 'active']));
+                list.forEach(s => {
+                    const opInfo = typeof window.resolveMdOpeningDual === 'function' ? window.resolveMdOpeningDual(s, true) : { baseSdgSigned: (parseFloat(s.openingBalance) || 0) };
+                    rows.push([s.id, s.name, s.statementPin || '', s.whatsapp || s.phone || '', opInfo.baseSdgSigned, s.currentBalance || 0, s.creditLimit || 0, s.paymentTermsDays || 0, s.currency || 'SDG', s.address || '', s.status || 'active']);
+                });
             } else if (tabId === 'tab-banks') {
                 filename = 'banks_البنوك';
                 const list = (JSON.parse(localStorage.getItem('erp_banks_v1') || '[]') || []).filter(x => !x.deleted);
@@ -1115,12 +1121,24 @@
                     const priceTier = cols[7] || 'cash';
                     const payTerms = parseInt(cols[8], 10) || 0;
                     const existingIdx = custs.findIndex(c => c.id === code || (c.name && c.name.trim() === name));
+                    const cCur = String(cols[9] || 'SDG').trim().toUpperCase() || 'SDG';
+                    const cRates = typeof getCurrencyRates === 'function' ? getCurrencyRates() : { SDG: 1, USD: 6000 };
+                    const cExRate = (cCur !== 'SDG') ? (parseFloat(cRates[cCur] || cRates.USD) || 1) : 1;
+                    const cOpDebFc = opBal >= 0 ? opBal : 0;
+                    const cOpCredFc = opBal < 0 ? Math.abs(opBal) : 0;
+                    const cOpDebSdg = Math.round(cOpDebFc * cExRate * 100) / 100;
+                    const cOpCredSdg = Math.round(cOpCredFc * cExRate * 100) / 100;
+                    const cOpBaseSdg = Math.round((cOpDebSdg - cOpCredSdg) * 100) / 100;
                     const cObj = {
                         id: existingIdx > -1 ? custs[existingIdx].id : code,
                         name, phone: wa, whatsapp: wa, statementPin: pin,
-                        openingDebit: opBal >= 0 ? opBal : 0, openingCredit: opBal < 0 ? Math.abs(opBal) : 0,
-                        currentBalance: opBal, creditLimit: limit, priceTier, paymentTermsDays: payTerms,
-                        currency: cols[9] || 'SDG', contactPerson: cols[10] || '', address: cols[11] || '', status: 'active'
+                        openingDebit: cOpDebSdg, openingCredit: cOpCredSdg,
+                        openingDebitFc: cOpDebFc, openingCreditFc: cOpCredFc,
+                        openingBalanceFc: opBal,
+                        openingBalance: cOpBaseSdg, opening_balance: cOpBaseSdg,
+                        _openingBaseVersion: 2,
+                        currentBalance: cOpBaseSdg, balance: cOpBaseSdg, creditLimit: limit, priceTier, paymentTermsDays: payTerms,
+                        currency: cCur, exRate: cExRate, exchangeRate: cExRate, contactPerson: cols[10] || '', address: cols[11] || '', status: 'active'
                     };
                     if (existingIdx > -1) { custs[existingIdx] = Object.assign({}, custs[existingIdx], cObj); updatedCount++; }
                     else { custs.push(cObj); addedCount++; }
@@ -1142,12 +1160,24 @@
                     const limit = parseFloat(cols[6]) || 0;
                     const payTerms = parseInt(cols[7], 10) || 0;
                     const existingIdx = sups.findIndex(s => s.id === code || (s.name && s.name.trim() === name));
+                    const sCur = String(cols[8] || 'SDG').trim().toUpperCase() || 'SDG';
+                    const sRates = typeof getCurrencyRates === 'function' ? getCurrencyRates() : { SDG: 1, USD: 6000 };
+                    const sExRate = (sCur !== 'SDG') ? (parseFloat(sRates[sCur] || sRates.USD) || 1) : 1;
+                    const sOpCredFc = opBal >= 0 ? opBal : 0;
+                    const sOpDebFc = opBal < 0 ? Math.abs(opBal) : 0;
+                    const sOpCredSdg = Math.round(sOpCredFc * sExRate * 100) / 100;
+                    const sOpDebSdg = Math.round(sOpDebFc * sExRate * 100) / 100;
+                    const sOpBaseSdg = Math.round((sOpCredSdg - sOpDebSdg) * 100) / 100;
                     const sObj = {
                         id: existingIdx > -1 ? sups[existingIdx].id : code,
                         name, phone: wa, whatsapp: wa, statementPin: pin,
-                        openingCredit: opBal >= 0 ? opBal : 0, openingDebit: opBal < 0 ? Math.abs(opBal) : 0,
-                        currentBalance: opBal, creditLimit: limit, paymentTermsDays: payTerms,
-                        currency: cols[8] || 'SDG', address: cols[9] || '', status: 'active'
+                        openingCredit: sOpCredSdg, openingDebit: sOpDebSdg,
+                        openingCreditFc: sOpCredFc, openingDebitFc: sOpDebFc,
+                        openingBalanceFc: opBal,
+                        openingBalance: sOpBaseSdg, opening_balance: sOpBaseSdg,
+                        _openingBaseVersion: 2,
+                        currentBalance: sOpBaseSdg, balance: sOpBaseSdg, creditLimit: limit, paymentTermsDays: payTerms,
+                        currency: sCur, exRate: sExRate, exchangeRate: sExRate, address: cols[9] || '', status: 'active'
                     };
                     if (existingIdx > -1) { sups[existingIdx] = Object.assign({}, sups[existingIdx], sObj); updatedCount++; }
                     else { sups.push(sObj); addedCount++; }
@@ -2711,6 +2741,10 @@
                         opening_debit: parseFloat(entityObj.openingDebit) || 0,
                         opening_credit: parseFloat(entityObj.openingCredit) || 0,
                         opening_balance: parseFloat(entityObj.openingBalance ?? entityObj.opening_balance) || 0,
+                        opening_debit_fc: entityObj.openingDebitFc !== undefined ? (parseFloat(entityObj.openingDebitFc) || 0) : null,
+                        opening_credit_fc: entityObj.openingCreditFc !== undefined ? (parseFloat(entityObj.openingCreditFc) || 0) : null,
+                        opening_balance_fc: entityObj.openingBalanceFc !== undefined ? (parseFloat(entityObj.openingBalanceFc) || 0) : null,
+                        opening_base_version: parseInt(entityObj._openingBaseVersion, 10) || 1,
                         currency: entityObj.currency || 'SDG',
                         exchange_rate: parseFloat(entityObj.exRate ?? entityObj.exchangeRate) || 1,
                         company_name: compName,
@@ -2741,18 +2775,16 @@
             const contactPerson = document.getElementById('cust-contact').value;
             const address = document.getElementById('cust-address').value;
             const opBalance = parseFloat(document.getElementById('cust-opening-balance').value) || 0;
-            const openingDebit = opBalance >= 0 ? opBalance : 0;
-            const openingCredit = opBalance < 0 ? Math.abs(opBalance) : 0;
-            // Read exchange rate from form input or fallback to settings
-            const currency = document.getElementById('cust-currency').value || 'SDG';
-            let exRate = parseFloat(document.getElementById('cust-ex-rate')?.value) || 1;
+            const openingDebitFc = opBalance >= 0 ? Math.round(opBalance * 100) / 100 : 0;
+            const openingCreditFc = opBalance < 0 ? Math.round(Math.abs(opBalance) * 100) / 100 : 0;
+            // Read exchange rate from form input or fallback cleanly to active tenant currency rates
+            const currency = String(document.getElementById('cust-currency')?.value || 'SDG').trim().toUpperCase() || 'SDG';
+            const ratesMapCust = getCurrencyRates();
+            let exRate = parseFloat(document.getElementById('cust-ex-rate')?.value) || 0;
             if (currency === 'SDG') {
                 exRate = 1;
-            } else if (!document.getElementById('cust-ex-rate')?.value) {
-                try {
-                    const cfg = JSON.parse(localStorage.getItem('erp_settings_v1') || '{}');
-                    if (cfg.rateUSD) exRate = parseFloat(cfg.rateUSD) || 1;
-                } catch(e) {}
+            } else if (exRate <= 1) {
+                exRate = parseFloat(ratesMapCust[currency]) || parseFloat(ratesMapCust['USD']) || 1;
             }
             const taxNumber = document.getElementById('cust-tax').value || '';
             const accountNo = document.getElementById('cust-account-no').value || '';
@@ -2859,8 +2891,10 @@
             const todayStr = new Date().toISOString().split('T')[0];
             const nowIso = new Date().toISOString();
             
-            const fxMultCust = (String(currency || 'SDG').toUpperCase() !== 'SDG' && parseFloat(exRate) > 1) ? parseFloat(exRate) : 1;
-            const openingBaseCust = Math.round(((openingDebit - openingCredit) * fxMultCust) * 100) / 100;
+            const fxMultCust = (currency !== 'SDG' && parseFloat(exRate) > 1) ? parseFloat(exRate) : 1;
+            const openingDebit = Math.round((openingDebitFc * fxMultCust) * 100) / 100;
+            const openingCredit = Math.round((openingCreditFc * fxMultCust) * 100) / 100;
+            const openingBaseCust = Math.round((openingDebit - openingCredit) * 100) / 100;
             const custData = {
                 id, name, phone, whatsapp, email, contactPerson, address, 
                 receiptCodeNum,
@@ -2877,9 +2911,11 @@
                 defaultBankName,
                 subPhones,
                 openingDebit, openingCredit,
-                openingBalanceFc: (openingDebit - openingCredit),
+                openingDebitFc, openingCreditFc,
+                openingBalanceFc: Math.round((openingDebitFc - openingCreditFc) * 100) / 100,
                 openingBalance: openingBaseCust,
                 opening_balance: openingBaseCust,
+                _openingBaseVersion: 2,
                 currency, exRate, exchangeRate: exRate, taxNumber, accountNo,
                 currentBalance: openingBaseCust,
                 balance: openingBaseCust,
@@ -2901,10 +2937,8 @@
                 custData.welcomeSentAt = customers[existingIdx].welcomeSentAt;
             }
             if (existingIdx > -1) {
-                const oldFxC = (String(customers[existingIdx].currency || 'SDG').toUpperCase() !== 'SDG' && parseFloat(customers[existingIdx].exRate || customers[existingIdx].exchangeRate) > 1) ? parseFloat(customers[existingIdx].exRate || customers[existingIdx].exchangeRate) : 1;
-                const oldOp = (customers[existingIdx].openingBalance !== undefined && customers[existingIdx].openingBalanceFc !== undefined)
-                    ? (parseFloat(customers[existingIdx].openingBalance) || 0)
-                    : (((parseFloat(customers[existingIdx].openingDebit) || 0) - (parseFloat(customers[existingIdx].openingCredit) || 0)) * oldFxC);
+                const oldOpInfoC = window.resolveMdOpeningDual(customers[existingIdx], false);
+                const oldOp = oldOpInfoC.baseSdgSigned;
                 const newOp = openingBaseCust;
                 custData.currentBalance = Math.round(((parseFloat(customers[existingIdx].currentBalance) || 0) + (newOp - oldOp)) * 100) / 100;
                 custData.balance = custData.currentBalance;
@@ -3045,7 +3079,15 @@
                 const agingBadge = (typeof window.computeEntityDebtAgingBadge === 'function') ? window.computeEntityDebtAgingBadge(entityType, c, rawBal) : '';
                 const balStr = Math.abs(bal).toLocaleString();
                 const balFs = balStr.length > 10 ? '0.60rem' : (balStr.length > 7 ? '0.64rem' : '0.68rem');
-                const balDisplay = `<span class="${balCls}" onclick="openEntityDrillDownStatementModal('${entityType}', '${c.id}')" style="font-size:${balFs}; cursor:pointer; text-decoration:underline dotted;" title="اضغط لفتح كشف الحساب التفصيلي والحركات (Drill-Down)">${balStr}</span> <small class="${balCls}" style="font-size:0.56rem;">${balLabel}</small>${overLimitBadge}${agingBadge}`;
+                const cCurU = String(c.currency || 'SDG').toUpperCase();
+                const cRateU = parseFloat(c.exRate || c.exchangeRate || 0);
+                let fcBalBadge = '';
+                if (cCurU !== 'SDG' && cRateU > 1 && Math.abs(bal) > 0.005) {
+                    const fcEq = Math.round((Math.abs(bal) / cRateU) * 100) / 100;
+                    const sym = cCurU === 'USD' ? '$' : (cCurU + ' ');
+                    fcBalBadge = `<div style="font-size:0.55rem; color:#38bdf8; font-family:monospace; font-weight:800; line-height:1.1; margin-top:1px;" title="المعادل بالعملة (${cCurU} @ ${cRateU.toLocaleString()})">${sym}${fcEq.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>`;
+                }
+                const balDisplay = `<span class="${balCls}" onclick="openEntityDrillDownStatementModal('${entityType}', '${c.id}')" style="font-size:${balFs}; cursor:pointer; text-decoration:underline dotted;" title="اضغط لفتح كشف الحساب التفصيلي والحركات (Drill-Down)">${balStr}</span> <small class="${balCls}" style="font-size:0.56rem;">${balLabel}</small>${overLimitBadge}${agingBadge}${fcBalBadge}`;
                 
                 const pInfo = getEntityFull5DigitPin(c.whatsapp || c.phone || '', c.statementPin);
                 const cleanPin = pInfo.pin3;
@@ -3205,13 +3247,15 @@
             document.getElementById('cust-email').value = cust.email || '';
             document.getElementById('cust-contact').value = cust.contactPerson || '';
             document.getElementById('cust-address').value = cust.address || '';
-            const bal = (parseFloat(cust.openingDebit) || 0) - (parseFloat(cust.openingCredit) || 0);
-            document.getElementById('cust-opening-balance').value = bal;
-            document.getElementById('cust-currency').value = cust.currency || 'SDG';
+            const opCustEdit = window.resolveMdOpeningDual(cust, false);
+            document.getElementById('cust-opening-balance').value = opCustEdit.enteredSigned;
+            document.getElementById('cust-currency').value = opCustEdit.currency || 'SDG';
             if (typeof updateCustExchangeRate === 'function') updateCustExchangeRate();
-            if (cust.exRate && document.getElementById('cust-ex-rate')) {
-                document.getElementById('cust-ex-rate').value = cust.exRate;
+            if (opCustEdit.isForeign && opCustEdit.exRate > 1 && document.getElementById('cust-ex-rate')) {
+                document.getElementById('cust-ex-rate').value = opCustEdit.exRate;
             }
+            if (typeof window.syncMdOpBalHint === 'function') window.syncMdOpBalHint(document.getElementById('cust-opening-balance'), 'cust', false);
+            if (typeof window.updateMdOpeningFxPreview === 'function') window.updateMdOpeningFxPreview('cust');
 
             document.getElementById('cust-tax').value = cust.taxNumber || '';
             document.getElementById('cust-account-no').value = cust.accountNo || '';
@@ -3293,18 +3337,20 @@
             const address = document.getElementById('sup-address').value;
             const isDualSupFlag = Boolean(document.getElementById('sup-is-dual')?.checked);
             const opBalance = parseFloat(document.getElementById('sup-opening-balance').value) || 0;
-            const openingDebit = isDualSupFlag ? (opBalance >= 0 ? opBalance : 0) : (opBalance < 0 ? Math.abs(opBalance) : 0);
-            const openingCredit = isDualSupFlag ? (opBalance < 0 ? Math.abs(opBalance) : 0) : (opBalance >= 0 ? opBalance : 0);
-            // Read exchange rate from form input or fallback to settings
-            const currency = document.getElementById('sup-currency').value || 'SDG';
-            let exRate = parseFloat(document.getElementById('sup-ex-rate')?.value) || 1;
+            const openingDebitFc = isDualSupFlag
+                ? (opBalance >= 0 ? Math.round(opBalance * 100) / 100 : 0)
+                : (opBalance < 0 ? Math.round(Math.abs(opBalance) * 100) / 100 : 0);
+            const openingCreditFc = isDualSupFlag
+                ? (opBalance < 0 ? Math.round(Math.abs(opBalance) * 100) / 100 : 0)
+                : (opBalance >= 0 ? Math.round(opBalance * 100) / 100 : 0);
+            // Read exchange rate from form input or fallback cleanly to active tenant currency rates
+            const currency = String(document.getElementById('sup-currency')?.value || 'SDG').trim().toUpperCase() || 'SDG';
+            const ratesMapSup = getCurrencyRates();
+            let exRate = parseFloat(document.getElementById('sup-ex-rate')?.value) || 0;
             if (currency === 'SDG') {
                 exRate = 1;
-            } else if (!document.getElementById('sup-ex-rate')?.value) {
-                try {
-                    const cfg = JSON.parse(localStorage.getItem('erp_settings_v1') || '{}');
-                    if (cfg.rateUSD) exRate = parseFloat(cfg.rateUSD) || 1;
-                } catch(e) {}
+            } else if (exRate <= 1) {
+                exRate = parseFloat(ratesMapSup[currency]) || parseFloat(ratesMapSup['USD']) || 1;
             }
             const taxNumber = document.getElementById('sup-tax').value || '';
             const accountNo = document.getElementById('sup-account-no').value || '';
@@ -3394,8 +3440,10 @@
             const todayStr = new Date().toISOString().split('T')[0];
             const nowIso = new Date().toISOString();
 
-            const fxMultSup = (String(currency || 'SDG').toUpperCase() !== 'SDG' && parseFloat(exRate) > 1) ? parseFloat(exRate) : 1;
-            const openingBaseSup = Math.round(((openingCredit - openingDebit) * fxMultSup) * 100) / 100;
+            const fxMultSup = (currency !== 'SDG' && parseFloat(exRate) > 1) ? parseFloat(exRate) : 1;
+            const openingDebit = Math.round((openingDebitFc * fxMultSup) * 100) / 100;
+            const openingCredit = Math.round((openingCreditFc * fxMultSup) * 100) / 100;
+            const openingBaseSup = Math.round((openingCredit - openingDebit) * 100) / 100;
             const supData = {
                 id, name, phone, whatsapp, email, address, 
                 receiptCodeNum,
@@ -3412,9 +3460,11 @@
                 defaultBankName,
                 subPhones,
                 openingDebit, openingCredit,
-                openingBalanceFc: (openingCredit - openingDebit),
+                openingDebitFc, openingCreditFc,
+                openingBalanceFc: Math.round((openingCreditFc - openingDebitFc) * 100) / 100,
                 openingBalance: openingBaseSup,
                 opening_balance: openingBaseSup,
+                _openingBaseVersion: 2,
                 currency, exRate, exchangeRate: exRate, taxNumber, accountNo,
                 currentBalance: openingBaseSup,
                 balance: openingBaseSup,
@@ -3435,10 +3485,8 @@
                 supData.welcomeSentAt = suppliers[existingIdx].welcomeSentAt;
             }
             if (existingIdx > -1) {
-                const oldFxS = (String(suppliers[existingIdx].currency || 'SDG').toUpperCase() !== 'SDG' && parseFloat(suppliers[existingIdx].exRate || suppliers[existingIdx].exchangeRate) > 1) ? parseFloat(suppliers[existingIdx].exRate || suppliers[existingIdx].exchangeRate) : 1;
-                const oldOp = (suppliers[existingIdx].openingBalance !== undefined && suppliers[existingIdx].openingBalanceFc !== undefined)
-                    ? (parseFloat(suppliers[existingIdx].openingBalance) || 0)
-                    : (((parseFloat(suppliers[existingIdx].openingCredit) || 0) - (parseFloat(suppliers[existingIdx].openingDebit) || 0)) * oldFxS);
+                const oldOpInfoS = window.resolveMdOpeningDual(suppliers[existingIdx], true);
+                const oldOp = oldOpInfoS.baseSdgSigned;
                 const newOp = openingBaseSup;
                 supData.currentBalance = Math.round(((parseFloat(suppliers[existingIdx].currentBalance) || 0) + (newOp - oldOp)) * 100) / 100;
                 supData.balance = supData.currentBalance;
@@ -3540,7 +3588,15 @@
                 const agingBadgeSup = (typeof window.computeEntityDebtAgingBadge === 'function') ? window.computeEntityDebtAgingBadge(supEntityType, s, rawBalSup) : '';
                 const balStrSup = Math.abs(bal).toLocaleString();
                 const balFsSup = balStrSup.length > 10 ? '0.60rem' : (balStrSup.length > 7 ? '0.64rem' : '0.68rem');
-                const balDisplay = `<span class="${balClsSup}" onclick="openEntityDrillDownStatementModal('${supEntityType}', '${s.id}')" style="font-size:${balFsSup}; cursor:pointer; text-decoration:underline dotted;" title="اضغط لفتح كشف الحساب التفصيلي والحركات (Drill-Down)">${balStrSup}</span> <small class="${balClsSup}" style="font-size:0.56rem;">${balLabel}</small>${agingBadgeSup}`;
+                const sCurU = String(s.currency || 'SDG').toUpperCase();
+                const sRateU = parseFloat(s.exRate || s.exchangeRate || 0);
+                let fcSupBadge = '';
+                if (sCurU !== 'SDG' && sRateU > 1 && Math.abs(bal) > 0.005) {
+                    const fcEqS = Math.round((Math.abs(bal) / sRateU) * 100) / 100;
+                    const symS = sCurU === 'USD' ? '$' : (sCurU + ' ');
+                    fcSupBadge = `<div style="font-size:0.55rem; color:#38bdf8; font-family:monospace; font-weight:800; line-height:1.1; margin-top:1px;" title="المعادل بالعملة (${sCurU} @ ${sRateU.toLocaleString()})">${symS}${fcEqS.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>`;
+                }
+                const balDisplay = `<span class="${balClsSup}" onclick="openEntityDrillDownStatementModal('${supEntityType}', '${s.id}')" style="font-size:${balFsSup}; cursor:pointer; text-decoration:underline dotted;" title="اضغط لفتح كشف الحساب التفصيلي والحركات (Drill-Down)">${balStrSup}</span> <small class="${balClsSup}" style="font-size:0.56rem;">${balLabel}</small>${agingBadgeSup}${fcSupBadge}`;
                 
                 const pInfo = getEntityFull5DigitPin(s.whatsapp || s.phone || '', s.statementPin);
                 const cleanPin = pInfo.pin3;
@@ -3659,13 +3715,16 @@
             document.getElementById('sup-email').value = sup.email || '';
             document.getElementById('sup-address').value = sup.address || '';
             const isDualSupEdit = Boolean(sup.isDualPartner);
-            const bal = isDualSupEdit ? ((parseFloat(sup.openingDebit) || 0) - (parseFloat(sup.openingCredit) || 0)) : ((parseFloat(sup.openingCredit) || 0) - (parseFloat(sup.openingDebit) || 0));
+            const opSupEdit = window.resolveMdOpeningDual(sup, true);
+            const bal = isDualSupEdit ? (opSupEdit.enteredDebit - opSupEdit.enteredCredit) : (opSupEdit.enteredCredit - opSupEdit.enteredDebit);
             document.getElementById('sup-opening-balance').value = bal;
-            document.getElementById('sup-currency').value = sup.currency || 'SDG';
+            document.getElementById('sup-currency').value = opSupEdit.currency || 'SDG';
             if (typeof updateSupExchangeRate === 'function') updateSupExchangeRate();
-            if (sup.exRate && document.getElementById('sup-ex-rate')) {
-                document.getElementById('sup-ex-rate').value = sup.exRate;
+            if (opSupEdit.isForeign && opSupEdit.exRate > 1 && document.getElementById('sup-ex-rate')) {
+                document.getElementById('sup-ex-rate').value = opSupEdit.exRate;
             }
+            if (typeof window.syncMdOpBalHint === 'function') window.syncMdOpBalHint(document.getElementById('sup-opening-balance'), 'sup', false);
+            if (typeof window.updateMdOpeningFxPreview === 'function') window.updateMdOpeningFxPreview('sup');
 
             document.getElementById('sup-tax').value = sup.taxNumber || '';
             document.getElementById('sup-account-no').value = sup.accountNo || '';
@@ -4121,23 +4180,41 @@
                 paymentMethods.push(cb.value);
             });
 
-            const exRate = parseFloat(document.getElementById('bank-ex-rate')?.value) || 1;
-
-            const opBalVal = parseFloat(document.getElementById('bank-opening-balance').value) || 0;
+            const bankCur = String(document.getElementById('bank-currency')?.value || 'SDG').trim().toUpperCase() || 'SDG';
+            const bankRatesMap = getCurrencyRates();
+            let exRate = parseFloat(document.getElementById('bank-ex-rate')?.value) || 0;
+            if (bankCur === 'SDG') {
+                exRate = 1;
+            } else if (exRate <= 1) {
+                exRate = parseFloat(bankRatesMap[bankCur]) || parseFloat(bankRatesMap['USD']) || 1;
+            }
+            const opBalEntered = parseFloat(document.getElementById('bank-opening-balance').value) || 0;
+            const bankFxMult = (bankCur !== 'SDG' && exRate > 1) ? exRate : 1;
+            const bankOpDebFc = opBalEntered >= 0 ? Math.round(opBalEntered * 100) / 100 : 0;
+            const bankOpCredFc = opBalEntered < 0 ? Math.round(Math.abs(opBalEntered) * 100) / 100 : 0;
+            const bankOpDebSdg = Math.round(bankOpDebFc * bankFxMult * 100) / 100;
+            const bankOpCredSdg = Math.round(bankOpCredFc * bankFxMult * 100) / 100;
+            const opBalBaseSdg = Math.round((bankOpDebSdg - bankOpCredSdg) * 100) / 100;
             const bankData = {
                 id, code: id, name, bankName: officialBankName, shortName: shortNameVal, type,
                 branch: branchVal,
-                openingBalance: opBalVal,
-                opening_balance: opBalVal,
-                currentBalance: opBalVal,
-                balance: opBalVal,
+                openingDebit: bankOpDebSdg,
+                openingCredit: bankOpCredSdg,
+                openingDebitFc: bankOpDebFc,
+                openingCreditFc: bankOpCredFc,
+                openingBalanceFc: Math.round(opBalEntered * 100) / 100,
+                openingBalance: opBalBaseSdg,
+                opening_balance: opBalBaseSdg,
+                _openingBaseVersion: 2,
+                currentBalance: opBalBaseSdg,
+                balance: opBalBaseSdg,
                 openingDate: document.getElementById('bank-opening-date').value,
                 glAccount: glAccVal,
                 iban: document.getElementById('bank-iban').value.trim(),
                 accountNumber: glAccVal || document.getElementById('bank-iban').value.trim(),
                 swift: document.getElementById('bank-swift').value.trim(),
                 responsible: '',
-                currency: document.getElementById('bank-currency').value,
+                currency: bankCur,
                 exchangeRate: exRate,
                 exRate: exRate,
                 paymentMethods: paymentMethods,
@@ -4151,9 +4228,10 @@
             };
 
             if (existingIdx > -1) {
-                const oldOp = parseFloat(banks[existingIdx].openingBalance) || 0;
+                const oldOpInfoB = window.resolveMdOpeningDual(banks[existingIdx], false);
+                const oldOp = oldOpInfoB.baseSdgSigned;
                 const newOp = bankData.openingBalance;
-                bankData.currentBalance = (parseFloat(banks[existingIdx].currentBalance) || 0) + (newOp - oldOp);
+                bankData.currentBalance = Math.round(((parseFloat(banks[existingIdx].currentBalance) || 0) + (newOp - oldOp)) * 100) / 100;
                 bankData.balance = bankData.currentBalance;
                 banks[existingIdx] = bankData;
             } else {
@@ -4162,7 +4240,7 @@
 
             setMasterLocalData('erp_banks_v1', banks, true);
             syncToBackend('save_bank', bankData);
-            logMasterDataAudit(existingIdx > -1 ? 'تعديل' : 'إضافة', 'البنوك', name, `رصيد افتتاحي: ${opBalVal} ${bankData.currency || 'SDG'}`);
+            logMasterDataAudit(existingIdx > -1 ? 'تعديل' : 'إضافة', 'البنوك', name, `رصيد افتتاحي: ${opBalEntered} ${bankCur}` + (bankFxMult > 1 ? ` (= ${opBalBaseSdg.toLocaleString()} ج.س @ ${exRate})` : ''));
             if (window.MasterBanksHelper) window.MasterBanksHelper.refresh();
             closeBankForm();
             renderBanks();
@@ -4205,6 +4283,11 @@
                     ? window.computeLiveEntityLedgerBalance('bank', b)
                     : (parseFloat(b.currentBalance ?? b.balance ?? b.openingBalance) || 0);
                 const balFormatted = liveBal.toLocaleString('en-US', { minimumFractionDigits: 2 });
+                const bCurU = String(b.currency || 'SDG').toUpperCase();
+                const bRateU = parseFloat(b.exRate || b.exchangeRate || 0);
+                const bFcSub = (bCurU !== 'SDG' && bRateU > 1 && Math.abs(liveBal) > 0.005)
+                    ? `<div style="font-size:0.72rem; color:#38bdf8; font-family:monospace;">${bCurU === 'USD' ? '$' : (bCurU + ' ')}${(Math.round((liveBal / bRateU) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>`
+                    : '';
                 const pendingChq = chequesList.filter(c => c && (c.bankId === b.id || c.bankName === b.name || c.bank === b.name) && (c.status === 'portfolio' || c.status === 'under_collection' || c.status === 'في الخزينة' || c.status === 'تحت التحصيل'));
                 const pendingBadge = pendingChq.length > 0
                     ? ` <span onclick="window.location.href='checks-cycle.php'" style="background:rgba(245,158,11,0.18);color:#fde047;border:1px solid rgba(245,158,11,0.45);padding:1px 6px;border-radius:6px;font-size:0.72rem;font-weight:900;cursor:pointer;" title="شيكات بالحافظة/تحت التحصيل — اضغط لفتح دورة الشيكات">📝 حافظة: ${pendingChq.length}</span>`
@@ -4214,7 +4297,7 @@
                     <td style="font-weight:bold;">${b.name} <br><small style="color:#94a3b8;">${[b.bankName && b.bankName !== b.name ? b.bankName : '', b.branch || '', b.glAccount ? ('#' + b.glAccount) : ''].filter(Boolean).join(' • ')}</small></td>
                     <td>${typeLabel}${pendingBadge}</td>
                     <td><span class="badge" style="background:rgba(56,189,248,0.2); color:#38bdf8; padding:3px 8px; border-radius:4px;">${b.currency || 'SDG'}</span></td>
-                    <td style="font-weight:bold; color:#34d399; cursor:pointer; text-decoration:underline dotted;" onclick="openEntityDrillDownStatementModal('bank', '${b.id}')" title="اضغط لفتح كشف حركات البنك التفصيلي">${balFormatted}</td>
+                    <td style="font-weight:bold; color:#34d399; cursor:pointer; text-decoration:underline dotted;" onclick="openEntityDrillDownStatementModal('bank', '${b.id}')" title="اضغط لفتح كشف حركات البنك التفصيلي">${balFormatted}${bFcSub}</td>
                     <td style="white-space:nowrap;">
                         <button class="btn-text" style="color:#34d399; margin-left:6px; font-weight:800;" onclick="openEntityDrillDownStatementModal('bank', '${b.id}')" title="كشف حركات البنك التفصيلي">📊 كشف</button>
                         <button class="btn-text" style="color:#fbbf24; margin-left:6px; font-weight:800;" onclick="window.location.href='checks-cycle.php'" title="حافظة ودورة الشيكات لهذا البنك">📝 الشيكات</button>
@@ -4252,14 +4335,15 @@
             if (bankNameEl) bankNameEl.value = bankNameVal;
             document.getElementById('bank-branch').value = bank.branch || '';
             if (document.getElementById('bank-short-name')) document.getElementById('bank-short-name').value = bank.shortName || (bank.bankName && bank.name !== bank.bankName ? bank.name : '');
-            document.getElementById('bank-opening-balance').value = bank.openingBalance !== undefined ? bank.openingBalance : '';
+            const opBankEdit = window.resolveMdOpeningDual(bank, false);
+            document.getElementById('bank-opening-balance').value = opBankEdit.enteredSigned;
             document.getElementById('bank-opening-date').value = bank.openingDate || '';
             document.getElementById('bank-gl-account').value = bank.glAccount || '';
             document.getElementById('bank-iban').value = bank.iban || '';
             document.getElementById('bank-swift').value = bank.swift || '';
-            document.getElementById('bank-currency').value = bank.currency || 'SDG';
+            document.getElementById('bank-currency').value = opBankEdit.currency || 'SDG';
             if (document.getElementById('bank-ex-rate')) {
-                document.getElementById('bank-ex-rate').value = bank.exchangeRate || 1;
+                document.getElementById('bank-ex-rate').value = opBankEdit.isForeign ? opBankEdit.exRate : 1;
             }
             document.getElementById('bank-confidentiality').value = bank.confidentiality || '1';
             document.getElementById('bank-inactive').checked = bank.isInactive || false;
@@ -4272,6 +4356,10 @@
             const title = document.getElementById('bank-form-title');
             if (title) title.innerText = 'تعديل حساب بنكي: ' + (bank.name || '');
             if (typeof updateBankExchangeRate === 'function') updateBankExchangeRate();
+            if (opBankEdit.isForeign && opBankEdit.exRate > 1 && document.getElementById('bank-ex-rate')) {
+                document.getElementById('bank-ex-rate').value = opBankEdit.exRate;
+            }
+            if (typeof window.updateMdOpeningFxPreview === 'function') window.updateMdOpeningFxPreview('bank');
             form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
 
@@ -4341,22 +4429,40 @@
                 paymentMethods.push(cb.value);
             });
 
-            const exRate = parseFloat(document.getElementById('safe-ex-rate')?.value) || 1;
-
-            const opSafeBal = parseFloat(document.getElementById('safe-opening-balance').value) || 0;
+            const safeCur = String(document.getElementById('safe-currency')?.value || 'SDG').trim().toUpperCase() || 'SDG';
+            const safeRatesMap = getCurrencyRates();
+            let exRate = parseFloat(document.getElementById('safe-ex-rate')?.value) || 0;
+            if (safeCur === 'SDG') {
+                exRate = 1;
+            } else if (exRate <= 1) {
+                exRate = parseFloat(safeRatesMap[safeCur]) || parseFloat(safeRatesMap['USD']) || 1;
+            }
+            const opSafeEntered = parseFloat(document.getElementById('safe-opening-balance').value) || 0;
+            const safeFxMult = (safeCur !== 'SDG' && exRate > 1) ? exRate : 1;
+            const safeOpDebFc = opSafeEntered >= 0 ? Math.round(opSafeEntered * 100) / 100 : 0;
+            const safeOpCredFc = opSafeEntered < 0 ? Math.round(Math.abs(opSafeEntered) * 100) / 100 : 0;
+            const safeOpDebSdg = Math.round(safeOpDebFc * safeFxMult * 100) / 100;
+            const safeOpCredSdg = Math.round(safeOpCredFc * safeFxMult * 100) / 100;
+            const opSafeBaseSdg = Math.round((safeOpDebSdg - safeOpCredSdg) * 100) / 100;
             const safeData = {
                 id, code: id, name, safeName: name, type,
                 branch: '',
-                openingBalance: opSafeBal,
-                opening_balance: opSafeBal,
-                currentBalance: opSafeBal,
-                balance: opSafeBal,
+                openingDebit: safeOpDebSdg,
+                openingCredit: safeOpCredSdg,
+                openingDebitFc: safeOpDebFc,
+                openingCreditFc: safeOpCredFc,
+                openingBalanceFc: Math.round(opSafeEntered * 100) / 100,
+                openingBalance: opSafeBaseSdg,
+                opening_balance: opSafeBaseSdg,
+                _openingBaseVersion: 2,
+                currentBalance: opSafeBaseSdg,
+                balance: opSafeBaseSdg,
                 openingDate: document.getElementById('safe-opening-date').value,
                 glAccount: document.getElementById('safe-gl-account').value.trim(),
                 iban: '',
                 swift: '',
                 responsible: document.getElementById('safe-responsible').value,
-                currency: document.getElementById('safe-currency').value,
+                currency: safeCur,
                 exchangeRate: exRate,
                 exRate: exRate,
                 paymentMethods: paymentMethods,
@@ -4370,9 +4476,10 @@
             };
 
             if (existingIdx > -1) {
-                const oldOp = parseFloat(safes[existingIdx].openingBalance) || 0;
+                const oldOpInfoSf = window.resolveMdOpeningDual(safes[existingIdx], false);
+                const oldOp = oldOpInfoSf.baseSdgSigned;
                 const newOp = safeData.openingBalance;
-                safeData.currentBalance = (parseFloat(safes[existingIdx].currentBalance) || 0) + (newOp - oldOp);
+                safeData.currentBalance = Math.round(((parseFloat(safes[existingIdx].currentBalance) || 0) + (newOp - oldOp)) * 100) / 100;
                 safeData.balance = safeData.currentBalance;
                 safes[existingIdx] = safeData;
             } else {
@@ -4381,7 +4488,7 @@
 
             setMasterLocalData('erp_safes_v1', safes, true);
             syncToBackend('save_safe', safeData);
-            logMasterDataAudit(existingIdx > -1 ? 'تعديل' : 'إضافة', 'الخزن', name, `رصيد افتتاحي: ${opSafeBal} ${safeData.currency || 'SDG'}`);
+            logMasterDataAudit(existingIdx > -1 ? 'تعديل' : 'إضافة', 'الخزن', name, `رصيد افتتاحي: ${opSafeEntered} ${safeCur}` + (safeFxMult > 1 ? ` (= ${opSafeBaseSdg.toLocaleString()} ج.س @ ${exRate})` : ''));
             closeSafeForm();
             renderSafes();
             triggerMasterSavePulse('#tab-safes .md-card');
@@ -4418,11 +4525,16 @@
                 const balFormatted = isBlindRole
                     ? '<span style="color:#fbbf24;font-weight:900;" title="مخفي طبقاً لنظام الجرد الأعمى (الدستور 12)">🙈 مخفي للجرد الأعمى</span>'
                     : actualBalNum.toLocaleString('en-US', { minimumFractionDigits: 2 });
+                const sfCurU = String(b.currency || 'SDG').toUpperCase();
+                const sfRateU = parseFloat(b.exRate || b.exchangeRate || 0);
+                const sfFcSub = (!isBlindRole && sfCurU !== 'SDG' && sfRateU > 1 && Math.abs(actualBalNum) > 0.005)
+                    ? `<div style="font-size:0.72rem; color:#38bdf8; font-family:monospace;">${sfCurU === 'USD' ? '$' : (sfCurU + ' ')}${(Math.round((actualBalNum / sfRateU) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>`
+                    : '';
                 return `<tr>
                     <td style="color:#4ade80; font-weight:bold;">${b.id}</td>
                     <td style="font-weight:bold;">${b.name}</td>
                     <td><span class="badge" style="background:rgba(74,222,128,0.2); color:#4ade80; padding:3px 8px; border-radius:4px;">${b.currency || 'SDG'}</span></td>
-                    <td style="font-weight:bold; font-family:monospace; cursor:pointer; text-decoration:underline dotted;" onclick="openEntityDrillDownStatementModal('safe', '${b.id}')" title="اضغط لفتح كشف حركات الخزينة التفصيلي">${balFormatted}</td>
+                    <td style="font-weight:bold; font-family:monospace; cursor:pointer; text-decoration:underline dotted;" onclick="openEntityDrillDownStatementModal('safe', '${b.id}')" title="اضغط لفتح كشف حركات الخزينة التفصيلي">${balFormatted}${sfFcSub}</td>
                     <td style="white-space:nowrap;">
                         <button class="btn-text" style="color:#38bdf8;" onclick="editSafe('${b.id}')">✏️ تعديل</button>
                         <button class="btn-text" style="color:var(--danger-color); margin-right:10px;" onclick="deleteSafe('${b.id}')">🗑️ حذف</button>
@@ -4447,15 +4559,16 @@
             if (!form) return;
             form.style.display = 'block';
 
+            const opSafeEdit = window.resolveMdOpeningDual(safe, false);
             document.getElementById('safe-code').value = safe.id;
             document.getElementById('safe-name').value = safe.name || '';
-            document.getElementById('safe-opening-balance').value = safe.openingBalance !== undefined ? safe.openingBalance : '';
+            document.getElementById('safe-opening-balance').value = opSafeEdit.enteredSigned;
             document.getElementById('safe-opening-date').value = safe.openingDate || '';
             document.getElementById('safe-gl-account').value = safe.glAccount || '';
             document.getElementById('safe-responsible').value = safe.responsible || '';
-            document.getElementById('safe-currency').value = safe.currency || 'SDG';
+            document.getElementById('safe-currency').value = opSafeEdit.currency || 'SDG';
             if (document.getElementById('safe-ex-rate')) {
-                document.getElementById('safe-ex-rate').value = safe.exchangeRate || 1;
+                document.getElementById('safe-ex-rate').value = opSafeEdit.isForeign ? opSafeEdit.exRate : 1;
             }
             document.getElementById('safe-max-limit').value = safe.maxLimit !== undefined ? safe.maxLimit : '';
             document.getElementById('safe-min-limit').value = safe.minLimit !== undefined ? safe.minLimit : '';
@@ -4471,6 +4584,10 @@
             const title = document.getElementById('safe-form-title');
             if (title) title.innerText = 'تعديل الخزينة: ' + (safe.name || '');
             if (typeof updateSafeExchangeRate === 'function') updateSafeExchangeRate();
+            if (opSafeEdit.isForeign && opSafeEdit.exRate > 1 && document.getElementById('safe-ex-rate')) {
+                document.getElementById('safe-ex-rate').value = opSafeEdit.exRate;
+            }
+            if (typeof window.updateMdOpeningFxPreview === 'function') window.updateMdOpeningFxPreview('safe');
             form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
 
@@ -6351,41 +6468,181 @@
 
         // ================= CURRENCIES LOGIC =================
         function getCurrencyRates() {
+            const getTK = typeof window.getTenantKey === 'function' ? window.getTenantKey : (k => k);
             let rates = {};
             try {
-                rates = JSON.parse(localStorage.getItem('erp_currency_rates_v1')) || {};
+                rates = JSON.parse(localStorage.getItem(getTK('erp_currency_rates_v1')) || localStorage.getItem('erp_currency_rates_v1') || '{}') || {};
             } catch(e) {}
             
             let manualUsd = 0;
             try {
-                const sysSettings = JSON.parse(localStorage.getItem('erp_settings_v1')) || {};
+                const sysSettings = JSON.parse(localStorage.getItem(getTK('erp_settings_v1')) || localStorage.getItem('erp_settings_v1') || '{}') || {};
                 manualUsd = parseFloat(sysSettings.rateUSD || sysSettings.usd_rate || sysSettings.usdRate || sysSettings.exchangeRate || 0);
             } catch(e){}
 
-            if (!manualUsd && typeof window.getExchangeRateForCurrency === 'function') {
-                const sysUsd = window.getExchangeRateForCurrency('USD');
-                if (sysUsd && sysUsd > 1) manualUsd = sysUsd;
+            if (!(manualUsd > 1) && typeof window.getExchangeRateForCurrency === 'function') {
+                const sysUsd = parseFloat(window.getExchangeRateForCurrency('USD') || 0);
+                if (sysUsd > 1) manualUsd = sysUsd;
             }
-
-            if (!manualUsd) {
-                manualUsd = parseFloat(localStorage.getItem('erp_rate_usd') || 0);
+            if (!(manualUsd > 1)) {
+                manualUsd = parseFloat(localStorage.getItem(getTK('erp_rate_usd')) || localStorage.getItem('erp_rate_usd') || localStorage.getItem('erp_cached_global_rate') || 0) || 0;
+            }
+            if (!(manualUsd > 1) && window.MAGAIEES_REAL_DB && parseFloat(window.MAGAIEES_REAL_DB.currencyRateUSD) > 1) {
+                manualUsd = parseFloat(window.MAGAIEES_REAL_DB.currencyRateUSD);
+            }
+            if (!(manualUsd > 1) && window.SERVER_TENANT && parseFloat(window.SERVER_TENANT.usd_rate || window.SERVER_TENANT.rateUSD) > 1) {
+                manualUsd = parseFloat(window.SERVER_TENANT.usd_rate || window.SERVER_TENANT.rateUSD);
             }
 
             const defaults = {
                 'SDG': 1,
-                'USD': manualUsd > 0 ? manualUsd : 600,
-                'SAR': 160,
-                'AED': 163,
-                'EGP': 12
+                'USD': manualUsd > 1 ? manualUsd : (parseFloat(rates['USD']) > 1 ? parseFloat(rates['USD']) : 6000),
+                'SAR': 1600,
+                'AED': 1630,
+                'EGP': 120
             };
             
             for (let cur in defaults) {
-                if (rates[cur] === undefined || (cur === 'USD' && manualUsd > 0)) {
+                if (rates[cur] === undefined || parseFloat(rates[cur]) <= 0 || (cur === 'USD' && manualUsd > 1)) {
                     rates[cur] = defaults[cur];
                 }
             }
             return rates;
         }
+
+        // Canonical Dual-Currency Opening Balance Resolver (handles BOTH v2 SDG-base records AND legacy v1 records with zero double-multiply)
+        window.resolveMdOpeningDual = function(entity, isSupplier = false) {
+            const empty = { currency: 'SDG', isForeign: false, exRate: 1, enteredSigned: 0, enteredDebit: 0, enteredCredit: 0, baseSdgSigned: 0, baseDebitSdg: 0, baseCreditSdg: 0 };
+            if (!entity || typeof entity !== 'object') return empty;
+            const cur = String(entity.currency || 'SDG').trim().toUpperCase() || 'SDG';
+            const isForeign = (cur !== 'SDG' && cur !== 'ج.س');
+            const rates = getCurrencyRates();
+            const savedRate = parseFloat(entity.exchangeRate ?? entity.exRate ?? entity.rate ?? 0) || 0;
+            const exRate = isForeign ? (savedRate > 1 ? savedRate : (parseFloat(rates[cur] || rates['USD']) || 1)) : 1;
+            const r2 = v => Math.round((Number(v) || 0) * 100) / 100;
+
+            const isV2 = (parseInt(entity._openingBaseVersion, 10) >= 2) || (entity.openingDebitFc !== undefined) || (entity.openingCreditFc !== undefined);
+            const opD = parseFloat(entity.openingDebit ?? 0) || 0;
+            const opC = parseFloat(entity.openingCredit ?? 0) || 0;
+            const hasRawOp = (entity.openingBalance !== undefined && entity.openingBalance !== null && entity.openingBalance !== '') ||
+                             (entity.opening_balance !== undefined && entity.opening_balance !== null && entity.opening_balance !== '');
+            const rawOp = (entity.openingBalance !== undefined && entity.openingBalance !== null && entity.openingBalance !== '')
+                ? (parseFloat(entity.openingBalance) || 0)
+                : ((entity.opening_balance !== undefined && entity.opening_balance !== null && entity.opening_balance !== '') ? (parseFloat(entity.opening_balance) || 0) : 0);
+
+            let baseDebitSdg = 0, baseCreditSdg = 0, enteredDebit = 0, enteredCredit = 0;
+
+            if (isV2) {
+                baseDebitSdg = r2(opD);
+                baseCreditSdg = r2(opC);
+                if (baseDebitSdg === 0 && baseCreditSdg === 0 && hasRawOp && rawOp !== 0) {
+                    const netD = isSupplier ? -rawOp : rawOp;
+                    if (netD >= 0) baseDebitSdg = r2(netD); else baseCreditSdg = r2(Math.abs(netD));
+                }
+                if (isForeign && exRate > 1) {
+                    enteredDebit = (entity.openingDebitFc !== undefined && entity.openingDebitFc !== null && entity.openingDebitFc !== '')
+                        ? r2(entity.openingDebitFc)
+                        : r2(baseDebitSdg / exRate);
+                    enteredCredit = (entity.openingCreditFc !== undefined && entity.openingCreditFc !== null && entity.openingCreditFc !== '')
+                        ? r2(entity.openingCreditFc)
+                        : r2(baseCreditSdg / exRate);
+                } else {
+                    enteredDebit = baseDebitSdg;
+                    enteredCredit = baseCreditSdg;
+                }
+            } else {
+                // Legacy v1 record: desktop saved openingDebit/openingCredit in FC while openingBalance was SDG (= FC * exRate)
+                const hasFc = (entity.openingBalanceFc !== undefined && entity.openingBalanceFc !== null && entity.openingBalanceFc !== '');
+                const opFc = hasFc ? (parseFloat(entity.openingBalanceFc) || 0) : 0;
+                if (isForeign && exRate > 1) {
+                    const hasExplicitDC = (opD > 0 || opC > 0);
+                    const rawMatchesFcTimesRate = hasFc && Math.abs(rawOp - (opFc * exRate)) <= Math.max(1, Math.abs(rawOp) * 0.01);
+                    const rawMatchesDcTimesRate = hasExplicitDC && hasRawOp && Math.abs(Math.abs(rawOp) - Math.abs(opD - opC) * exRate) <= Math.max(1, Math.abs(rawOp) * 0.02);
+                    if (hasExplicitDC && (rawMatchesFcTimesRate || rawMatchesDcTimesRate)) {
+                        enteredDebit = r2(opD);
+                        enteredCredit = r2(opC);
+                        baseDebitSdg = r2(opD * exRate);
+                        baseCreditSdg = r2(opC * exRate);
+                    } else if (hasFc && rawMatchesFcTimesRate) {
+                        const netFcD = isSupplier ? -opFc : opFc;
+                        const netSdgD = isSupplier ? -rawOp : rawOp;
+                        if (netFcD >= 0) enteredDebit = r2(netFcD); else enteredCredit = r2(Math.abs(netFcD));
+                        if (netSdgD >= 0) baseDebitSdg = r2(netSdgD); else baseCreditSdg = r2(Math.abs(netSdgD));
+                    } else if (hasExplicitDC) {
+                        baseDebitSdg = r2(opD);
+                        baseCreditSdg = r2(opC);
+                        enteredDebit = r2(opD / exRate);
+                        enteredCredit = r2(opC / exRate);
+                    } else if (hasRawOp && rawOp !== 0) {
+                        const netD = isSupplier ? -rawOp : rawOp;
+                        if (netD >= 0) baseDebitSdg = r2(netD); else baseCreditSdg = r2(Math.abs(netD));
+                        enteredDebit = r2(baseDebitSdg / exRate);
+                        enteredCredit = r2(baseCreditSdg / exRate);
+                    }
+                } else {
+                    if (opD > 0 || opC > 0) {
+                        baseDebitSdg = r2(opD);
+                        baseCreditSdg = r2(opC);
+                    } else if (hasRawOp && rawOp !== 0) {
+                        const netD = isSupplier ? -rawOp : rawOp;
+                        if (netD >= 0) baseDebitSdg = r2(netD); else baseCreditSdg = r2(Math.abs(netD));
+                    }
+                    enteredDebit = baseDebitSdg;
+                    enteredCredit = baseCreditSdg;
+                }
+            }
+
+            const baseSdgSigned = isSupplier ? r2(baseCreditSdg - baseDebitSdg) : r2(baseDebitSdg - baseCreditSdg);
+            const enteredSigned = isSupplier ? r2(enteredCredit - enteredDebit) : r2(enteredDebit - enteredCredit);
+            return { currency: cur, isForeign, exRate, enteredSigned, enteredDebit, enteredCredit, baseSdgSigned, baseDebitSdg, baseCreditSdg };
+        };
+
+        window.updateMdOpeningFxPreview = function(role) {
+            const box = document.getElementById(role + '-op-fx-preview');
+            if (!box) return;
+            const amtEl = document.getElementById(role + '-opening-balance');
+            const curEl = document.getElementById(role + '-currency');
+            const rateEl = document.getElementById(role + '-ex-rate');
+            const val = parseFloat(amtEl?.value || 0) || 0;
+            const absVal = Math.abs(val);
+            const cur = String(curEl?.value || 'SDG').trim().toUpperCase() || 'SDG';
+            const rates = getCurrencyRates();
+            const sysUsd = parseFloat(rates['USD'] || 0) || 0;
+
+            if (cur !== 'SDG') {
+                let rate = parseFloat(rateEl?.value || 0) || 0;
+                if (rate <= 1) rate = parseFloat(rates[cur] || sysUsd || 1);
+                if (absVal > 0 && rate > 1) {
+                    const sdgEq = Math.round(absVal * rate * 100) / 100;
+                    const dirTag = (role === 'cust' || role === 'sup')
+                        ? (val < 0 ? (role === 'sup' ? ' • مدين لنا' : ' • دائن له') : (role === 'sup' ? ' • دائن له' : ' • مدين عليه'))
+                        : '';
+                    box.style.display = 'block';
+                    box.style.background = 'rgba(16,185,129,0.14)';
+                    box.style.borderColor = 'rgba(16,185,129,0.48)';
+                    box.style.color = '#6ee7b7';
+                    box.innerHTML = `💱 <b>${absVal.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${cur}</b> × <b>${rate.toLocaleString('en-US', { maximumFractionDigits: 2 })}</b> = <b style="color:#fde047;">${sdgEq.toLocaleString('en-US', { maximumFractionDigits: 2 })} ج.س</b>${dirTag}`;
+                } else {
+                    box.style.display = 'block';
+                    box.style.background = 'rgba(56,189,248,0.10)';
+                    box.style.borderColor = 'rgba(56,189,248,0.35)';
+                    box.style.color = '#7dd3fc';
+                    box.innerHTML = `💱 العملة <b>${cur}</b> — المبلغ المدخل يُقيد بـ ${cur} ويُضرب × <b>${rate.toLocaleString('en-US', { maximumFractionDigits: 2 })}</b> لمعادلته بـ ج.س`;
+                }
+            } else {
+                if (absVal > 0 && sysUsd > 1) {
+                    const usdEq = Math.round((absVal / sysUsd) * 100) / 100;
+                    box.style.display = 'block';
+                    box.style.background = 'rgba(56,189,248,0.12)';
+                    box.style.borderColor = 'rgba(56,189,248,0.4)';
+                    box.style.color = '#93c5fd';
+                    box.innerHTML = `🇸🇩 <b>${absVal.toLocaleString('en-US', { maximumFractionDigits: 2 })} ج.س</b> ÷ ${sysUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })} = <b style="color:#34d399;">$${usdEq.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD</b>`;
+                } else {
+                    box.style.display = 'none';
+                    box.innerHTML = '';
+                }
+            }
+        };
 
         function populateSystemCurrencySelects() {
             const selects = document.querySelectorAll('.system-currency-select');
@@ -6444,7 +6701,7 @@
                 if (exLabel) {
                     exLabel.innerHTML = `<span>💵 سعر الصرف (1 ${cur})</span>`;
                 }
-                if (!exInput.value || exInput.value == 1 || exInput.value == 600) {
+                if (!exInput.value || parseFloat(exInput.value) <= 1 || exInput.value == 600) {
                     exInput.value = defaultRate;
                 }
                 if (groupId === 'cust-ex-rate-group') {
@@ -6464,6 +6721,10 @@
                     const notesCard = document.getElementById('sup-notes-card');
                     if (notesCard) notesCard.style.gridColumn = '1 / -1';
                 }
+            }
+            const roleKey = String(selectId || '').split('-')[0];
+            if (roleKey && typeof window.updateMdOpeningFxPreview === 'function') {
+                window.updateMdOpeningFxPreview(roleKey);
             }
         }
 
@@ -7536,29 +7797,29 @@ window.computeOpeningEquilibriumSummary = function () {
 
     let custDebit = 0, custCredit = 0;
     custs.forEach(c => {
-        const rate = parseFloat(c.exchangeRate || c.exRate) || 1;
-        custDebit += (parseFloat(c.openingDebit) || 0) * (c.currency && c.currency !== 'SDG' ? rate : 1);
-        custCredit += (parseFloat(c.openingCredit) || 0) * (c.currency && c.currency !== 'SDG' ? rate : 1);
+        const op = window.resolveMdOpeningDual(c, false);
+        custDebit += op.baseDebitSdg;
+        custCredit += op.baseCreditSdg;
     });
 
     let supDebit = 0, supCredit = 0;
     sups.forEach(s => {
-        const rate = parseFloat(s.exchangeRate || s.exRate) || 1;
-        supDebit += (parseFloat(s.openingDebit) || 0) * (s.currency && s.currency !== 'SDG' ? rate : 1);
-        supCredit += (parseFloat(s.openingCredit) || 0) * (s.currency && s.currency !== 'SDG' ? rate : 1);
+        const op = window.resolveMdOpeningDual(s, true);
+        supDebit += op.baseDebitSdg;
+        supCredit += op.baseCreditSdg;
     });
 
     let bankDebit = 0, bankCredit = 0;
     banks.forEach(b => {
-        const rate = parseFloat(b.exchangeRate || b.exRate) || 1;
-        const ob = (parseFloat(b.openingBalance !== undefined ? b.openingBalance : b.balance) || 0) * (b.currency && b.currency !== 'SDG' ? rate : 1);
+        const op = window.resolveMdOpeningDual(b, false);
+        const ob = op.baseSdgSigned;
         if (ob >= 0) bankDebit += ob; else bankCredit += Math.abs(ob);
     });
 
     let safeDebit = 0, safeCredit = 0;
     safes.forEach(sf => {
-        const rate = parseFloat(sf.exchangeRate || sf.exRate) || 1;
-        const ob = (parseFloat(sf.openingBalance !== undefined ? sf.openingBalance : sf.balance) || 0) * (sf.currency && sf.currency !== 'SDG' ? rate : 1);
+        const op = window.resolveMdOpeningDual(sf, false);
+        const ob = op.baseSdgSigned;
         if (ob >= 0) safeDebit += ob; else safeCredit += Math.abs(ob);
     });
 
@@ -8629,8 +8890,11 @@ window.executeSmartClipboardImport = function () {
         const mKey = entityType + ':' + String(entity.id || '') + ':' + String(entity.name || '');
         if (!forceFresh && _movCache.has(mKey)) return _movCache.get(mKey);
         const isSup = (entityType === 'supplier' || entityType === 'sup');
-        const opD = round2(entity.openingDebit || (!isSup && parseFloat(entity.openingBalance) > 0 ? entity.openingBalance : (isSup && parseFloat(entity.openingBalance) < 0 ? Math.abs(entity.openingBalance) : 0)));
-        const opC = round2(entity.openingCredit || (!isSup && parseFloat(entity.openingBalance) < 0 ? Math.abs(entity.openingBalance) : (isSup && parseFloat(entity.openingBalance) > 0 ? entity.openingBalance : 0)));
+        const opDual = (typeof window.resolveMdOpeningDual === 'function')
+            ? window.resolveMdOpeningDual(entity, isSup)
+            : { baseDebitSdg: round2(entity.openingDebit || 0), baseCreditSdg: round2(entity.openingCredit || 0), baseSdgSigned: round2(entity.openingBalance || 0) };
+        const opD = round2(opDual.baseDebitSdg);
+        const opC = round2(opDual.baseCreditSdg);
         const openingNet = isSup ? round2(opC - opD) : round2(opD - opC);
 
         const entId = String(entity.id || '');

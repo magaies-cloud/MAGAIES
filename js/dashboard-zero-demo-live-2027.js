@@ -142,24 +142,28 @@
         const fxOf = e => (e && e.currency && !['SDG', 'ج.س'].includes(String(e.currency).toUpperCase())) ? (parseFloat(e.exchangeRate) || usd || 1) : 1;
         const custBal = c => {
             const fx = fxOf(c);
+            const isV2 = (parseInt(c._openingBaseVersion, 10) >= 2) || (c.openingDebitFc !== undefined) || (c.openingCreditFc !== undefined);
             if (c.currentBalance !== undefined && c.currentBalance !== null && c.currentBalance !== '') {
                 const v = parseFloat(c.currentBalance) || 0;
                 return (String(c.balance_type || c.balanceType || '').toLowerCase() === 'credit' && v > 0 && !(parseFloat(c.openingCredit) > 0)) ? -v : v;
             }
             if (c.balance !== undefined && c.balance !== null && c.balance !== '') return parseFloat(c.balance) || 0;
-            if (c.openingDebit !== undefined || c.openingCredit !== undefined) return ((parseFloat(c.openingDebit) || 0) - (parseFloat(c.openingCredit) || 0)) * fx;
-            const ob = (parseFloat(c.openingBalance) || 0) * fx;
+            if (c.openingBalance !== undefined && c.openingBalance !== null && c.openingBalance !== '' && (isV2 || c.openingBalanceFc !== undefined)) return parseFloat(c.openingBalance) || 0;
+            if (c.openingDebit !== undefined || c.openingCredit !== undefined) return ((parseFloat(c.openingDebit) || 0) - (parseFloat(c.openingCredit) || 0)) * (isV2 ? 1 : fx);
+            const ob = (parseFloat(c.openingBalance) || 0) * (isV2 ? 1 : fx);
             return String(c.balance_type || c.balanceType || '').toLowerCase() === 'credit' ? -Math.abs(ob) : ob;
         };
         const supBal = s => {
             const fx = fxOf(s);
+            const isV2 = (parseInt(s._openingBaseVersion, 10) >= 2) || (s.openingDebitFc !== undefined) || (s.openingCreditFc !== undefined);
             if (s.currentBalance !== undefined && s.currentBalance !== null && s.currentBalance !== '') {
                 const v = parseFloat(s.currentBalance) || 0;
                 return (String(s.balance_type || s.balanceType || '').toLowerCase() === 'debit' && v > 0 && !(parseFloat(s.openingDebit) > 0)) ? -v : v;
             }
             if (s.balance !== undefined && s.balance !== null && s.balance !== '') return parseFloat(s.balance) || 0;
-            if (s.openingCredit !== undefined || s.openingDebit !== undefined) return ((parseFloat(s.openingCredit) || 0) - (parseFloat(s.openingDebit) || 0)) * fx;
-            const ob = (parseFloat(s.openingBalance) || 0) * fx;
+            if (s.openingBalance !== undefined && s.openingBalance !== null && s.openingBalance !== '' && (isV2 || s.openingBalanceFc !== undefined)) return parseFloat(s.openingBalance) || 0;
+            if (s.openingCredit !== undefined || s.openingDebit !== undefined) return ((parseFloat(s.openingCredit) || 0) - (parseFloat(s.openingDebit) || 0)) * (isV2 ? 1 : fx);
+            const ob = (parseFloat(s.openingBalance) || 0) * (isV2 ? 1 : fx);
             return String(s.balance_type || s.balanceType || '').toLowerCase() === 'debit' ? -Math.abs(ob) : ob;
         };
         const custs = [], sups = [], byId = new Map(), byNm = new Map();

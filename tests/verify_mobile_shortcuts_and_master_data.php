@@ -25,25 +25,38 @@ ok($gridFound, '#operationsGrid block located');
 if ($gridFound) {
     preg_match_all('#<button[^>]*>.*?<span[^>]*>(.*?)</span>\s*</button>#s', $m[1], $bm);
     $labels = array_map(static fn($s) => trim(strip_tags($s)), $bm[1]);
-    $expectedTop9 = [
+    $expectedTop10 = [
         'مشتريات',
         'استلام مشتريات',
         'مبيعات',
         'استلام مبيعات',
         'تقسيم مبيعات',
+        'أرصدة المخازن',
         'حركة مالية',
         'دفتر الأستاذ العام',
-        'أرصدة المخازن',
-        'البيانات الأساسية'
+        'البيانات الأساسية',
+        'درع الشيكات والكمبيالات'
     ];
-    $actualTop9 = array_slice($labels, 0, 9);
-    ok($actualTop9 === $expectedTop9, 'Top 9 button order exact match: ' . implode(' → ', $actualTop9));
+    $actualTop10 = array_slice($labels, 0, 10);
+    ok($actualTop10 === $expectedTop10, 'Top 10 button order exact match: ' . implode(' → ', $actualTop10));
     ok(!in_array('فاتورة مبيعات', $labels, true), 'Legacy label "فاتورة مبيعات" renamed to "مبيعات"');
     ok(!in_array('إضافة عميل', $labels, true) && !in_array('إضافة صنف', $labels, true), 'Legacy separate "إضافة عميل" & "إضافة صنف" unified into "البيانات الأساسية"');
     ok(count($labels) === 34, 'All 34 operation buttons preserved (actual: ' . count($labels) . ')');
-    ok(($labels[9] ?? '') === 'تأكيد' && ($labels[10] ?? '') === 'كاشير POS', 'Remaining buttons immediately follow in original order (تأكيد → كاشير POS → ...)');
+    ok(($labels[10] ?? '') === 'تأكيد' && ($labels[11] ?? '') === 'كاشير POS', 'Remaining buttons immediately follow in original order (تأكيد → كاشير POS → ...)');
     ok(strpos($m[1], 'MgMobileMasterData2027.open()') !== false, '"البيانات الأساسية" button wired to MgMobileMasterData2027.open()');
 }
+
+// 1B. Verify top-right brand badge has NO sparkling stars (✨) in zen_global or classic
+$aiAuto = (string)file_get_contents($root . '/js/mobile-ai-automation-2027.js');
+ok(strpos($aiAuto, 'السيطرة ✨') === false, 'Removed sparkling stars (✨) from mobile top-right headerBrandText');
+ok(strpos((string)$html, 'id="headerBrandText"') !== false && strpos((string)$html, 'logo_obsidian_24k.png') !== false, 'Top-right brand button contains Al-Saytara logo followed by السيطرة text only');
+ok(strpos((string)$html, '<span>⚡ المختصر</span>') !== false && strpos((string)$html, 'المختصر (الأساسي)') === false, 'First operations tab simplified to "⚡ المختصر" alongside "⊞ الكل"');
+
+// 1C. Verify floating bottom-left USD currency pill (#mgOmniOrb) removed & Row-2 FX button hosts Dual Currency Picker
+$sovCore = (string)file_get_contents($root . '/js/sovereign-mobile-core-2027.js');
+ok(strpos($sovCore, '#mgOmniOrb { display: none !important; }') !== false && strpos($sovCore, "btn.id = 'mgOmniOrb'") === false, 'Removed bottom-left floating USD/currency pill (#mgOmniOrb) from mobile UI');
+$govBourse = (string)file_get_contents($root . '/js/mobile-gov-bourse-2027.js');
+ok(strpos($govBourse, 'mgFxOpenDualPickerBtn') !== false && strpos($govBourse, 'MgDualCurrency.openPicker') !== false, 'Row-2 Dollar button (#quickFxRateHeaderBtn) provides unified FX & Dual Currency Picker');
 
 // 2. Verify "الأكثر استخداماً لك / ترتيب ذكي / اضبط" header text completely removed
 $bridge = (string)file_get_contents($root . '/js/mobile-actions-bridge-2027.js');
@@ -51,6 +64,7 @@ ok(strpos($bridge, 'الأكثر استخداماً لك') === false, 'Removed "
 ok(strpos($bridge, 'ترتيب ذكي') === false, 'Removed "ترتيب ذكي" header text');
 ok(strpos($bridge, 'mgAiPinsResetBtn') === false, 'Removed "↺ ضبط" header button');
 ok(strpos($bridge, 'id="mgAiPinsRow"') !== false, 'Most-used icon buttons strip (#mgAiPinsRow) preserved cleanly');
+ok(strpos($bridge, 'font-size:.60rem') !== false && strpos($bridge, 'rgba(56,189,248,.16)') !== false, 'Most-used shortcuts strip uses distinct soft light tint and crisp smaller typography');
 ok(strpos($bridge, "'فاتورة مبيعات': 'مبيعات'") !== false, 'Legacy frequency alias maps "فاتورة مبيعات" to "مبيعات"');
 
 // 3. Verify Unified Mobile Master Data Hub covers all 9 sections
@@ -77,7 +91,7 @@ $chrome = (string)file_get_contents($root . '/js/mobile-top-chrome-2027.js');
 ok(strpos($chrome, "'mgMobileMasterDataModal'") !== false, 'mobile-top-chrome-2027.js wires Edge-Swipe Back for #mgMobileMasterDataModal');
 ok(strpos($chrome, 'mobile-master-data-2027.js') !== false, 'mobile-top-chrome-2027.js bootstraps mobile-master-data-2027.js');
 $sw = (string)file_get_contents($root . '/sw.js');
-ok(strpos($sw, 'v204') !== false, 'sw.js cache version bumped to v204');
+ok(strpos($sw, 'v206') !== false, 'sw.js cache version bumped to v206');
 
 // 6. JS Balanced Braces/Parens/Brackets Sanity Check (handles nested template ${...}, strings, comments & regex literals)
 $jsFiles = [
@@ -85,7 +99,10 @@ $jsFiles = [
     'js/mobile-actions-bridge-2027.js',
     'js/mobile-ledger-pro-2027.js',
     'js/mobile-suite.js',
+    'js/mobile-ai-automation-2027.js',
     'js/mobile-top-chrome-2027.js',
+    'js/sovereign-mobile-core-2027.js',
+    'js/mobile-gov-bourse-2027.js',
     'sw.js'
 ];
 foreach ($jsFiles as $jf) {

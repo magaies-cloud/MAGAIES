@@ -66,7 +66,10 @@ if (!function_exists('mgBuildCanonicalTenantGL')) {
         $accountMap = [];
         $nameMap = [];
         $openingByCanon = [];
-        $register = static function (array $rows, string $prefix, string $defaultBalType) use (&$accountMap, &$nameMap, &$openingByCanon, $num) {
+        $openingFcByCanon = [];
+        $openingRateByCanon = [];
+        $openingCurrencyByCanon = [];
+        $register = static function (array $rows, string $prefix, string $defaultBalType) use (&$accountMap, &$nameMap, &$openingByCanon, &$openingFcByCanon, &$openingRateByCanon, &$openingCurrencyByCanon, $num, $rateFallback) {
             foreach ($rows as $row) {
                 $id = trim((string)($row['id'] ?? ''));
                 $name = trim((string)($row['name'] ?? $row['bankName'] ?? $row['safeName'] ?? $row['accountName'] ?? ''));
@@ -79,21 +82,78 @@ if (!function_exists('mgBuildCanonicalTenantGL')) {
                 }
                 if ($name !== '') $nameMap[$canon] = $name;
 
-                // Intrinsic opening balance: STRICTLY explicit openingDebit/openingCredit/openingBalance ONLY (default 0 — NEVER fall back to running `balance`!)
+                // Canonical Dual-Currency Opening Balance Resolver (handles BOTH v2 SDG-base & legacy v1 FC-in-openingDebit records)
+                $cur = strtoupper(trim((string)($row['currency'] ?? 'SDG'))) ?: 'SDG';
+                $isForeign = ($cur !== 'SDG' && $cur !== 'ج.س');
+                $savedRate = $num($row['exchangeRate'] ?? $row['exRate'] ?? $row['rate'] ?? 0);
+                $effRate = $isForeign ? ($savedRate > 1 ? $savedRate : $rateFallback) : $rateFallback;
+
+                $isV2 = ((int)($row['_openingBaseVersion'] ?? 0) >= 2) || array_key_exists('openingDebitFc', $row) || array_key_exists('openingCreditFc', $row);
                 $opD = $num($row['openingDebit'] ?? 0);
                 $opC = $num($row['openingCredit'] ?? 0);
+                $hasRawOp = (isset($row['openingBalance']) && $row['openingBalance'] !== '') || (isset($row['opening_balance']) && $row['opening_balance'] !== '');
                 $rawOp = (isset($row['openingBalance']) && $row['openingBalance'] !== '')
                     ? $num($row['openingBalance'])
                     : ((isset($row['opening_balance']) && $row['opening_balance'] !== '') ? $num($row['opening_balance']) : 0.0);
-                $opVal = 0.0;
+                $bt = strtolower(trim((string)($row['balance_type'] ?? $row['balanceType'] ?? $defaultBalType)));
+                $isCreditNature = ($bt === 'credit');
                 $hasExplicitZeroOp = (array_key_exists('openingDebit', $row) || array_key_exists('openingCredit', $row)) && $opD == 0.0 && $opC == 0.0 && !array_key_exists('openingBalanceFc', $row);
-                if ($opD > 0 || $opC > 0) {
-                    $opVal = $opD - $opC;
-                } elseif ($rawOp != 0.0 && !$hasExplicitZeroOp) {
-                    $bt = strtolower(trim((string)($row['balance_type'] ?? $row['balanceType'] ?? $defaultBalType)));
-                    $opVal = ($bt === 'credit') ? -$rawOp : $rawOp;
+
+                $opVal = 0.0;
+                $opFcVal = 0.0;
+
+                if ($isV2) {
+                    if ($opD > 0 || $opC > 0) {
+                        $opVal = round($opD - $opC, 2);
+                    } elseif ($hasRawOp && $rawOp != 0.0 && !$hasExplicitZeroOp) {
+                        $opVal = round($isCreditNature ? -$rawOp : $rawOp, 2);
+                    }
+                    if ($isForeign && $effRate > 1) {
+                        $dFc = $num($row['openingDebitFc'] ?? 0);
+                        $cFc = $num($row['openingCreditFc'] ?? 0);
+                        if (array_key_exists('openingDebitFc', $row) || array_key_exists('openingCreditFc', $row)) {
+                            $opFcVal = round($dFc - $cFc, 2);
+                        } elseif (isset($row['openingBalanceFc']) && $row['openingBalanceFc'] !== '') {
+                            $fcRaw = $num($row['openingBalanceFc']);
+                            $opFcVal = round($isCreditNature ? -$fcRaw : $fcRaw, 2);
+                        } else {
+                            $opFcVal = round($opVal / $effRate, 2);
+                        }
+                    } else {
+                        $opFcVal = $effRate > 1 ? round($opVal / $effRate, 2) : 0.0;
+                    }
+                } elseif ($isForeign && $effRate > 1) {
+                    $hasFc = array_key_exists('openingBalanceFc', $row) && $row['openingBalanceFc'] !== '' && $row['openingBalanceFc'] !== null;
+                    $fcRaw = $hasFc ? $num($row['openingBalanceFc']) : 0.0;
+                    $hasExplicitDC = ($opD > 0 || $opC > 0);
+                    $rawMatchesFc = $hasFc && abs($rawOp - ($fcRaw * $effRate)) <= max(1.0, abs($rawOp) * 0.01);
+                    $rawMatchesDc = $hasExplicitDC && $hasRawOp && abs(abs($rawOp) - abs($opD - $opC) * $effRate) <= max(1.0, abs($rawOp) * 0.02);
+                    if ($hasExplicitDC && ($rawMatchesFc || $rawMatchesDc)) {
+                        $opFcVal = round($opD - $opC, 2);
+                        $opVal = round($opFcVal * $effRate, 2);
+                    } elseif ($hasFc && $rawMatchesFc) {
+                        $opVal = round($isCreditNature ? -$rawOp : $rawOp, 2);
+                        $opFcVal = round($isCreditNature ? -$fcRaw : $fcRaw, 2);
+                    } elseif ($hasExplicitDC) {
+                        $opVal = round($opD - $opC, 2);
+                        $opFcVal = round($opVal / $effRate, 2);
+                    } elseif ($hasRawOp && $rawOp != 0.0 && !$hasExplicitZeroOp) {
+                        $opVal = round($isCreditNature ? -$rawOp : $rawOp, 2);
+                        $opFcVal = round($opVal / $effRate, 2);
+                    }
+                } else {
+                    if ($opD > 0 || $opC > 0) {
+                        $opVal = round($opD - $opC, 2);
+                    } elseif ($hasRawOp && $rawOp != 0.0 && !$hasExplicitZeroOp) {
+                        $opVal = round($isCreditNature ? -$rawOp : $rawOp, 2);
+                    }
+                    $opFcVal = $effRate > 1 ? round($opVal / $effRate, 2) : 0.0;
                 }
+
                 $openingByCanon[$canon] = $opVal;
+                $openingFcByCanon[$canon] = $opFcVal;
+                $openingRateByCanon[$canon] = $effRate;
+                $openingCurrencyByCanon[$canon] = $cur;
             }
         };
 
@@ -450,6 +510,12 @@ if (!function_exists('mgBuildCanonicalTenantGL')) {
         $allCanonKeys = array_unique(array_merge(array_keys($openingByCanon), array_keys($byAccount)));
         foreach ($allCanonKeys as $canon) {
             $opSdg = (float)($openingByCanon[$canon] ?? 0.0);
+            $opRate = (float)($openingRateByCanon[$canon] ?? 0.0);
+            if ($opRate <= 1.0) $opRate = $rateFallback;
+            $opCur = (string)($openingCurrencyByCanon[$canon] ?? 'SDG');
+            $opUsd = array_key_exists($canon, $openingFcByCanon)
+                ? (float)$openingFcByCanon[$canon]
+                : ($opRate > 1.0 ? round($opSdg / $opRate, 2) : 0.0);
             $rows = $byAccount[$canon] ?? [];
             usort($rows, static function ($a, $b) {
                 $cmp = strcmp(($a['date'] ?? '') . ' ' . ($a['time'] ?? '00:00'), ($b['date'] ?? '') . ' ' . ($b['time'] ?? '00:00'));
@@ -458,44 +524,52 @@ if (!function_exists('mgBuildCanonicalTenantGL')) {
             });
 
             $runSdg = $opSdg;
+            $runUsd = $opUsd;
             $totDebit = 0.0;
             $totCredit = 0.0;
             $finalMovs = [];
-            if (abs($opSdg) > 0.005) {
+            if (abs($opSdg) > 0.005 || abs($opUsd) > 0.005) {
                 $finalMovs[] = [
                     'date' => '2026-01-01',
                     'ref' => 'OP-BAL',
                     'type' => 'opening',
                     'typeLabel' => 'رصيد افتتاحي',
-                    'desc' => 'رصيد افتتاحي مرحّل',
+                    'desc' => ($opCur !== 'SDG') ? ("رصيد افتتاحي مرحّل ({$opCur} @ " . number_format($opRate, 0) . ')') : 'رصيد افتتاحي مرحّل',
+                    'rate' => $opRate,
+                    'currency' => $opCur,
                     'debitSdg' => $opSdg > 0 ? round($opSdg, 2) : 0,
                     'creditSdg' => $opSdg < 0 ? round(abs($opSdg), 2) : 0,
-                    'debitUsd' => $opSdg > 0 ? round($opSdg / $rateFallback, 2) : 0,
-                    'creditUsd' => $opSdg < 0 ? round(abs($opSdg) / $rateFallback, 2) : 0,
+                    'debitUsd' => $opUsd > 0 ? round($opUsd, 2) : 0,
+                    'creditUsd' => $opUsd < 0 ? round(abs($opUsd), 2) : 0,
                     'amountSdg' => round(abs($opSdg), 2),
                     'runningSdg' => round($runSdg, 2),
-                    'runningUsd' => round($runSdg / $rateFallback, 2),
-                    'balanceUsd' => round($runSdg / $rateFallback, 2)
+                    'runningUsd' => round($runUsd, 2),
+                    'balanceUsd' => round($runUsd, 2)
                 ];
             }
             foreach ($rows as $m) {
                 $totDebit += $m['debitSdg'];
                 $totCredit += $m['creditSdg'];
                 $runSdg += ($m['debitSdg'] - $m['creditSdg']);
+                $runUsd += ((float)($m['debitUsd'] ?? 0) - (float)($m['creditUsd'] ?? 0));
+                if (abs($runSdg) < 0.005) { $runSdg = 0.0; $runUsd = 0.0; }
                 unset($m['_seq']);
                 $m['runningSdg'] = round($runSdg, 2);
-                $m['runningUsd'] = round($runSdg / $rateFallback, 2);
-                $m['balanceUsd'] = round($runSdg / $rateFallback, 2);
+                $m['runningUsd'] = round($runUsd, 2);
+                $m['balanceUsd'] = round($runUsd, 2);
                 $finalMovs[] = $m;
             }
             $accountsOut[$canon] = [
                 'canonicalId' => $canon,
                 'name' => $nameMap[$canon] ?? $canon,
+                'currency' => $opCur,
+                'openingRate' => $opRate,
                 'openingSdg' => round($opSdg, 2),
+                'openingUsd' => round($opUsd, 2),
                 'totalDebitSdg' => round($totDebit, 2),
                 'totalCreditSdg' => round($totCredit, 2),
                 'endingSdg' => round($runSdg, 2),
-                'endingUsd' => round($runSdg / $rateFallback, 2),
+                'endingUsd' => round($runUsd, 2),
                 'movements' => $finalMovs
             ];
         }

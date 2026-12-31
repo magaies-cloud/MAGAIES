@@ -1901,9 +1901,9 @@
     }
     // Bootstrap Action Bridge, Wave 1 (UX/Auto-Draft), Wave 2 (Biometric), Wave 3 (Voice) & 7-Pillar Guardian HUD
     const waveMods = [
-      ['sovereign-mobile-core-2027.js', 'js/sovereign-mobile-core-2027.js?v=2027_12_28_v184'],
-      ['mobile-master-data-2027.js', 'js/mobile-master-data-2027.js?v=2027_12_31_v204'],
-      ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_12_31_v204'],
+      ['sovereign-mobile-core-2027.js', 'js/sovereign-mobile-core-2027.js?v=2027_12_31_v206'],
+      ['mobile-master-data-2027.js', 'js/mobile-master-data-2027.js?v=2027_12_31_v206'],
+      ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_12_31_v206'],
       ['mobile-worldclass-suite-2027.js', 'js/mobile-worldclass-suite-2027.js?v=2027_12_27_gl21'],
       ['sovereign-biometric-guard-2027.js', 'js/sovereign-biometric-guard-2027.js?v=2027_12_27_gl21'],
       ['mobile-voice-command-2027.js', 'js/mobile-voice-command-2027.js?v=2027_12_28_v184'],

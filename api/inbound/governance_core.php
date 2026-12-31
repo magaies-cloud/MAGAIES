@@ -388,18 +388,54 @@ function buildRoyalEntityOnboardingWelcomeMessage(array $opts): string {
         $rcptMode = 'disabled';
     }
     $portalUrl = trim((string)($opts['portal_url'] ?? ''));
-    $currency = trim((string)($opts['currency'] ?? 'SDG')) ?: 'SDG';
-    $currencyAr = (strtoupper($currency) === 'SDG') ? 'ج.س' : $currency;
+    $currency = strtoupper(trim((string)($opts['currency'] ?? 'SDG'))) ?: 'SDG';
+    $isForeignCur = ($currency !== 'SDG' && $currency !== 'ج.س');
+    $currencyAr = $isForeignCur ? $currency : 'ج.س';
     $exRate = (float)($opts['exchange_rate'] ?? 0);
+    $sysUsdRate = (float)($opts['system_usd_rate'] ?? 0);
+    $isV2W = ((int)($opts['opening_base_version'] ?? 0) >= 2) || isset($opts['opening_debit_fc']) || isset($opts['opening_credit_fc']);
     $opDebit = (float)($opts['opening_debit'] ?? 0);
     $opCredit = (float)($opts['opening_credit'] ?? 0);
+    $rawOpBal = (float)($opts['opening_balance'] ?? 0);
     $hasOpeningExplicit = (abs($opDebit) > 0.009 || abs($opCredit) > 0.009);
-    if ($hasOpeningExplicit) {
-        $openingNetDebit = $opDebit - $opCredit;
+
+    $openingNetDebitSdg = 0.0;
+    $openingNetDebitFc = 0.0;
+    if ($isForeignCur && $exRate > 1) {
+        if ($isV2W) {
+            $openingNetDebitSdg = $hasOpeningExplicit ? ($opDebit - $opCredit) : (($entityType === 'supplier') ? -$rawOpBal : $rawOpBal);
+            if (isset($opts['opening_debit_fc']) || isset($opts['opening_credit_fc'])) {
+                $openingNetDebitFc = (float)($opts['opening_debit_fc'] ?? 0) - (float)($opts['opening_credit_fc'] ?? 0);
+            } elseif (isset($opts['opening_balance_fc']) && $opts['opening_balance_fc'] !== null && $opts['opening_balance_fc'] !== '') {
+                $fcW = (float)$opts['opening_balance_fc'];
+                $openingNetDebitFc = ($entityType === 'supplier') ? -$fcW : $fcW;
+            } else {
+                $openingNetDebitFc = round($openingNetDebitSdg / $exRate, 2);
+            }
+        } else {
+            // Legacy v1: opening_debit/credit were FC while opening_balance was SDG
+            if (isset($opts['opening_balance_fc']) && $opts['opening_balance_fc'] !== null && $opts['opening_balance_fc'] !== '') {
+                $fcW = (float)$opts['opening_balance_fc'];
+                $openingNetDebitFc = $hasOpeningExplicit ? ($opDebit - $opCredit) : (($entityType === 'supplier') ? -$fcW : $fcW);
+                $openingNetDebitSdg = round($openingNetDebitFc * $exRate, 2);
+            } elseif ($hasOpeningExplicit && abs($rawOpBal) > 0 && abs(abs($rawOpBal) - abs($opDebit - $opCredit) * $exRate) <= max(1.0, abs($rawOpBal) * 0.02)) {
+                $openingNetDebitFc = $opDebit - $opCredit;
+                $openingNetDebitSdg = round($openingNetDebitFc * $exRate, 2);
+            } else {
+                $openingNetDebitFc = $hasOpeningExplicit ? ($opDebit - $opCredit) : (($entityType === 'supplier') ? -$rawOpBal : $rawOpBal);
+                $openingNetDebitSdg = round($openingNetDebitFc * $exRate, 2);
+            }
+        }
+        $openingNetDebit = $openingNetDebitSdg;
     } else {
-        $rawOpBal = (float)($opts['opening_balance'] ?? 0);
-        // Customer: positive openingBalance = debit (مطلوب منه / عليه). Supplier: positive openingBalance = credit (دائن له).
-        $openingNetDebit = ($entityType === 'supplier') ? -$rawOpBal : $rawOpBal;
+        if ($hasOpeningExplicit) {
+            $openingNetDebit = $opDebit - $opCredit;
+        } else {
+            $openingNetDebit = ($entityType === 'supplier') ? -$rawOpBal : $rawOpBal;
+        }
+        $openingNetDebitSdg = $openingNetDebit;
+        $effUsdW = ($exRate > 1) ? $exRate : ($sysUsdRate > 1 ? $sysUsdRate : 0.0);
+        $openingNetDebitFc = ($effUsdW > 1) ? round($openingNetDebitSdg / $effUsdW, 2) : 0.0;
     }
 
     $last3 = strlen($phoneDigits) >= 3 ? substr($phoneDigits, -3) : '';
@@ -416,13 +452,18 @@ function buildRoyalEntityOnboardingWelcomeMessage(array $opts): string {
     $lines[] = "يسعدنا ويشرفنا انضمامكم إلى عائلة *{$companyName}* عبر *منظومة السيطرة المحاسبية الذكية* — حيث نضمن لكم أعلى معايير الدقة والشفافية والأتمتة الفورية لكافة تعاملاتكم المالية.";
 
     if (abs($openingNetDebit) > 0.009) {
-        $opAmtFmt = number_format(abs($openingNetDebit), 0) . ' ' . $currencyAr;
-        $opUsdPart = ($exRate > 1 && strtoupper($currency) === 'SDG')
-            ? (' 〘 `$' . number_format(abs($openingNetDebit) / $exRate, 1) . ' USD` 〙')
-            : '';
+        if ($isForeignCur && $exRate > 1) {
+            $opAmtFmt = number_format(abs($openingNetDebitFc), 2) . ' ' . $currencyAr;
+            $opEqPart = ' 〘 `' . number_format(abs($openingNetDebitSdg), 0) . ' ج.س @ ' . number_format($exRate, 0) . '` 〙';
+        } else {
+            $opAmtFmt = number_format(abs($openingNetDebitSdg), 0) . ' ' . $currencyAr;
+            $opEqPart = (abs($openingNetDebitFc) > 0.009)
+                ? (' 〘 `$' . number_format(abs($openingNetDebitFc), 2) . ' USD` 〙')
+                : '';
+        }
         $opDirLabel = ($openingNetDebit > 0)
-            ? "🔴 *{$opAmtFmt}*{$opUsdPart} (مطلوب منكم / مدين عليكم)"
-            : "🟢 *{$opAmtFmt}*{$opUsdPart} (رصيد دائن لكم)";
+            ? "🔴 *{$opAmtFmt}*{$opEqPart} (مطلوب منكم / مدين عليكم)"
+            : "🟢 *{$opAmtFmt}*{$opEqPart} (رصيد دائن لكم)";
         $lines[] = "━━━━━━━━━━━━━━";
         $lines[] = "🏁 *الرصيد الافتتاحي المعتمد لحسابكم:*";
         $lines[] = "• {$opDirLabel}";

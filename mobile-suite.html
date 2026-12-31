@@ -501,7 +501,7 @@
           <!-- تبويبان مبسّطان فقط لراحة الذهن (المختصر الأساسي ⇄ الكل) بدون تشتيت -->
           <div class="grid grid-cols-2 gap-1.5 py-0 text-[11px] font-black" id="opCategoryTabs">
             <button type="button" id="opTabCoreBtn" onclick="filterOperationsCategory('core', this)" class="op-cat-btn active bg-amber-500 text-slate-950 px-2.5 py-1.5 rounded-xl transition shadow-[0_0_12px_rgba(245,158,11,0.45)] cursor-pointer flex items-center justify-center gap-1.5 font-black" title="العمليات الأساسية اليومية مرتبة حسب الاستخدام">
-              <span>⚡ المختصر (الأساسي)</span>
+              <span>⚡ المختصر</span>
               <span class="luminous-number-badge badge-amber-glow !min-w-[18px] !h-[18px] !text-[10px]">30</span>
             </button>
             <button type="button" id="opTabAllBtn" onclick="filterOperationsCategory('all', this)" class="op-cat-btn bg-slate-900/80 hover:bg-slate-800 text-slate-300 px-2.5 py-1.5 rounded-xl border border-slate-700/60 transition cursor-pointer flex items-center justify-center gap-1.5 font-black" title="عرض كافة العمليات">
@@ -536,7 +536,7 @@
               <span class="text-xs font-black text-slate-200">مبيعات</span>
             </button>
 
-            <!-- ═══ الصف الثاني: استلام مبيعات • تقسيم مبيعات • حركة مالية ═══ -->
+            <!-- ═══ الصف الثاني: استلام مبيعات • تقسيم مبيعات • أرصدة المخازن ═══ -->
             <!-- 4. استلام مبيعات -->
             <button data-category="sales" data-core="true" onclick="openOperationalForm('salesDelivery'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="استلام مبيعات">
               <div class="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(129,140,248,0.35)] group-hover:scale-110 transition">
@@ -553,7 +553,16 @@
               <span class="text-xs font-black text-slate-200">تقسيم مبيعات</span>
             </button>
 
-            <!-- 6. حركة مالية -->
+            <!-- 6. أرصدة المخازن -->
+            <button data-category="inventory" data-core="true" onclick="if(window.MgMobileLedgerPro2027){window.MgMobileLedgerPro2027.openStock();}else{switchTab('inventory');} if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="أرصدة المخازن وجرد الأصناف الحي">
+              <div class="w-9 h-9 rounded-xl bg-purple-500/20 text-purple-300 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(168,85,247,0.35)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-clipboard-list text-base"></i>
+              </div>
+              <span class="text-xs font-black text-slate-200 leading-tight">أرصدة المخازن</span>
+            </button>
+
+            <!-- ═══ الصف الثالث: حركة مالية • دفتر الأستاذ العام • البيانات الأساسية ═══ -->
+            <!-- 7. حركة مالية -->
             <button data-category="finance" data-core="true" onclick="openOperationalForm('finance'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="حركة مالية (سند قبض / صرف / تحويل من حساب لحساب)">
               <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(16,185,129,0.3)] group-hover:scale-110 transition">
                 <i class="fa-solid fa-money-bill-transfer text-base"></i>
@@ -561,21 +570,12 @@
               <span class="text-xs font-black text-slate-200">حركة مالية</span>
             </button>
 
-            <!-- ═══ الصف الثالث: دفتر الأستاذ العام • أرصدة المخازن • البيانات الأساسية ═══ -->
-            <!-- 7. دفتر الأستاذ العام (وبداخله أرصدة الحسابات بضغطة واحدة) -->
+            <!-- 8. دفتر الأستاذ العام (وبداخله أرصدة الحسابات بضغطة واحدة) -->
             <button data-category="reports" data-core="true" onclick="if(window.MgMobileLedgerPro2027){window.MgMobileLedgerPro2027.openLedger();}else if(window.UnifiedStatementEngine){window.UnifiedStatementEngine.open();}else{openOperationalForm('accountStatement');} if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="دفتر الأستاذ العام وأرصدة الحسابات متعددة النماذج والعملات">
               <div class="w-9 h-9 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(59,130,246,0.35)] group-hover:scale-110 transition">
                 <i class="fa-solid fa-file-invoice-dollar text-base"></i>
               </div>
               <span class="text-xs font-black text-slate-200 leading-tight">دفتر الأستاذ العام</span>
-            </button>
-
-            <!-- 8. أرصدة المخازن -->
-            <button data-category="inventory" data-core="true" onclick="if(window.MgMobileLedgerPro2027){window.MgMobileLedgerPro2027.openStock();}else{switchTab('inventory');} if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="أرصدة المخازن وجرد الأصناف الحي">
-              <div class="w-9 h-9 rounded-xl bg-purple-500/20 text-purple-300 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(168,85,247,0.35)] group-hover:scale-110 transition">
-                <i class="fa-solid fa-clipboard-list text-base"></i>
-              </div>
-              <span class="text-xs font-black text-slate-200 leading-tight">أرصدة المخازن</span>
             </button>
 
             <!-- 9. البيانات الأساسية الموحدة (المخازن، العملاء، الموردين، البنوك، الخزائن، الأصناف، الموظفين، مراكز الكلفة) -->
@@ -584,6 +584,14 @@
                 <i class="fa-solid fa-database text-base"></i>
               </div>
               <span class="text-xs font-black text-cyan-200 leading-tight">البيانات الأساسية</span>
+            </button>
+
+            <!-- 10. درع الشيكات والكمبيالات وأعمار الديون 12×1 AI -->
+            <button data-category="finance" data-core="true" onclick="window.location.href='mobile-pdc.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-teal-400/70 bg-gradient-to-b from-teal-500/15 to-sky-500/10" title="درع الشيكات والكمبيالات — منع الارتداد قبل 7 أيام + الشيكات الراجعة وأعمار الديون AI + التظهير والأقساط + دفاتر الشيكات Positive Pay">
+              <div class="w-9 h-9 rounded-xl bg-teal-500/25 text-teal-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(20,184,166,0.5)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-money-check-dollar text-base"></i>
+              </div>
+              <span class="text-xs font-black text-teal-300">درع الشيكات والكمبيالات</span>
             </button>
 
             <!-- ═══ بقية الأزرار والمنظومات حسب ترتيبها المعتمد ═══ -->
@@ -641,14 +649,6 @@
                 <i class="fa-solid fa-truck-fast text-base"></i>
               </div>
               <span class="text-xs font-black text-orange-300">أسطولي الذكي</span>
-            </button>
-
-            <!-- 🏦 زر درع الشيكات والكمبيالات وأعمار الديون 12×1 AI -->
-            <button data-category="finance" data-core="true" onclick="window.location.href='mobile-pdc.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-teal-400/70 bg-gradient-to-b from-teal-500/15 to-sky-500/10" title="درع الشيكات والكمبيالات — منع الارتداد قبل 7 أيام + الشيكات الراجعة وأعمار الديون AI + التظهير والأقساط + دفاتر الشيكات Positive Pay">
-              <div class="w-9 h-9 rounded-xl bg-teal-500/25 text-teal-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(20,184,166,0.5)] group-hover:scale-110 transition">
-                <i class="fa-solid fa-money-check-dollar text-base"></i>
-              </div>
-              <span class="text-xs font-black text-teal-300">درع الشيكات والكمبيالات</span>
             </button>
 
             <!-- ⚖️ زر ميزان الشراكات: الحاويات المشكّلة CBM/KG وشلال توزيع الأرباح 15×1 AI -->
@@ -7240,10 +7240,10 @@
       </div>
   </div>
   
-  <script src="js/mobile-suite.js?v=2027_12_31_v204" defer></script>
-  <script src="js/mobile-ai-automation-2027.js?v=2027_12_28_v185" defer></script>
-  <script src="js/mobile-ledger-pro-2027.js?v=2027_12_31_v204" defer></script>
-  <script src="js/mobile-master-data-2027.js?v=2027_12_31_v204" defer></script>
+  <script src="js/mobile-suite.js?v=2027_12_31_v206" defer></script>
+  <script src="js/mobile-ai-automation-2027.js?v=2027_12_31_v206" defer></script>
+  <script src="js/mobile-ledger-pro-2027.js?v=2027_12_31_v206" defer></script>
+  <script src="js/mobile-master-data-2027.js?v=2027_12_31_v206" defer></script>
   <script src="js/mobile-ledger-templates-2027.js?v=2027_12_27_gl22" defer></script>
   <script src="js/mobile-ledger-fx-models-2027.js?v=2027_12_27_gl22" defer></script>
   <script src="js/sovereign-defense-shield-2027.js?v=2027_12_28_v185" defer></script>
@@ -7251,10 +7251,10 @@
 <script src="js/lazy-assets-2027.js?v=2027_12_06" defer></script>
 <script src="js/mobile-offline-pro-2027.js?v=2027_12_27_v182" defer></script>
 <script src="js/saas-behavior-telemetry-2027.js?v=2027_12_16" defer></script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_12_31_v204" defer></script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_31_v206" defer></script>
 <script src="js/sovereign-device-bridge-2027.js?v=2027_v204" defer></script>
 <script src="js/sovereign-realtime-sync-core.js?v=2027_rt1" defer></script>
-<script>(function(){var mods=['js/mobile-visual-bi-2027.js?v=2027_12_02_v2','js/mobile-gov-bourse-2027.js?v=2027_12_27_gl20','js/voice-field-filter.js?v=2027_ai9'],loaded=false;function loadSec(){if(loaded)return;loaded=true;mods.forEach(function(src){var s=document.createElement('script');s.src=src;s.defer=true;document.body.appendChild(s);});}window.mgLoadSecondaryMobileModules=loadSec;var c=navigator.connection||{};var weak=Boolean(c.saveData||/^(slow-2g|2g)$/i.test(String(c.effectiveType||''))||!navigator.onLine);if(weak){['pointerdown','touchstart','scroll'].forEach(function(ev){window.addEventListener(ev,loadSec,{once:true,passive:true});});}else{if(window.requestIdleCallback)requestIdleCallback(loadSec,{timeout:2500});else setTimeout(loadSec,1200);}})();</script>
+<script>(function(){var mods=['js/mobile-visual-bi-2027.js?v=2027_12_02_v2','js/mobile-gov-bourse-2027.js?v=2027_12_31_v206','js/voice-field-filter.js?v=2027_ai9'],loaded=false;function loadSec(){if(loaded)return;loaded=true;mods.forEach(function(src){var s=document.createElement('script');s.src=src;s.defer=true;document.body.appendChild(s);});}window.mgLoadSecondaryMobileModules=loadSec;var c=navigator.connection||{};var weak=Boolean(c.saveData||/^(slow-2g|2g)$/i.test(String(c.effectiveType||''))||!navigator.onLine);if(weak){['pointerdown','touchstart','scroll'].forEach(function(ev){window.addEventListener(ev,loadSec,{once:true,passive:true});});}else{if(window.requestIdleCallback)requestIdleCallback(loadSec,{timeout:2500});else setTimeout(loadSec,1200);}})();</script>
 <script>(function(){var l6Url='js/lang-6pack.js?v=2027_v10_atomic_charter';document.addEventListener('click',function(){var p=document.getElementById('mobileLangPop');if(p&&p.style.display==='flex')p.style.display='none';});var injectL6=function(cb){if(window.__magaiesLang6PackV5){if(cb)cb();return;}var ex=document.querySelector('script[src*="lang-6pack.js"]');if(ex){if(cb)ex.addEventListener('load',cb,{once:true});return;}var s=document.createElement('script');s.src=l6Url;s.async=true;if(cb)s.onload=cb;document.head.appendChild(s);};var getLg=function(){var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh-tw|zh|ur|tr|hi)(?:;|$)/i);return (localStorage.getItem('erp_lang')||(m?m[1]:'ar')||'ar').toLowerCase();};window.setMagaiesSystemLang=window.setMagaiesSystemLang||function(l){l=String(l||'ar').toLowerCase();window.__mgAllowLangWrite=true;localStorage.setItem('erp_lang',l);try{sessionStorage.setItem('erp_lang',l);}catch(_){}for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&/^tenant_\d+_erp_lang$/.test(k))localStorage.setItem(k,l);}window.__mgAllowLangWrite=false;document.cookie='erp_lang='+l+';path=/;max-age=31536000;SameSite=Lax';var p=document.getElementById('mobileLangPop');if(p)p.style.display='none';var d=(l==='ar'||l==='ur')?'rtl':'ltr';document.documentElement.setAttribute('dir',d);document.documentElement.setAttribute('data-i18n-dir',d);document.documentElement.setAttribute('lang',l);if(window.__magaiesLang6PackV5&&window.applyMagaiesMultiLang){window.applyMagaiesMultiLang(l);return;}if(l==='ar')return;injectL6(function(){if(window.applyMagaiesMultiLang)window.applyMagaiesMultiLang(getLg());});};var lg=getLg();var initD=(lg==='ar'||lg==='ur')?'rtl':'ltr';document.documentElement.setAttribute('dir',initD);document.documentElement.setAttribute('data-i18n-dir',initD);document.documentElement.setAttribute('lang',lg);if(lg!=='ar'){injectL6();}else{setTimeout(function(){injectL6();},120);}})();</script>
 </body>
 </html>

@@ -960,7 +960,7 @@
       document.cookie = 'magaiees_mobile_layout_mode=' + encodeURIComponent(clean) + '; path=/; max-age=315360000; SameSite=Lax';
     } catch (e) {}
     const lbl = document.getElementById('headerBrandText');
-    if (lbl) lbl.textContent = clean === 'zen_global' ? 'السيطرة ✨' : 'السيطرة';
+    if (lbl) lbl.textContent = 'السيطرة';
     if (notify) {
       toast(clean === 'zen_global'
         ? '✨ تم التبديل إلى: التصميم العالمي المبسّط (بطاقات كبيرة بصفر تشتت)'
