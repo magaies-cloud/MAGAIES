@@ -412,18 +412,19 @@
       { color: '#f59e0b', value: m.totalRecvSdg },
       { color: '#ef4444', value: m.totalPaySdg }
     ], fmt(m.totalLiq), 'سيولة', 86, true);
+    card.style.cssText = 'max-width:100%;width:100%;box-sizing:border-box;overflow:hidden';
     card.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <div style="font-size:13px;font-weight:900">📊 لوحة القرار البصرية (بلمحة واحدة)</div>
-        <button type="button" onclick="window.openMobileVisualReports('overview')" style="padding:5px 10px;border-radius:10px;border:none;background:#0284c7;color:#fff;font-size:10.5px;font-weight:900;cursor:pointer">كل الرسوم ◀</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;min-width:0">
+        <div style="font-size:13px;font-weight:900;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📊 لوحة القرار البصرية (بلمحة واحدة)</div>
+        <button type="button" onclick="window.openMobileVisualReports('overview')" style="padding:5px 10px;border-radius:10px;border:none;background:#0284c7;color:#fff;font-size:10.5px;font-weight:900;cursor:pointer;flex-shrink:0">كل الرسوم ◀</button>
       </div>
-      <div style="display:flex;align-items:center;gap:10px">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;max-width:100%;overflow:hidden">
         ${miniDonut}
-        <div style="flex:1;display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:10.5px;font-weight:900">
-          <div onclick="window.openMobileVisualReports('cash')" style="cursor:pointer;padding:6px;border-radius:11px;background:rgba(16,185,129,.14);border:1.5px solid rgba(16,185,129,.45)">🟢 مبيعات<div style="font-size:13px">${fmt(m.totalSalesSdg)}</div></div>
-          <div onclick="window.openMobileVisualReports('aging')" style="cursor:pointer;padding:6px;border-radius:11px;background:rgba(239,68,68,.14);border:1.5px solid rgba(239,68,68,.45)">🔻 ديون (+90)<div style="font-size:13px">${fmt(m.agingStages[2].value)}</div></div>
-          <div onclick="window.openMobileVisualReports('items')" style="cursor:pointer;padding:6px;border-radius:11px;background:rgba(56,189,248,.14);border:1.5px solid rgba(56,189,248,.45)">🔥 الأعلى مبيعاً<div style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.topItems[0]?.label || '—')}</div></div>
-          <div onclick="window.openMobileVisualReports('customers')" style="cursor:pointer;padding:6px;border-radius:11px;background:rgba(245,158,11,.14);border:1.5px solid rgba(245,158,11,.45)">👥 أعلى مدين<div style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.topDebtors[0]?.label || '—')}</div></div>
+        <div style="flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;font-size:10.5px;font-weight:900">
+          <div onclick="window.openMobileVisualReports('cash')" style="min-width:0;overflow:hidden;cursor:pointer;padding:6px;border-radius:11px;background:rgba(16,185,129,.14);border:1.5px solid rgba(16,185,129,.45)">🟢 مبيعات<div style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${fmt(m.totalSalesSdg)}</div></div>
+          <div onclick="window.openMobileVisualReports('aging')" style="min-width:0;overflow:hidden;cursor:pointer;padding:6px;border-radius:11px;background:rgba(239,68,68,.14);border:1.5px solid rgba(239,68,68,.45)">🔻 ديون (+90)<div style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${fmt(m.agingStages[2].value)}</div></div>
+          <div onclick="window.openMobileVisualReports('items')" style="min-width:0;overflow:hidden;cursor:pointer;padding:6px;border-radius:11px;background:rgba(56,189,248,.14);border:1.5px solid rgba(56,189,248,.45)">🔥 الأعلى مبيعاً<div style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.topItems[0]?.label || '—')}</div></div>
+          <div onclick="window.openMobileVisualReports('customers')" style="min-width:0;overflow:hidden;cursor:pointer;padding:6px;border-radius:11px;background:rgba(245,158,11,.14);border:1.5px solid rgba(245,158,11,.45)">👥 أعلى مدين<div style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.topDebtors[0]?.label || '—')}</div></div>
         </div>
       </div>`;
   }

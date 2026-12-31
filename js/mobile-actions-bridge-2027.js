@@ -819,31 +819,37 @@
         if (strip) strip.remove();
         return;
       }
+      if (!document.getElementById('mgAiPinnedStripCss')) {
+        const st = document.createElement('style');
+        st.id = 'mgAiPinnedStripCss';
+        st.textContent = `
+          #mgAiPinnedOpsStrip{width:100%;max-width:100%;box-sizing:border-box;overflow:hidden;margin-bottom:6px;padding:5px 6px;border-radius:14px;direction:rtl;display:grid;gap:4px;border:1.2px solid rgba(125,211,252,.34);background:linear-gradient(135deg,rgba(56,189,248,.12),rgba(16,185,129,.08));box-shadow:0 4px 14px rgba(15,23,42,.20)}
+          #mgAiPinsRow{width:100%;max-width:100%;min-width:0;box-sizing:border-box;display:grid;gap:5px}
+          #mgAiPinsRow .mg-pin-btn{width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden;padding:6px 4px;border-radius:12px;border:1.2px solid rgba(125,211,252,.52);background:linear-gradient(180deg,rgba(56,189,248,.22),rgba(30,41,59,.78));color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;box-shadow:0 2px 8px rgba(14,165,233,.18);font-size:.64rem !important;font-weight:900 !important;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18;min-height:46px;transition:transform .14s ease,box-shadow .16s ease,border-color .16s ease}
+          #mgAiPinsRow .mg-pin-btn:active{transform:scale(.95)}
+          #mgAiPinsRow .mg-pin-btn .mg-pin-ico{font-size:.88rem;line-height:1;color:#7dd3fc !important;-webkit-text-fill-color:#7dd3fc !important}
+          #mgAiPinsRow .mg-pin-btn .mg-pin-lbl{max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;font-weight:900 !important}
+          html[data-theme-mode="light"] #mgAiPinnedOpsStrip{background:linear-gradient(135deg,#e8f4fd,#ecfdf5) !important;border:1.5px solid #0284c7 !important;box-shadow:0 3px 10px rgba(2,132,199,.12) !important}
+          html[data-theme-mode="light"] #mgAiPinsRow .mg-pin-btn{background:linear-gradient(180deg,#ffffff,#e6f3ff) !important;border:1.5px solid #0369a1 !important;color:#020617 !important;-webkit-text-fill-color:#020617 !important;box-shadow:0 2px 6px rgba(3,105,161,.12) !important}
+          html[data-theme-mode="light"] #mgAiPinsRow .mg-pin-btn .mg-pin-ico{color:#0c4a6e !important;-webkit-text-fill-color:#0c4a6e !important}
+          html[data-theme-mode="light"] #mgAiPinsRow .mg-pin-btn .mg-pin-lbl{color:#020617 !important;-webkit-text-fill-color:#020617 !important;font-weight:900 !important}
+        `;
+        document.head.appendChild(st);
+      }
       if (!strip) {
         strip = document.createElement('div');
         strip.id = 'mgAiPinnedOpsStrip';
-        strip.style.cssText = 'margin-bottom:6px;padding:5px 6px;border-radius:14px;border:1px solid rgba(125,211,252,.28);background:linear-gradient(135deg,rgba(56,189,248,.10),rgba(16,185,129,.07));box-shadow:0 4px 14px rgba(15,23,42,.18);direction:rtl;display:grid;gap:4px';
         grid.parentNode.insertBefore(strip, grid);
       }
-      const isLight = document.documentElement.getAttribute('data-theme-mode') === 'light';
-      if (isLight) {
-        strip.style.background = 'linear-gradient(135deg,#f0f9ff,#ecfdf5)';
-        strip.style.borderColor = 'rgba(14,165,233,.32)';
-        strip.style.boxShadow = '0 4px 12px rgba(2,132,199,.10)';
-      } else {
-        strip.style.background = 'linear-gradient(135deg,rgba(56,189,248,.10),rgba(16,185,129,.07))';
-        strip.style.borderColor = 'rgba(125,211,252,.28)';
-        strip.style.boxShadow = '0 4px 14px rgba(15,23,42,.18)';
-      }
-      // Distinct soft-tinted shortcut buttons with crisp compact text (clear separation from main operations grid)
-      strip.innerHTML = `<div style="display:grid;grid-template-columns:repeat(${ranked.length},minmax(0,1fr));gap:5px" id="mgAiPinsRow"></div>`;
+      // Theme-reactive high-contrast soft-tinted shortcut buttons (crisp dark text on light themes, pure white on dark themes)
+      strip.innerHTML = `<div style="grid-template-columns:repeat(${ranked.length},minmax(0,1fr))" id="mgAiPinsRow"></div>`;
       const row = strip.querySelector('#mgAiPinsRow');
       ranked.forEach((item) => {
         const clone = document.createElement('button');
         clone.type = 'button';
-        clone.style.cssText = `padding:6px 4px;border-radius:12px;border:1px solid ${isLight ? 'rgba(14,165,233,.35)' : 'rgba(125,211,252,.34)'};background:${isLight ? 'linear-gradient(180deg,#ffffff,#f0f9ff)' : 'linear-gradient(180deg,rgba(56,189,248,.16),rgba(30,41,59,.58))'};color:${isLight ? '#0c4a6e' : '#e0f2fe'};box-shadow:${isLight ? '0 2px 6px rgba(14,165,233,.10)' : '0 2px 8px rgba(14,165,233,.14)'};font-size:.60rem;font-weight:800;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.18;min-height:46px`;
+        clone.className = 'mg-pin-btn';
         const iconHtml = item.btn.querySelector('i')?.outerHTML || item.btn.querySelector('svg')?.outerHTML || '<span>⚡</span>';
-        clone.innerHTML = `<span style="font-size:.86rem;line-height:1;opacity:.95">${iconHtml}</span><span style="max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word">${escHtml(item.key)}</span>`;
+        clone.innerHTML = `<span class="mg-pin-ico">${iconHtml}</span><span class="mg-pin-lbl">${escHtml(item.key)}</span>`;
         clone.onclick = () => {
           if (navigator.vibrate) try { navigator.vibrate(14); } catch (_) {}
           item.btn.click();

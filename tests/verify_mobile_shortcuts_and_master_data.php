@@ -64,8 +64,22 @@ ok(strpos($bridge, 'الأكثر استخداماً لك') === false, 'Removed "
 ok(strpos($bridge, 'ترتيب ذكي') === false, 'Removed "ترتيب ذكي" header text');
 ok(strpos($bridge, 'mgAiPinsResetBtn') === false, 'Removed "↺ ضبط" header button');
 ok(strpos($bridge, 'id="mgAiPinsRow"') !== false, 'Most-used icon buttons strip (#mgAiPinsRow) preserved cleanly');
-ok(strpos($bridge, 'font-size:.60rem') !== false && strpos($bridge, 'rgba(56,189,248,.16)') !== false, 'Most-used shortcuts strip uses distinct soft light tint and crisp smaller typography');
+ok(strpos($bridge, 'mgAiPinnedStripCss') !== false && strpos($bridge, '#020617 !important') !== false, 'Most-used shortcuts strip uses high-contrast theme-reactive dark/light typography');
 ok(strpos($bridge, "'فاتورة مبيعات': 'مبيعات'") !== false, 'Legacy frequency alias maps "فاتورة مبيعات" to "مبيعات"');
+
+// 2B. Verify Zero-Clip Mobile Margins, Royal-Buttons Light-Theme Fix & Mobile Sales Screen World-Class Redesign
+$mlb = (string)file_get_contents($root . '/css/mobile-light-bold-2027.css');
+ok(strpos($mlb, 'ZERO-CLIP MOBILE HOME MARGINS') !== false && strpos($mlb, 'repeat(3, minmax(0, 1fr))') !== false, 'Zero-clip symmetrical outer phone margins locked on #operationsGrid');
+$rbtn = (string)file_get_contents($root . '/css/magaiees-royal-buttons.css');
+ok(strpos($rbtn, 'html:not(.light-theme):not([data-theme-mode="light"])') !== false && strpos($rbtn, 'html[data-theme-mode="light"] body .royal-calm-btn') !== false, 'Royal calm buttons fixed for mobile Light themes (zero white-on-white)');
+$msHtml = (string)$html;
+ok(strpos($msHtml, 'id="btnSalesCalcToggle"') !== false && strpos($msHtml, 'id="btnSalesQuickStatement"') !== false, 'Mobile Sales header Calculator & Customer Statement buttons have dedicated dual-theme IDs');
+ok(strpos($msHtml, 'id="btnSalesWhMic"') !== false && strpos($msHtml, 'id="btnSalesItemMic"') !== false && strpos($msHtml, 'id="btnSalesCustMic"') !== false, 'Per-field compact Mic buttons positioned beside Customer, Warehouse & Item');
+ok(strpos($msHtml, 'id="salesItemUnitChips"') !== false && strpos($msHtml, 'id="btnToggleSalesExtras"') !== false && strpos($msHtml, 'id="salesExtrasCollapsible"') !== false, 'Multi-unit 1-tap chips & on-demand collapsible Extras/Margin drawer present in Mobile Sales');
+$msJs = (string)file_get_contents($root . '/js/mobile-suite.js');
+ok(strpos($msJs, 'resolveItemUnits(it)') !== false && strpos($msJs, 'renderSalesUnitChips(') !== false && strpos($msJs, 'toggleExtrasDrawer(') !== false && strpos($msJs, 'startFieldVoice(') !== false, 'mobile-suite.js implements all-units resolver, 1-tap chips, on-demand extras drawer & per-field voice');
+$mApi = (string)file_get_contents($root . '/api/mobile_api.php');
+ok(strpos($mApi, "'unitsArray' => \$unitsArr") !== false && strpos($mApi, 'unit2Name') !== false, 'api/mobile_api.php aggregates and returns ALL item units (units + unitsArray)');
 
 // 3. Verify Unified Mobile Master Data Hub covers all 9 sections
 $md = (string)file_get_contents($root . '/js/mobile-master-data-2027.js');
@@ -91,7 +105,7 @@ $chrome = (string)file_get_contents($root . '/js/mobile-top-chrome-2027.js');
 ok(strpos($chrome, "'mgMobileMasterDataModal'") !== false, 'mobile-top-chrome-2027.js wires Edge-Swipe Back for #mgMobileMasterDataModal');
 ok(strpos($chrome, 'mobile-master-data-2027.js') !== false, 'mobile-top-chrome-2027.js bootstraps mobile-master-data-2027.js');
 $sw = (string)file_get_contents($root . '/sw.js');
-ok(strpos($sw, 'v206') !== false, 'sw.js cache version bumped to v206');
+ok(strpos($sw, 'v207') !== false, 'sw.js cache version bumped to v207');
 
 // 6. JS Balanced Braces/Parens/Brackets Sanity Check (handles nested template ${...}, strings, comments & regex literals)
 $jsFiles = [
@@ -103,6 +117,7 @@ $jsFiles = [
     'js/mobile-top-chrome-2027.js',
     'js/sovereign-mobile-core-2027.js',
     'js/mobile-gov-bourse-2027.js',
+    'js/mobile-visual-bi-2027.js',
     'sw.js'
 ];
 foreach ($jsFiles as $jf) {

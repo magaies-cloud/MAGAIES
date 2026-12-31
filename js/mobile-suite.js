@@ -1859,8 +1859,8 @@
 
         const sDisplay = document.getElementById('salesUsdRateDisplay');
         const sInp = document.getElementById('salesUsdRateInput');
-        if (sDisplay) sDisplay.innerText = cleanRate.toString().slice(0, 6);
-        if (sInp) sInp.value = cleanRate.toString().slice(0, 6);
+        if (sDisplay) sDisplay.innerText = formattedRate;
+        if (sInp) sInp.value = String(Math.round(cleanRate));
         if (window.SuiteSalesPOS) {
           window.SuiteSalesPOS.usdExchangeRate = cleanRate;
           if (window.SuiteSalesPOS.cart && window.SuiteSalesPOS.cart.length > 0) window.SuiteSalesPOS.renderCart();
@@ -1868,8 +1868,8 @@
 
         const pDisplay = document.getElementById('purUsdRateDisplay');
         const pInp = document.getElementById('purUsdRateInput');
-        if (pDisplay) pDisplay.innerText = cleanRate.toString().slice(0, 6);
-        if (pInp) pInp.value = cleanRate.toString().slice(0, 6);
+        if (pDisplay) pDisplay.innerText = formattedRate;
+        if (pInp) pInp.value = String(Math.round(cleanRate));
         if (window.SuitePurchasePOS) {
           window.SuitePurchasePOS.usdExchangeRate = cleanRate;
           if (window.SuitePurchasePOS.cart && window.SuitePurchasePOS.cart.length > 0) window.SuitePurchasePOS.renderCart();
@@ -2806,14 +2806,13 @@
 
       scaleCustomer(input) {
         if (!input) return;
-        // مقاس اسم العميل والمورد 21px (نفس مقاس الصنف/السيخ تماماً) مع تصغير تلقائي ذكي إذا كان الاسم طويلاً ليظهر بالكامل
-        this.fitTextToBox(input, input.value, { maxPx: 21, minPx: 10.5, defPx: 21, paddingPx: 16 });
+        // حجم خط اسم العميل ديناميكي: يبدأ بـ 18px ويصغر تلقائياً حتى 10.5px للاسم الطويل ليظهر بالكامل
+        this.fitTextToBox(input, input.value, { maxPx: 19, minPx: 10.5, defPx: 18, paddingPx: 18 });
       },
 
       scaleItem(input) {
         if (!input) return;
-        // مقاس الصنف (السيخ) 21px (نفس مقاس اسم العميل والوحدات) مع تصغير تلقائي ذكي إذا كان الاسم طويلاً ليظهر بالكامل
-        this.fitTextToBox(input, input.value, { maxPx: 21, minPx: 10.5, defPx: 21, paddingPx: 14 });
+        this.fitTextToBox(input, input.value, { maxPx: 18.5, minPx: 10.5, defPx: 18, paddingPx: 14 });
       },
 
       scaleUnit(select) {
@@ -2828,8 +2827,7 @@
           }
         }
         const text = (select.options && select.selectedIndex >= 0) ? select.options[select.selectedIndex].text : (select.value || '');
-        // مقاس الوحدات 21px (نفس مقاس خط السيخ/الصنف واسم العميل) ويصغر تلقائياً إذا كانت الوحدة طويلة ليظهر النص كله
-        this.fitTextToBox(select, text, { maxPx: 21, minPx: 10, defPx: 21, paddingPx: 18, weight: '900' });
+        this.fitTextToBox(select, text, { maxPx: 16.5, minPx: 10, defPx: 16, paddingPx: 18, weight: '900' });
       },
 
       scaleNotes(input) {
@@ -2972,42 +2970,23 @@ window.SuiteSalesPOS = {
         const inp = document.getElementById('salesUsdRateInput');
         const rateBox = document.getElementById('salesRateContainer');
 
-        if (disp) disp.innerText = this.usdExchangeRate.toString().slice(0, 5);
-        if (inp) inp.value = this.usdExchangeRate.toString().slice(0, 5);
+        const numRate = Math.round(Number(this.usdExchangeRate) || 2850);
+        if (disp) disp.innerText = numRate.toLocaleString('en-US');
+        if (inp) inp.value = String(numRate);
 
-        if (!btn || !sym) return;
-
-        if (this.currencyMode === 'SDG') {
-          sym.innerText = 'ج.س';
-          sym.style.setProperty('color', '#fbbf24', 'important');
-          sym.style.setProperty('font-size', '10px', 'important');
-          sym.style.setProperty('font-weight', '900', 'important');
-          sym.style.setProperty('text-shadow', '0 0 4px #fbbf24', 'important');
-          sym.className = 'text-amber-300 text-[10px] font-black leading-none pointer-events-none';
-          btn.style.setProperty('background', '#000000', 'important');
-          btn.style.setProperty('border', '1.5px solid #f59e0b', 'important');
-          btn.style.setProperty('box-shadow', '0 0 8px rgba(245, 158, 11, 0.8)', 'important');
-          btn.title = 'العملة: جنيه سوداني (ج.س) - انقر للتحويل إلى دولار ($)';
-          if (rateBox) {
-            rateBox.style.setProperty('background', 'linear-gradient(135deg, #451a03, #09090b)', 'important');
-            rateBox.style.setProperty('border', '2px solid #f59e0b', 'important');
-            rateBox.style.setProperty('box-shadow', '0 0 14px rgba(245, 158, 11, 0.65), inset 0 0 8px rgba(245, 158, 11, 0.35)', 'important');
-          }
-        } else {
-          sym.innerText = '$';
-          sym.style.setProperty('color', '#22c55e', 'important');
-          sym.style.setProperty('font-size', '13px', 'important');
-          sym.style.setProperty('font-weight', '900', 'important');
-          sym.style.setProperty('text-shadow', '0 0 4px #22c55e', 'important');
-          sym.className = 'text-emerald-400 text-xs font-black leading-none pointer-events-none';
-          btn.style.setProperty('background', '#000000', 'important');
-          btn.style.setProperty('border', '1.5px solid #22c55e', 'important');
-          btn.style.setProperty('box-shadow', '0 0 8px rgba(34, 197, 94, 0.8)', 'important');
-          btn.title = 'العملة: دولار ($) - انقر للتحويل إلى جنيه (ج.س)';
-          if (rateBox) {
-            rateBox.style.setProperty('background', 'linear-gradient(135deg, #022c22, #09090b)', 'important');
-            rateBox.style.setProperty('border', '2px solid #10b981', 'important');
-            rateBox.style.setProperty('box-shadow', '0 0 14px rgba(16, 185, 129, 0.65), inset 0 0 8px rgba(16, 185, 129, 0.35)', 'important');
+        if (rateBox) {
+          rateBox.classList.toggle('is-cur-sdg', this.currencyMode === 'SDG');
+          rateBox.classList.toggle('is-cur-usd', this.currencyMode !== 'SDG');
+        }
+        if (btn && sym) {
+          if (this.currencyMode === 'SDG') {
+            sym.innerText = 'ج.س';
+            sym.style.fontSize = '9.5px';
+            btn.title = 'العملة: جنيه سوداني (ج.س) - انقر للتحويل إلى دولار ($)';
+          } else {
+            sym.innerText = '$';
+            sym.style.fontSize = '13px';
+            btn.title = 'العملة: دولار ($) - انقر للتحويل إلى جنيه (ج.س)';
           }
         }
 
@@ -3415,9 +3394,13 @@ window.SuiteSalesPOS = {
 
         const uSel = document.getElementById('salesUnitSelect');
         if (uSel) {
-          uSel.innerHTML = '<option value="" disabled selected hidden>الوحدة</option><option value="حبة">حبة</option>';
+          uSel.innerHTML = '<option value="" disabled selected hidden>الوحدة</option><option value="حبة" data-factor="1">حبة</option>';
           uSel.value = '';
         }
+        const chipsBox = document.getElementById('salesItemUnitChips');
+        if (chipsBox) { chipsBox.innerHTML = ''; chipsBox.classList.add('hidden'); }
+        this.toggleExtrasDrawer(false);
+        this.updateExtrasSummaryBadge();
 
         const ids = ['salesQtyInput', 'salesPriceInput', 'salesDiscountInput', 'salesTaxInput', 'salesLaborInput', 'salesTotalInput', 'salesItemGrossTotal', 'salesNotesInput'];
         ids.forEach(id => {
@@ -4028,6 +4011,110 @@ window.SuiteSalesPOS = {
         }
       },
 
+      resolveItemUnits(it) {
+        if (!it || typeof it !== 'object') return [{ name: 'حبة', factor: 1, price: 0 }];
+        const out = [];
+        const seen = new Set();
+        const addUnit = (rawName, rawFactor, rawPrice) => {
+          const nm = String(rawName || '').replace(/\s*\(\d+(?:\.\d+)?\)\s*/g, '').trim();
+          if (!nm) return;
+          const k = nm.toLowerCase();
+          if (seen.has(k)) return;
+          seen.add(k);
+          const f = parseFloat(rawFactor) || 1;
+          const p = parseFloat(rawPrice) || 0;
+          out.push({ name: nm, factor: f > 0 ? f : 1, price: p > 0 ? p : 0 });
+        };
+        const arrSources = [it.unitsArray, it.units, it.subUnits];
+        arrSources.forEach(src => {
+          if (Array.isArray(src)) {
+            src.forEach(u => {
+              if (u && typeof u === 'object') {
+                addUnit(u.name || u.unitName || u.unit, u.factor || u.conversionFactor || u.qty || 1, u.cashPrice || u.price || u.sellingPrice || 0);
+              } else if (typeof u === 'string') {
+                addUnit(u, 1, 0);
+              }
+            });
+          }
+        });
+        addUnit(it.baseUnit || it.unit, 1, it.sellingPrice || it.price || 0);
+        addUnit(it.unit2Name || it.unit2 || it.secondaryUnit || it.subUnit, it.unit2Factor || it.secondaryFactor || it.subUnitFactor || 1, it.unit2Price || it.secondaryPrice || 0);
+        addUnit(it.unit3Name || it.unit3 || it.largeUnit || it.packUnit, it.unit3Factor || it.largeUnitFactor || it.packFactor || 1, it.unit3Price || it.largeUnitPrice || 0);
+        if (out.length === 0) addUnit('حبة', 1, it.sellingPrice || it.price || 0);
+        return out;
+      },
+
+      renderSalesUnitChips(units, selectedName) {
+        const box = document.getElementById('salesItemUnitChips');
+        if (!box) return;
+        if (!Array.isArray(units) || units.length <= 1) {
+          box.innerHTML = '';
+          box.classList.add('hidden');
+          return;
+        }
+        box.classList.remove('hidden');
+        box.innerHTML = units.map(u => {
+          const isAct = (u.name === selectedName);
+          const safeNm = String(u.name).replace(/'/g, "\\'");
+          return `<button type="button" onclick="SuiteSalesPOS.selectUnitChip('${safeNm}')" class="sales-unit-chip ${isAct ? 'is-active' : ''}">${u.name}</button>`;
+        }).join('');
+      },
+
+      selectUnitChip(unitName) {
+        const uSel = document.getElementById('salesUnitSelect');
+        if (!uSel) return;
+        uSel.value = unitName;
+        this.onUnitChange();
+        if (window.SmartPOSFontAI) window.SmartPOSFontAI.scaleUnit(uSel);
+        if (window.triggerHapticPulse) triggerHapticPulse(12);
+      },
+
+      toggleExtrasDrawer(forceOpen) {
+        const box = document.getElementById('salesExtrasCollapsible');
+        const chev = document.getElementById('salesExtrasChevron');
+        if (!box) return;
+        const willOpen = (typeof forceOpen === 'boolean') ? forceOpen : box.classList.contains('hidden');
+        box.classList.toggle('hidden', !willOpen);
+        if (chev) chev.textContent = willOpen ? '▴' : '▾';
+        if (willOpen && window.triggerHapticPulse) triggerHapticPulse(12);
+      },
+
+      updateExtrasSummaryBadge() {
+        const badge = document.getElementById('salesExtrasSummaryBadge');
+        if (!badge) return;
+        const pNum = (id) => parseFloat(String(document.getElementById(id)?.value || '').replace(/,/g, '')) || 0;
+        const tax = pNum('salesTaxInput');
+        const disc = pNum('salesDiscountInput');
+        const labor = pNum('salesLaborInput');
+        const parts = [];
+        if (tax > 0) parts.push('+' + tax.toLocaleString('en-US'));
+        if (disc > 0) parts.push('-' + disc.toLocaleString('en-US'));
+        if (labor > 0) parts.push('عتالة ' + labor.toLocaleString('en-US'));
+        if (parts.length > 0) {
+          badge.textContent = parts.join(' • ');
+          badge.classList.remove('hidden');
+        } else {
+          badge.textContent = '';
+          badge.classList.add('hidden');
+        }
+      },
+
+      startFieldVoice(targetField) {
+        this._voiceTargetField = targetField || '';
+        const btnMap = { customer: 'btnSalesCustMic', warehouse: 'btnSalesWhMic', item: 'btnSalesItemMic' };
+        const labelMap = { customer: 'العميل', warehouse: 'المستودع', item: 'الصنف' };
+        Object.values(btnMap).forEach(id => document.getElementById(id)?.classList.remove('is-listening'));
+        const activeBtn = document.getElementById(btnMap[targetField]);
+        if (activeBtn) activeBtn.classList.add('is-listening');
+        if (targetField === 'customer') document.getElementById('salesCustomerInput')?.focus();
+        else if (targetField === 'warehouse') document.getElementById('salesWarehouseInput')?.focus();
+        else if (targetField === 'item') document.getElementById('salesItemSearchInput')?.focus();
+        if (typeof showFloatingToast === 'function' && labelMap[targetField]) {
+          showFloatingToast(`🎙️ انطق اسم ${labelMap[targetField]} الآن...`);
+        }
+        if (!this.isVoiceListening) this.toggleVoiceFeed();
+      },
+
       selectItemByIndex(idx) {
         if (window.SuitePOSRouter && SuitePOSRouter.getActiveContext() === 'purchase') {
           if (window.SuitePurchasePOS) SuitePurchasePOS.selectItemByIndex(idx);
@@ -4051,27 +4138,21 @@ window.SuiteSalesPOS = {
         }
 
         const uSel = document.getElementById('salesUnitSelect');
+        const resolvedUnits = this.resolveItemUnits(it);
         if (uSel) {
-          let uHtml = '';
           const savedFactors = {};
-          if (Array.isArray(it.unitsArray) && it.unitsArray.length > 0) {
-            it.unitsArray.forEach(u => {
-              const cleanUnitName = String(u.name || '').replace(/\s*\(\d+(?:\.\d+)?\)\s*/g, '').trim() || 'حبة';
-              const factorVal = u.factor || 1;
-              savedFactors[cleanUnitName] = factorVal;
-              uHtml += `<option value="${cleanUnitName}" data-factor="${factorVal}">${cleanUnitName}</option>`;
-            });
-          } else {
-            const defU = String(it.baseUnit || it.unit || 'حبة').replace(/\s*\(\d+(?:\.\d+)?\)\s*/g, '').trim() || 'حبة';
-            savedFactors[defU] = 1;
-            uHtml = `<option value="${defU}" data-factor="1">${defU}</option>`;
-          }
+          const uHtml = resolvedUnits.map(u => {
+            savedFactors[u.name] = u.factor;
+            return `<option value="${u.name}" data-factor="${u.factor}" data-price="${u.price}">${u.name}</option>`;
+          }).join('');
           try {
             const allFactors = JSON.parse(localStorage.getItem('magaies_saved_unit_factors_v1') || '{}');
             allFactors[it.id || it.name] = savedFactors;
             localStorage.setItem('magaies_saved_unit_factors_v1', JSON.stringify(allFactors));
           } catch(e) {}
           uSel.innerHTML = uHtml;
+          uSel.value = resolvedUnits[0].name;
+          this.renderSalesUnitChips(resolvedUnits, uSel.value);
           if (window.SmartPOSFontAI) window.SmartPOSFontAI.scaleUnit(uSel);
         }
 
@@ -4081,6 +4162,19 @@ window.SuiteSalesPOS = {
       },
 
       onUnitChange() {
+        const uSel = document.getElementById('salesUnitSelect');
+        const it = (this.selectedItemIndex !== -1 && this.dbItems) ? this.dbItems[this.selectedItemIndex] : null;
+        if (uSel && it) {
+          const resolvedUnits = this.resolveItemUnits(it);
+          this.renderSalesUnitChips(resolvedUnits, uSel.value);
+          const selOpt = uSel.options && uSel.selectedIndex >= 0 ? uSel.options[uSel.selectedIndex] : null;
+          const uPrice = selOpt ? parseFloat(selOpt.getAttribute('data-price') || '0') : 0;
+          const pInp = document.getElementById('salesPriceInput');
+          if (uPrice > 0 && pInp) {
+            pInp.value = String(uPrice);
+            if (window.SmartPOSFontAI) window.SmartPOSFontAI.scalePrice(pInp);
+          }
+        }
         this.calcItemSubtotal();
       },
 
@@ -4118,6 +4212,7 @@ window.SuiteSalesPOS = {
             totInp.value = fmtNum('salesTotalInput', cartSum + netTotal);
           }
         }
+        if (typeof this.updateExtrasSummaryBadge === 'function') this.updateExtrasSummaryBadge();
         if (window.SmartFieldCustomizer) window.SmartFieldCustomizer.applyAllSavedStyles();
         if (window.SmartPOSFontAI) window.SmartPOSFontAI.scaleAll();
         if (typeof this.updateErpSmartStatusStrip === 'function') this.updateErpSmartStatusStrip();
@@ -4564,6 +4659,8 @@ window.SuiteSalesPOS = {
         setFieldVal('salesDiscountInput', discVal);
         setFieldVal('salesTaxInput', taxVal);
         setFieldVal('salesLaborInput', laborVal);
+        if (typeof this.updateExtrasSummaryBadge === 'function') this.updateExtrasSummaryBadge();
+        if (typeof this.toggleExtrasDrawer === 'function') this.toggleExtrasDrawer(discVal > 0 || taxVal > 0 || laborVal > 0);
 
         // 5. الملحوظات / البيان (تحديث كامل حتى لو فارغ لعدم بقاء نص فاتورة سابقة)
         const notesStr = String(inv.notes ?? inv.description ?? inv.remark ?? inv.statement ?? firstItem?.notes ?? firstItem?.note ?? '');
@@ -4642,15 +4739,18 @@ window.SuiteSalesPOS = {
 
       setDefaultDate() {
         const d = document.getElementById('salesInvoiceDate');
-        if (d && !d.value) {
-          const now = new Date();
-          d.value = now.toISOString().split('T')[0];
+        const now = new Date();
+        const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        if (d && (!d.value || d.value === '2026-10-12')) {
+          d.value = todayLocal;
         }
-        this.syncHeaderDatePill();
+        this.syncHeaderDatePill(d?.value || todayLocal);
       },
 
       syncHeaderDatePill(val) {
-        const d = val || document.getElementById('salesInvoiceDate')?.value;
+        const now = new Date();
+        const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const d = val || document.getElementById('salesInvoiceDate')?.value || todayLocal;
         const pill = document.getElementById('opSalesHeaderDatePill');
         if (pill && d) {
           pill.innerText = d;
@@ -15231,9 +15331,19 @@ async function commitOpSales(andPay = false) {
           const rTs = parseInt(snap.updatedAt || '0', 10) || 0;
           if (lTs > 0 && rTs > 0 && rTs <= lTs) return;
           if (snap.font) { localStorage.setItem('magaiees_font_family', String(snap.font)); localStorage.setItem(FONT_KEY, String(snap.font)); }
-          if (snap.scale) localStorage.setItem('magaiees_font_scale', String(snap.scale));
+          // Never allow desktop-sized scale (>105%) from DB to unexpectedly blow up mobile viewport margins after initial open
+          const mobExplicitScale = snap.hierarchy && snap.hierarchy.mobile && Number(snap.hierarchy.mobile.scale);
+          if (mobExplicitScale && mobExplicitScale >= 75 && mobExplicitScale <= 125) {
+            localStorage.setItem(SCALE_PCT_KEY, String(mobExplicitScale));
+          } else if (snap.scale && Number(snap.scale) >= 75 && Number(snap.scale) <= 105) {
+            localStorage.setItem('magaiees_font_scale', String(snap.scale));
+          }
           if (snap.weight) localStorage.setItem('magaiees_font_weight', String(snap.weight));
-          if (snap.hierarchy) localStorage.setItem('magaiees_typography_hierarchy_v1', JSON.stringify(snap.hierarchy));
+          if (snap.hierarchy) {
+            const safeH = Object.assign({}, snap.hierarchy);
+            if (!mobExplicitScale && safeH.mobile) safeH.mobile = Object.assign({}, safeH.mobile, { scale: 100 });
+            localStorage.setItem('magaiees_typography_hierarchy_v1', JSON.stringify(safeH));
+          }
           localStorage.setItem('magaiees_display_settings_updated_at', String(rTs || Date.now()));
           applyMobileTypography(getSavedFont(), getSavedScalePct());
           syncMobileTypographyUI();

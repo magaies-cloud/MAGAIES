@@ -3692,8 +3692,8 @@
       touch-action: manipulation;
     }
 
-    /* Prevent Safari/iOS auto-zoom on input focus by keeping min 16px while still scaling up with 1rem above 100% */
-    input, select, textarea {
+    /* Prevent Safari/iOS auto-zoom on input focus while allowing dynamic-fit POS fields (.pos-dyn-font) to shrink cleanly */
+    input:not(.pos-dyn-font), select:not(.pos-dyn-font), textarea:not(.pos-dyn-font) {
       font-size: max(16px, 1rem) !important;
     }
 
@@ -3721,8 +3721,10 @@
       .mobile-app-wrapper {
         border-radius: 0 !important;
         border: none !important;
-        max-width: 100vw !important;
-        width: 100vw !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        overflow-x: hidden !important;
+        box-sizing: border-box !important;
         min-height: var(--app-height, 100dvh) !important;
         max-height: var(--app-height, 100dvh) !important;
         height: var(--app-height, 100dvh) !important;
@@ -3764,8 +3766,10 @@
     body.is-mobile-device .mobile-app-wrapper {
       border-radius: 0 !important;
       border: none !important;
-      max-width: 100vw !important;
-      width: 100vw !important;
+      max-width: 100% !important;
+      width: 100% !important;
+      overflow-x: hidden !important;
+      box-sizing: border-box !important;
       min-height: var(--app-height, 100dvh) !important;
       max-height: var(--app-height, 100dvh) !important;
       height: var(--app-height, 100dvh) !important;

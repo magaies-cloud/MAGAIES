@@ -1470,9 +1470,47 @@ try {
                     $lowStockItems[] = ['name' => $name, 'stock' => $stock, 'unit' => $unit, 'min' => $minLimit];
                 }
 
-                $unitsArr = $d['unitsArray'] ?? ($d['units'] ?? []);
+                // Aggregate ALL units defined for this item (base unit + unitsArray + units + subUnits + unit2/unit3) cleanly without duplicates
+                $rawUnitsList = [];
+                if (!empty($d['unitsArray']) && is_array($d['unitsArray'])) $rawUnitsList = array_merge($rawUnitsList, $d['unitsArray']);
+                if (!empty($d['units']) && is_array($d['units'])) $rawUnitsList = array_merge($rawUnitsList, $d['units']);
+                if (!empty($d['subUnits']) && is_array($d['subUnits'])) $rawUnitsList = array_merge($rawUnitsList, $d['subUnits']);
+                $flatUnitPairs = [
+                    [$d['baseUnit'] ?? ($d['unit'] ?? $unit), 1, $price],
+                    [$d['unit2Name'] ?? ($d['unit2'] ?? ($d['secondaryUnit'] ?? ($d['subUnit'] ?? ''))), $d['unit2Factor'] ?? ($d['secondaryFactor'] ?? ($d['subUnitFactor'] ?? 1)), $d['unit2Price'] ?? ($d['secondaryPrice'] ?? 0)],
+                    [$d['unit3Name'] ?? ($d['unit3'] ?? ($d['largeUnit'] ?? ($d['packUnit'] ?? ''))), $d['unit3Factor'] ?? ($d['largeUnitFactor'] ?? ($d['packFactor'] ?? 1)), $d['unit3Price'] ?? ($d['largeUnitPrice'] ?? 0)],
+                ];
+                $unitsArr = [];
+                $seenUnitKeys = [];
+                $pushUnit = static function($uName, $uFactor, $uPrice) use (&$unitsArr, &$seenUnitKeys): void {
+                    $cleanNm = trim((string)preg_replace('/\s*\(\d+(?:\.\d+)?\)\s*/u', '', trim((string)$uName)));
+                    if ($cleanNm === '') return;
+                    $k = mb_strtolower($cleanNm, 'UTF-8');
+                    if (isset($seenUnitKeys[$k])) return;
+                    $seenUnitKeys[$k] = true;
+                    $f = (float)$uFactor;
+                    if ($f <= 0) $f = 1.0;
+                    $p = (float)$uPrice;
+                    $unitsArr[] = [
+                        'name' => $cleanNm,
+                        'unitName' => $cleanNm,
+                        'factor' => $f,
+                        'cashPrice' => $p,
+                        'price' => $p,
+                    ];
+                };
+                foreach ($rawUnitsList as $ru) {
+                    if (is_array($ru)) {
+                        $pushUnit($ru['name'] ?? ($ru['unitName'] ?? ($ru['unit'] ?? '')), $ru['factor'] ?? ($ru['conversionFactor'] ?? ($ru['qty'] ?? 1)), $ru['cashPrice'] ?? ($ru['price'] ?? ($ru['sellingPrice'] ?? 0)));
+                    } elseif (is_string($ru)) {
+                        $pushUnit($ru, 1, 0);
+                    }
+                }
+                foreach ($flatUnitPairs as $fp) {
+                    if (!empty($fp[0])) $pushUnit($fp[0], $fp[1], $fp[2]);
+                }
                 if (empty($unitsArr) && !empty($unit)) {
-                    $unitsArr = [['name' => $unit, 'unitName' => $unit, 'factor' => 1, 'cashPrice' => $price]];
+                    $pushUnit($unit, 1, $price);
                 }
 
                 $items[] = [
@@ -1481,7 +1519,9 @@ try {
                     'name' => $name,
                     'barcode' => $d['barcode'] ?? '',
                     'unit' => $unit,
+                    'baseUnit' => $unit,
                     'units' => $unitsArr,
+                    'unitsArray' => $unitsArr,
                     'price' => $price,
                     'costPrice' => $cost,
                     'priceUsd' => round($price / max(1, $currencyRateUSD), 2),
