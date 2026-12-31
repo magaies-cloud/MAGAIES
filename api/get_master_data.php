@@ -328,8 +328,9 @@ try {
     $crVal = $stmtCr->fetchColumn();
     $response['currency_rates'] = $crVal ? json_decode($crVal, true) : [];
 
-    // 11. Employees (Strictly from employees table; fallback to users ONLY for legacy Tenant 12 so new tenants start 00 clean)
+    // 11. Employees & Users (Strictly isolated by tenant_id — strip credentials/tokens)
     $employeesList = [];
+    $usersList = [];
     try {
         $stmtEmp = $pdo->prepare("SELECT data FROM employees WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
         $stmtEmp->execute([$tenant_id]);
@@ -340,21 +341,27 @@ try {
             }
         }
     } catch (Exception $eEmp) {}
-    if (empty($employeesList) && (int)$tenant_id === 12) {
-        $stmtUsers = $pdo->prepare("SELECT data, username, search_name, role, status, frontend_id, id FROM users WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+    try {
+        $stmtUsers = $pdo->prepare("SELECT data, username, search_name, role, status, frontend_id, id FROM users WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id ASC");
         $stmtUsers->execute([$tenant_id]);
         while ($row = $stmtUsers->fetch(PDO::FETCH_ASSOC)) {
-            if (!empty($row['data'])) {
-                $d = json_decode($row['data'], true);
-                if ($d && empty($d['deleted'])) {
-                    if (empty($d['name'])) $d['name'] = $row['search_name'] ?: $row['username'];
-                    if (empty($d['id'])) $d['id'] = $row['frontend_id'] ?: ('EMP-' . $row['id']);
-                    $employeesList[] = $d;
-                }
-            }
+            $d = !empty($row['data']) ? (json_decode($row['data'], true) ?: []) : [];
+            if (!empty($d['deleted'])) continue;
+            unset($d['password'], $d['token'], $d['password_hash']);
+            if (empty($d['username'])) $d['username'] = (string)($row['username'] ?? '');
+            if (empty($d['name'])) $d['name'] = (string)($d['fullName'] ?? ($row['search_name'] ?: $row['username']));
+            if (empty($d['fullName'])) $d['fullName'] = $d['name'];
+            if (empty($d['id'])) $d['id'] = (string)($row['frontend_id'] ?: ('EMP-' . $row['id']));
+            if (empty($d['role'])) $d['role'] = (string)($row['role'] ?? 'user');
+            if (empty($d['status'])) $d['status'] = (string)($row['status'] ?? 'active');
+            $usersList[] = $d;
         }
+    } catch (Exception $eUsr) {}
+    if (empty($employeesList) && !empty($usersList)) {
+        $employeesList = $usersList;
     }
     $response['employees'] = $employeesList;
+    $response['users'] = $usersList;
 
     // 12. Accounts (General Ledger / Chart of Accounts — Tenant 12 auto-seeds; new/reset tenants stay 00 clean until created)
     try {

@@ -2751,6 +2751,7 @@ if ($resource === 'sync') {
         }
         $governanceBlocked = [];
         $rtChangedTables = [];
+        $waNewTxToNotify = [];
         $isPrivilegedSyncUser = in_array(strtolower(trim((string)($userRole ?? ''))), ['admin', 'manager', 'owner', 'superadmin', 'مدير', 'مدير النظام', 'مدير نظام عام'], true);
 
         $pdo->beginTransaction();
@@ -3188,6 +3189,9 @@ if ($resource === 'sync') {
                                             $idsToUpdate[] = $uId;
                                         } else {
                                             $insertValues[] = "($tenant_id, " . $pdo->quote($jsonData) . ")";
+                                            if (in_array($table, ['sales_invoices', 'purchase_invoices', 'delivery_notes', 'single_receipts', 'receipts', 'single_payments', 'payments'], true) && !$isExplicitDelete) {
+                                                $waNewTxToNotify[] = ['table' => $table, 'doc_id' => $strRecordId, 'record' => $record];
+                                            }
                                         }
                                     }
 
@@ -3241,6 +3245,18 @@ if ($resource === 'sync') {
                         $rtSyncSeq = mgRtPublishBatch($pdo, (int)$tenant_id, array_keys($rtChangedTables), '', (string)($userId ?? ''));
                     }
                 } catch (Throwable $rtErr) {}
+            }
+
+            // 📣 R10 SOVEREIGN SERVER-SIDE TRANSACTIONAL WHATSAPP NOTIFIER (Sales/Purchases/Delivery/Receipts/Payments)
+            if (!empty($waNewTxToNotify) && empty($_SERVER['HTTP_X_FORWARDED_FROM_LOCAL']) && file_exists(__DIR__ . '/api/inbound/transaction_notifier.php')) {
+                try {
+                    require_once __DIR__ . '/api/inbound/transaction_notifier.php';
+                    if (function_exists('dispatchSovereignTransactionWhatsApp')) {
+                        foreach (array_slice($waNewTxToNotify, 0, 12) as $txEv) {
+                            dispatchSovereignTransactionWhatsApp($pdo, (int)$tenant_id, $txEv['table'], $txEv['doc_id'], $txEv['record']);
+                        }
+                    }
+                } catch (Throwable $waTxErr) {}
             }
 
             // 🛡️ SOVEREIGN SANDBOX ISOLATION: Local XAMPP data NEVER mirrors to live cloud unless explicitly opted in via env
@@ -3405,6 +3421,14 @@ try {
                         $crudRtSeq = mgRtPublishMutation($pdo, (int)$tenant_id, $resource, (string)($input['id'] ?? $newCrudId), 'insert', '', (string)($userId ?? ''));
                     }
                 } catch (Throwable $rtErr) {}
+            }
+            if (in_array($resource, ['sales_invoices', 'purchase_invoices', 'delivery_notes', 'single_receipts', 'receipts', 'single_payments', 'payments'], true) && file_exists(__DIR__ . '/api/inbound/transaction_notifier.php')) {
+                try {
+                    require_once __DIR__ . '/api/inbound/transaction_notifier.php';
+                    if (function_exists('dispatchSovereignTransactionWhatsApp')) {
+                        dispatchSovereignTransactionWhatsApp($pdo, (int)$tenant_id, $resource, (string)($input['id'] ?? $newCrudId), is_array($input) ? $input : []);
+                    }
+                } catch (Throwable $waTxCrudErr) {}
             }
             jsonResponse(["success" => true, "id" => $newCrudId, "sync_seq" => $crudRtSeq, "data" => $input]);
             break;

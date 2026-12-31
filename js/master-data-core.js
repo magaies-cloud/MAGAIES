@@ -2445,7 +2445,7 @@
 
             const effectiveRcptMode = policyRcptMode === 'review_first_all' ? 'review_first' : (policyRcptMode === 'auto_post_all' ? 'auto_post' : rcptMode);
             const roleWord = entityType === 'supplier' ? 'المورد' : 'العميل';
-            const tipDisabled = `موقوف نهائياً: لا يستطيع هذا ${roleWord} طلب الرصيد ولا كشف الحساب عبر الواتساب.`;
+            const tipDisabled = `موقوف نهائياً: عند تفعيله تتوقف جميع خدمات الواتساب لهذا ${roleWord} بالكامل (لا رصيد ولا كشف حساب ولا استلام إشعارات بنكية ولا إشعارات فواتير).`;
             const tipBalance = `الرصيد فقط: حينما يكون مفعّلاً يستطيع هذا ${roleWord} طلب الرصيد عن طريق الواتساب (بدون كشف حساب مفصل).`;
             const tipDetailed = `كشف الحساب والرصيد: حينما يكون مفعّلاً يستطيع هذا ${roleWord} طلب كشف الحساب المفصل والرصيد عن طريق الواتساب.`;
             const tipAuto = `نزول تلقائي: يستطيع هذا ${roleWord} إرسال الإشعارات البنكية عن طريق الواتساب وتنزل في الحساب تلقائياً وفوراً (اضغط للتبديل إلى مراجعة).`;
@@ -2708,6 +2708,11 @@
                         statement_pin: entityObj.statementPin || '',
                         statement_access_mode: entityObj.statementAccessMode || 'detailed',
                         receipt_approval_mode: entityObj.receiptApprovalMode || 'review_first',
+                        opening_debit: parseFloat(entityObj.openingDebit) || 0,
+                        opening_credit: parseFloat(entityObj.openingCredit) || 0,
+                        opening_balance: parseFloat(entityObj.openingBalance ?? entityObj.opening_balance) || 0,
+                        currency: entityObj.currency || 'SDG',
+                        exchange_rate: parseFloat(entityObj.exRate ?? entityObj.exchangeRate) || 1,
                         company_name: compName,
                         portal_url: portalUrl,
                         force_resend: Boolean(opts && opts.forceResend)
@@ -2935,7 +2940,7 @@
             }
 
             const cleanCustWa = String(whatsapp || '').replace(/\D/g, '');
-            const shouldSendWelcome = (cleanCustWa.length >= 8) && (existingIdx === -1 || (!hadWelcomeBefore && prevCleanWa.length < 8));
+            const shouldSendWelcome = (statementAccessMode !== 'disabled') && (cleanCustWa.length >= 8) && (existingIdx === -1 || (!hadWelcomeBefore && prevCleanWa.length < 8));
             if (shouldSendWelcome && typeof window.dispatchRoyalEntityWelcome === 'function') {
                 custData.welcomeSentAt = nowIso;
                 const wIdx = customers.findIndex(c => c.id === id);
@@ -3468,7 +3473,7 @@
             }
 
             const cleanSupWa = String(whatsapp || phone || '').replace(/\D/g, '');
-            const shouldSendSupWelcome = (cleanSupWa.length >= 8) && (existingIdx === -1 || (!hadWelcomeBefore && prevCleanSupWa.length < 8));
+            const shouldSendSupWelcome = (statementAccessMode !== 'disabled') && (cleanSupWa.length >= 8) && (existingIdx === -1 || (!hadWelcomeBefore && prevCleanSupWa.length < 8));
             if (shouldSendSupWelcome && typeof window.dispatchRoyalEntityWelcome === 'function') {
                 supData.welcomeSentAt = nowIso;
                 const wIdx = suppliers.findIndex(s => s.id === id);

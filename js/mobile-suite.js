@@ -1298,7 +1298,10 @@
         }
       }
       const cards = document.querySelectorAll('#operationsGrid .op-btn');
+      let coreCount = 0;
+      const totalCount = cards.length;
       cards.forEach(card => {
+        if (card.getAttribute('data-core') === 'true') coreCount++;
         const isMatch = (cat === 'all') ||
                         (cat === 'core' && card.getAttribute('data-core') === 'true') ||
                         (card.getAttribute('data-category') === cat);
@@ -1309,12 +1312,16 @@
           card.style.display = 'none';
         }
       });
+      const coreBadge = document.querySelector('#opTabCoreBtn .luminous-number-badge');
+      if (coreBadge && coreCount > 0) coreBadge.textContent = String(coreCount);
+      const allBadge = document.querySelector('#opTabAllBtn .luminous-number-badge');
+      if (allBadge && totalCount > 0) allBadge.textContent = String(totalCount);
       const expandLbl = document.getElementById('opsExpandBtnLabel');
       if (expandLbl) {
         if (cat === 'core') {
-          expandLbl.innerText = '➕ عرض جميع العمليات المتقدمة (18 عملية شاملة)';
+          expandLbl.innerText = `➕ عرض جميع العمليات المتقدمة (${totalCount} عملية شاملة)`;
         } else {
-          expandLbl.innerText = '⚡ طيّ الشبكة للوضع المختصر المريح (أهم 6 عمليات يومية)';
+          expandLbl.innerText = `⚡ طيّ الشبكة للوضع المختصر المريح (${coreCount} عملية أساسية)`;
         }
       }
     };

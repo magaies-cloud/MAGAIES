@@ -1087,11 +1087,15 @@ switch ($action) {
                 if (!empty($resSender['delegate_perms']) && is_array($resSender['delegate_perms'])) {
                     $delegatePermsMatch = $resSender['delegate_perms'];
                 }
-                $receiptsDisabledForAcct = !empty($rParsed['disableWaReceipts']) || !empty($rParsed['whatsappReceiptsDisabled']) || (($rParsed['receiptApprovalMode'] ?? '') === 'disabled');
+                $polChk = loadWhatsAppStatementPolicy($pdo, $activeTenantId);
+                $accountFullyStopped = isAccountFullyStoppedForWhatsApp($rParsed, $polChk);
+                $receiptsDisabledForAcct = isAccountReceiptIntakeDisabled($rParsed, $polChk);
                 $delegateBlockedReceipt = $isDelegateMatch && array_key_exists('canSendReceipts', $delegatePermsMatch) && !$delegatePermsMatch['canSendReceipts'];
-                $purposePermitted = ($chkPurpose === 'statement' || $chkPurpose === 'any')
-                    ? true
-                    : (!$receiptsDisabledForAcct && !$delegateBlockedReceipt);
+                $purposePermitted = $accountFullyStopped
+                    ? false
+                    : (($chkPurpose === 'statement' || $chkPurpose === 'any')
+                        ? true
+                        : (!$receiptsDisabledForAcct && !$delegateBlockedReceipt));
                 if ($purposePermitted) {
                     $allowed = true;
                     $matchVia = !empty($resSender['matched_by']) ? $resSender['matched_by'] : 'registered_customer';
@@ -1188,6 +1192,21 @@ switch ($action) {
                 $custName = $resolvedCust['name'] ?: $custName;
                 if (!empty($resolvedCust['phone'])) {
                     $custPhone = $resolvedCust['phone'];
+                }
+            }
+            if ($direction === 'inbound' && !empty($resolvedCust['row']['data'])) {
+                $resAcctParsed = json_decode((string)$resolvedCust['row']['data'], true) ?: [];
+                $polUpChk = loadWhatsAppStatementPolicy($pdo, $activeTenantId);
+                if (isAccountReceiptIntakeDisabled($resAcctParsed, $polUpChk)) {
+                    echo json_encode([
+                        'success' => true,
+                        'id' => 0,
+                        'rejected_deleted' => true,
+                        'status' => 'rejected',
+                        'issue_reason' => 'account_whatsapp_disabled',
+                        'message' => 'خدمة الواتساب موقوفة لهذا الحساب.'
+                    ], JSON_UNESCAPED_UNICODE);
+                    exit;
                 }
             }
             if ($direction === 'inbound' && ($resolvedCust['matched_by'] ?? '') === 'sub_phone' && array_key_exists('canSendReceipts', $delegatePerms) && !$delegatePerms['canSendReceipts']) {
@@ -2798,6 +2817,21 @@ switch ($action) {
         }
         break;
 
+    case 'governance_footer':
+        try {
+            $recPhone = trim((string)($_POST['phone'] ?? $jsonData['phone'] ?? $_GET['phone'] ?? ''));
+            $accMode = trim((string)($_POST['access_mode'] ?? $jsonData['access_mode'] ?? $_GET['access_mode'] ?? 'detailed'));
+            $incBourse = !isset($_POST['include_bourse']) && !isset($jsonData['include_bourse'])
+                ? true
+                : (!empty($_POST['include_bourse']) || !empty($jsonData['include_bourse']));
+            $cleanRec = normalizePhoneNumber($recPhone);
+            $footerStr = buildWhatsAppGovernanceFooter($pdo, $activeTenantId, $cleanRec ?: $recPhone, $accMode, $incBourse);
+            echo json_encode(['success' => true, 'footer' => $footerStr], JSON_UNESCAPED_UNICODE);
+        } catch (Throwable $e) {
+            echo json_encode(['success' => false, 'footer' => "📌 *الخدمة الذاتية:* *ر* (الرصيد) | *ك* (كشف الحساب) | *ي* (اليومية)\n🌐 https://elsajana.com"], JSON_UNESCAPED_UNICODE);
+        }
+        break;
+
     case 'send_entity_welcome':
         try {
             ensureInboundGovernanceTables($pdo);
@@ -2806,10 +2840,44 @@ switch ($action) {
             $entName = trim((string)($_POST['name'] ?? $jsonData['name'] ?? ''));
             $entPhone = trim((string)($_POST['phone'] ?? $jsonData['phone'] ?? ''));
             $entPin = trim((string)($_POST['statement_pin'] ?? $jsonData['statement_pin'] ?? ''));
-            $stmtMode = trim((string)($_POST['statement_access_mode'] ?? $jsonData['statement_access_mode'] ?? 'detailed'));
-            $rcptMode = trim((string)($_POST['receipt_approval_mode'] ?? $jsonData['receipt_approval_mode'] ?? 'review_first'));
+            $stmtMode = strtolower(trim((string)($_POST['statement_access_mode'] ?? $jsonData['statement_access_mode'] ?? 'detailed')));
+            $rcptMode = strtolower(trim((string)($_POST['receipt_approval_mode'] ?? $jsonData['receipt_approval_mode'] ?? 'review_first')));
             $portalUrl = trim((string)($_POST['portal_url'] ?? $jsonData['portal_url'] ?? ''));
             $forceResend = !empty($_POST['force_resend']) || !empty($jsonData['force_resend']);
+            $openingDebit = (float)($_POST['opening_debit'] ?? $jsonData['opening_debit'] ?? 0);
+            $openingCredit = (float)($_POST['opening_credit'] ?? $jsonData['opening_credit'] ?? 0);
+            $openingBalance = (float)($_POST['opening_balance'] ?? $jsonData['opening_balance'] ?? 0);
+            $entCurrency = trim((string)($_POST['currency'] ?? $jsonData['currency'] ?? 'SDG')) ?: 'SDG';
+            $entExRate = (float)($_POST['exchange_rate'] ?? $jsonData['exchange_rate'] ?? 0);
+
+            // Hydrate authoritative opening balance & disabled status from DB record if present
+            if ($entId !== '') {
+                try {
+                    $entTbl = ($entType === 'supplier') ? 'suppliers' : 'customers';
+                    $entCol = ($entType === 'supplier') ? 'supplier_id' : 'customer_id';
+                    $stEnt = $pdo->prepare("SELECT data FROM `{$entTbl}` WHERE tenant_id = ? AND (frontend_id = ? OR {$entCol} = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+                    $stEnt->execute([(int)$activeTenantId, $entId, $entId, $entId]);
+                    $dbEntRaw = $stEnt->fetchColumn();
+                    if ($dbEntRaw) {
+                        $dbEnt = json_decode((string)$dbEntRaw, true) ?: [];
+                        if ($stmtMode === '' && !empty($dbEnt['statementAccessMode'])) $stmtMode = strtolower((string)$dbEnt['statementAccessMode']);
+                        if (abs($openingDebit) < 0.01 && abs($openingCredit) < 0.01 && abs($openingBalance) < 0.01) {
+                            $openingDebit = (float)($dbEnt['openingDebit'] ?? 0);
+                            $openingCredit = (float)($dbEnt['openingCredit'] ?? 0);
+                            $openingBalance = (float)($dbEnt['openingBalance'] ?? ($dbEnt['opening_balance'] ?? 0));
+                        }
+                        if (!empty($dbEnt['currency'])) $entCurrency = (string)$dbEnt['currency'];
+                        if ($entExRate <= 1 && !empty($dbEnt['exRate'])) $entExRate = (float)$dbEnt['exRate'];
+                    }
+                } catch (Throwable $eHyd) {}
+            }
+
+            // R1: If account is set to "موقوف" (disabled), do NOT send WhatsApp welcome messages
+            $polW = loadWhatsAppStatementPolicy($pdo, $activeTenantId);
+            if ($stmtMode === 'disabled' || isAccountFullyStoppedForWhatsApp(['statementAccessMode' => $stmtMode], $polW)) {
+                echo json_encode(['success' => true, 'dispatched' => false, 'skipped_disabled' => true, 'message' => 'الحساب موقوف على الواتساب — لم يتم إرسال الترحيب'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
 
             $cleanPhone = normalizePhoneNumber($entPhone);
             if (strlen(preg_replace('/\D+/', '', $cleanPhone)) < 8) {
@@ -2849,6 +2917,8 @@ switch ($action) {
                 $portalUrl = 'https://elsajana.com/send-receipt.php?t=' . urlencode((string)$activeTenantId) . '&name=' . urlencode($entName) . '&phone=' . urlencode($cleanPhone);
             }
 
+            $bourseWelcomeBlock = consumeBourse15DayGuidance($pdo, $activeTenantId, $cleanPhone);
+
             $welcomeMsg = buildRoyalEntityOnboardingWelcomeMessage([
                 'company_name' => $compTitle,
                 'entity_name' => $entName,
@@ -2857,7 +2927,13 @@ switch ($action) {
                 'statement_pin' => $entPin,
                 'statement_access_mode' => $stmtMode,
                 'receipt_approval_mode' => $rcptMode,
-                'portal_url' => $portalUrl
+                'portal_url' => $portalUrl,
+                'opening_debit' => $openingDebit,
+                'opening_credit' => $openingCredit,
+                'opening_balance' => $openingBalance,
+                'currency' => $entCurrency,
+                'exchange_rate' => $entExRate,
+                'bourse_guide_block' => $bourseWelcomeBlock
             ]);
 
             $queued = sendInboundWhatsAppNotification($activeTenantId, $cleanPhone, $welcomeMsg, 1, [
@@ -3671,6 +3747,12 @@ function sendConsolidatedApprovalWhatsAppNotification($pdo, $tenantId, $receiptI
         $partyRow = $resolved['row'] ?? null;
         $isSupplier = (($partyRow['_entity_type'] ?? '') === 'supplier') || str_starts_with($grp['customer_id'], 'supp-');
         $partyObj = $partyRow ? (json_decode($partyRow['data'] ?? '{}', true) ?: []) : [];
+        $polApp = loadWhatsAppStatementPolicy($pdo, $tenantId);
+        if (!empty($partyObj) && isAccountFullyStoppedForWhatsApp($partyObj, $polApp)) {
+            foreach ($appRows as $rSkip) { $notifiedRowIds[] = (int)$rSkip['id']; }
+            foreach ($rejRows as $rSkip2) { $notifiedRowIds[] = (int)$rSkip2['id']; }
+            continue;
+        }
         $partyName = trim((string)($partyObj['name'] ?? $resolved['name'] ?? $grp['customer_name']));
         $ownerWa = trim((string)($partyObj['whatsapp'] ?? $partyObj['phone'] ?? $partyObj['whatsappLid'] ?? $grp['customer_phone']));
 
@@ -3678,14 +3760,19 @@ function sendConsolidatedApprovalWhatsAppNotification($pdo, $tenantId, $receiptI
         $vouchers = [];
         $banks = [];
         $transfers = [];
+        $approvedLines = [];
         $distinctSenders = [];
         $delegateBadges = [];
-        foreach ($appRows as $r) {
+        foreach ($appRows as $idxA => $r) {
             $notifiedRowIds[] = (int)$r['id'];
-            $totalAmt += (float)($r['amount'] ?? 0);
-            if (!empty($r['voucher_no'])) $vouchers[] = '#' . trim((string)$r['voucher_no']);
+            $aAmt = (float)($r['amount'] ?? 0);
+            $totalAmt += $aAmt;
+            $aVNo = !empty($r['voucher_no']) ? ('#' . trim((string)$r['voucher_no'])) : '';
+            $aRef = trim((string)($r['transfer_no'] ?? '')) ?: 'بدون رقم';
+            if ($aVNo !== '') $vouchers[] = $aVNo;
             if (!empty($r['bank_name'])) $banks[] = trim((string)$r['bank_name']);
             if (!empty($r['transfer_no'])) $transfers[] = trim((string)$r['transfer_no']);
+            $approvedLines[] = ($idxA + 1) . ". `{$aRef}` — *" . number_format($aAmt, 0) . " {$grp['currency']}*" . ($aVNo !== '' ? " (سند {$aVNo})" : '');
             $sp = trim((string)($r['sender_phone'] ?? ''));
             if ($sp !== '') $distinctSenders[$sp] = true;
             if (!empty($r['delegate_label'])) $delegateBadges[] = trim((string)$r['delegate_label']);
@@ -3766,7 +3853,9 @@ function sendConsolidatedApprovalWhatsAppNotification($pdo, $tenantId, $receiptI
         if ($appCount > 0) {
             $txLine = $appCount === 1 && !empty($transfers[0])
                 ? "🔢 *رقم العملية:* `{$transfers[0]}`\n"
-                : "📊 *عدد الإشعارات المعتمدة:* *{$appCount}* إشعار\n";
+                : "📊 *عدد الإشعارات المعتمدة:* *{$appCount}* إشعار:\n"
+                  . implode("\n", array_slice($approvedLines, 0, 15)) . "\n"
+                  . ($appCount > 15 ? ("• + (" . ($appCount - 15) . ") إشعارات أخرى معتمدة\n") : '');
             $amtLine = $isOutbound
                 ? ("🔴 *إجمالي المخصوم المعتمد:* *" . number_format($totalAmt, 0) . " {$currency}*")
                 : ("🟢 *إجمالي المضاف المعتمد:* *" . number_format($totalAmt, 0) . " {$currency}*");
@@ -3792,6 +3881,12 @@ function sendConsolidatedApprovalWhatsAppNotification($pdo, $tenantId, $receiptI
             ? "🌷 *شكراً لتعاملكم الكريم وثقتكم بنا — تم تحديث حسابكم بنجاح.*\n"
             : "🌷 *نأمل مراجعة الملاحظات أعلاه وإعادة إرسال الإشعار الصحيح عند اللزوم.*\n";
 
+        $partyAccessMode = strtolower(trim((string)($partyObj['statementAccessMode'] ?? 'detailed')));
+        if (!in_array($partyAccessMode, ['disabled', 'balance_only', 'detailed'], true)) {
+            $partyAccessMode = 'detailed';
+        }
+        $ownerFooter = buildWhatsAppGovernanceFooter($pdo, $tenantId, normalizePhoneNumber($ownerWa) ?: $ownerWa, $partyAccessMode, true);
+
         $ownerMsg = "🏛️ *{$hdrOrg}*\n"
             . "{$titleLine}\n"
             . "━━━━━━━━━━━━━━\n"
@@ -3802,7 +3897,7 @@ function sendConsolidatedApprovalWhatsAppNotification($pdo, $tenantId, $receiptI
             . $balanceSectionOwner
             . "━━━━━━━━━━━━━━\n"
             . $politeFooter
-            . "📌 *الخدمة الذاتية:* *ر* (الرصيد) | *ك* (كشف الحساب) | *ي* (اليومية)";
+            . $ownerFooter;
 
         $outboxCat = $appCount > 0 ? 'approval_notice' : 'rejection_notice';
         $firstRecId = !empty($appRows[0]['id']) ? (int)$appRows[0]['id'] : (!empty($rejRows[0]['id']) ? (int)$rejRows[0]['id'] : 0);
@@ -3829,9 +3924,10 @@ function sendConsolidatedApprovalWhatsAppNotification($pdo, $tenantId, $receiptI
                     }
                 }
             }
+            $delFooter = buildWhatsAppGovernanceFooter($pdo, $tenantId, normalizePhoneNumber($sPh) ?: $sPh, $senderCanSeeBalance ? $partyAccessMode : 'disabled', $senderCanSeeBalance);
             $senderMsg = $senderCanSeeBalance
                 ? $ownerMsg
-                : ("🏛️ *{$hdrOrg}*\n{$titleLine}\n━━━━━━━━━━━━━━\n👤 *الحساب:* {$partyName}\n{$approvedSection}{$rejectedSection}━━━━━━━━━━━━━━\n✅ *تم تحديث حالة الإشعارات بنجاح وإخطار صاحب الحساب بالرصيد المحدّث.*");
+                : ("🏛️ *{$hdrOrg}*\n{$titleLine}\n━━━━━━━━━━━━━━\n👤 *الحساب:* {$partyName}\n{$approvedSection}{$rejectedSection}━━━━━━━━━━━━━━\n✅ *تم تحديث حالة الإشعارات بنجاح وإخطار صاحب الحساب بالرصيد المحدّث.*\n{$delFooter}");
             sendInboundWhatsAppNotification($tenantId, $sPh, $senderMsg, $grp['wa_slot'], ['pdo' => $pdo, 'category' => $outboxCat . '_delegate', 'receipt_id' => $firstRecId]);
         }
 
@@ -6149,8 +6245,12 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
     $cleanedToken = preg_replace('/^' . $kwPattern . '+|' . $kwPattern . '+$/ui', '', $normMsg);
     $cleanedToken = trim($cleanedToken, " \t\n\r\0\x0B#:-_.,/()");
     $compactDigitsToken = preg_replace('/[\s\-_.*#\/]+/', '', $cleanedToken);
-    if (!preg_match('/^\d+$/', $compactDigitsToken) && preg_match('/(?<!\d)(\d{1,8})(?!\d)/', $normMsg, $mNumFallback)) {
-        $compactDigitsToken = $mNumFallback[1];
+    if (!preg_match('/^\d+$/', $compactDigitsToken)) {
+        if (preg_match('/(?<!\d)(\d{1,8})(?!\d)/', $normMsg, $mNumFallback)) {
+            $compactDigitsToken = $mNumFallback[1];
+        } else {
+            $compactDigitsToken = '';
+        }
     }
 
     $matchedEntity = null;
@@ -6387,7 +6487,8 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
                                 "━━━━━━━━━━━━━━\n" .
                                 "• لمعرفة الرصيد أرسل: *ر* أو *{$full6} ر*\n" .
                                 "• لسحب كشف الحساب أرسل: *ك* أو *{$full6} ك*\n" .
-                                "• لتنزيل إشعار بنكي من أي رقم: أرسل *{$full6}* ثم صور الإشعارات."
+                                "• لتنزيل إشعار بنكي من أي رقم: أرسل *{$full6}* ثم صور الإشعارات.\n" .
+                                "🌐 https://elsajana.com"
             ];
         }
         if ($blockedDelegateOwner) {
@@ -6469,9 +6570,50 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
         $checkAndRecordRateLimit('reset');
     }
 
+    $codeDisplay = !empty($matchedEntity['statement_pin']) ? ('🔐 ' . $matchedEntity['statement_pin']) : ('#' . $matchedEntity['code_num']);
+
+    // Resolve Effective Access Mode BEFORE PIN welcome so "موقوف" (disabled) strictly blocks PIN session activation too!
+    $masterMode = $policy['masterMode'] ?? 'per_account';
+    if ($masterMode === 'force_disabled_all') {
+        $effectiveMode = 'disabled';
+    } elseif ($masterMode === 'force_balance_only_all') {
+        $effectiveMode = 'balance_only';
+    } elseif ($masterMode === 'force_detailed_all') {
+        $effectiveMode = 'detailed';
+    } else {
+        $effectiveMode = $matchedEntity['access_mode']; // 'disabled' | 'balance_only' | 'detailed' | 'statement_only'
+    }
+
+    if ($effectiveMode === 'disabled') {
+        logGovernanceAuditEvent($pdo, $tenantId, 'whatsapp_blocked_account_disabled', [
+            'actor_role' => $pinVerified ? 'pin_guest' : 'owner',
+            'actor_phone' => (string)$senderPhone,
+            'entity_type' => $matchedEntity['type'],
+            'entity_id' => $matchedEntity['id'],
+            'entity_name' => $matchedEntity['name'],
+            'status' => 'blocked_disabled'
+        ]);
+        return [
+            'success' => true,
+            'matched' => false,
+            'allowed' => false,
+            'silent_ignore' => true,
+            'access_mode' => 'disabled',
+            'blocked_reason' => 'account_disabled',
+            'entity_type' => $matchedEntity['type'],
+            'entity_id' => $matchedEntity['id'],
+            'entity_name' => $matchedEntity['name']
+        ];
+    }
+
     // 2b. Bare Valid PIN Authentication Welcome (when unregistered/any phone sends ONLY the PIN without ر/ك/ي)
     // Authenticates the session for receipts + self-service without prematurely spamming a full statement!
     if ($pinVerified && !$hasStatementKeyword && !$explicitDetailedRequest && !$explicitBalanceOnlyRequest && !$isDailyYawmiya) {
+        $pinRecipKey = normalizePhoneNumber((string)$senderPhone) ?: (string)$senderPhone;
+        $pinFooter = buildWhatsAppGovernanceFooter($pdo, $tenantId, $pinRecipKey, $effectiveMode, true);
+        $pinCmds = ($effectiveMode === 'balance_only')
+            ? "• 📎 أرسل *صور الإشعارات البنكية* الآن وسيتم ربطها بحسابكم تلقائياً.\n• 💰 اكتب *ر* لمعرفة الرصيد الحالي."
+            : "• 📎 أرسل *صور الإشعارات البنكية* الآن وسيتم ربطها بحسابكم تلقائياً.\n• 💰 اكتب *ر* لمعرفة الرصيد الحالي.\n• 📄 اكتب *ك* لسحب كشف الحساب التفصيلي.\n• 📅 اكتب *ي* لمعرفة حركات اليوم (اليومية).";
         return [
             'success' => true,
             'matched' => true,
@@ -6488,25 +6630,10 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
                             "━━━━━━━━━━━━━━\n" .
                             "مرحباً بك: *{$matchedEntity['name']}* ({$matchedEntity['type_label']})\n" .
                             "✅ جلستكم مفعّلة الآن لمدة *30 دقيقة* على هذا الرقم:\n" .
-                            "• 📎 أرسل *صور الإشعارات البنكية* الآن وسيتم ربطها بحسابكم تلقائياً.\n" .
-                            "• 💰 اكتب *ر* لمعرفة الرصيد الحالي.\n" .
-                            "• 📄 اكتب *ك* لسحب كشف الحساب التفصيلي.\n" .
-                            "• 📅 اكتب *ي* لمعرفة حركات اليوم (اليومية)."
+                            $pinCmds . "\n" .
+                            "━━━━━━━━━━━━━━\n" .
+                            $pinFooter
         ];
-    }
-
-    $codeDisplay = !empty($matchedEntity['statement_pin']) ? ('🔐 ' . $matchedEntity['statement_pin']) : ('#' . $matchedEntity['code_num']);
-
-    // Resolve Effective Access Mode based on System Admin Master Policy
-    $masterMode = $policy['masterMode'] ?? 'per_account';
-    if ($masterMode === 'force_disabled_all') {
-        $effectiveMode = 'disabled';
-    } elseif ($masterMode === 'force_balance_only_all') {
-        $effectiveMode = 'balance_only';
-    } elseif ($masterMode === 'force_detailed_all') {
-        $effectiveMode = 'detailed';
-    } else {
-        $effectiveMode = $matchedEntity['access_mode']; // 'disabled' | 'balance_only' | 'detailed' | 'statement_only'
     }
 
     // Check Phone & Secret PIN Verification Policy + Per-Delegate Permissions
@@ -6722,12 +6849,14 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
             'statementScope' => $isDailyYawmiya ? 'today' : ($policy['statementScope'] ?? 'all'),
             'includeInvoiceItems' => isset($policy['includeInvoiceItems']) ? (bool)$policy['includeInvoiceItems'] : true,
             'statementPin' => $matchedEntity['statement_pin'] ?? '',
+            'senderPhone' => (string)$senderPhone,
             'policy' => $policy,
             'returnStructured' => true
         ]
     );
     $statementText = is_array($stmtResult) ? ($stmtResult['text'] ?? '') : (string)$stmtResult;
     $voucherData = is_array($stmtResult) ? ($stmtResult['voucher_data'] ?? null) : null;
+    $statementFooterText = is_array($stmtResult) ? (string)($stmtResult['footer_text'] ?? '') : '';
 
     // Optional System Admin audit notification
     $adminNotification = null;
@@ -6767,6 +6896,7 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
         'code_num' => $matchedEntity['code_num'],
         'code_word' => $matchedEntity['code_word'],
         'reply_text' => $statementText,
+        'footer_text' => $statementFooterText,
         'voucher_data' => $voucherData,
         'admin_notification' => $adminNotification
     ];
@@ -8310,8 +8440,13 @@ function _buildDetailedAccountStatementForWhatsAppImpl($pdo, $tenantId, $entityT
         $lines[] = "🔴 *إجمالي المدين:* 🟡 *" . number_format($totalDebit, 0) . " {$currencyLabelAr}* 〘 💵 `$" . number_format($totalDebitUsd, 1) . "` 〙";
         $lines[] = "🟢 *إجمالي الدائن:* 🟡 *" . number_format($totalCredit, 0) . " {$currencyLabelAr}* 〘 💵 `$" . number_format($totalCreditUsd, 1) . "` 〙";
         $lines[] = "✍️ {$tafqeetLocal}";
+        $stmtRecipKey = trim((string)($options['senderPhone'] ?? ($entityObj['whatsapp'] ?? ($entityObj['phone'] ?? ''))));
+        $incBourseBal = empty($options['_inside_statement_build']) && $stmtRecipKey !== '';
+        $balFooter = buildWhatsAppGovernanceFooter($incBourseBal ? $pdo : null, $tenantId, $stmtRecipKey, $effectiveAccessMode, $incBourseBal);
+        $lines[] = "━━━━━━━━━━━━━━";
+        $lines[] = $balFooter;
         $finalText = implode("\n", $lines);
-        return $returnStructured ? ['text' => $finalText, 'voucher_data' => $voucherData] : $finalText;
+        return $returnStructured ? ['text' => $finalText, 'footer_text' => $balFooter, 'voucher_data' => $voucherData] : $finalText;
     }
 
     // =========================================================================
@@ -8440,7 +8575,11 @@ function _buildDetailedAccountStatementForWhatsAppImpl($pdo, $tenantId, $entityT
         $lines[] = "• ⚖️ المعادل بسعر الصرف الحالي (" . round($systemUsdRate) . "): 〘 💵 `$" . number_format($equivalentUsdCurrent, 1) . " USD` 〙 (فرق تغير الصرف: `$" . number_format(abs($fxDiffUsd), 1) . "`)";
     }
     $lines[] = "✍️ *التفقيط:* _{$tafqeetLocal}_";
-    $lines[] = "🌐 https://elsajana.com";
+    $stmtRecipKeyFull = trim((string)($options['senderPhone'] ?? ($entityObj['whatsapp'] ?? ($entityObj['phone'] ?? ''))));
+    $incBourseFull = empty($options['_inside_statement_build']) && $stmtRecipKeyFull !== '';
+    $stmtFooterFull = buildWhatsAppGovernanceFooter($incBourseFull ? $pdo : null, $tenantId, $stmtRecipKeyFull, $effectiveAccessMode, $incBourseFull);
+    $lines[] = "━━━━━━━━━━━━━━";
+    $lines[] = $stmtFooterFull;
 
     $cardRowsSource = $displayRows;
     $cardOpeningLocal = $hasBroughtForward ? $broughtForwardNet : ($openingDebit - $openingCredit);
@@ -8476,7 +8615,7 @@ function _buildDetailedAccountStatementForWhatsAppImpl($pdo, $tenantId, $entityT
     }, $cardRowsSource);
 
     $finalText = implode("\n", $lines);
-    return $returnStructured ? ['text' => $finalText, 'voucher_data' => $voucherData] : $finalText;
+    return $returnStructured ? ['text' => $finalText, 'footer_text' => $stmtFooterFull, 'voucher_data' => $voucherData] : $finalText;
 }
 
 // -------------------------------------------------------------

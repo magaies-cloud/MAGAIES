@@ -110,7 +110,10 @@ $page_title = 'لوحة التحكم';
     // Sovereign Atomic Device Check (Session-Only Override — Zero Stale 365-Day Trap)
     var ua = navigator.userAgent || '';
     var isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
-    var isLaptopOrPC = !isTouch && /Windows NT|Macintosh|X11; Linux x86_64|CrOS/i.test(ua) && !/Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+    // Desktop OS detection matches sovereign-device-bridge-2027.js: touch-screen Windows/ChromeOS laptops stay on Laptop UI,
+    // while iPadOS (Macintosh UA + multi-touch) is still treated as a tablet.
+    var isMacDesktop = /Macintosh/i.test(ua) && !(navigator.maxTouchPoints > 1);
+    var isLaptopOrPC = (isMacDesktop || /Windows NT|X11; Linux x86_64|CrOS/i.test(ua)) && !/Android|iPhone|iPad|iPod|Mobile/i.test(ua);
     var params = new URLSearchParams(window.location.search);
     var sessCookieMatch = document.cookie.match(/(?:^|;\s*)mg_session_ui_mode=(desktop|mobile)(?:;|$)/);
     var sessMode = (sessCookieMatch ? sessCookieMatch[1] : '') || (function(){ try { return sessionStorage.getItem('mg_session_ui_mode') || ''; } catch(_) { return ''; } })();

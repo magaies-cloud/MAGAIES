@@ -385,7 +385,7 @@
       .mgl-ico-btn{border:1.1px solid rgba(148,163,184,.34);background:#132444;color:#f8fafc;border-radius:7px;width:24px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;cursor:pointer;flex-shrink:0;font-family:inherit}
       .mgl-ico-btn:active{transform:scale(.93)}
       .mgl-ico-ref{background:#0369a1;border-color:#38bdf8;color:#fff}
-      .mgl-ico-sw{background:rgba(14,165,233,.18);border-color:rgba(56,189,248,.55);color:#7dd3fc}
+      .mgl-ico-sw{background:rgba(14,165,233,.2);border-color:rgba(56,189,248,.62);color:#7dd3fc;width:auto!important;padding:0 7px!important;gap:3px;font-size:9.8px!important;white-space:nowrap}
       .mgl-ico-close{background:#dc2626;border-color:#f87171;color:#fff;border-radius:999px}
       .mgl-cur-pill{border:1.1px solid #10b981;background:linear-gradient(135deg,#065f46,#0f766e);color:#fff;border-radius:7px;height:22px;padding:0 5.5px;display:inline-flex;align-items:center;gap:2px;font-size:9.3px;font-weight:900;cursor:pointer;white-space:nowrap;flex-shrink:0;font-family:Outfit,Cairo,sans-serif}
       .mgl-cur-pill.mgl-cur-sdg{background:linear-gradient(135deg,#b45309,#d97706);border-color:#fde047}
@@ -2185,18 +2185,18 @@
     syncAlertsBellBadge(allAccounts);
 
     const titleMap = {
-      balances: 'الأرصدة العامة',
+      balances: 'أرصدة الحسابات',
       ledger: 'دفتر الأستاذ العام',
-      stock: 'الأرصدة المخزنية',
+      stock: 'أرصدة المخازن',
       alerts: 'التنبيهات الذكية'
     };
     const curLabelMap = { BOTH: '$ ⇄ ج.س', SDG: 'ج.س', USD: '$' };
     const curBtnHtml = st.mode === 'alerts' ? '' : `
       <button type="button" class="mgl-cur-pill mgl-cur-${st.currency.toLowerCase()}" onclick="window.MgMobileLedgerPro2027.cycleCurrency()" title="اضغط للتبديل بين الجنيه والدولار وكليهما (سعر الصرف: ${Math.round(getRate()).toLocaleString('en-US')})">${curLabelMap[st.currency] || '$ ⇄ ج.س'}</button>`;
     const modeSwitchHtml = st.mode === 'ledger'
-      ? `<button type="button" class="mgl-ico-btn mgl-ico-sw" onclick="window.MgMobileLedgerPro2027.openBalances()" title="الأرصدة العامة" aria-label="الأرصدة">${SVG_ICO.balances}</button>`
+      ? `<button type="button" class="mgl-ico-btn mgl-ico-sw" onclick="window.MgMobileLedgerPro2027.openBalances()" title="عرض أرصدة الحسابات" aria-label="أرصدة الحسابات">${SVG_ICO.balances}<span>أرصدة الحسابات</span></button>`
       : (st.mode === 'balances'
-        ? `<button type="button" class="mgl-ico-btn mgl-ico-sw" onclick="window.MgMobileLedgerPro2027.openLedger()" title="دفتر الأستاذ العام" aria-label="دفتر الأستاذ">${SVG_ICO.ledger}</button>`
+        ? `<button type="button" class="mgl-ico-btn mgl-ico-sw" onclick="window.MgMobileLedgerPro2027.openLedger()" title="دفتر الأستاذ العام" aria-label="دفتر الأستاذ">${SVG_ICO.ledger}<span>دفتر الأستاذ</span></button>`
         : '');
 
     const rawView = st.mode === 'balances' ? renderBalancesView(allAccounts)

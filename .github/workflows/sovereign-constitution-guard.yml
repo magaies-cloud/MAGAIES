@@ -63,3 +63,15 @@ jobs:
 
       - name: Run Cryptographic & Multi-Tenant Isolation Invariant Proof Suite
         run: php tests/verify_tenant_isolation_invariants.php
+
+      - name: Run WhatsApp Governance Contract & Regression Suite (PHP)
+        run: php tests/verify_whatsapp_receipts_governance.php
+
+      - name: Run WhatsApp Atomic R1-R10 Live Behavioral Verification Suite (PHP)
+        run: MAGAIEES_DRY_RUN=1 php tests/verify_whatsapp_atomic_behavior.php
+
+      - name: Run WhatsApp Microservice & Frontend Governance Suite (Node)
+        run: node tests/verify_whatsapp_service_governance.mjs
+
+      - name: Run Mobile Shortcuts & Master Data Governance Suite (PHP)
+        run: php tests/verify_mobile_shortcuts_and_master_data.php

@@ -298,6 +298,14 @@ html[data-device-tier="T4"].mg-dom-adaptive #exec-sticky-command-bar.mg-golden-t
     grid-template-columns: env(viewport-segment-width 0 0, 1fr) env(viewport-segment-width 1 0, 1fr) !important;
     column-gap: calc(env(viewport-segment-left 1 0, 50%) - env(viewport-segment-right 0 0, 50%) + 12px) !important;
   }
+  /* Native Mobile Suite spanned across a physical hinge (dual-screen / Flex-mode foldables):
+     equal columns + equal gaps keep the centre gap exactly over the hinge so no tile is split by the fold */
+  .mobile-app-wrapper #operationsGrid,
+  .mobile-app-wrapper #criticalStockRadarGrid,
+  .mobile-app-wrapper #execComparatorCardsGrid,
+  .mobile-app-wrapper .grid.grid-cols-2:not(#opCategoryTabs) {
+    column-gap: max(10px, calc(env(viewport-segment-left 1 0, 0px) - env(viewport-segment-right 0 0, 0px) + 10px)) !important;
+  }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════

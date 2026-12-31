@@ -84,8 +84,11 @@
   // ── PILLAR 1: UNIVERSAL PHYSICAL VIEWPORT, FOLDABLE & POINTER TELEMETRY ──
   function getDeviceTelemetry() {
     const vv = window.visualViewport;
-    const vw = Math.round((vv && vv.width) || window.innerWidth || document.documentElement.clientWidth || 1280);
-    const vh = Math.round((vv && vv.height) || window.innerHeight || document.documentElement.clientHeight || 800);
+    const de = document.documentElement;
+    // Tier selection uses the LAYOUT viewport width (immune to pinch-zoom, trackpad zoom & on-screen keyboard),
+    // so zooming on a laptop or phone never flips the device tier or forces Desktop-on-Mobile mode.
+    const vw = Math.round((de && de.clientWidth) || window.innerWidth || (vv && vv.width) || 1280);
+    const vh = Math.round((vv && vv.height) || window.innerHeight || (de && de.clientHeight) || 800);
     const ua = navigator.userAgent || '';
     const mqCoarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     const mqFine = !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);

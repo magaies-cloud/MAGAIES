@@ -13,7 +13,7 @@
  */
 
 if (!defined('MAGAIEES_WA_GOVERNANCE_CONTRACT_VERSION')) {
-    define('MAGAIEES_WA_GOVERNANCE_CONTRACT_VERSION', '2026.2');
+    define('MAGAIEES_WA_GOVERNANCE_CONTRACT_VERSION', '2026.3');
 }
 
 // -----------------------------------------------------------------------------
@@ -54,8 +54,130 @@ function getWhatsAppGovernanceContractSpec(): array {
             'canViewStatement' => true
         ],
         'outbox_max_attempts' => 5,
-        'cqrs_read_only_statements' => true
+        'cqrs_read_only_statements' => true,
+        'disabled_stops_all_services' => true,
+        'bourse_codes_interval_days' => 15,
+        'official_portal_url' => 'https://elsajana.com',
+        'server_side_tx_auto_notify' => true
     ];
+}
+
+/**
+ * R1 Single Source of Truth: Is this customer/supplier account COMPLETELY STOPPED ("متوقف") for ALL WhatsApp services?
+ * Clicking "موقوف" (`statementAccessMode = 'disabled'`) MUST stop statements, balance, PIN activation,
+ * bank receipt intake, welcome messages, AND automated movement notifications.
+ */
+function isAccountFullyStoppedForWhatsApp(array $entityObj, array $policy = []): bool {
+    $masterMode = strtolower(trim((string)($policy['masterMode'] ?? 'per_account')));
+    if ($masterMode === 'force_disabled_all') {
+        return true;
+    }
+    $rawMode = strtolower(trim((string)($entityObj['statementAccessMode'] ?? '')));
+    if ($rawMode === 'disabled') {
+        return true;
+    }
+    if ($rawMode === '' && array_key_exists('allowStatementRequest', $entityObj) && !$entityObj['allowStatementRequest']) {
+        return true;
+    }
+    return false;
+}
+
+/**
+ * R1 Single Source of Truth: Is WhatsApp receipt intake disabled for this customer/supplier?
+ * Strictly true whenever the account is fully stopped ("موقوف") OR receipts are explicitly disabled.
+ */
+function isAccountReceiptIntakeDisabled(array $entityObj, array $policy = []): bool {
+    if (isAccountFullyStoppedForWhatsApp($entityObj, $policy)) {
+        return true;
+    }
+    if (!empty($entityObj['disableWaReceipts']) || !empty($entityObj['whatsappReceiptsDisabled'])) {
+        return true;
+    }
+    if (strtolower(trim((string)($entityObj['receiptApprovalMode'] ?? ''))) === 'disabled') {
+        return true;
+    }
+    return false;
+}
+
+/**
+ * R8 Pure Predicate: Should Bourse codes guidance be appended now?
+ * Shows ONLY on the very first message (`$lastSentAtIso === null`), suppressed for `$intervalDays` (15 days),
+ * and re-shown ONLY on the first message after 15 full days have elapsed.
+ */
+function shouldSendBourseCodesNow(?string $lastSentAtIso, int $nowTs, int $intervalDays = 15): bool {
+    if ($lastSentAtIso === null || trim($lastSentAtIso) === '') {
+        return true;
+    }
+    $lastTs = is_numeric($lastSentAtIso) ? (int)$lastSentAtIso : @strtotime($lastSentAtIso);
+    if (!$lastTs || $lastTs <= 0) {
+        return true;
+    }
+    return ($nowTs - $lastTs) >= (max(1, $intervalDays) * 86400);
+}
+
+function buildBourseCodesGuideBlock(): string {
+    return "📈 *رموز البورصة التجارية:*\n"
+         . "• *ب* أو *بورصة* — للاشتراك ومتابعة أسعار السوق والعروض\n"
+         . "• *عرض بورصة* [التفاصيل] | *طلب بورصة* [التفاصيل]";
+}
+
+/**
+ * R8 Persistent 15-Day Bourse Codes Throttle (stored in MySQL so Node restarts & deploys NEVER reset timers).
+ */
+function consumeBourse15DayGuidance(?PDO $pdo, $tenantId, string $recipientKey, ?int $nowTs = null, int $intervalDays = 15): string {
+    $cleanKey = substr(preg_replace('/[^0-9A-Za-z_@.-]/', '', govNormalizeDigits($recipientKey)), -32);
+    if ($cleanKey === '') {
+        return '';
+    }
+    $now = ($nowTs !== null && $nowTs > 0) ? $nowTs : time();
+    if (!$pdo) {
+        return '';
+    }
+    try {
+        ensureInboundGovernanceTables($pdo);
+        $tid = (string)$tenantId;
+        $st = $pdo->prepare("SELECT last_sent_at FROM whatsapp_guidance_throttle WHERE tenant_id = ? AND recipient_key = ? AND guide_type = 'bourse_15d' LIMIT 1");
+        $st->execute([$tid, $cleanKey]);
+        $lastSent = $st->fetchColumn();
+        $lastStr = ($lastSent !== false && $lastSent !== null) ? (string)$lastSent : null;
+
+        if (!shouldSendBourseCodesNow($lastStr, $now, $intervalDays)) {
+            return '';
+        }
+
+        $nowSql = date('Y-m-d H:i:s', $now);
+        $up = $pdo->prepare("INSERT INTO whatsapp_guidance_throttle (tenant_id, recipient_key, guide_type, last_sent_at, send_count)
+            VALUES (?, ?, 'bourse_15d', ?, 1)
+            ON DUPLICATE KEY UPDATE last_sent_at = VALUES(last_sent_at), send_count = send_count + 1");
+        $up->execute([$tid, $cleanKey, $nowSql]);
+        return buildBourseCodesGuideBlock();
+    } catch (Throwable $e) {
+        return '';
+    }
+}
+
+/**
+ * R7 + R8 Unified Official WhatsApp Footer Builder:
+ * - Self-service command guide tailored to account permission (`detailed` vs `balance_only`)
+ * - 15-day throttled Bourse codes block (first message + once every 15 days thereafter)
+ * - Official portal link `https://elsajana.com` ALWAYS present at bottom.
+ */
+function buildWhatsAppGovernanceFooter(?PDO $pdo, $tenantId, string $recipientKey, string $accessMode = 'detailed', bool $includeBourseCheck = true, ?int $nowTs = null): string {
+    $mode = strtolower(trim($accessMode));
+    $lines = [];
+    if ($mode === 'balance_only') {
+        $lines[] = "📌 *الخدمة الذاتية:* أرسل *ر* أو *رصيد* لمعرفة رصيدك الفوري";
+    } elseif ($mode !== 'disabled') {
+        $lines[] = "📌 *الخدمة الذاتية:* *ر* (الرصيد) | *ك* (كشف الحساب) | *ي* (اليومية)";
+    }
+    if ($includeBourseCheck && $mode !== 'disabled' && $pdo && trim($recipientKey) !== '') {
+        $bourseBlock = consumeBourse15DayGuidance($pdo, $tenantId, $recipientKey, $nowTs, 15);
+        if ($bourseBlock !== '') {
+            $lines[] = $bourseBlock;
+        }
+    }
+    $lines[] = "🌐 https://elsajana.com";
+    return implode("\n", $lines);
 }
 
 function govNormalizeDigits(string $str): string {
@@ -262,7 +384,23 @@ function buildRoyalEntityOnboardingWelcomeMessage(array $opts): string {
     $pinRaw = preg_replace('/[^0-9]/', '', govNormalizeDigits((string)($opts['statement_pin'] ?? '')));
     $stmtMode = strtolower(trim((string)($opts['statement_access_mode'] ?? 'detailed')));
     $rcptMode = strtolower(trim((string)($opts['receipt_approval_mode'] ?? 'review_first')));
+    if ($stmtMode === 'disabled') {
+        $rcptMode = 'disabled';
+    }
     $portalUrl = trim((string)($opts['portal_url'] ?? ''));
+    $currency = trim((string)($opts['currency'] ?? 'SDG')) ?: 'SDG';
+    $currencyAr = (strtoupper($currency) === 'SDG') ? 'ج.س' : $currency;
+    $exRate = (float)($opts['exchange_rate'] ?? 0);
+    $opDebit = (float)($opts['opening_debit'] ?? 0);
+    $opCredit = (float)($opts['opening_credit'] ?? 0);
+    $hasOpeningExplicit = (abs($opDebit) > 0.009 || abs($opCredit) > 0.009);
+    if ($hasOpeningExplicit) {
+        $openingNetDebit = $opDebit - $opCredit;
+    } else {
+        $rawOpBal = (float)($opts['opening_balance'] ?? 0);
+        // Customer: positive openingBalance = debit (مطلوب منه / عليه). Supplier: positive openingBalance = credit (دائن له).
+        $openingNetDebit = ($entityType === 'supplier') ? -$rawOpBal : $rawOpBal;
+    }
 
     $last3 = strlen($phoneDigits) >= 3 ? substr($phoneDigits, -3) : '';
     $fullPin6 = ($pinRaw !== '' && $last3 !== '' && strlen($pinRaw) === 3) ? ($last3 . $pinRaw) : $pinRaw;
@@ -276,6 +414,19 @@ function buildRoyalEntityOnboardingWelcomeMessage(array $opts): string {
     $lines[] = "━━━━━━━━━━━━━━";
     $lines[] = "السيد / *{$entityName}* ({$greetingTitle})،";
     $lines[] = "يسعدنا ويشرفنا انضمامكم إلى عائلة *{$companyName}* عبر *منظومة السيطرة المحاسبية الذكية* — حيث نضمن لكم أعلى معايير الدقة والشفافية والأتمتة الفورية لكافة تعاملاتكم المالية.";
+
+    if (abs($openingNetDebit) > 0.009) {
+        $opAmtFmt = number_format(abs($openingNetDebit), 0) . ' ' . $currencyAr;
+        $opUsdPart = ($exRate > 1 && strtoupper($currency) === 'SDG')
+            ? (' 〘 `$' . number_format(abs($openingNetDebit) / $exRate, 1) . ' USD` 〙')
+            : '';
+        $opDirLabel = ($openingNetDebit > 0)
+            ? "🔴 *{$opAmtFmt}*{$opUsdPart} (مطلوب منكم / مدين عليكم)"
+            : "🟢 *{$opAmtFmt}*{$opUsdPart} (رصيد دائن لكم)";
+        $lines[] = "━━━━━━━━━━━━━━";
+        $lines[] = "🏁 *الرصيد الافتتاحي المعتمد لحسابكم:*";
+        $lines[] = "• {$opDirLabel}";
+    }
 
     if ($fullPin6 !== '' && ($stmtMode !== 'disabled' || $rcptMode !== 'disabled')) {
         $lines[] = "━━━━━━━━━━━━━━";
@@ -316,6 +467,9 @@ function buildRoyalEntityOnboardingWelcomeMessage(array $opts): string {
 
     $lines[] = "━━━━━━━━━━━━━━";
     $lines[] = "🌷 *نعتز بثقتكم الغالية ونتمنى لكم تعاملاً مباركاً وميسّراً دائماً.*";
+    if (!empty($opts['bourse_guide_block'])) {
+        $lines[] = (string)$opts['bourse_guide_block'];
+    }
     $lines[] = "🌐 https://elsajana.com";
 
     return implode("\n", $lines);
@@ -329,10 +483,42 @@ function ensureInboundGovernanceTables(PDO $pdo): void {
     if ($ensured) return;
     $ensured = true;
 
-    $stamp = sys_get_temp_dir() . '/magaies_gov_tables_v1.stamp';
+    $stamp = sys_get_temp_dir() . '/magaies_gov_tables_v3.stamp';
     if (@file_exists($stamp) && (time() - @filemtime($stamp)) < 86400) {
         return;
     }
+
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS inbound_bank_receipts (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            tenant_id VARCHAR(50) NOT NULL DEFAULT '12',
+            customer_id VARCHAR(50) NULL,
+            customer_name VARCHAR(255) NOT NULL,
+            customer_phone VARCHAR(50) NULL,
+            sender_phone VARCHAR(50) NULL,
+            delegate_label VARCHAR(120) NULL,
+            receipt_image VARCHAR(500) NULL,
+            bank_name VARCHAR(255) DEFAULT 'بنك الخرطوم (بنكك)',
+            bank_code VARCHAR(100) DEFAULT '170',
+            transfer_no VARCHAR(100) NULL,
+            receipt_date VARCHAR(30) NULL,
+            amount DECIMAL(15,2) DEFAULT 0.00,
+            currency VARCHAR(10) DEFAULT 'SDG',
+            status ENUM('pending', 'verified', 'duplicate_rejected', 'reconciled', 'rejected') DEFAULT 'pending',
+            issue_reason VARCHAR(255) NULL,
+            voucher_no VARCHAR(50) NULL,
+            source VARCHAR(50) DEFAULT 'whatsapp',
+            direction ENUM('inbound', 'outbound') DEFAULT 'inbound',
+            wa_slot TINYINT DEFAULT 1,
+            notes TEXT NULL,
+            approval_notified_at DATETIME NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX idx_tenant (tenant_id),
+            INDEX idx_status (status),
+            INDEX idx_transfer_no (transfer_no)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    } catch (Throwable $e) {}
 
     try {
         $pdo->exec("CREATE TABLE IF NOT EXISTS inbound_governance_audit (
@@ -392,6 +578,33 @@ function ensureInboundGovernanceTables(PDO $pdo): void {
             context_json TEXT NULL,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             INDEX idx_gov_err_tenant_ts (tenant_id, created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    } catch (Throwable $e) {}
+
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS whatsapp_guidance_throttle (
+            id BIGINT AUTO_INCREMENT PRIMARY KEY,
+            tenant_id VARCHAR(64) NOT NULL,
+            recipient_key VARCHAR(80) NOT NULL,
+            guide_type VARCHAR(32) NOT NULL DEFAULT 'bourse_15d',
+            last_sent_at DATETIME NOT NULL,
+            send_count INT NOT NULL DEFAULT 1,
+            UNIQUE KEY uq_tenant_recip_guide (tenant_id, recipient_key, guide_type),
+            INDEX idx_guide_tenant_ts (tenant_id, last_sent_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    } catch (Throwable $e) {}
+
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS whatsapp_tx_dispatch_log (
+            id BIGINT AUTO_INCREMENT PRIMARY KEY,
+            tenant_id VARCHAR(64) NOT NULL,
+            table_name VARCHAR(48) NOT NULL,
+            doc_id VARCHAR(120) NOT NULL,
+            party_phone VARCHAR(50) NULL,
+            outbox_id BIGINT NULL,
+            dispatched_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_tx_disp (tenant_id, table_name, doc_id),
+            INDEX idx_tx_disp_tenant_ts (tenant_id, dispatched_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     } catch (Throwable $e) {}
 

@@ -610,6 +610,7 @@
     }
 
     const SCREENS = [
+      { n: '🗂️ البيانات الأساسية (مخازن، عملاء، موردين، بنوك، خزائن، أصناف، موظفين، كلفة)', u: '#master-data', k: 'بيانات اساسية مخازن عملاء موردين بنوك خزائن اصناف موظفين مستخدمين مراكز كلفة شجرة حسابات' },
       { n: '👑 مجلس البروفيسور للقرار 365° (خلوة المصارحة والسوق 5D)', u: 'executive-council.php', k: 'مجلس قرار فضفضه خلوه سوق مواسم حديد ازمه حلول ماذا لو بروفيسور' },
       { n: '🛒 كاشير POS العالمي', u: 'mobile-cashier.php', k: 'كاشير مبيعات نقطة بيع pos' },
       { n: '✓ تأكيد إشعارات بنكك', u: 'mobile-takeed.php', k: 'تأكيد بنكك إشعارات تحويلات' },
@@ -691,11 +692,20 @@
       const hitScr = SCREENS.filter((s) => !q || normArSearch(s.n).includes(q) || normArSearch(s.k).includes(q)).slice(0, q ? 8 : 10);
       if (hitScr.length) {
         html += '<div style="font-size:.7rem;font-weight:900;color:#fbbf24;margin-top:2px">🚀 الشاشات والأدوات السريعة</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">';
-        html += hitScr.map((s) => `<a href="${s.u}" style="text-decoration:none;padding:8px 9px;border-radius:11px;border:1px solid rgba(148,163,184,.28);background:rgba(30,41,59,.75);color:#f8fafc;font-size:.75rem;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.n}</a>`).join('');
+        html += hitScr.map((s) => s.u === '#master-data'
+          ? `<button type="button" data-open-master="1" style="text-align:right;padding:8px 9px;border-radius:11px;border:1px solid rgba(56,189,248,.45);background:rgba(14,116,144,.32);color:#f8fafc;font-size:.75rem;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer">${s.n}</button>`
+          : `<a href="${s.u}" style="text-decoration:none;padding:8px 9px;border-radius:11px;border:1px solid rgba(148,163,184,.28);background:rgba(30,41,59,.75);color:#f8fafc;font-size:.75rem;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.n}</a>`).join('');
         html += '</div>';
       }
 
       resBox.innerHTML = html || '<div style="text-align:center;opacity:.7;padding:16px;font-size:.8rem">لا توجد نتائج مطابقة</div>';
+      resBox.querySelectorAll('[data-open-master]').forEach((b) => {
+        b.onclick = () => {
+          ov.style.display = 'none';
+          if (window.MgMobileMasterData2027) window.MgMobileMasterData2027.open();
+          else window.location.href = 'master-data.php';
+        };
+      });
       resBox.querySelectorAll('[data-acc]').forEach((b) => {
         b.onclick = () => {
           const nm = b.getAttribute('data-acc') || '';
@@ -750,11 +760,30 @@
     } catch (_) {}
     const STORE_KEY = `tenant_${tid}_u_${uid}_mg_ai_op_freq_v1`;
 
+    const LEGACY_KEY_ALIASES = {
+      'فاتورة مبيعات': 'مبيعات',
+      'دفتر الأستاذ': 'دفتر الأستاذ العام',
+      'الأرصدة المخزنية': 'أرصدة المخازن',
+      'إضافة عميل': 'البيانات الأساسية',
+      'إضافة صنف': 'البيانات الأساسية'
+    };
+
     function loadScores() {
       try {
         const raw = localStorage.getItem(STORE_KEY);
         const obj = raw ? JSON.parse(raw) : {};
-        return (obj && typeof obj === 'object') ? obj : {};
+        if (!obj || typeof obj !== 'object') return {};
+        const normalized = {};
+        Object.keys(obj).forEach((k) => {
+          const mapped = LEGACY_KEY_ALIASES[k] || k;
+          const prev = normalized[mapped];
+          const cur = obj[k];
+          if (!cur || !cur.c) return;
+          normalized[mapped] = prev
+            ? { c: Math.min(999, (prev.c || 0) + (cur.c || 0)), t: Math.max(prev.t || 0, cur.t || 0) }
+            : cur;
+        });
+        return normalized;
       } catch (_) { return {}; }
     }
     function saveScores(obj) {
@@ -793,7 +822,7 @@
       if (!strip) {
         strip = document.createElement('div');
         strip.id = 'mgAiPinnedOpsStrip';
-        strip.style.cssText = 'margin-bottom:8px;padding:7px 8px;border-radius:16px;border:1.5px solid rgba(56,189,248,.42);background:linear-gradient(135deg,rgba(2,132,199,.14),rgba(15,23,42,.86));direction:rtl;display:grid;gap:6px';
+        strip.style.cssText = 'margin-bottom:6px;padding:5px 6px;border-radius:14px;border:1.4px solid rgba(56,189,248,.38);background:linear-gradient(135deg,rgba(2,132,199,.12),rgba(15,23,42,.86));direction:rtl;display:grid;gap:4px';
         grid.parentNode.insertBefore(strip, grid);
       }
       const isLight = document.documentElement.getAttribute('data-theme-mode') === 'light';
@@ -801,18 +830,13 @@
         strip.style.background = 'linear-gradient(135deg,#f0f9ff,#ffffff)';
         strip.style.borderColor = '#0284c7';
       }
-      strip.innerHTML = `
-        <div style="display:flex;align-items:center;justify-content:space-between;font-size:.68rem;font-weight:900;color:${isLight ? '#0369a1' : '#7dd3fc'}">
-          <span>⚡ الأكثر استخداماً لك (ترتيب ذكي AI)</span>
-          <button type="button" id="mgAiPinsResetBtn" style="border:none;background:transparent;color:inherit;opacity:.75;font-size:.66rem;font-weight:900;cursor:pointer" title="إعادة ضبط الترتيب الذكي">↺ ضبط</button>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(${ranked.length},minmax(0,1fr));gap:5px" id="mgAiPinsRow"></div>
-      `;
+      // Clean icon-only most-used strip (no header caption or reset label per user preference)
+      strip.innerHTML = `<div style="display:grid;grid-template-columns:repeat(${ranked.length},minmax(0,1fr));gap:5px" id="mgAiPinsRow"></div>`;
       const row = strip.querySelector('#mgAiPinsRow');
       ranked.forEach((item) => {
         const clone = document.createElement('button');
         clone.type = 'button';
-        clone.style.cssText = `padding:7px 4px;border-radius:12px;border:1.4px solid ${isLight ? '#0f172a' : 'rgba(56,189,248,.45)'};background:${isLight ? '#ffffff' : 'rgba(15,23,42,.92)'};color:${isLight ? '#020617' : '#f8fafc'};font-size:.68rem;font-weight:900;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.15;min-height:50px`;
+        clone.style.cssText = `padding:7px 4px;border-radius:12px;border:1.4px solid ${isLight ? '#0f172a' : 'rgba(56,189,248,.45)'};background:${isLight ? '#ffffff' : 'rgba(15,23,42,.92)'};color:${isLight ? '#020617' : '#f8fafc'};font-size:.68rem;font-weight:900;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.15;min-height:48px`;
         const iconHtml = item.btn.querySelector('i')?.outerHTML || item.btn.querySelector('svg')?.outerHTML || '<span>⚡</span>';
         clone.innerHTML = `<span style="font-size:.95rem;line-height:1">${iconHtml}</span><span style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(item.key)}</span>`;
         clone.onclick = () => {
@@ -821,14 +845,6 @@
         };
         row.appendChild(clone);
       });
-      const resetBtn = strip.querySelector('#mgAiPinsResetBtn');
-      if (resetBtn) {
-        resetBtn.onclick = () => {
-          saveScores({});
-          strip.remove();
-          toast('↺ تم إعادة ضبط الاختصارات الذكية');
-        };
-      }
     }
 
     grid.addEventListener('click', (ev) => {

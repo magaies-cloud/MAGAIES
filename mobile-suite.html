@@ -120,13 +120,15 @@
       var isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       var isAndroid = /Android/i.test(ua);
       var docEl = document.documentElement;
-      var w = Math.round((window.visualViewport && window.visualViewport.width) || window.innerWidth || docEl.clientWidth || screen.width || 375);
+      // Layout viewport width (immune to pinch-zoom & keyboard) drives the tier; visual viewport height drives --app-height
+      var w = Math.round(docEl.clientWidth || window.innerWidth || (window.visualViewport && window.visualViewport.width) || screen.width || 375);
       var h = Math.round((window.visualViewport && window.visualViewport.height) || window.innerHeight || docEl.clientHeight || screen.height || 812);
       var isTouch = (navigator.maxTouchPoints && navigator.maxTouchPoints > 0) || ('ontouchstart' in window) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
       var isMobile = isIOS || isAndroid || /Mobile|BlackBerry|IEMobile|Opera Mini|Alcatel|Fold|Flip/i.test(ua) || (w < 1200 && isTouch);
 
       // 6-Tier Atomic Physical Geometry Telemetry (T1..T6) for Foldables (iPhone Duo, Honor Magic V, Z Fold, Mate X/XT) & Tablets (iPad, Honor Pad, Galaxy Tab)
-      var tier = w < 360 ? 'T1' : (w < 480 ? 'T2' : (w < 640 ? 'T3' : (w < 900 ? 'T4' : (w < 1200 ? 'T5' : 'T6'))));
+      // Unified tier boundaries (identical to sovereign-device-bridge-2027.js & the 900–1220px T5 CSS band)
+      var tier = w < 360 ? 'T1' : (w < 480 ? 'T2' : (w < 640 ? 'T3' : (w < 900 ? 'T4' : (w <= 1220 ? 'T5' : 'T6'))));
       var aspect = w / Math.max(1, h);
       var hasDualSeg = !!(window.matchMedia && window.matchMedia('(horizontal-viewport-segments: 2)').matches);
       var posture = (navigator.devicePosture && navigator.devicePosture.type) || 'continuous';
@@ -193,7 +195,7 @@
   </script>
   <!-- External Modular Stylesheet (Split for Fast Caching & Maintainability) -->
   <link rel="stylesheet" href="css/mobile-suite.css?v=2027_12_29_v186">
-  <link id="magaies-sovereign-multidevice-css" rel="stylesheet" href="css/sovereign-multidevice-2027.css?v=2027_12_29_v193">
+  <link id="magaies-sovereign-multidevice-css" rel="stylesheet" href="css/sovereign-multidevice-2027.css?v=2027_12_31_v194">
     <style id="global-zero-lag-css">.ambient-bg,.ambient-bg .orb,.preset-ribbon-btn::after,.preset-btn::after,.btn-action-hero::after,.btn-run::after,.action-tab.active::before,.sticky-footer::before{display:none!important;content:none!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}button,a,input,select,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button,.btn,.modern-btn,.preset-ribbon-btn,.preset-btn,.btn-action-hero,.btn-run,.action-tab,.fin-card,.pos-grid tbody tr{transition:background-color .08s ease,border-color .08s ease,opacity .08s ease!important}button:hover,.btn:hover,.modern-btn:hover,.preset-ribbon-btn:hover,.preset-btn:hover,.btn-action-hero:hover,.del-btn:hover,.modal-close:hover{transform:none!important}</style>
     <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v15">
     <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_12_29_v186">
@@ -493,22 +495,98 @@
         </div>
 
         <!-- ======================================================== -->
-        <!-- منطقة العمليات المباشرة الشاملة (نظام العرض النفسي الذكي: 6 أساسية افتراضياً لراحة العين أو 18 شاملة) -->
+        <!-- منطقة العمليات المباشرة الشاملة (مرتبة حسب أولوية الاستخدام اليومي) -->
         <!-- ======================================================== -->
         <section id="sectionOperations" class="pt-0 space-y-2">
-          <!-- تبويبان مبسّطان فقط لراحة الذهن (المختصر 6 ⇄ الكل 13) بدون تشتيت -->
+          <!-- تبويبان مبسّطان فقط لراحة الذهن (المختصر الأساسي ⇄ الكل) بدون تشتيت -->
           <div class="grid grid-cols-2 gap-1.5 py-0 text-[11px] font-black" id="opCategoryTabs">
-            <button type="button" id="opTabCoreBtn" onclick="filterOperationsCategory('core', this)" class="op-cat-btn active bg-amber-500 text-slate-950 px-2.5 py-1.5 rounded-xl transition shadow-[0_0_12px_rgba(245,158,11,0.45)] cursor-pointer flex items-center justify-center gap-1.5 font-black" title="أهم 6 عمليات يومية فقط بدون إجهاد ذهني">
+            <button type="button" id="opTabCoreBtn" onclick="filterOperationsCategory('core', this)" class="op-cat-btn active bg-amber-500 text-slate-950 px-2.5 py-1.5 rounded-xl transition shadow-[0_0_12px_rgba(245,158,11,0.45)] cursor-pointer flex items-center justify-center gap-1.5 font-black" title="العمليات الأساسية اليومية مرتبة حسب الاستخدام">
               <span>⚡ المختصر (الأساسي)</span>
-              <span class="luminous-number-badge badge-amber-glow !min-w-[18px] !h-[18px] !text-[10px]">6</span>
+              <span class="luminous-number-badge badge-amber-glow !min-w-[18px] !h-[18px] !text-[10px]">30</span>
             </button>
-            <button type="button" id="opTabAllBtn" onclick="filterOperationsCategory('all', this)" class="op-cat-btn bg-slate-900/80 hover:bg-slate-800 text-slate-300 px-2.5 py-1.5 rounded-xl border border-slate-700/60 transition cursor-pointer flex items-center justify-center gap-1.5 font-black" title="عرض كافة العمليات الـ 13">
+            <button type="button" id="opTabAllBtn" onclick="filterOperationsCategory('all', this)" class="op-cat-btn bg-slate-900/80 hover:bg-slate-800 text-slate-300 px-2.5 py-1.5 rounded-xl border border-slate-700/60 transition cursor-pointer flex items-center justify-center gap-1.5 font-black" title="عرض كافة العمليات">
               <span>⊞ الكل</span>
-              <span class="luminous-number-badge badge-cyan-glow !min-w-[18px] !h-[18px] !text-[10px]">13</span>
+              <span class="luminous-number-badge badge-cyan-glow !min-w-[18px] !h-[18px] !text-[10px]">34</span>
             </button>
           </div>
 
           <div class="grid grid-cols-3 gap-2" id="operationsGrid">
+            <!-- ═══ الصف الأول (أعلى استخداماً): مشتريات • استلام مشتريات • مبيعات ═══ -->
+            <!-- 1. مشتريات -->
+            <button data-category="purchases" data-core="true" onclick="openOperationalForm('purchaseInvoice'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="مشتريات">
+              <div class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(245,158,11,0.35)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-cart-shopping text-base"></i>
+              </div>
+              <span class="text-xs font-black text-slate-200">مشتريات</span>
+            </button>
+
+            <!-- 2. استلام مشتريات -->
+            <button data-category="purchases" data-core="true" onclick="openOperationalForm('purchaseReceive'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="استلام مشتريات">
+              <div class="w-9 h-9 rounded-xl bg-teal-500/20 text-teal-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(20,184,166,0.35)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-boxes-packing text-base"></i>
+              </div>
+              <span class="text-xs font-black text-slate-200">استلام مشتريات</span>
+            </button>
+
+            <!-- 3. مبيعات -->
+            <button data-category="sales" data-core="true" onclick="openOperationalForm('sales'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="مبيعات">
+              <div class="w-9 h-9 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(56,189,248,0.35)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-bag-shopping text-base"></i>
+              </div>
+              <span class="text-xs font-black text-slate-200">مبيعات</span>
+            </button>
+
+            <!-- ═══ الصف الثاني: استلام مبيعات • تقسيم مبيعات • حركة مالية ═══ -->
+            <!-- 4. استلام مبيعات -->
+            <button data-category="sales" data-core="true" onclick="openOperationalForm('salesDelivery'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="استلام مبيعات">
+              <div class="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(129,140,248,0.35)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-truck-ramp-box text-base"></i>
+              </div>
+              <span class="text-xs font-black text-slate-200">استلام مبيعات</span>
+            </button>
+
+            <!-- 5. تقسيم مبيعات -->
+            <button data-category="sales" data-core="true" onclick="openOperationalForm('salesSplit'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="تقسيم مبيعات">
+              <div class="w-9 h-9 rounded-xl bg-pink-500/20 text-pink-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(244,114,182,0.35)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-scissors text-base"></i>
+              </div>
+              <span class="text-xs font-black text-slate-200">تقسيم مبيعات</span>
+            </button>
+
+            <!-- 6. حركة مالية -->
+            <button data-category="finance" data-core="true" onclick="openOperationalForm('finance'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="حركة مالية (سند قبض / صرف / تحويل من حساب لحساب)">
+              <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(16,185,129,0.3)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-money-bill-transfer text-base"></i>
+              </div>
+              <span class="text-xs font-black text-slate-200">حركة مالية</span>
+            </button>
+
+            <!-- ═══ الصف الثالث: دفتر الأستاذ العام • أرصدة المخازن • البيانات الأساسية ═══ -->
+            <!-- 7. دفتر الأستاذ العام (وبداخله أرصدة الحسابات بضغطة واحدة) -->
+            <button data-category="reports" data-core="true" onclick="if(window.MgMobileLedgerPro2027){window.MgMobileLedgerPro2027.openLedger();}else if(window.UnifiedStatementEngine){window.UnifiedStatementEngine.open();}else{openOperationalForm('accountStatement');} if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="دفتر الأستاذ العام وأرصدة الحسابات متعددة النماذج والعملات">
+              <div class="w-9 h-9 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(59,130,246,0.35)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-file-invoice-dollar text-base"></i>
+              </div>
+              <span class="text-xs font-black text-slate-200 leading-tight">دفتر الأستاذ العام</span>
+            </button>
+
+            <!-- 8. أرصدة المخازن -->
+            <button data-category="inventory" data-core="true" onclick="if(window.MgMobileLedgerPro2027){window.MgMobileLedgerPro2027.openStock();}else{switchTab('inventory');} if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="أرصدة المخازن وجرد الأصناف الحي">
+              <div class="w-9 h-9 rounded-xl bg-purple-500/20 text-purple-300 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(168,85,247,0.35)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-clipboard-list text-base"></i>
+              </div>
+              <span class="text-xs font-black text-slate-200 leading-tight">أرصدة المخازن</span>
+            </button>
+
+            <!-- 9. البيانات الأساسية الموحدة (المخازن، العملاء، الموردين، البنوك، الخزائن، الأصناف، الموظفين، مراكز الكلفة) -->
+            <button data-category="master" data-core="true" onclick="if(window.MgMobileMasterData2027){window.MgMobileMasterData2027.open();}else{window.location.href='master-data.php';} if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border border-cyan-500/40" title="البيانات الأساسية: المخازن، العملاء، الموردين، البنوك، الخزائن، الأصناف، الموظفين، مراكز الكلفة">
+              <div class="w-9 h-9 rounded-xl bg-cyan-500/25 text-cyan-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(6,182,212,0.4)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-database text-base"></i>
+              </div>
+              <span class="text-xs font-black text-cyan-200 leading-tight">البيانات الأساسية</span>
+            </button>
+
+            <!-- ═══ بقية الأزرار والمنظومات حسب ترتيبها المعتمد ═══ -->
             <!-- 🛡️ زر تأكيد: بوابة توثيق ومطابقة وحوكمة الإشعارات المصرفية وتصديرها للحسابات -->
             <button data-category="finance" data-core="true" onclick="window.location.href='mobile-takeed.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-amber-400/70 bg-gradient-to-b from-amber-500/15 to-emerald-500/10" title="تأكيد — فحص ومطابقة إشعارات بنكك وفوري وأوكاش وحوكمة الفروع والتصدير للحسابات">
               <div class="w-9 h-9 rounded-xl bg-amber-500/25 text-amber-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(245,158,11,0.5)] group-hover:scale-110 transition">
@@ -661,117 +739,7 @@
               <span class="text-xs font-black text-cyan-300">سيولتي</span>
             </button>
 
-            <!-- ═══ الصف الأول: عائلة المبيعات ومقتنياتها (3 أزرار) ═══ -->
-            <!-- 1. فاتورة مبيعات (عملية أساسية Core 1) -->
-            <button data-category="sales" data-core="true" onclick="openOperationalForm('sales'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="فاتورة مبيعات">
-              <div class="w-9 h-9 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(56,189,248,0.35)] group-hover:scale-110 transition">
-                <i class="fa-solid fa-bag-shopping text-base"></i>
-              </div>
-              <span class="text-xs font-black text-slate-200">فاتورة مبيعات</span>
-            </button>
-
-            <!-- 2. تقسيم مبيعات -->
-            <button data-category="sales" style="display:none" onclick="openOperationalForm('salesSplit'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="تقسيم مبيعات">
-              <div class="w-9 h-9 rounded-xl bg-pink-500/20 text-pink-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(244,114,182,0.35)] group-hover:scale-110 transition">
-                <i class="fa-solid fa-scissors text-base"></i>
-              </div>
-              <span class="text-xs font-black text-slate-200">تقسيم مبيعات</span>
-            </button>
-
-            <!-- 3. استلام مبيعات -->
-            <button data-category="sales" style="display:none" onclick="openOperationalForm('salesDelivery'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="استلام مبيعات">
-              <div class="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(129,140,248,0.35)] group-hover:scale-110 transition">
-                <i class="fa-solid fa-truck-ramp-box text-base"></i>
-              </div>
-              <span class="text-xs font-black text-slate-200">استلام مبيعات</span>
-            </button>
-
-            <!-- ═══ الصف الثاني: عائلة المشتريات ومقتنياتها (3 أزرار) ═══ -->
-            <!-- 4. فاتورة مشتريات (عملية أساسية Core 2) -->
-            <button data-category="purchases" data-core="true" onclick="openOperationalForm('purchaseInvoice'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="مشتريات">
-              <div class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(245,158,11,0.35)] group-hover:scale-110 transition">
-                <i class="fa-solid fa-cart-shopping text-base"></i>
-              </div>
-              <span class="text-xs font-black text-slate-200">مشتريات</span>
-            </button>
-
-            <!-- 5. تقسيم مشتريات -->
-            <button data-category="purchases" style="display:none" onclick="openOperationalForm('purchaseSplit'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="تقسيم مشتريات">
-              <div class="w-9 h-9 rounded-xl bg-orange-500/20 text-orange-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(249,115,22,0.35)] group-hover:scale-110 transition">
-                <i class="fa-solid fa-layer-group text-base"></i>
-              </div>
-              <span class="text-xs font-black text-slate-200">تقسيم مشتريات</span>
-            </button>
-
-            <!-- 6. استلام مشتريات -->
-            <button data-category="purchases" style="display:none" onclick="openOperationalForm('purchaseReceive'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="استلام مشتريات">
-              <div class="w-9 h-9 rounded-xl bg-teal-500/20 text-teal-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(20,184,166,0.35)] group-hover:scale-110 transition">
-                <i class="fa-solid fa-boxes-packing text-base"></i>
-              </div>
-              <span class="text-xs font-black text-slate-200">استلام مشتريات</span>
-            </button>
-
-            <!-- ═══ الصف الثالث: التأسيس والأصناف والمرتجعات (3 أزرار جوهرية) ═══ -->
-            <!-- 7. إضافة صنف جديد (عملية أساسية Core 3 - مطابق للابتوب 100%) -->
-            <button data-category="master" data-core="true" onclick="openOperationalForm('addItemMaster'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border border-cyan-500/30" title="إضافة صنف جديد (بطاقة الصنف الكاملة والوحدات والأسعار)">
-              <div class="w-9 h-9 rounded-xl bg-cyan-500/25 text-cyan-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(6,182,212,0.4)] group-hover:scale-110 transition">
-                <i class="fa-solid fa-box-open text-base"></i>
-              </div>
-              <span class="text-xs font-black text-cyan-200">إضافة صنف</span>
-            </button>
-
-            <!-- 8. إضافة شريك / عميل ميداني (عملية أساسية Core 4 - مزامنة لحظية مع اللابتوب) -->
-            <button data-category="master" data-core="true" onclick="if(window.MgMobileAI2027){window.MgMobileAI2027.open('quick_cust');}else{switchTab('addPartner');} if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="إضافة عميل أو مورد جديد وكشف حسابه الفوري">
-              <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(16,185,129,0.35)] group-hover:scale-110 transition">
-                <i class="fa-solid fa-user-plus text-base"></i>
-              </div>
-              <span class="text-xs font-black text-slate-200">إضافة عميل</span>
-            </button>
-
-            <!-- ═══ المالية (حركة مالية موحدة للقبض والصرف والتحويل) ═══ -->
-            <!-- 9. حركة مالية (عملية أساسية Core 5) -->
-            <button data-category="finance" data-core="true" onclick="openOperationalForm('finance'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="حركة مالية (سند قبض / صرف / تحويل من حساب لحساب)">
-              <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(16,185,129,0.3)] group-hover:scale-110 transition">
-                <i class="fa-solid fa-money-bill-transfer text-base"></i>
-              </div>
-              <span class="text-xs font-black text-slate-200">حركة مالية</span>
-            </button>
-
-            <!-- ═══ المخازن ═══ -->
-            <!-- 10. فحص المخزن -->
-            <button data-category="inventory" style="display:none" onclick="openOperationalForm('stockLocationCheck'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="فحص المخزن">
-              <div class="w-9 h-9 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(6,182,212,0.35)] group-hover:scale-110 transition">
-                <i class="fa-solid fa-warehouse text-base"></i>
-              </div>
-              <span class="text-xs font-black text-slate-200">فحص المخزن</span>
-            </button>
-
-            <!-- 11. تحويل مخازن -->
-            <button data-category="inventory" style="display:none" onclick="openOperationalForm('warehouseTransfer'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="تحويل مخازن">
-              <div class="w-9 h-9 rounded-xl bg-orange-500/20 text-orange-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(249,115,22,0.35)] group-hover:scale-110 transition">
-                <i class="fa-solid fa-dolly text-base"></i>
-              </div>
-              <span class="text-xs font-black text-slate-200">تحويل مخازن</span>
-            </button>
-
-            <!-- ═══ دفتر الأستاذ والأرصدة المخزنية (أزرار صغيرة لتوفير المساحة) ═══ -->
-            <!-- 12. دفتر الأستاذ -->
-            <button data-category="reports" data-core="true" onclick="if(window.MgMobileLedgerPro2027){window.MgMobileLedgerPro2027.openLedger();}else if(window.UnifiedStatementEngine){window.UnifiedStatementEngine.open();}else{openOperationalForm('accountStatement');} if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn px-1.5 py-1.5 rounded-xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[52px]" title="دفتر الأستاذ العام — كشوفات الحسابات متعددة النماذج والعملات">
-              <div class="w-7 h-7 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center mb-1 shadow-[0_0_10px_rgba(59,130,246,0.32)] group-hover:scale-105 transition">
-                <i class="fa-solid fa-file-invoice-dollar text-xs"></i>
-              </div>
-              <span class="text-[10.5px] font-black text-slate-200 leading-tight">دفتر الأستاذ</span>
-            </button>
-
-            <!-- 12b. الأرصدة المخزنية / جرد المخازن (زر صغير ومستقل) -->
-            <button data-category="inventory" data-core="true" onclick="if(window.MgMobileLedgerPro2027){window.MgMobileLedgerPro2027.openStock();}else{switchTab('inventory');} if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn px-1.5 py-1.5 rounded-xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[52px]" title="الأرصدة المخزنية وجرد الأصناف الحي">
-              <div class="w-7 h-7 rounded-lg bg-purple-500/20 text-purple-300 flex items-center justify-center mb-1 shadow-[0_0_10px_rgba(168,85,247,0.32)] group-hover:scale-105 transition">
-                <i class="fa-solid fa-clipboard-list text-xs"></i>
-              </div>
-              <span class="text-[10.5px] font-black text-slate-200 leading-tight">الأرصدة المخزنية</span>
-            </button>
-
-            <!-- 13. التقارير البصرية الذكية بلمحة واحدة -->
+            <!-- التقارير البصرية الذكية بلمحة واحدة -->
             <button data-category="reports" data-core="true" onclick="if(window.openMobileVisualReports)window.openMobileVisualReports(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="تقارير بصرية أنيقة وخفيفة بلمحة واحدة">
               <div class="w-9 h-9 rounded-xl bg-violet-500/20 text-violet-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(139,92,246,0.35)] group-hover:scale-110 transition">
                 <i class="fa-solid fa-chart-pie text-base"></i>
@@ -779,7 +747,7 @@
               <span class="text-xs font-black text-slate-200">التقارير البصرية</span>
             </button>
 
-            <!-- 14. إدارة الفروع والتقارير والتحليل البياني المجمع للجوال -->
+            <!-- إدارة الفروع والتقارير والتحليل البياني المجمع للجوال -->
             <button data-category="reports" data-core="true" onclick="window.location.href='branch-management.php?mobile=1'; if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="الفروع المستقلة والتحليل البياني الشامل ورادار المخاطر">
               <div class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(245,158,11,0.35)] group-hover:scale-110 transition">
                 <i class="fa-solid fa-building-shield text-base"></i>
@@ -787,7 +755,32 @@
               <span class="text-xs font-black text-amber-200">الفروع والتحليل المجمع</span>
             </button>
 
-            <!-- 13. استعلام رصيد -->
+            <!-- ═══ عمليات متقدمة (تظهر عند الضغط على الكل) ═══ -->
+            <!-- تقسيم مشتريات -->
+            <button data-category="purchases" style="display:none" onclick="openOperationalForm('purchaseSplit'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="تقسيم مشتريات">
+              <div class="w-9 h-9 rounded-xl bg-orange-500/20 text-orange-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(249,115,22,0.35)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-layer-group text-base"></i>
+              </div>
+              <span class="text-xs font-black text-slate-200">تقسيم مشتريات</span>
+            </button>
+
+            <!-- فحص المخزن -->
+            <button data-category="inventory" style="display:none" onclick="openOperationalForm('stockLocationCheck'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="فحص المخزن">
+              <div class="w-9 h-9 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(6,182,212,0.35)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-warehouse text-base"></i>
+              </div>
+              <span class="text-xs font-black text-slate-200">فحص المخزن</span>
+            </button>
+
+            <!-- تحويل مخازن -->
+            <button data-category="inventory" style="display:none" onclick="openOperationalForm('warehouseTransfer'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="تحويل مخازن">
+              <div class="w-9 h-9 rounded-xl bg-orange-500/20 text-orange-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(249,115,22,0.35)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-dolly text-base"></i>
+              </div>
+              <span class="text-xs font-black text-slate-200">تحويل مخازن</span>
+            </button>
+
+            <!-- استعلام رصيد -->
             <button data-category="reports" style="display:none" onclick="openOperationalForm('balanceInquiry'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="استعلام رصيد فوري">
               <div class="w-9 h-9 rounded-xl bg-yellow-500/20 text-yellow-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(234,179,8,0.35)] group-hover:scale-110 transition">
                 <i class="fa-solid fa-coins text-base"></i>
@@ -798,7 +791,7 @@
 
           <!-- شريط الاختصار والتوسيع -->
           <button type="button" id="btnToggleOpsExpand" onclick="toggleOperationsCompactMode()" class="w-full py-1.5 px-3 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/30 text-[11px] font-black text-cyan-300 flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer shadow-sm">
-            <span id="opsExpandBtnLabel">➕ عرض جميع العمليات (13 عملية)</span>
+            <span id="opsExpandBtnLabel">➕ عرض جميع العمليات المتقدمة (34 عملية شاملة)</span>
           </button>
 
           <!-- 🛡️ المرحلة 1: مركز اعتمادات المدير بضغطة واحدة (Executive 1-Tap Approval Inbox - Collapsible) -->
@@ -7247,9 +7240,10 @@
       </div>
   </div>
   
-  <script src="js/mobile-suite.js?v=2027_12_27_gl20" defer></script>
+  <script src="js/mobile-suite.js?v=2027_12_31_v204" defer></script>
   <script src="js/mobile-ai-automation-2027.js?v=2027_12_28_v185" defer></script>
-  <script src="js/mobile-ledger-pro-2027.js?v=2027_12_27_gl22" defer></script>
+  <script src="js/mobile-ledger-pro-2027.js?v=2027_12_31_v204" defer></script>
+  <script src="js/mobile-master-data-2027.js?v=2027_12_31_v204" defer></script>
   <script src="js/mobile-ledger-templates-2027.js?v=2027_12_27_gl22" defer></script>
   <script src="js/mobile-ledger-fx-models-2027.js?v=2027_12_27_gl22" defer></script>
   <script src="js/sovereign-defense-shield-2027.js?v=2027_12_28_v185" defer></script>
@@ -7257,8 +7251,8 @@
 <script src="js/lazy-assets-2027.js?v=2027_12_06" defer></script>
 <script src="js/mobile-offline-pro-2027.js?v=2027_12_27_v182" defer></script>
 <script src="js/saas-behavior-telemetry-2027.js?v=2027_12_16" defer></script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_12_29_v194" defer></script>
-<script src="js/sovereign-device-bridge-2027.js?v=2027_v203" defer></script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_31_v204" defer></script>
+<script src="js/sovereign-device-bridge-2027.js?v=2027_v204" defer></script>
 <script src="js/sovereign-realtime-sync-core.js?v=2027_rt1" defer></script>
 <script>(function(){var mods=['js/mobile-visual-bi-2027.js?v=2027_12_02_v2','js/mobile-gov-bourse-2027.js?v=2027_12_27_gl20','js/voice-field-filter.js?v=2027_ai9'],loaded=false;function loadSec(){if(loaded)return;loaded=true;mods.forEach(function(src){var s=document.createElement('script');s.src=src;s.defer=true;document.body.appendChild(s);});}window.mgLoadSecondaryMobileModules=loadSec;var c=navigator.connection||{};var weak=Boolean(c.saveData||/^(slow-2g|2g)$/i.test(String(c.effectiveType||''))||!navigator.onLine);if(weak){['pointerdown','touchstart','scroll'].forEach(function(ev){window.addEventListener(ev,loadSec,{once:true,passive:true});});}else{if(window.requestIdleCallback)requestIdleCallback(loadSec,{timeout:2500});else setTimeout(loadSec,1200);}})();</script>
 <script>(function(){var l6Url='js/lang-6pack.js?v=2027_v10_atomic_charter';document.addEventListener('click',function(){var p=document.getElementById('mobileLangPop');if(p&&p.style.display==='flex')p.style.display='none';});var injectL6=function(cb){if(window.__magaiesLang6PackV5){if(cb)cb();return;}var ex=document.querySelector('script[src*="lang-6pack.js"]');if(ex){if(cb)ex.addEventListener('load',cb,{once:true});return;}var s=document.createElement('script');s.src=l6Url;s.async=true;if(cb)s.onload=cb;document.head.appendChild(s);};var getLg=function(){var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh-tw|zh|ur|tr|hi)(?:;|$)/i);return (localStorage.getItem('erp_lang')||(m?m[1]:'ar')||'ar').toLowerCase();};window.setMagaiesSystemLang=window.setMagaiesSystemLang||function(l){l=String(l||'ar').toLowerCase();window.__mgAllowLangWrite=true;localStorage.setItem('erp_lang',l);try{sessionStorage.setItem('erp_lang',l);}catch(_){}for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&/^tenant_\d+_erp_lang$/.test(k))localStorage.setItem(k,l);}window.__mgAllowLangWrite=false;document.cookie='erp_lang='+l+';path=/;max-age=31536000;SameSite=Lax';var p=document.getElementById('mobileLangPop');if(p)p.style.display='none';var d=(l==='ar'||l==='ur')?'rtl':'ltr';document.documentElement.setAttribute('dir',d);document.documentElement.setAttribute('data-i18n-dir',d);document.documentElement.setAttribute('lang',l);if(window.__magaiesLang6PackV5&&window.applyMagaiesMultiLang){window.applyMagaiesMultiLang(l);return;}if(l==='ar')return;injectL6(function(){if(window.applyMagaiesMultiLang)window.applyMagaiesMultiLang(getLg());});};var lg=getLg();var initD=(lg==='ar'||lg==='ur')?'rtl':'ltr';document.documentElement.setAttribute('dir',initD);document.documentElement.setAttribute('data-i18n-dir',initD);document.documentElement.setAttribute('lang',lg);if(lg!=='ar'){injectL6();}else{setTimeout(function(){injectL6();},120);}})();</script>

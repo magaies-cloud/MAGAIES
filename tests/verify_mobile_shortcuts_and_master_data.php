@@ -1,0 +1,172 @@
+<?php
+declare(strict_types=1);
+
+$root = dirname(__DIR__);
+$passed = 0;
+$failed = 0;
+
+function ok(bool $cond, string $label): void {
+    global $passed, $failed;
+    if ($cond) {
+        echo "[PASS] {$label}\n";
+        $passed++;
+    } else {
+        echo "[FAIL] {$label}\n";
+        $failed++;
+    }
+}
+
+// 1. Verify exact top-9 button sequence in mobile-suite.html
+$html = file_get_contents($root . '/mobile-suite.html');
+ok($html !== false, 'mobile-suite.html readable');
+$gridFound = preg_match('#id="operationsGrid">(.*?)</div>\s*<!-- شريط الاختصار والتوسيع#s', (string)$html, $m) === 1;
+ok($gridFound, '#operationsGrid block located');
+
+if ($gridFound) {
+    preg_match_all('#<button[^>]*>.*?<span[^>]*>(.*?)</span>\s*</button>#s', $m[1], $bm);
+    $labels = array_map(static fn($s) => trim(strip_tags($s)), $bm[1]);
+    $expectedTop9 = [
+        'مشتريات',
+        'استلام مشتريات',
+        'مبيعات',
+        'استلام مبيعات',
+        'تقسيم مبيعات',
+        'حركة مالية',
+        'دفتر الأستاذ العام',
+        'أرصدة المخازن',
+        'البيانات الأساسية'
+    ];
+    $actualTop9 = array_slice($labels, 0, 9);
+    ok($actualTop9 === $expectedTop9, 'Top 9 button order exact match: ' . implode(' → ', $actualTop9));
+    ok(!in_array('فاتورة مبيعات', $labels, true), 'Legacy label "فاتورة مبيعات" renamed to "مبيعات"');
+    ok(!in_array('إضافة عميل', $labels, true) && !in_array('إضافة صنف', $labels, true), 'Legacy separate "إضافة عميل" & "إضافة صنف" unified into "البيانات الأساسية"');
+    ok(count($labels) === 34, 'All 34 operation buttons preserved (actual: ' . count($labels) . ')');
+    ok(($labels[9] ?? '') === 'تأكيد' && ($labels[10] ?? '') === 'كاشير POS', 'Remaining buttons immediately follow in original order (تأكيد → كاشير POS → ...)');
+    ok(strpos($m[1], 'MgMobileMasterData2027.open()') !== false, '"البيانات الأساسية" button wired to MgMobileMasterData2027.open()');
+}
+
+// 2. Verify "الأكثر استخداماً لك / ترتيب ذكي / اضبط" header text completely removed
+$bridge = (string)file_get_contents($root . '/js/mobile-actions-bridge-2027.js');
+ok(strpos($bridge, 'الأكثر استخداماً لك') === false, 'Removed "الأكثر استخداماً لك" header sentence');
+ok(strpos($bridge, 'ترتيب ذكي') === false, 'Removed "ترتيب ذكي" header text');
+ok(strpos($bridge, 'mgAiPinsResetBtn') === false, 'Removed "↺ ضبط" header button');
+ok(strpos($bridge, 'id="mgAiPinsRow"') !== false, 'Most-used icon buttons strip (#mgAiPinsRow) preserved cleanly');
+ok(strpos($bridge, "'فاتورة مبيعات': 'مبيعات'") !== false, 'Legacy frequency alias maps "فاتورة مبيعات" to "مبيعات"');
+
+// 3. Verify Unified Mobile Master Data Hub covers all 9 sections
+$md = (string)file_get_contents($root . '/js/mobile-master-data-2027.js');
+$requiredTokens = [
+    'warehouses', 'customers', 'suppliers', 'banks', 'safes', 'items', 'employees', 'cost_centers', 'accounts',
+    'المخازن', 'العملاء', 'الموردين', 'البنوك', 'الخزائن', 'الأصناف', 'الموظفين', 'مراكز الكلفة', 'شجرة الحسابات',
+    'api/get_master_data.php', 'api/save_master_data.php', 'save_warehouse', 'save_customer', 'save_supplier',
+    'save_bank', 'save_safe', 'save_item', 'save_employee', 'save_account', 'openFullItemCard'
+];
+$missing = [];
+foreach ($requiredTokens as $tok) {
+    if (strpos($md, $tok) === false) $missing[] = $tok;
+}
+ok(empty($missing), 'js/mobile-master-data-2027.js implements all 9 Master Data modules & APIs' . (empty($missing) ? '' : ' (missing: ' . implode(',', $missing) . ')'));
+
+// 4. Verify Ledger header has clear labelled "أرصدة الحسابات" switcher pill & updated titles
+$led = (string)file_get_contents($root . '/js/mobile-ledger-pro-2027.js');
+ok(strpos($led, '<span>أرصدة الحسابات</span>') !== false, 'دفتر الأستاذ العام header displays labelled "أرصدة الحسابات" button');
+ok(strpos($led, "balances: 'أرصدة الحسابات'") !== false && strpos($led, "stock: 'أرصدة المخازن'") !== false, 'Ledger modal titles match "أرصدة الحسابات" & "أرصدة المخازن"');
+
+// 5. Verify Back-Swipe & Cache-Busting Integration
+$chrome = (string)file_get_contents($root . '/js/mobile-top-chrome-2027.js');
+ok(strpos($chrome, "'mgMobileMasterDataModal'") !== false, 'mobile-top-chrome-2027.js wires Edge-Swipe Back for #mgMobileMasterDataModal');
+ok(strpos($chrome, 'mobile-master-data-2027.js') !== false, 'mobile-top-chrome-2027.js bootstraps mobile-master-data-2027.js');
+$sw = (string)file_get_contents($root . '/sw.js');
+ok(strpos($sw, 'v204') !== false, 'sw.js cache version bumped to v204');
+
+// 6. JS Balanced Braces/Parens/Brackets Sanity Check (handles nested template ${...}, strings, comments & regex literals)
+$jsFiles = [
+    'js/mobile-master-data-2027.js',
+    'js/mobile-actions-bridge-2027.js',
+    'js/mobile-ledger-pro-2027.js',
+    'js/mobile-suite.js',
+    'js/mobile-top-chrome-2027.js',
+    'sw.js'
+];
+foreach ($jsFiles as $jf) {
+    $src = (string)file_get_contents($root . '/' . $jf);
+    $len = strlen($src);
+    $stack = [];
+    // mode stack: 'code' | 'tmpl' (inside backtick) | 'expr' (inside ${...} of a backtick)
+    $modes = ['code'];
+    $inS = false; $inD = false; $inLC = false; $inBC = false; $inRx = false; $inRxCls = false;
+    $lastSig = '';
+    $err = '';
+    for ($i = 0; $i < $len; $i++) {
+        $ch = $src[$i];
+        $nx = ($i + 1 < $len) ? $src[$i + 1] : '';
+        $mode = $modes[count($modes) - 1];
+
+        if ($inLC) { if ($ch === "\n") $inLC = false; continue; }
+        if ($inBC) { if ($ch === '*' && $nx === '/') { $inBC = false; $i++; } continue; }
+        if ($inS) { if ($ch === '\\') { $i++; continue; } if ($ch === "'") { $inS = false; $lastSig = "'"; } continue; }
+        if ($inD) { if ($ch === '\\') { $i++; continue; } if ($ch === '"') { $inD = false; $lastSig = '"'; } continue; }
+        if ($inRx) {
+            if ($ch === '\\') { $i++; continue; }
+            if ($ch === '[') { $inRxCls = true; continue; }
+            if ($ch === ']') { $inRxCls = false; continue; }
+            if ($ch === '/' && !$inRxCls) { $inRx = false; $lastSig = 'R'; }
+            continue;
+        }
+        if ($mode === 'tmpl') {
+            if ($ch === '\\') { $i++; continue; }
+            if ($ch === '`') { array_pop($modes); $lastSig = '`'; continue; }
+            if ($ch === '$' && $nx === '{') {
+                $modes[] = 'expr';
+                $stack[] = '${';
+                $lastSig = '{';
+                $i++;
+                continue;
+            }
+            continue;
+        }
+
+        if ($ch === '/' && $nx === '/') { $inLC = true; $i++; continue; }
+        if ($ch === '/' && $nx === '*') { $inBC = true; $i++; continue; }
+        if ($ch === "'") { $inS = true; continue; }
+        if ($ch === '"') { $inD = true; continue; }
+        if ($ch === '`') { $modes[] = 'tmpl'; continue; }
+        if ($ch === '/') {
+            // Heuristic: regex literal if preceded by operator/punctuation or keyword, not identifier/number/closing bracket
+            if ($lastSig === '' || strpos('({[=,:;!&|?+-*~^<>', $lastSig) !== false) {
+                $inRx = true; $inRxCls = false; continue;
+            }
+        }
+        if ($ch === '{' || $ch === '(' || $ch === '[') {
+            $stack[] = $ch;
+            $lastSig = $ch;
+        } elseif ($ch === '}' || $ch === ')' || $ch === ']') {
+            $top = array_pop($stack);
+            if ($ch === '}' && $top === '${' && $mode === 'expr') {
+                array_pop($modes);
+                $lastSig = '}';
+                continue;
+            }
+            $want = ($ch === '}' ? '{' : ($ch === ')' ? '(' : '['));
+            if ($top !== $want) { $err = "mismatched '$ch' (expected close of '$top') at byte $i"; break; }
+            $lastSig = $ch;
+        } elseif (!ctype_space($ch)) {
+            if (ctype_alnum($ch) || $ch === '_' || $ch === '$') {
+                // Capture keywords like return/case/typeof/in/of/new/delete/throw that can precede regex
+                $wStart = $i;
+                while ($i + 1 < $len && (ctype_alnum($src[$i + 1]) || $src[$i + 1] === '_' || $src[$i + 1] === '$')) $i++;
+                $word = substr($src, $wStart, $i - $wStart + 1);
+                $lastSig = in_array($word, ['return','case','typeof','void','delete','throw','in','of','instanceof','new','else','do','yield','await'], true) ? ';' : 'I';
+            } else {
+                $lastSig = $ch;
+            }
+        }
+    }
+    if ($err === '' && ($inS || $inD || $inBC || $inRx || count($modes) !== 1)) $err = 'unclosed string/template/comment/regex';
+    if ($err === '' && !empty($stack)) $err = 'unclosed ' . implode('', $stack);
+    ok($err === '', "JS structural balance: {$jf}" . ($err !== '' ? " ({$err})" : ''));
+}
+
+echo "\n=======================================================\n";
+echo "Mobile Shortcuts & Master Data Suite: {$passed} PASSED, {$failed} FAILED\n";
+exit($failed > 0 ? 1 : 0);

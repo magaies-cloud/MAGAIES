@@ -976,9 +976,13 @@ class WhatsAppClient {
                                         continue;
                                     }
                                     if (isMarketBrokerCmd && !hasStmtOrBalanceKw && !hasPinInquiryKw) {
-                                        if (this.isTenantSession && this.tenantId && !/^(?:#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة)/iu.test(normalizedText)) {
-                                            const isRegBrk = await this._isRegisteredTenantSender(this.tenantId, txtSenderPhone, '', 'statement');
-                                            if (!isRegBrk) continue;
+                                        if (this.isTenantSession && this.tenantId) {
+                                            const activeBrkPin = (this.pendingRoutingPinByJid.get(jid)?.pin || '') + ' ' + normalizedText;
+                                            const isRegBrk = await this._isRegisteredTenantSender(this.tenantId, txtSenderPhone, activeBrkPin, 'statement');
+                                            if (!isRegBrk) {
+                                                log(this.userId, `🛡️ Preventive Privacy Shield: Silent ignore of bourse command from unregistered/disabled sender (${txtSenderPhone})`);
+                                                continue;
+                                            }
                                         }
                                         const brokerPayload = JSON.stringify({ text: normalizedText, pushName: msg.pushName || 'تاجر بالسوق', phone: jid.split('@')[0] });
                                         const hasLocalBroker = fs.existsSync('C:/xampp/htdocs/ELSAJANA2/magaies/api/market_broker_ticker.php');
@@ -1741,6 +1745,33 @@ class WhatsAppClient {
         }
     }
 
+    async _fetchGovernanceFooter(tenantId, phone, accessMode = 'detailed') {
+        const fallback = (accessMode === 'balance_only')
+            ? '📌 *الخدمة الذاتية:* أرسل *ر* أو *رصيد* لمعرفة رصيدك الفوري\n🌐 https://elsajana.com'
+            : '📌 *الخدمة الذاتية:* *ر* (الرصيد) | *ك* (كشف الحساب) | *ي* (اليومية)\n🌐 https://elsajana.com';
+        try {
+            const isWin = process.platform === 'win32';
+            const eps = isWin
+                ? [`http://127.0.0.1/ELSAJANA2/magaies/api/inbound_receipts.php?action=governance_footer&tenant_id=${tenantId}`, `http://127.0.0.1/api/inbound_receipts.php?action=governance_footer&tenant_id=${tenantId}`]
+                : [`http://127.0.0.1/api/inbound_receipts.php?action=governance_footer&tenant_id=${tenantId}`, `https://elsajana.com/api/inbound_receipts.php?action=governance_footer&tenant_id=${tenantId}`];
+            for (const ep of eps) {
+                try {
+                    const r = await fetch(ep, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-Local-Sync-Secret': process.env.SAAS_ADMIN_TOKEN || 'SUPER_ADMIN_SECRET_2026' },
+                        body: JSON.stringify({ phone: String(phone || ''), access_mode: accessMode, include_bourse: true }),
+                        signal: AbortSignal.timeout(2500)
+                    });
+                    if (r.ok) {
+                        const d = await r.json();
+                        if (d && d.success && d.footer) return String(d.footer);
+                    }
+                } catch (_) {}
+            }
+        } catch (_) {}
+        return fallback;
+    }
+
     async _isRegisteredTenantSender(tenantId, senderPhone, caption = '', purpose = 'receipt') {
         try {
             const tail = String(senderPhone || '').replace(/\D+/g, '').slice(-9);
@@ -1912,7 +1943,8 @@ class WhatsAppClient {
                     `👋 *أهلاً ومرحباً بكم — ${welcomeName}*\n` +
                     `━━━━━━━━━━━━━━\n` +
                     `📥 تم استلام إشعاركم البنكي بنجاح وجاري الفحص والتدقيق الآن...\n` +
-                    `⏳ سيصلكم خلال لحظات *ملخص مفصّل* بجميع الإشعارات المستلمة وحالتها.`;
+                    `⏳ سيصلكم خلال لحظات *ملخص مفصّل* بجميع الإشعارات المستلمة وحالتها.\n` +
+                    `🌐 https://elsajana.com`;
                 const preWelcId = 'MGSY' + Date.now().toString(16).toUpperCase() + Math.random().toString(16).slice(2, 8).toUpperCase();
                 this.processedWaMsgIds.add(preWelcId);
                 sock.sendMessage(remoteJid, { text: welcomeTxt }, { quoted: firstItem.msg, messageId: preWelcId })
@@ -2317,7 +2349,8 @@ class WhatsAppClient {
                         replyParts.push(`━━━━━━━━━━━━━━\n🙏 *إشعاراتكم الآن تحت التدقيق والمراجعة ولا تنزل في الحساب نهائياً إلا بعد اعتمادها وترحيلها من الإدارة المالية؛ نرجو التكرم بالانتظار وسيصلكم إشعار رقيق ومفصّل فور الاعتماد برصيدكم المحدّث.*`);
                     }
                     if (replyParts.length > 0) {
-                        replyParts.push('━━━━━━━━━━━━━━\n📌 *الخدمة الذاتية:* *ر* (الرصيد) | *ك* (كشف الحساب) | *ي* (اليومية)\n🌐 https://elsajana.com');
+                        const govBatchFooter = await this._fetchGovernanceFooter(this.tenantId || tenantId || 1, firstItem.senderPhone || '', 'detailed');
+                        replyParts.push(`━━━━━━━━━━━━━━\n${govBatchFooter}`);
                         const fullTextFallback = replyParts.join('\n');
                         let sentAsRoyalCard = false;
                         try {
@@ -2347,7 +2380,7 @@ class WhatsAppClient {
                                 const waitLineCap = finalAgg.pending.length > 0
                                     ? `\n🙏 *إشعاراتكم تحت التدقيق ولا تنزل في الحساب إلا بعد الاعتماد والترحيل من الإدارة المالية — سيصلكم إشعار فور الاعتماد برصيدكم المحدّث.*`
                                     : '';
-                                const shortCap = `🏛️ *منظومة السيطرة المحاسبية — ${orgTitle}*\n👤 ${custTitle}${waitLineCap}\n📌 *الخدمة الذاتية:* ر (الرصيد) | ك (كشف الحساب) | ي (اليومية)\n🌐 https://elsajana.com`;
+                                const shortCap = `🏛️ *منظومة السيطرة المحاسبية — ${orgTitle}*\n👤 ${custTitle}${waitLineCap}\n${govBatchFooter}`;
                                 const preCardMsgId = 'MGSY' + Date.now().toString(16).toUpperCase() + Math.random().toString(16).slice(2, 8).toUpperCase();
                                 this.processedWaMsgIds.add(preCardMsgId);
                                 const sentCard = await finalAgg.sock.sendMessage(remoteJid, { image: cardBuf, caption: shortCap }, { quoted: finalAgg.firstMsg, messageId: preCardMsgId });
@@ -2591,7 +2624,10 @@ class WhatsAppClient {
                     try {
                         const stmtImg = await this._renderRoyalStatementCard({ ...data.voucher_data, tenant_id: data.voucher_data.tenant_id || Number(tenantId) || 1 });
                         if (stmtImg && stmtImg.length > 1000) {
-                            const sCap = `📊 *منظومة السيطرة المحاسبية — بطاقة كشف الحساب المعتمد (${data.entity_name})*\n📌 الخدمة الذاتية: ر (الرصيد) | ك (كشف الحساب) | ي (اليومية)\n🌐 https://elsajana.com`;
+                            const sCapFooter = (data.footer_text && String(data.footer_text).trim())
+                                ? String(data.footer_text).trim()
+                                : '📌 الخدمة الذاتية: ر (الرصيد) | ك (كشف الحساب) | ي (اليومية)\n🌐 https://elsajana.com';
+                            const sCap = `📊 *منظومة السيطرة المحاسبية — بطاقة كشف الحساب المعتمد (${data.entity_name})*\n${sCapFooter}`;
                             const preStmtMsgId = 'MGSY' + Date.now().toString(16).toUpperCase() + Math.random().toString(16).slice(2, 8).toUpperCase();
                             this.processedWaMsgIds.add(preStmtMsgId);
                             const imgMsg = await sock.sendMessage(remoteJid, { image: stmtImg, caption: sCap }, { quoted: msg, messageId: preStmtMsgId });
