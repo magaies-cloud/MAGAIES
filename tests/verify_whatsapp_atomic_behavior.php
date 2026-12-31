@@ -241,7 +241,20 @@ if (file_exists($root . '/db_bridge.php')) {
     }
 }
 
+$isLiveMysql = false;
 if ($pdo instanceof PDO) {
+    try {
+        $drv = strtolower((string)$pdo->getAttribute(PDO::ATTR_DRIVER_NAME));
+        if ($drv === 'mysql') {
+            $pdo->query("SELECT 1 FROM customers LIMIT 0");
+            $isLiveMysql = true;
+        }
+    } catch (Throwable $eChk) {
+        $isLiveMysql = false;
+    }
+}
+
+if ($isLiveMysql) {
     echo "\n--- Live MySQL Sandbox End-to-End Proofs (Isolated Tenant 999881, 0 Leftovers) ---\n";
     define('INBOUND_RECEIPTS_LIB_ONLY', true);
     require_once $root . '/api/inbound_receipts.php';
