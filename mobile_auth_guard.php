@@ -61,14 +61,14 @@ if (!function_exists('mg_is_loopback_request')) {
             return $envSecret;
         }
         $rootDir = realpath(__DIR__) ?: __DIR__;
+        // Deploy-stable seed (never use fileinode of a tracked PHP file, which changes on git reset/deploy and logs out mobile devices)
         $hostSeed = implode('|', [
             $rootDir,
             php_uname('n'),
-            (string)@fileinode($rootDir . '/mobile_auth_guard.php'),
             (string)(getenv('DB_PASS') ?: getenv('MYSQL_PASSWORD') ?: ''),
             (string)(getenv('DB_NAME') ?: '')
         ]);
-        return hash('sha256', 'MG_SOVEREIGN_HMAC_V2|' . $hostSeed);
+        return hash('sha256', 'MG_SOVEREIGN_HMAC_V3|' . $hostSeed);
     }
 
     function mg_generate_device_token(int $userId, int $tenantId, string $username, string $role = 'admin'): string {
@@ -324,6 +324,13 @@ if (!function_exists('mg_is_loopback_request')) {
         $user = mg_authenticate_user($pdo);
 
         if (!$user) {
+            if (!headers_sent() && !empty($_COOKIE['mg_device_auth'])) {
+                $isHttpsClr = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                    || ((int)($_SERVER['SERVER_PORT'] ?? 80) === 443)
+                    || (strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
+                @setcookie('mg_device_auth', '', ['expires' => time() - 3600, 'path' => '/', 'secure' => $isHttpsClr, 'httponly' => true, 'samesite' => 'Lax']);
+                @setcookie('session_active', '', ['expires' => time() - 3600, 'path' => '/', 'secure' => $isHttpsClr, 'httponly' => false, 'samesite' => 'Lax']);
+            }
             if ($isApi) {
                 http_response_code(401);
                 header('Content-Type: application/json; charset=UTF-8');
@@ -373,7 +380,16 @@ if (!function_exists('mg_is_loopback_request')) {
                     $modsArr = $rawMods ? json_decode((string)$rawMods, true) : null;
                     if (is_array($modsArr)) {
                         $blocked = false;
-                        if ($isMobDev) {
+                        if ($slug === 'store') {
+                            $hasStoreCfg = in_array('store_opt_configured', $modsArr, true)
+                                || in_array('mobile_store', $modsArr, true)
+                                || in_array('desk_store', $modsArr, true);
+                            if ($hasStoreCfg) {
+                                $blocked = $isMobDev
+                                    ? !in_array('mobile_store', $modsArr, true)
+                                    : !in_array('desk_store', $modsArr, true);
+                            }
+                        } elseif ($isMobDev) {
                             $hasMobCfg = in_array('sys_opt_configured', $modsArr, true);
                             if (!$hasMobCfg) { foreach ($modsArr as $mk) { if (strpos((string)$mk, 'mobile_') === 0) { $hasMobCfg = true; break; } } }
                             $isSmartNew = in_array($slug, $smartNewSlugs, true);

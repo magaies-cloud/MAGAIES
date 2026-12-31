@@ -304,6 +304,10 @@
     'warm-alabaster': '#F3E6CC', 'pure-platinum': '#EEF3F9', 'pearl-platinum': '#DCE4EE',
     'midnight-executive': '#04091A', 'sepia-brown': '#18100C', 'obsidian-charcoal': '#000000', 'twilight-indigo': '#111827'
   };
+  const MOBILE_TO_DESKTOP_THEME = {
+    'warm-alabaster': 'warm_cream', 'pure-platinum': 'ultra_white', 'pearl-platinum': 'exec_gray',
+    'midnight-executive': 'midnight_obsidian', 'sepia-brown': 'mocha_brown', 'obsidian-charcoal': 'pure_oled', 'twilight-indigo': 'slate_twilight'
+  };
   const MOBILE_FONT_STACKS = {
     'default': "'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif",
     'ibm_plex': "'IBM Plex Sans Arabic', 'Cairo', system-ui, sans-serif",
@@ -311,6 +315,9 @@
     'almarai': "'Almarai', 'Cairo', system-ui, sans-serif"
   };
   let _syncingMobileDna = false;
+  let _themeMo = null;
+  let _themeContrastT1 = null;
+  let _themeContrastT2 = null;
 
   function readCookieVal(name) {
     try {
@@ -447,28 +454,32 @@
     try {
       const c = resolveMobileVisualConfig(preferRootAttr);
       const isAdaptive = root.classList.contains('mg-dom-adaptive');
-      root.classList.add('mg-dom-mobile-dna');
-      root.setAttribute('data-mobile-theme', c.mobTheme);
-      root.setAttribute('data-theme-mode', c.isLight ? 'light' : 'dark');
-      root.classList.toggle('light-theme', c.isLight);
-      root.classList.toggle('dark-theme', !c.isLight);
+      const deskTheme = MOBILE_TO_DESKTOP_THEME[c.mobTheme] || 'midnight_obsidian';
+      if (!root.classList.contains('mg-dom-mobile-dna')) root.classList.add('mg-dom-mobile-dna');
+      if (root.getAttribute('data-mobile-theme') !== c.mobTheme) root.setAttribute('data-mobile-theme', c.mobTheme);
+      if (root.getAttribute('data-theme') !== deskTheme) root.setAttribute('data-theme', deskTheme);
+      const modeStr = c.isLight ? 'light' : 'dark';
+      if (root.getAttribute('data-theme-mode') !== modeStr) root.setAttribute('data-theme-mode', modeStr);
+      if (root.classList.contains('light-theme') !== c.isLight) root.classList.toggle('light-theme', c.isLight);
+      if (root.classList.contains('dark-theme') !== !c.isLight) root.classList.toggle('dark-theme', !c.isLight);
       if (document.body) {
-        document.body.setAttribute('data-mobile-theme', c.mobTheme);
-        document.body.setAttribute('data-theme-mode', c.isLight ? 'light' : 'dark');
-        document.body.classList.toggle('light-theme', c.isLight);
-        document.body.classList.toggle('dark-theme', !c.isLight);
+        if (document.body.getAttribute('data-mobile-theme') !== c.mobTheme) document.body.setAttribute('data-mobile-theme', c.mobTheme);
+        if (document.body.getAttribute('data-theme') !== deskTheme) document.body.setAttribute('data-theme', deskTheme);
+        if (document.body.getAttribute('data-theme-mode') !== modeStr) document.body.setAttribute('data-theme-mode', modeStr);
+        if (document.body.classList.contains('light-theme') !== c.isLight) document.body.classList.toggle('light-theme', c.isLight);
+        if (document.body.classList.contains('dark-theme') !== !c.isLight) document.body.classList.toggle('dark-theme', !c.isLight);
       }
 
       // Sync exact Mobile Suite Font Family, Scale % & Weight
       if (c.font !== 'default') {
-        root.setAttribute('data-mobile-font', c.font);
-        root.setAttribute('data-magaiees-font', c.font);
-      } else {
+        if (root.getAttribute('data-mobile-font') !== c.font) root.setAttribute('data-mobile-font', c.font);
+        if (root.getAttribute('data-magaiees-font') !== c.font) root.setAttribute('data-magaiees-font', c.font);
+      } else if (root.hasAttribute('data-mobile-font')) {
         root.removeAttribute('data-mobile-font');
       }
       root.style.setProperty('--mg-dom-font-family', c.fontStack);
       root.style.setProperty('--mobile-font-scale', (c.scalePct / 100).toFixed(3));
-      root.setAttribute('data-mobile-scale-pct', String(c.scalePct));
+      if (root.getAttribute('data-mobile-scale-pct') !== String(c.scalePct)) root.setAttribute('data-mobile-scale-pct', String(c.scalePct));
       if (isAdaptive) {
         root.style.setProperty('font-size', (16 * (c.scalePct / 100)).toFixed(2) + 'px', 'important');
       } else {
@@ -476,25 +487,36 @@
       }
 
       if (c.weight && c.weight !== 'auto') {
-        root.setAttribute('data-mg-master-weight', c.weight);
+        if (root.getAttribute('data-mg-master-weight') !== c.weight) root.setAttribute('data-mg-master-weight', c.weight);
         root.style.setProperty('--mg-master-weight', c.weight);
       } else {
-        root.removeAttribute('data-mg-master-weight');
+        if (root.hasAttribute('data-mg-master-weight')) root.removeAttribute('data-mg-master-weight');
         root.style.removeProperty('--mg-master-weight');
       }
-      if (c.boldFlag) root.setAttribute('data-font-weight', 'bold');
-      else root.removeAttribute('data-font-weight');
-      if (c.sunlight) root.setAttribute('data-sunlight-mode', 'true');
-      else root.removeAttribute('data-sunlight-mode');
+      if (c.boldFlag) {
+        if (root.getAttribute('data-font-weight') !== 'bold') root.setAttribute('data-font-weight', 'bold');
+      } else if (root.hasAttribute('data-font-weight')) {
+        root.removeAttribute('data-font-weight');
+      }
+      if (c.sunlight) {
+        if (root.getAttribute('data-sunlight-mode') !== 'true') root.setAttribute('data-sunlight-mode', 'true');
+      } else if (root.hasAttribute('data-sunlight-mode')) {
+        root.removeAttribute('data-sunlight-mode');
+      }
 
       // Update browser address bar theme-color to exact active Mobile theme canvas
       const mt = document.querySelector('meta[name="theme-color"]');
-      if (mt && MOBILE_THEME_BG[c.mobTheme]) mt.setAttribute('content', MOBILE_THEME_BG[c.mobTheme]);
+      if (mt && MOBILE_THEME_BG[c.mobTheme] && mt.getAttribute('content') !== MOBILE_THEME_BG[c.mobTheme]) {
+        mt.setAttribute('content', MOBILE_THEME_BG[c.mobTheme]);
+      }
 
       applyMobileBourseDnaToTracks(c);
       observeBourseTracksForMobileDna();
       return c;
     } finally {
+      if (_themeMo && typeof _themeMo.takeRecords === 'function') {
+        try { _themeMo.takeRecords(); } catch (_) {}
+      }
       _syncingMobileDna = false;
     }
   }
@@ -1114,14 +1136,30 @@
         });
         mo.observe(document.body, { childList: true, subtree: true });
 
-        const themeMo = new MutationObserver(() => {
+        _themeMo = new MutationObserver((muts) => {
+          if (_syncingMobileDna) return;
+          let themeChanged = false;
+          for (let i = 0; i < muts.length; i++) {
+            const an = muts[i].attributeName;
+            if (an === 'data-theme' || an === 'data-light-tone') { themeChanged = true; break; }
+            if (an === 'class') {
+              const oldV = String(muts[i].oldValue || '');
+              const curV = String(document.documentElement.className || '');
+              const oldL = /\blight-theme\b/.test(oldV);
+              const curL = /\blight-theme\b/.test(curV);
+              if (oldL !== curL) { themeChanged = true; break; }
+            }
+          }
+          if (!themeChanged) return;
           if (document.documentElement.classList.contains('mg-dom-enabled')) {
             syncMobileVisualDnaToDom(true);
           }
-          setTimeout(enforceStandaloneContrastSweep, 40);
-          setTimeout(enforceStandaloneContrastSweep, 320);
+          if (_themeContrastT1) clearTimeout(_themeContrastT1);
+          if (_themeContrastT2) clearTimeout(_themeContrastT2);
+          _themeContrastT1 = setTimeout(enforceStandaloneContrastSweep, 60);
+          _themeContrastT2 = setTimeout(enforceStandaloneContrastSweep, 340);
         });
-        themeMo.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'data-light-tone'] });
+        _themeMo.observe(document.documentElement, { attributes: true, attributeOldValue: true, attributeFilter: ['class', 'data-theme', 'data-light-tone'] });
         window.addEventListener('storage', (ev) => {
           if (!ev || !ev.key) return;
           if (/magaiees_mobile_theme|magaies_active_theme|magaiees_font|magaies_mobile_font|magaiees_typography/.test(ev.key)) {
