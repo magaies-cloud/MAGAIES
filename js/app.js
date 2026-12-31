@@ -236,7 +236,7 @@ JSON.parse = function(val) {
         'erp_roles_v1', 'erp_checks_v1', 'erp_gl_v1', 'erp_single_receipts_v1',
         'erp_single_payments_v1', 'erp_bank_transfers_v1', 'erp_safe_transfers_v1',
         'erp_partners_v1', 'erp_employees_v1', 'erp_cost_centers_v1',
-        'erp_payroll_v1', 'erp_reserved_sales_v1', 'erp_delivery_notes_v1', 'erp_warehouse_transfers_v1', 'erp_inventory_adjustments_v1',
+        'erp_payroll_v1', 'erp_reserved_sales_v1', 'erp_delivery_notes_v1', 'erp_purchase_receipts_v1', 'erp_warehouse_transfers_v1', 'erp_stock_transfers_v1', 'erp_inventory_adjustments_v1',
         'erp_accounts_v1',
         'erp_jobs_v1',
         'erp_audit_logs'
@@ -1791,6 +1791,9 @@ JSON.parse = function(val) {
             "Authorization": token ? `Bearer ${token}` : ""
         };
         if (tid) headers["X-Tenant-Id"] = tid;
+        if (window.MagaiesRealtimeCore && typeof window.MagaiesRealtimeCore.getClientMode === 'function') {
+            headers["X-Client-Mode"] = window.MagaiesRealtimeCore.getClientMode();
+        }
         return headers;
     }
 
@@ -1913,6 +1916,12 @@ JSON.parse = function(val) {
                 } else {
                     currentDirty.forEach(k => dirtyKeys.delete(k));
                     persistDirtyKeys();
+                    if (Array.isArray(data.governance_blocked) && data.governance_blocked.length > 0) {
+                        try { window.dispatchEvent(new CustomEvent('magaies:governance-blocked', { detail: data.governance_blocked })); } catch (_) {}
+                    }
+                    if (window.MagaiesRealtimeCore && typeof window.MagaiesRealtimeCore.notifyLocalMutation === 'function') {
+                        try { window.MagaiesRealtimeCore.notifyLocalMutation(currentDirty, data.sync_seq || 0); } catch (_) {}
+                    }
                     console.log("Cloud Sync: Strict Backup Successful");
                     resolve(data);
                 }

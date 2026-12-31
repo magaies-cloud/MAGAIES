@@ -628,10 +628,10 @@ if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && 
 <?php include 'includes/studio-modals.php'; ?>
 <script src="js/localforage.min.js"></script>
 <script>if ('caches' in window) { caches.keys().then(ks => ks.forEach(k => { if (!k.includes('bal-sync-v10')) caches.delete(k); })).catch(()=>{}); }</script>
-<script src="js/app.js?v=<?= file_exists(__DIR__ . '/js/app.js') ? filemtime(__DIR__ . '/js/app.js') : time() ?>_v30"></script>
-<script src="js/preview-balances.js?v=<?= file_exists(__DIR__ . '/js/preview-balances.js') ? filemtime(__DIR__ . '/js/preview-balances.js') : time() ?>_v30"></script>
+<script src="js/app.js?v=<?= file_exists(__DIR__ . '/js/app.js') ? filemtime(__DIR__ . '/js/app.js') : '2027' ?>_v30"></script>
+<script src="js/preview-balances.js?v=<?= file_exists(__DIR__ . '/js/preview-balances.js') ? filemtime(__DIR__ . '/js/preview-balances.js') : '2027' ?>_v30"></script>
 
 <!-- bg-media lazy-loaded via includes/header.php -->
-<script src="js/entity-smart-ai-context.js?v=<?= file_exists(__DIR__ . '/js/entity-smart-ai-context.js') ? filemtime(__DIR__ . '/js/entity-smart-ai-context.js') : time() ?>" defer></script>
+<script src="js/entity-smart-ai-context.js?v=<?= file_exists(__DIR__ . '/js/entity-smart-ai-context.js') ? filemtime(__DIR__ . '/js/entity-smart-ai-context.js') : '2027' ?>" defer></script>
 </body>
 </html>

@@ -116,10 +116,10 @@ $page_title = 'لوحة التحكم';
     var sessMode = (sessCookieMatch ? sessCookieMatch[1] : '') || (function(){ try { return sessionStorage.getItem('mg_session_ui_mode') || ''; } catch(_) { return ''; } })();
 
     if (params.get('force_desktop') === '1') {
-        document.cookie = 'mg_session_ui_mode=desktop; path=/; SameSite=Lax';
+        document.cookie = 'mg_session_ui_mode=desktop; path=/; max-age=31536000; SameSite=Lax';
         try { sessionStorage.setItem('mg_session_ui_mode', 'desktop'); localStorage.removeItem('magaiees_view_preference'); } catch(_) {}
     } else if (params.get('force_mobile') === '1') {
-        document.cookie = 'mg_session_ui_mode=mobile; path=/; SameSite=Lax';
+        document.cookie = 'mg_session_ui_mode=mobile; path=/; max-age=31536000; SameSite=Lax';
         try { sessionStorage.setItem('mg_session_ui_mode', 'mobile'); } catch(_) {}
         window.location.replace('mobile-dashboard.php?force_mobile=1');
     } else if (!isLaptopOrPC && sessMode !== 'desktop') {
@@ -132,7 +132,7 @@ $page_title = 'لوحة التحكم';
 })();
 function switchToMobileEdition() {
     if (window.MgSovereignDeviceBridge) { window.MgSovereignDeviceBridge.switchToMobile(); return; }
-    document.cookie = 'mg_session_ui_mode=mobile; path=/; SameSite=Lax';
+    document.cookie = 'mg_session_ui_mode=mobile; path=/; max-age=31536000; SameSite=Lax';
     try { sessionStorage.setItem('mg_session_ui_mode', 'mobile'); localStorage.removeItem('magaiees_view_preference'); } catch(_) {}
     window.location.href = 'mobile-dashboard.php?force_mobile=1';
 }

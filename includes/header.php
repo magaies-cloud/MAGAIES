@@ -407,9 +407,9 @@ window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCf
     if (!document.querySelector('link[href*="theme.css"]')) { var _th=document.createElement('link'); _th.rel='stylesheet'; _th.href='css/theme.css?v=<?= file_exists(__DIR__ . "/../css/theme.css") ? filemtime(__DIR__ . "/../css/theme.css") : "12" ?>'; (document.head||document.documentElement).appendChild(_th); }
 }catch(e){}})();
 </script>
-<link rel="stylesheet" href="css/magaiees-royal-buttons.css?v=<?= file_exists(__DIR__ . '/../css/magaiees-royal-buttons.css') ? filemtime(__DIR__ . '/../css/magaiees-royal-buttons.css') : time() ?>">
-<link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=<?= file_exists(__DIR__ . '/../css/ophthalmic-ergonomics-2027.css') ? filemtime(__DIR__ . '/../css/ophthalmic-ergonomics-2027.css') : time() ?>">
-<link id="magaies-featherweight-layers-css" rel="stylesheet" href="css/featherweight-layers-2027.css?v=<?= file_exists(__DIR__ . '/../css/featherweight-layers-2027.css') ? filemtime(__DIR__ . '/../css/featherweight-layers-2027.css') : time() ?>">
+<link rel="stylesheet" href="css/magaiees-royal-buttons.css?v=<?= file_exists(__DIR__ . '/../css/magaiees-royal-buttons.css') ? filemtime(__DIR__ . '/../css/magaiees-royal-buttons.css') : '2027' ?>">
+<link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=<?= file_exists(__DIR__ . '/../css/ophthalmic-ergonomics-2027.css') ? filemtime(__DIR__ . '/../css/ophthalmic-ergonomics-2027.css') : '2027' ?>">
+<link id="magaies-featherweight-layers-css" rel="stylesheet" href="css/featherweight-layers-2027.css?v=<?= file_exists(__DIR__ . '/../css/featherweight-layers-2027.css') ? filemtime(__DIR__ . '/../css/featherweight-layers-2027.css') : '2027' ?>">
 <link id="magaies-desktop-on-mobile-pro-css" rel="stylesheet" href="css/desktop-on-mobile-pro-2027.css?v=<?= @filemtime(__DIR__ . '/../css/desktop-on-mobile-pro-2027.css') ?: '2027_v193' ?>">
 <link id="magaies-sovereign-multidevice-css" rel="stylesheet" href="css/sovereign-multidevice-2027.css?v=<?= @filemtime(__DIR__ . '/../css/sovereign-multidevice-2027.css') ?: '2027_v193' ?>">
 <link id="magaies-sovereign-theme-contrast-css" rel="stylesheet" href="css/sovereign-theme-contrast-2027.css?v=<?= @filemtime(__DIR__ . '/../css/sovereign-theme-contrast-2027.css') ?: '2027_v193' ?>">
@@ -420,6 +420,7 @@ window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCf
 <script defer src="js/system-options-expert-guide.js?v=<?= file_exists(__DIR__ . '/../js/system-options-expert-guide.js') ? filemtime(__DIR__ . '/../js/system-options-expert-guide.js') : '2027_v1' ?>"></script>
 <script defer src="js/global-notification-badges.js?v=<?= file_exists(__DIR__ . '/../js/global-notification-badges.js') ? filemtime(__DIR__ . '/../js/global-notification-badges.js') : '2027_v2' ?>"></script>
 <script defer src="js/erp_alerts_guard.js?v=20260902_v1"></script>
+<script defer src="js/sovereign-realtime-sync-core.js?v=<?= @filemtime(__DIR__ . '/../js/sovereign-realtime-sync-core.js') ?: '2027_rt1' ?>"></script>
 <header class="premium-header magical-glass-header <?php echo isset($header_theme_class) ? $header_theme_class : ''; ?>" style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:6px 12px !important; margin:0 !important; width:100% !important; max-width:100% !important; height:auto !important; min-height:0 !important; box-sizing:border-box !important; zoom:1 !important;">
     <?php
     $dynamic_svg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7.5" height="7.5" rx="2" fill="#fde047" stroke="#ffffff" stroke-width="1.4"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2" fill="#38bdf8" stroke="#ffffff" stroke-width="1.4"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2" fill="#34d399" stroke="#ffffff" stroke-width="1.4"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" fill="#f59e0b" stroke="#ffffff" stroke-width="1.4"/></svg>';

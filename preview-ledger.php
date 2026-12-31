@@ -729,9 +729,9 @@ try {
 } catch(e){}
 </script>
 <script src="js/localforage.min.js"></script>
-<script src="js/app.js?v=<?= file_exists(__DIR__ . '/js/app.js') ? filemtime(__DIR__ . '/js/app.js') : time() ?>"></script>
-<script src="js/general-ledger.js?v=<?= file_exists(__DIR__ . '/js/general-ledger.js') ? filemtime(__DIR__ . '/js/general-ledger.js') : time() ?>"></script>
-<script src="js/preview-ledger.js?v=<?= file_exists(__DIR__ . '/js/preview-ledger.js') ? filemtime(__DIR__ . '/js/preview-ledger.js') : time() ?>"></script>
+<script src="js/app.js?v=<?= file_exists(__DIR__ . '/js/app.js') ? filemtime(__DIR__ . '/js/app.js') : '2027' ?>"></script>
+<script src="js/general-ledger.js?v=<?= file_exists(__DIR__ . '/js/general-ledger.js') ? filemtime(__DIR__ . '/js/general-ledger.js') : '2027' ?>"></script>
+<script src="js/preview-ledger.js?v=<?= file_exists(__DIR__ . '/js/preview-ledger.js') ? filemtime(__DIR__ . '/js/preview-ledger.js') : '2027' ?>"></script>
 <script defer src="js/erp-whatsapp-suite.js?v=20261113_v36"></script>
 
 <!-- bg-media lazy-loaded via includes/header.php -->

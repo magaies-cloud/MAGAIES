@@ -168,6 +168,15 @@ if (!function_exists('agEnsureTables')) {
                 $pdo->commit();
                 $started = false;
             }
+            // ⚡ Notify Unified Real-Time Sync Core so Laptop & Desktop-on-Mobile screens immediately reflect Mobile Engine commits
+            if (!$pdo->inTransaction() && file_exists(__DIR__ . '/sovereign_realtime_sync_core.php')) {
+                try {
+                    require_once __DIR__ . '/sovereign_realtime_sync_core.php';
+                    if (function_exists('mgRtPublishMutation')) {
+                        mgRtPublishMutation($pdo, (int)$tid, (string)$module, (string)$eventType, 'seal', 'mobile_engine', (string)($actor ?: 'النظام'));
+                    }
+                } catch (Throwable $rtSealErr) {}
+            }
             // Dispatch critical WhatsApp alert AFTER committing DB lock so mobile writes never stall under lock
             if ($sev === 'critical') {
                 $waSent = agDispatchOwnerWhatsApp($pdo, $tid, $module, $eventType, $actor ?: 'النظام', $cleanDet, $amount, $seal) ? 1 : 0;

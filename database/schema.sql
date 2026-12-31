@@ -9,7 +9,7 @@
 
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
-SET SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO';
+SET SQL_MODE = 'ANSI_QUOTES,NO_AUTO_VALUE_ON_ZERO';
 
 CREATE DATABASE IF NOT EXISTS `magaees`
   DEFAULT CHARACTER SET utf8mb4
@@ -65,32 +65,43 @@ CREATE TABLE "accounts" (
 );
 
 -- ----------------------------------------------------------------------
--- Table: `alert_logs`
+-- Table: `alert_logs` (Multi-Tenant Sovereign Alert Matrix)
 -- ----------------------------------------------------------------------
 DROP TABLE IF EXISTS `alert_logs`;
 CREATE TABLE "alert_logs" (
   "id" int NOT NULL AUTO_INCREMENT,
-  "rule_key" varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  "severity" varchar(10) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  "tenant_id" int NOT NULL DEFAULT '0',
+  "rule_key" varchar(80) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  "severity" varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   "message" text COLLATE utf8mb4_unicode_ci NOT NULL,
+  "screen_file" varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT '',
   "created_at" timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   "is_read" tinyint(1) DEFAULT '0',
   PRIMARY KEY ("id"),
-  CONSTRAINT "alert_logs_chk_1" CHECK ((`severity` in (_utf8mb4'YELLOW',_utf8mb4'RED')))
+  KEY "idx_alert_logs_tenant_time" ("tenant_id","created_at"),
+  KEY "idx_alert_logs_tenant_rule" ("tenant_id","rule_key")
 );
 
 -- ----------------------------------------------------------------------
--- Table: `alert_settings`
+-- Table: `alert_settings` (Multi-Tenant Sovereign Alert Rules)
 -- ----------------------------------------------------------------------
 DROP TABLE IF EXISTS `alert_settings`;
 CREATE TABLE "alert_settings" (
-  "rule_key" varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
-  "rule_name" varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  "tenant_id" int NOT NULL DEFAULT '0',
+  "rule_key" varchar(80) COLLATE utf8mb4_unicode_ci NOT NULL,
+  "rule_name" varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   "description" text COLLATE utf8mb4_unicode_ci,
   "is_enabled" tinyint(1) DEFAULT '1',
   "warning_threshold" decimal(15,2) DEFAULT '0.00',
   "critical_threshold" decimal(15,2) DEFAULT '0.00',
-  PRIMARY KEY ("rule_key")
+  "category" varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT 'GENERAL',
+  "screen_name" varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT '',
+  "screen_file" varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT '',
+  "warn_label" varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT '',
+  "crit_label" varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT '',
+  "unit" varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT '',
+  "alert_preview" varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT '',
+  PRIMARY KEY ("tenant_id","rule_key")
 );
 
 -- ----------------------------------------------------------------------
@@ -390,8 +401,8 @@ CREATE TABLE "gl_entries" (
 -- ----------------------------------------------------------------------
 DROP TABLE IF EXISTS `global_settings`;
 CREATE TABLE "global_settings" (
-  "setting_key" varchar(100) NOT NULL,
-  "setting_value" json DEFAULT NULL,
+  "setting_key" varchar(190) NOT NULL,
+  "setting_value" longtext DEFAULT NULL,
   "updated_at" timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY ("setting_key")
 );
@@ -952,6 +963,195 @@ CREATE TABLE "saas_payments" (
   PRIMARY KEY ("id"),
   KEY "idx_tenant" ("tenant_id"),
   CONSTRAINT "saas_payments_ibfk_1" FOREIGN KEY ("tenant_id") REFERENCES "tenants" ("id") ON DELETE CASCADE
+);
+
+-- ----------------------------------------------------------------------
+-- Table: `purchase_receipts` (GRN — Goods Receipt Notes)
+-- ----------------------------------------------------------------------
+DROP TABLE IF EXISTS `purchase_receipts`;
+CREATE TABLE "purchase_receipts" (
+  "id" int NOT NULL AUTO_INCREMENT,
+  "tenant_id" int NOT NULL,
+  "data" json NOT NULL,
+  "created_at" timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  "updated_at" timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  "frontend_id" varchar(255) GENERATED ALWAYS AS (json_unquote(json_extract(`data`,_utf8mb4'$.id'))) VIRTUAL,
+  "is_deleted" tinyint(1) GENERATED ALWAYS AS (if(((json_unquote(json_extract(`data`,_utf8mb4'$.deleted')) = _utf8mb4'true') or (json_unquote(json_extract(`data`,_utf8mb4'$.deleted')) = _utf8mb4'1')),1,0)) VIRTUAL,
+  "status_val" varchar(50) GENERATED ALWAYS AS (lower(json_unquote(json_extract(`data`,_utf8mb4'$.status')))) VIRTUAL,
+  "date_val" varchar(50) GENERATED ALWAYS AS (json_unquote(json_extract(`data`,_utf8mb4'$.date'))) VIRTUAL,
+  PRIMARY KEY ("id"),
+  UNIQUE KEY "idx_purchase_receipts_unique_frontend" ("tenant_id","frontend_id"),
+  KEY "idx_purchase_receipts_tenant_updated" ("tenant_id","updated_at"),
+  KEY "idx_purchase_receipts_tenant_deleted" ("tenant_id","is_deleted"),
+  CONSTRAINT "purchase_receipts_ibfk_1" FOREIGN KEY ("tenant_id") REFERENCES "tenants" ("id") ON DELETE CASCADE
+);
+
+-- ----------------------------------------------------------------------
+-- Table: `purchase_returns`
+-- ----------------------------------------------------------------------
+DROP TABLE IF EXISTS `purchase_returns`;
+CREATE TABLE "purchase_returns" (
+  "id" int NOT NULL AUTO_INCREMENT,
+  "tenant_id" int NOT NULL,
+  "data" json NOT NULL,
+  "created_at" timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  "updated_at" timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  "frontend_id" varchar(255) GENERATED ALWAYS AS (json_unquote(json_extract(`data`,_utf8mb4'$.id'))) VIRTUAL,
+  "is_deleted" tinyint(1) GENERATED ALWAYS AS (if(((json_unquote(json_extract(`data`,_utf8mb4'$.deleted')) = _utf8mb4'true') or (json_unquote(json_extract(`data`,_utf8mb4'$.deleted')) = _utf8mb4'1')),1,0)) VIRTUAL,
+  "status_val" varchar(50) GENERATED ALWAYS AS (lower(json_unquote(json_extract(`data`,_utf8mb4'$.status')))) VIRTUAL,
+  "date_val" varchar(50) GENERATED ALWAYS AS (json_unquote(json_extract(`data`,_utf8mb4'$.date'))) VIRTUAL,
+  PRIMARY KEY ("id"),
+  UNIQUE KEY "idx_purchase_returns_unique_frontend" ("tenant_id","frontend_id"),
+  KEY "idx_purchase_returns_tenant_updated" ("tenant_id","updated_at"),
+  KEY "idx_purchase_returns_tenant_deleted" ("tenant_id","is_deleted"),
+  CONSTRAINT "purchase_returns_ibfk_1" FOREIGN KEY ("tenant_id") REFERENCES "tenants" ("id") ON DELETE CASCADE
+);
+
+-- ----------------------------------------------------------------------
+-- Table: `sales_returns`
+-- ----------------------------------------------------------------------
+DROP TABLE IF EXISTS `sales_returns`;
+CREATE TABLE "sales_returns" (
+  "id" int NOT NULL AUTO_INCREMENT,
+  "tenant_id" int NOT NULL,
+  "data" json NOT NULL,
+  "created_at" timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  "updated_at" timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  "frontend_id" varchar(255) GENERATED ALWAYS AS (json_unquote(json_extract(`data`,_utf8mb4'$.id'))) VIRTUAL,
+  "is_deleted" tinyint(1) GENERATED ALWAYS AS (if(((json_unquote(json_extract(`data`,_utf8mb4'$.deleted')) = _utf8mb4'true') or (json_unquote(json_extract(`data`,_utf8mb4'$.deleted')) = _utf8mb4'1')),1,0)) VIRTUAL,
+  "status_val" varchar(50) GENERATED ALWAYS AS (lower(json_unquote(json_extract(`data`,_utf8mb4'$.status')))) VIRTUAL,
+  "date_val" varchar(50) GENERATED ALWAYS AS (json_unquote(json_extract(`data`,_utf8mb4'$.date'))) VIRTUAL,
+  PRIMARY KEY ("id"),
+  UNIQUE KEY "idx_sales_returns_unique_frontend" ("tenant_id","frontend_id"),
+  KEY "idx_sales_returns_tenant_updated" ("tenant_id","updated_at"),
+  KEY "idx_sales_returns_tenant_deleted" ("tenant_id","is_deleted"),
+  CONSTRAINT "sales_returns_ibfk_1" FOREIGN KEY ("tenant_id") REFERENCES "tenants" ("id") ON DELETE CASCADE
+);
+
+-- ----------------------------------------------------------------------
+-- Table: `jobs`
+-- ----------------------------------------------------------------------
+DROP TABLE IF EXISTS `jobs`;
+CREATE TABLE "jobs" (
+  "id" int NOT NULL AUTO_INCREMENT,
+  "tenant_id" int NOT NULL,
+  "data" json NOT NULL,
+  "created_at" timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  "updated_at" timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  "frontend_id" varchar(255) GENERATED ALWAYS AS (json_unquote(json_extract(`data`,_utf8mb4'$.id'))) VIRTUAL,
+  "is_deleted" tinyint(1) GENERATED ALWAYS AS (if(((json_unquote(json_extract(`data`,_utf8mb4'$.deleted')) = _utf8mb4'true') or (json_unquote(json_extract(`data`,_utf8mb4'$.deleted')) = _utf8mb4'1')),1,0)) VIRTUAL,
+  PRIMARY KEY ("id"),
+  UNIQUE KEY "idx_jobs_unique_frontend" ("tenant_id","frontend_id"),
+  KEY "idx_jobs_tenant_updated" ("tenant_id","updated_at"),
+  KEY "idx_jobs_tenant_deleted" ("tenant_id","is_deleted"),
+  CONSTRAINT "jobs_ibfk_1" FOREIGN KEY ("tenant_id") REFERENCES "tenants" ("id") ON DELETE CASCADE
+);
+
+-- ----------------------------------------------------------------------
+-- Table: `inventory_adjustments`
+-- ----------------------------------------------------------------------
+DROP TABLE IF EXISTS `inventory_adjustments`;
+CREATE TABLE "inventory_adjustments" (
+  "id" int NOT NULL AUTO_INCREMENT,
+  "tenant_id" int NOT NULL,
+  "data" json NOT NULL,
+  "created_at" timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  "updated_at" timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  "frontend_id" varchar(255) GENERATED ALWAYS AS (json_unquote(json_extract(`data`,_utf8mb4'$.id'))) VIRTUAL,
+  "is_deleted" tinyint(1) GENERATED ALWAYS AS (if(((json_unquote(json_extract(`data`,_utf8mb4'$.deleted')) = _utf8mb4'true') or (json_unquote(json_extract(`data`,_utf8mb4'$.deleted')) = _utf8mb4'1')),1,0)) VIRTUAL,
+  PRIMARY KEY ("id"),
+  UNIQUE KEY "idx_inventory_adjustments_unique_frontend" ("tenant_id","frontend_id"),
+  KEY "idx_inventory_adjustments_tenant_updated" ("tenant_id","updated_at"),
+  KEY "idx_inventory_adjustments_tenant_deleted" ("tenant_id","is_deleted"),
+  CONSTRAINT "inventory_adjustments_ibfk_1" FOREIGN KEY ("tenant_id") REFERENCES "tenants" ("id") ON DELETE CASCADE
+);
+
+-- ----------------------------------------------------------------------
+-- Table: `warehouse_transfers`
+-- ----------------------------------------------------------------------
+DROP TABLE IF EXISTS `warehouse_transfers`;
+CREATE TABLE "warehouse_transfers" (
+  "id" int NOT NULL AUTO_INCREMENT,
+  "tenant_id" int NOT NULL,
+  "data" json NOT NULL,
+  "created_at" timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  "updated_at" timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  "frontend_id" varchar(255) GENERATED ALWAYS AS (json_unquote(json_extract(`data`,_utf8mb4'$.id'))) VIRTUAL,
+  "is_deleted" tinyint(1) GENERATED ALWAYS AS (if(((json_unquote(json_extract(`data`,_utf8mb4'$.deleted')) = _utf8mb4'true') or (json_unquote(json_extract(`data`,_utf8mb4'$.deleted')) = _utf8mb4'1')),1,0)) VIRTUAL,
+  PRIMARY KEY ("id"),
+  UNIQUE KEY "idx_warehouse_transfers_unique_frontend" ("tenant_id","frontend_id"),
+  KEY "idx_warehouse_transfers_tenant_updated" ("tenant_id","updated_at"),
+  KEY "idx_warehouse_transfers_tenant_deleted" ("tenant_id","is_deleted"),
+  CONSTRAINT "warehouse_transfers_ibfk_1" FOREIGN KEY ("tenant_id") REFERENCES "tenants" ("id") ON DELETE CASCADE
+);
+
+-- ----------------------------------------------------------------------
+-- Table: `stock_transfers`
+-- ----------------------------------------------------------------------
+DROP TABLE IF EXISTS `stock_transfers`;
+CREATE TABLE "stock_transfers" (
+  "id" int NOT NULL AUTO_INCREMENT,
+  "tenant_id" int NOT NULL,
+  "data" json NOT NULL,
+  "created_at" timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  "updated_at" timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  "frontend_id" varchar(255) GENERATED ALWAYS AS (json_unquote(json_extract(`data`,_utf8mb4'$.id'))) VIRTUAL,
+  "is_deleted" tinyint(1) GENERATED ALWAYS AS (if(((json_unquote(json_extract(`data`,_utf8mb4'$.deleted')) = _utf8mb4'true') or (json_unquote(json_extract(`data`,_utf8mb4'$.deleted')) = _utf8mb4'1')),1,0)) VIRTUAL,
+  PRIMARY KEY ("id"),
+  UNIQUE KEY "idx_stock_transfers_unique_frontend" ("tenant_id","frontend_id"),
+  KEY "idx_stock_transfers_tenant_updated" ("tenant_id","updated_at"),
+  KEY "idx_stock_transfers_tenant_deleted" ("tenant_id","is_deleted"),
+  CONSTRAINT "stock_transfers_ibfk_1" FOREIGN KEY ("tenant_id") REFERENCES "tenants" ("id") ON DELETE CASCADE
+);
+
+-- ----------------------------------------------------------------------
+-- Table: `cost_centers`
+-- ----------------------------------------------------------------------
+DROP TABLE IF EXISTS `cost_centers`;
+CREATE TABLE "cost_centers" (
+  "id" int NOT NULL AUTO_INCREMENT,
+  "tenant_id" int NOT NULL,
+  "data" json NOT NULL,
+  "created_at" timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  "updated_at" timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  "frontend_id" varchar(255) GENERATED ALWAYS AS (json_unquote(json_extract(`data`,_utf8mb4'$.id'))) VIRTUAL,
+  "is_deleted" tinyint(1) GENERATED ALWAYS AS (if(((json_unquote(json_extract(`data`,_utf8mb4'$.deleted')) = _utf8mb4'true') or (json_unquote(json_extract(`data`,_utf8mb4'$.deleted')) = _utf8mb4'1')),1,0)) VIRTUAL,
+  PRIMARY KEY ("id"),
+  UNIQUE KEY "idx_cost_centers_unique_frontend" ("tenant_id","frontend_id"),
+  KEY "idx_cost_centers_tenant_updated" ("tenant_id","updated_at"),
+  KEY "idx_cost_centers_tenant_deleted" ("tenant_id","is_deleted"),
+  CONSTRAINT "cost_centers_ibfk_1" FOREIGN KEY ("tenant_id") REFERENCES "tenants" ("id") ON DELETE CASCADE
+);
+
+-- ----------------------------------------------------------------------
+-- Table: `sovereign_sync_epoch` & `sovereign_sync_events` (Unified Real-Time Sync Core)
+-- ----------------------------------------------------------------------
+DROP TABLE IF EXISTS `sovereign_sync_epoch`;
+CREATE TABLE "sovereign_sync_epoch" (
+  "tenant_id" int NOT NULL,
+  "seq_version" bigint NOT NULL DEFAULT '0',
+  "last_table" varchar(64) DEFAULT '',
+  "last_source" varchar(48) DEFAULT '',
+  "last_actor" varchar(120) DEFAULT '',
+  "updated_at" timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY ("tenant_id"),
+  CONSTRAINT "sovereign_sync_epoch_ibfk_1" FOREIGN KEY ("tenant_id") REFERENCES "tenants" ("id") ON DELETE CASCADE
+);
+
+DROP TABLE IF EXISTS `sovereign_sync_events`;
+CREATE TABLE "sovereign_sync_events" (
+  "id" bigint NOT NULL AUTO_INCREMENT,
+  "tenant_id" int NOT NULL,
+  "seq_version" bigint NOT NULL,
+  "table_name" varchar(64) NOT NULL,
+  "doc_id" varchar(128) DEFAULT '',
+  "op_type" varchar(24) DEFAULT 'upsert',
+  "source_client" varchar(48) DEFAULT 'erp',
+  "created_at" timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("id"),
+  KEY "idx_sse_tenant_seq" ("tenant_id","seq_version"),
+  KEY "idx_sse_tenant_time" ("tenant_id","created_at"),
+  CONSTRAINT "sovereign_sync_events_ibfk_1" FOREIGN KEY ("tenant_id") REFERENCES "tenants" ("id") ON DELETE CASCADE
 );
 
 SET FOREIGN_KEY_CHECKS = 1;

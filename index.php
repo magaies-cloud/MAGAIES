@@ -148,7 +148,7 @@ if (!headers_sent()) {
         .aurora-orb {
             position: absolute;
             border-radius: 50%;
-            filter: blur(95px);
+            filter: blur(14px);
             opacity: 0.34;
             will-change: transform;
             animation: auroraFloat 16s ease-in-out infinite alternate;

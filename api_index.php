@@ -2750,6 +2750,7 @@ if ($resource === 'sync') {
             if (function_exists('erpGovEnsureAuditImmutability')) erpGovEnsureAuditImmutability($pdo);
         }
         $governanceBlocked = [];
+        $rtChangedTables = [];
         $isPrivilegedSyncUser = in_array(strtolower(trim((string)($userRole ?? ''))), ['admin', 'manager', 'owner', 'superadmin', 'مدير', 'مدير النظام', 'مدير نظام عام'], true);
 
         $pdo->beginTransaction();
@@ -3087,13 +3088,26 @@ if ($resource === 'sync') {
                                                 $recDate = substr((string)$recDateStr, 0, 10);
                                                 foreach ($closedPeriods as $cp) {
                                                     if ($recDate >= $cp['start_date'] && $recDate <= $cp['end_date']) {
+                                                        $governanceBlocked[] = [
+                                                            'table' => $table,
+                                                            'id' => $strRecordId,
+                                                            'kind' => 'fiscal_period_locked',
+                                                            'error' => "لا يمكن التعديل: التاريخ ({$recDate}) يقع في فترة مالية مغلقة"
+                                                        ];
                                                         continue 2; // SKIP processing this record entirely
                                                     }
                                                 }
                                             }
 
-                                            // 2. Smart Credit Hold check for NEW credit sales invoices
-                                            if ($table === 'sales_invoices' && !isset($existingMap[$strRecordId]) && !$isExplicitDelete && function_exists('checkSmartCreditHold')) {
+                                            // 2. Smart Credit Hold check for NEW binding credit sales invoices (skip proforma/preliminary/draft quotes & returns)
+                                            $invStLower = strtolower(trim((string)($record['status'] ?? '')));
+                                            $invTypeLower = strtolower(trim((string)($record['saleType'] ?? ($record['type'] ?? ''))));
+                                            $invNoUpper = strtoupper(trim((string)($record['invoiceNo'] ?? $strRecordId)));
+                                            $isNonBindingQuote = !empty($record['isProforma']) || !empty($record['isDraft']) || !empty($record['isReturn'])
+                                                || in_array($invStLower, ['proforma', 'preliminary', 'draft', 'cancelled', 'canceled', 'voided', 'void'], true)
+                                                || in_array($invTypeLower, ['proforma', 'preliminary', 'draft', 'sales_return'], true)
+                                                || strpos($invNoUpper, 'PRE-') === 0 || strpos($invNoUpper, 'PRO-') === 0;
+                                            if ($table === 'sales_invoices' && !isset($existingMap[$strRecordId]) && !$isExplicitDelete && !$isNonBindingQuote && function_exists('checkSmartCreditHold')) {
                                                 $invTotal = (float)($record['grandTotal'] ?? ($record['total'] ?? ($record['netTotal'] ?? 0)));
                                                 $invPaid = (float)($record['paidAmount'] ?? ($record['paid'] ?? 0));
                                                 $invPm = mb_strtolower(trim((string)($record['paymentMethod'] ?? '')));
@@ -3179,11 +3193,13 @@ if ($resource === 'sync') {
 
                                     if (!empty($idsToDelete)) {
                                         $pdo->exec("DELETE FROM `$table` WHERE id IN (" . implode(',', array_map('intval', $idsToDelete)) . ") AND tenant_id = " . (int)$tenant_id);
+                                        $rtChangedTables[$table] = true;
                                     }
                                     
                                     if (!empty($idsToUpdate)) {
                                         $updateSql .= "END WHERE id IN (" . implode(',', array_map('intval', $idsToUpdate)) . ") AND tenant_id = " . (int)$tenant_id;
                                         $pdo->exec($updateSql);
+                                        $rtChangedTables[$table] = true;
                                     }
                                     if (!empty($insertValues)) {
                                         $insertSql = ($table === 'audit_logs')
@@ -3201,6 +3217,7 @@ if ($resource === 'sync') {
                                                 throw $insertErr;
                                             }
                                         }
+                                        $rtChangedTables[$table] = true;
                                     }
                                 }
                             } catch (PDOException $e) {
@@ -3213,6 +3230,17 @@ if ($resource === 'sync') {
             }
             if ($pdo->inTransaction()) {
                 $pdo->commit();
+            }
+
+            // ⚡ UNIFIED SOVEREIGN REAL-TIME SYNC CORE: publish monotonic per-tenant epoch bump
+            $rtSyncSeq = 0;
+            if (!empty($rtChangedTables) && file_exists(__DIR__ . '/api/sovereign_realtime_sync_core.php')) {
+                try {
+                    require_once __DIR__ . '/api/sovereign_realtime_sync_core.php';
+                    if (function_exists('mgRtPublishBatch')) {
+                        $rtSyncSeq = mgRtPublishBatch($pdo, (int)$tenant_id, array_keys($rtChangedTables), '', (string)($userId ?? ''));
+                    }
+                } catch (Throwable $rtErr) {}
             }
 
             // 🛡️ SOVEREIGN SANDBOX ISOLATION: Local XAMPP data NEVER mirrors to live cloud unless explicitly opted in via env
@@ -3259,7 +3287,7 @@ if ($resource === 'sync') {
                 });
             }
 
-            jsonResponse(['success' => true, 'cloud_mirrored' => $cloudMirrored, 'governance_blocked' => $governanceBlocked ?? [], 'message' => 'تمت المزامنة بنجاح']);
+            jsonResponse(['success' => true, 'cloud_mirrored' => $cloudMirrored, 'sync_seq' => $rtSyncSeq ?? 0, 'governance_blocked' => $governanceBlocked ?? [], 'message' => 'تمت المزامنة بنجاح']);
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
@@ -3368,7 +3396,17 @@ try {
             $dataJson = json_encode($input, JSON_UNESCAPED_UNICODE);
             $stmt     = $pdo->prepare("INSERT INTO `$resource` (tenant_id, data) VALUES (:tid, :data)");
             $stmt->execute(['tid' => $tenant_id, 'data' => $dataJson]);
-            jsonResponse(["success" => true, "id" => $pdo->lastInsertId(), "data" => $input]);
+            $newCrudId = $pdo->lastInsertId();
+            $crudRtSeq = 0;
+            if (file_exists(__DIR__ . '/api/sovereign_realtime_sync_core.php')) {
+                try {
+                    require_once __DIR__ . '/api/sovereign_realtime_sync_core.php';
+                    if (function_exists('mgRtPublishMutation')) {
+                        $crudRtSeq = mgRtPublishMutation($pdo, (int)$tenant_id, $resource, (string)($input['id'] ?? $newCrudId), 'insert', '', (string)($userId ?? ''));
+                    }
+                } catch (Throwable $rtErr) {}
+            }
+            jsonResponse(["success" => true, "id" => $newCrudId, "sync_seq" => $crudRtSeq, "data" => $input]);
             break;
 
         case 'PUT':
@@ -3399,7 +3437,16 @@ try {
             $dataJson = json_encode($input, JSON_UNESCAPED_UNICODE);
             $stmt     = $pdo->prepare("UPDATE `$resource` SET data = :data WHERE tenant_id = :tid AND (id = :id OR JSON_EXTRACT(data, '$.id') = :id_json)");
             $stmt->execute(['data' => $dataJson, 'tid' => $tenant_id, 'id' => $id, 'id_json' => $id]);
-            jsonResponse(["success" => true, "id" => $id, "data" => $input]);
+            $crudRtSeq = 0;
+            if (file_exists(__DIR__ . '/api/sovereign_realtime_sync_core.php')) {
+                try {
+                    require_once __DIR__ . '/api/sovereign_realtime_sync_core.php';
+                    if (function_exists('mgRtPublishMutation')) {
+                        $crudRtSeq = mgRtPublishMutation($pdo, (int)$tenant_id, $resource, (string)$id, 'update', '', (string)($userId ?? ''));
+                    }
+                } catch (Throwable $rtErr) {}
+            }
+            jsonResponse(["success" => true, "id" => $id, "sync_seq" => $crudRtSeq, "data" => $input]);
             break;
 
         case 'DELETE':
@@ -3433,7 +3480,16 @@ try {
                     }
                 }
             }
-            jsonResponse(["success" => true, "id" => $id]);
+            $crudRtSeq = 0;
+            if ($row && file_exists(__DIR__ . '/api/sovereign_realtime_sync_core.php')) {
+                try {
+                    require_once __DIR__ . '/api/sovereign_realtime_sync_core.php';
+                    if (function_exists('mgRtPublishMutation')) {
+                        $crudRtSeq = mgRtPublishMutation($pdo, (int)$tenant_id, $resource, (string)$id, 'delete', '', (string)($userId ?? ''));
+                    }
+                } catch (Throwable $rtErr) {}
+            }
+            jsonResponse(["success" => true, "id" => $id, "sync_seq" => $crudRtSeq]);
             break;
 
         default:

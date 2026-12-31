@@ -27,7 +27,7 @@
     <!-- مكتبة PDF -->
     <!-- STRICT 2G LAZY RULE: html2pdf, xlsx & ApexCharts load ONLY on explicit user button click -->
     <!-- مكتبة الواتساب الموحدة -->
-    <script defer src="js/whatsapp-integration.js?v=<?php echo time(); ?>"></script>
+    <script defer src="js/whatsapp-integration.js?v=<?= @filemtime(__DIR__ . '/js/whatsapp-integration.js') ?: '2027' ?>"></script>
     <!-- مكتبة السحب والإفلات -->
     <script defer src="js/vendor/Sortable.min.js"></script>
     <!-- مكتبة إكسل -->
@@ -1290,7 +1290,7 @@ input:checked + .slider:before { transform: translateX(20px); }
         :root.light-theme .text-sky-400, :root.light-theme span[style*="color: #38bdf8"], :root.light-theme span[style*="color:#38bdf8"] { color: #0284c7 !important; }
         :root.light-theme .text-purple-400, :root.light-theme span[style*="color: #c084fc"], :root.light-theme span[style*="color:#c084fc"] { color: #7c3aed !important; }
         :root.light-theme .text-amber-400, :root.light-theme span[style*="color: #fbbf24"], :root.light-theme span[style*="color:#fbbf24"] { color: #b45309 !important; }
-\n</style>
+</style>
 
 <script>
     // --- Data Rendering Engine (All Data) ---

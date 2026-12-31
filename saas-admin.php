@@ -46,7 +46,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
         .nav-item .nav-label { font-size: 0.95rem; font-weight: 800; }
         .section-inner-tab { font-size: 0.9rem !important; padding: 8px 14px !important; font-weight: 800 !important; }
         .ambient-bg { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; overflow: hidden; z-index: -1; pointer-events: none; background: radial-gradient(circle at 50% 50%, #0c0812 0%, #000000 100%); }
-        .orb { position: absolute; border-radius: 50%; filter: blur(40px); opacity: 0.15; animation: none; /* cpu-opt */ }
+        .orb { position: absolute; border-radius: 50%; filter: blur(14px); opacity: 0.15; animation: none; /* cpu-opt */ }
         .orb-1 { width: 500px; height: 500px; background: #f59e0b; top: -5%; right: -5%; }
         .orb-2 { width: 450px; height: 450px; background: #a855f7; bottom: -10%; left: -5%; animation-delay: -7s; }
         .orb-3 { width: 600px; height: 600px; background: #ea580c; top: 30%; left: 30%; }

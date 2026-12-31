@@ -452,13 +452,7 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
             }
             continue;
         }
-        // Reserved sales invoice -> reserved bucket
-        if (($s['status'] ?? '') === 'reserved') {
-            foreach (($s['items'] ?? []) as $l) {
-                $push('reserved', 'reserved', $no, null, $date($s), $l, abs($q($l)), $salesWh($s, $l), -1, $party, $cur, $rate, 'فاتورة حجز مبيعات');
-            }
-            continue;
-        }
+        // Match delivery notes (GDNs) FIRST so reserved/split invoices accurately reduce reserved qty when partially or fully delivered
         $parentPrices = [];
         foreach (($s['items'] ?? []) as $sl) { $sk = $key($sl); $pr = (float)($sl['price'] ?? $sl['unitPrice'] ?? 0); if (!isset($parentPrices[$sk]) && $pr > 0) $parentPrices[$sk] = $pr; }
         $sInvNo = trim((string)($s['invoiceNo'] ?? '')); $sId = trim((string)($s['id'] ?? ''));
@@ -489,6 +483,13 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
                     $note = 'فاتورة ' . round($q($l), 2) . ' • مُسلَّم ' . round($use / $f, 2) . ' • متبقي محجوز ' . round($remB / $f, 2) . ' ' . $unitOf($l);
                     $push('reserved', 'reserved', $no, null, $date($s), $l, $remB / $f, $salesWh($s, $l), -1, $party, $cur, $rate, $note);
                 }
+            }
+            continue;
+        }
+        // Reserved sales invoice (with no delivery notes yet) -> full reserved bucket
+        if (($s['status'] ?? '') === 'reserved') {
+            foreach (($s['items'] ?? []) as $l) {
+                $push('reserved', 'reserved', $no, null, $date($s), $l, abs($q($l)), $salesWh($s, $l), -1, $party, $cur, $rate, 'فاتورة حجز مبيعات');
             }
             continue;
         }

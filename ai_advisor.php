@@ -30,7 +30,7 @@ $sqlSalesMonthly = [];
 try {
     if (isset($pdo)) {
         $stmt = $pdo->prepare("SELECT date_val, total_val, data FROM sales_invoices WHERE tenant_id = :tid AND is_deleted = 0 ORDER BY date_val ASC");
-        $stmt->execute([':tid' => $GLOBAL_TENANT_ID ?? 'default']);
+        $stmt->execute([':tid' => (int)($GLOBAL_TENANT_ID ?? 0)]);
         $rows = $stmt->fetchAll();
         $mMap = [];
         foreach ($rows as $r) {

@@ -242,15 +242,27 @@ function restoreTimeTravelCapsule(PDO $pdo, int $tid, int $capsuleId): array {
     try {
         foreach ($bundle as $tbl => $rows) {
             if (!preg_match('/^[a-z0-9_]+$/i', $tbl) || !is_array($rows)) continue;
-            $up = $pdo->prepare("UPDATE `{$tbl}` SET data = ?, is_deleted = ? WHERE id = ? AND tenant_id = ?");
+            $up = $pdo->prepare("UPDATE `{$tbl}` SET data = ? WHERE id = ? AND tenant_id = ?");
             foreach ($rows as $r) {
-                $up->execute([$r['data'], (int)($r['is_deleted'] ?? 0), $r['id'], $tid]);
+                $rowData = (string)($r['data'] ?? '{}');
+                $wantDel = (int)($r['is_deleted'] ?? 0) === 1;
+                $decRow = json_decode($rowData, true);
+                if (is_array($decRow)) {
+                    if ($wantDel && empty($decRow['deleted'])) {
+                        $decRow['deleted'] = true;
+                        $rowData = json_encode($decRow, JSON_UNESCAPED_UNICODE);
+                    } elseif (!$wantDel && !empty($decRow['deleted'])) {
+                        unset($decRow['deleted'], $decRow['isDeleted']);
+                        $rowData = json_encode($decRow, JSON_UNESCAPED_UNICODE);
+                    }
+                }
+                $up->execute([$rowData, $r['id'], $tid]);
                 $restored += $up->rowCount();
             }
-            // Quarantine rows created AFTER the snapshot so post-snapshot rogue documents don't persist
+            // Quarantine rows created AFTER the snapshot safely via JSON $.deleted (never direct write to VIRTUAL generated is_deleted!)
             if ($isV2 && array_key_exists($tbl, $maxIds)) {
                 $maxId = (int)$maxIds[$tbl];
-                $qDel = $pdo->prepare("UPDATE `{$tbl}` SET is_deleted = 1 WHERE tenant_id = ? AND id > ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $qDel = $pdo->prepare("UPDATE `{$tbl}` SET data = JSON_SET(COALESCE(NULLIF(data, ''), '{}'), '$.deleted', true) WHERE tenant_id = ? AND id > ? AND (is_deleted = 0 OR is_deleted IS NULL)");
                 $qDel->execute([$tid, $maxId]);
                 $quarantined += $qDel->rowCount();
             }
@@ -478,8 +490,26 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
         $cap = createTimeTravelCapsule($pdo, $tid, 'نسخة تلقائية قبل الشفاء الرقمي الخادمي', 'AUTO_PRE_HEAL');
         $fixedFx = 0;
         $existingTables = $pdo->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
+        $healRate = 0.0;
+        if (!function_exists('mgGetTenantDualCurrency') && file_exists(__DIR__ . '/sovereign_dual_currency_api.php')) {
+            @require_once __DIR__ . '/sovereign_dual_currency_api.php';
+        }
+        if (function_exists('mgGetTenantDualCurrency')) {
+            $dcHeal = mgGetTenantDualCurrency($pdo, $tid);
+            if (!empty($dcHeal['exchange_rate']) && (float)$dcHeal['exchange_rate'] > 1) {
+                $healRate = (float)$dcHeal['exchange_rate'];
+            }
+        }
+        if ($healRate <= 1) {
+            try {
+                $stHr = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN (?, ?) LIMIT 1");
+                $stHr->execute(["tenant_rate_{$tid}", "tenant_{$tid}_exchange_rate"]);
+                $vHr = (float)$stHr->fetchColumn();
+                if ($vHr > 1) $healRate = $vHr;
+            } catch (Throwable $eHr) {}
+        }
         foreach (['sales_invoices', 'purchase_invoices'] as $tbl) {
-            if (!in_array($tbl, $existingTables, true)) continue;
+            if (!in_array($tbl, $existingTables, true) || $healRate <= 1) continue;
             $st = $pdo->prepare("SELECT id, data FROM `{$tbl}` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) LIMIT 1000");
             $st->execute([$tid]);
             $up = $pdo->prepare("UPDATE `{$tbl}` SET data = ? WHERE id = ? AND tenant_id = ?");
@@ -488,7 +518,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
                 if (!is_array($d)) continue;
                 $cur = strtoupper((string)($d['currency'] ?? 'SDG'));
                 if ($cur !== 'SDG' && (float)($d['exchangeRate'] ?? 0) <= 0) {
-                    $d['exchangeRate'] = 600;
+                    $d['exchangeRate'] = $healRate;
                     $up->execute([json_encode($d, JSON_UNESCAPED_UNICODE), $r['id'], $tid]);
                     $fixedFx++;
                 }
