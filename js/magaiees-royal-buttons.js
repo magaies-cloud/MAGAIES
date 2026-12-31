@@ -65,6 +65,12 @@
         allButtons.forEach((btn) => {
             if (btn.dataset.royalEnhanced === '1') return;
 
+            // Preserve sleek native 2027 Mobile Sales/Purchase buttons (never apply desktop 3D Windows-98 bevel)
+            if (btn.closest && btn.closest('#modalOpSales, #modalOpPurchase')) {
+                btn.dataset.royalEnhanced = '1';
+                return;
+            }
+
             const id = (btn.id || '').toLowerCase();
             const cls = (typeof btn.className === 'string' ? btn.className : '').toLowerCase();
             const txt = (btn.textContent || '').trim();

@@ -229,7 +229,7 @@ html[data-theme-mode="light"] .row2-mini-tag {
 }
 
 /* 6. Inputs, Selects & Modals in Light Themes */
-html[data-theme-mode="light"] input,
+html[data-theme-mode="light"] input:not(#salesInvoiceDate):not(#purInvoiceDate),
 html[data-theme-mode="light"] select,
 html[data-theme-mode="light"] textarea {
   background: #FFFFFF !important;
@@ -347,8 +347,8 @@ html.screen-curved header.app-main-header,
 html.screen-compact header.app-main-header {
   padding-top: calc(env(safe-area-inset-top, 0px) + 5px) !important;
   padding-bottom: 5px !important;
-  padding-left: max(env(safe-area-inset-left, 0px), 8px) !important;
-  padding-right: max(env(safe-area-inset-right, 0px), 8px) !important;
+  padding-left: max(env(safe-area-inset-left, 0px), 5px) !important;
+  padding-right: max(env(safe-area-inset-right, 0px), 5px) !important;
   margin: 0 !important;
 }
 html #flagshipTopBar {
@@ -511,7 +511,7 @@ html #row2OperationalBar .row2-glass-tile {
 }
 html #row2OperationalBar #quickFxRateHeaderBtn { padding: 0 4px !important; }
 html #row2OperationalBar #quickFxRateHeaderBtn > span,
-html #row2OperationalBar #headerQuickFxRateVal { font-size: 12.5px !important; font-weight: 900 !important; letter-spacing: -0.25px !important; line-height: 1 !important; white-space: nowrap !important; }
+html #row2OperationalBar #headerQuickFxRateVal { font-size: 14px !important; font-weight: 900 !important; -webkit-text-stroke: 0.3px currentColor !important; letter-spacing: -0.1px !important; line-height: 1 !important; white-space: nowrap !important; }
 html #row2OperationalBar #row2BourseHeaderBtn { padding: 0 3px !important; gap: 2px !important; justify-content: center !important; }
 html #row2OperationalBar #row2BourseHeaderBtn .mb-r2-cnt,
 html[data-theme-mode="light"] #row2OperationalBar #row2BourseHeaderBtn .mb-r2-cnt { display: inline-flex !important; align-items: center !important; justify-content: center !important; min-width: 17px !important; height: 17px !important; padding: 0 3px !important; border-radius: 999px !important; font-size: 9.5px !important; font-weight: 900 !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; border: 1.4px solid rgba(255,255,255,.92) !important; line-height: 1 !important; box-shadow: 0 1px 3px rgba(0,0,0,.35) !important; }
@@ -600,9 +600,9 @@ html[data-theme-mode="light"] #row2OperationalBar #headerQuickFxRateVal { color:
 html[data-theme-mode="light"] #flagshipTopBar .flagship-tile > span.absolute { border-color: #ffffff !important; }
 html[data-theme-mode="light"] .op-btn,
 html[data-theme-mode="light"] .glass-base,
-html[data-theme-mode="light"] input:not(.mgl-inp),
+html[data-theme-mode="light"] input:not(.mgl-inp):not(#salesInvoiceDate):not(#purInvoiceDate),
 html[data-theme-mode="light"] select:not(.mgl-inp),
-html[data-theme-mode="light"] textarea { border-width: 3px !important; border-color: var(--ml-border-strong) !important; }
+html[data-theme-mode="light"] textarea { border-width: 2.5px !important; border-color: var(--ml-border-strong) !important; }
 html[data-theme-mode="light"] .op-btn i { font-weight: 900 !important; filter: contrast(1.45) brightness(0.62); }
 html[data-theme-mode="light"] .op-btn > div,
 html[data-theme-mode="light"] #pageDashboard .op-btn > div { background: var(--ml-accent-bg, #dbeafe) !important; border: 2px solid var(--ml-border-strong) !important; color: #020617 !important; }
@@ -617,7 +617,7 @@ html[data-theme-mode="dark"] #flagshipTopBar .flagship-tile:not(#headerBrandLogo
 html[data-theme-mode="dark"] #row2OperationalBar .row2-glass-tile { background: #14223e !important; border: 1.8px solid rgba(125, 211, 252, 0.55) !important; color: #f8fafc !important; }
 html[data-theme-mode="dark"] #flagshipTopBar #quickCalcHeaderBtn { border-color: rgba(251, 191, 36, 0.62) !important; color: #fcd34d !important; }
 html[data-theme-mode="dark"] #row2OperationalBar #row2DesktopSwitchBtn { background: linear-gradient(145deg, #0c254a, #173b6e) !important; border-color: rgba(56, 189, 248, 0.88) !important; color: #7dd3fc !important; }
-html[data-theme-mode="dark"] .op-btn { background: #101d36 !important; border: 1.8px solid rgba(148, 163, 184, 0.38) !important; }
+html[data-theme-mode="dark"] .op-btn { background: #101d36 !important; border: 1.8px solid rgba(125, 211, 252, 0.46) !important; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.32) !important; }
 html[data-theme-mode="dark"] .op-btn span { color: #ffffff !important; font-weight: 900 !important; }
 html[data-theme-mode="dark"] .op-btn > div { background: rgba(56, 189, 248, 0.22) !important; border: 1.5px solid rgba(125, 211, 252, 0.45) !important; }
 html[data-theme-mode="dark"] .op-btn > div i,
@@ -637,8 +637,8 @@ html body .text-\[9px\], html body .text-\[9\.5px\], html body .text-\[10px\] { 
 html body .text-\[11px\], html body .text-xs { font-size: 0.8125rem !important; font-weight: 900 !important; }
 
 /* =========================================================================
-   10. ZERO-CLIP MOBILE HOME MARGINS & GRID GUARD (Fixes Late Horizontal Drift)
-   Guarantees symmetrical outer phone margins on Row 1 (مشتريات .. مبيعات)
+   10. ZERO-CLIP MOBILE HOME MARGINS & CRISP ICON BORDERS (Ultra-Slim Side Margins)
+   Guarantees minimal symmetrical outer phone margins + crisp 4-sided icon edges
    ========================================================================= */
 html .mobile-app-wrapper {
   width: 100% !important;
@@ -649,8 +649,8 @@ html .mobile-app-wrapper {
 html main.app-main-content {
   width: 100% !important;
   max-width: 100% !important;
-  padding-left: max(env(safe-area-inset-left, 0px), 10px) !important;
-  padding-right: max(env(safe-area-inset-right, 0px), 10px) !important;
+  padding-left: max(env(safe-area-inset-left, 0px), 5px) !important;
+  padding-right: max(env(safe-area-inset-right, 0px), 5px) !important;
   box-sizing: border-box !important;
   overflow-x: hidden !important;
 }
@@ -667,13 +667,13 @@ html #pageDashboard > * {
 html #operationsGrid {
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  gap: 7px !important;
-  padding-inline: 2px !important;
+  gap: 6px !important;
+  padding-inline: 1px !important;
 }
 html[data-mobile-layout="zen_global"] #operationsGrid {
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 10px !important;
-  padding-inline: 2px !important;
+  gap: 8px !important;
+  padding-inline: 1px !important;
 }
 html #operationsGrid .op-btn {
   width: 100% !important;
@@ -682,6 +682,7 @@ html #operationsGrid .op-btn {
   box-sizing: border-box !important;
   overflow: hidden !important;
   padding: 8px 4px !important;
+  border-radius: 16px !important;
 }
 html #operationsGrid .op-btn span {
   max-width: 100% !important;
@@ -692,332 +693,559 @@ html #operationsGrid .op-btn span {
 }
 
 /* =========================================================================
-   11. WORLD-CLASS MOBILE SALES SCREEN (#modalOpSales) — DUAL-THEME CONSTITUTION
-   Zero white-on-light bugs, kinetic focus glow, crystal-clear FX & Calc,
-   per-field mic triggers, 1-tap multi-unit chips & on-demand extras drawer
+   11. WORLD-CLASS MOBILE SALES SCREEN (#modalOpSales) — CALM 2-LAYER CONSTITUTION
+   Eliminates "boxes inside boxes", unifies all SVG microphones, zero keyboard
+   popup on voice, high-specificity dual-theme contrast beating all legacy rules
    ========================================================================= */
-#modalOpSales .sales-shell-card {
+html[data-theme] #modalOpSales > div.sales-shell-card {
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
   border-radius: 26px !important;
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  background: #060b16 !important;
+  border: 1.5px solid rgba(56, 189, 248, 0.35) !important;
+  color: #f8fafc !important;
 }
-#modalOpSales .sales-zone-card {
-  border-radius: 18px !important;
+html[data-theme][data-theme-mode="light"] #modalOpSales > div.sales-shell-card {
+  background: #e4ebf5 !important;
+  border: 2px solid #1e3a5f !important;
+  color: #020617 !important;
+}
+html[data-theme="warm-alabaster"] #modalOpSales > div.sales-shell-card {
+  background: #eae0cd !important;
+  border-color: #6b4220 !important;
+}
+html[data-theme="pearl-platinum"] #modalOpSales > div.sales-shell-card {
+  background: #dce3ee !important;
+  border-color: #1e293b !important;
+}
+
+/* Remove cluttered nested boxes ("مربعات ومربعات"): zones are clean borderless groups! */
+html[data-theme] #modalOpSales .sales-zone-card,
+html[data-theme] #modalOpSales #suiteSalesItemBox.sales-zone-card {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 2px 0 !important;
+}
+html[data-theme] #modalOpSales .pos-zone-6.sales-zone-card {
+  background: rgba(15, 23, 42, 0.52) !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  border-radius: 16px !important;
   padding: 10px !important;
-  transition: border-color 0.2s ease, box-shadow 0.22s ease, transform 0.16s ease !important;
 }
-#modalOpSales .sales-input-box {
+html[data-theme][data-theme-mode="light"] #modalOpSales .pos-zone-6.sales-zone-card {
+  background: rgba(255, 255, 255, 0.65) !important;
+  border: 1.5px solid rgba(30, 58, 95, 0.25) !important;
+}
+
+/* Executive Header Surface (Row 1 + Row 2) */
+html[data-theme] #modalOpSales .sales-header-bar {
+  background: linear-gradient(180deg, #0d172b 0%, #0a1222 100%) !important;
+  border: 1.4px solid rgba(56, 189, 248, 0.28) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35) !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales .sales-header-bar {
+  background: linear-gradient(180deg, #f8fbff 0%, #eef4fc 100%) !important;
+  border: 1.8px solid #94a3b8 !important;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08) !important;
+}
+html[data-theme="warm-alabaster"] #modalOpSales .sales-header-bar {
+  background: linear-gradient(180deg, #fffdf8 0%, #f6ebd6 100%) !important;
+  border-color: #9c6b3b !important;
+}
+
+/* Crisp Field Labels in Both Themes */
+html[data-theme] #modalOpSales .sales-field-lbl {
+  color: #cbd5e1 !important;
+  -webkit-text-fill-color: #cbd5e1 !important;
+  font-weight: 900 !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales .sales-field-lbl,
+html[data-theme][data-theme-mode="light"] #modalOpSales label {
+  color: #0f172a !important;
+  -webkit-text-fill-color: #0f172a !important;
+  font-weight: 900 !important;
+}
+
+/* Elevated Crisp Input Boxes — Strong Visual Separation from Modal Background! */
+html[data-theme] #modalOpSales .sales-input-box {
   border-radius: 13px !important;
-  transition: border-color 0.18s ease, box-shadow 0.22s ease, background-color 0.18s ease !important;
+  background: #111d35 !important;
+  border: 1.5px solid rgba(125, 211, 252, 0.36) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32) !important;
+  transition: border-color 0.16s ease, box-shadow 0.18s ease, background-color 0.16s ease !important;
 }
-#modalOpSales .sales-input-box:focus-within {
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.28), 0 6px 18px rgba(14, 165, 233, 0.18) !important;
+html[data-theme] #modalOpSales .sales-input-box input:not(.pos-ghost-default),
+html[data-theme] #modalOpSales .sales-input-box select {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html[data-theme] #modalOpSales .sales-input-box.pos-field-gross {
+  background: linear-gradient(135deg, #092620, #0d1d2e) !important;
+  border-color: rgba(52, 211, 153, 0.58) !important;
+}
+html[data-theme] #modalOpSales .sales-input-box.pos-field-total {
+  background: linear-gradient(135deg, #271a08, #121b2d) !important;
+  border-color: rgba(251, 191, 36, 0.65) !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales .sales-input-box {
+  background: #ffffff !important;
+  border: 1.8px solid #334155 !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.10), inset 0 1px 0 #ffffff !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales .sales-input-box.pos-field-gross {
+  background: #ecfdf5 !important;
+  border: 2px solid #047857 !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales .sales-input-box.pos-field-total {
+  background: #fffbeb !important;
+  border: 2px solid #b45309 !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales .sales-input-box input:not(.pos-ghost-default),
+html[data-theme][data-theme-mode="light"] #modalOpSales .sales-input-box select,
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesNotesInput {
+  color: #020617 !important;
+  -webkit-text-fill-color: #020617 !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesUnitSelect {
+  background: #f0fdf4 !important;
+  border: 1.8px solid #047857 !important;
+  color: #064e3b !important;
+  -webkit-text-fill-color: #064e3b !important;
+}
+html[data-theme] #modalOpSales .sales-input-box:focus-within,
+html[data-theme] #modalOpSales .sales-input-box.is-voice-target {
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.30), 0 4px 14px rgba(14, 165, 233, 0.18) !important;
   border-color: #0284c7 !important;
 }
-#modalOpSales .sales-micro-btn {
-  transition: transform 0.14s ease, box-shadow 0.18s ease, background-color 0.16s ease !important;
+html[data-theme] #modalOpSales .sales-micro-btn {
+  transition: transform 0.14s ease, box-shadow 0.16s ease, background-color 0.16s ease !important;
   cursor: pointer;
 }
-#modalOpSales .sales-micro-btn:active {
-  transform: scale(0.94) !important;
+html[data-theme] #modalOpSales .sales-micro-btn:active {
+  transform: scale(0.95) !important;
 }
-/* Compact Per-Field Mic Trigger beside Label (Customer, Warehouse, Item) */
-#modalOpSales .sales-field-mic-btn {
-  width: 24px !important;
-  height: 24px !important;
-  min-width: 24px !important;
+
+/* UNIFIED CALM EXECUTIVE MICROPHONES (Identical Design on Top Header & Every Field — Zero Hyper Glow!) */
+html[data-theme] #modalOpSales .sales-mic-unified {
+  background: linear-gradient(180deg, #1e293b, #0f172a) !important;
+  border: 1.5px solid #38bdf8 !important;
+  color: #7dd3fc !important;
+  -webkit-text-fill-color: #7dd3fc !important;
+  box-shadow: 0 2px 6px rgba(2, 6, 23, 0.35) !important;
+}
+html[data-theme] #modalOpSales .sales-mic-unified svg { stroke: currentColor !important; }
+html[data-theme][data-theme-mode="light"] #modalOpSales .sales-mic-unified {
+  background: linear-gradient(180deg, #ffffff, #e0f2fe) !important;
+  border: 1.7px solid #0369a1 !important;
+  color: #0c4a6e !important;
+  -webkit-text-fill-color: #0c4a6e !important;
+  box-shadow: 0 2px 5px rgba(3, 105, 161, 0.14) !important;
+}
+html[data-theme] #modalOpSales .sales-mic-unified.is-listening,
+html[data-theme][data-theme-mode="light"] #modalOpSales .sales-mic-unified.is-listening {
+  background: linear-gradient(135deg, #059669, #047857) !important;
+  border: 1.8px solid #6ee7b7 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.28) !important;
+}
+html[data-theme] #modalOpSales .sales-field-mic-btn {
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
   border-radius: 8px !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  font-size: 11px !important;
-  cursor: pointer !important;
   flex-shrink: 0 !important;
-  border: 1.4px solid rgba(244, 63, 94, 0.65) !important;
-  background: linear-gradient(135deg, rgba(225, 29, 72, 0.24), rgba(159, 18, 57, 0.22)) !important;
-  color: #fda4af !important;
-  -webkit-text-fill-color: #fda4af !important;
-  box-shadow: 0 2px 6px rgba(225, 29, 72, 0.25) !important;
-}
-html[data-theme-mode="light"] #modalOpSales .sales-field-mic-btn {
-  background: linear-gradient(135deg, #fff1f2, #ffe4e6) !important;
-  border: 1.5px solid #be123c !important;
-  color: #9f1239 !important;
-  -webkit-text-fill-color: #9f1239 !important;
-  box-shadow: 0 2px 5px rgba(190, 18, 60, 0.14) !important;
-}
-#modalOpSales .sales-field-mic-btn.is-listening {
-  background: linear-gradient(135deg, #e11d48, #be123c) !important;
-  color: #ffffff !important;
-  -webkit-text-fill-color: #ffffff !important;
-  box-shadow: 0 0 14px rgba(225, 29, 72, 0.78) !important;
 }
 
-/* Top Header Row 1: Mic, Title, USD FX Rate, Calculator, Close */
-#modalOpSales #btnSalesVoiceMic {
-  background: linear-gradient(135deg, #e11d48, #9f1239) !important;
-  border: 1.6px solid #fda4af !important;
+/* Calm Minimal Voice Listening Bar (Replaces Loud Hyper-Glow Console) */
+html[data-theme] #modalOpSales .sales-voice-bar {
+  background: #0f1b30 !important;
+  border: 1.5px solid rgba(16, 185, 129, 0.55) !important;
+  color: #f8fafc !important;
+}
+html[data-theme] #modalOpSales .sales-voice-transcript {
+  background: #081020 !important;
+  color: #e2e8f0 !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+}
+html[data-theme] #modalOpSales .sales-voice-stop-btn {
+  background: rgba(239, 68, 68, 0.22) !important;
+  border: 1px solid rgba(248, 113, 113, 0.55) !important;
+  color: #fecaca !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales .sales-voice-bar {
+  background: #f0fdf4 !important;
+  border: 1.8px solid #047857 !important;
+  color: #022c22 !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales .sales-voice-transcript {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1.4px solid #cbd5e1 !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales .sales-voice-stop-btn {
+  background: #fee2e2 !important;
+  border: 1.5px solid #b91c1c !important;
+  color: #7f1d1d !important;
+}
+
+/* Executive Title Pill ("فاتورة مبيعات") — Beats mobile-suite.css:2648 & 2657! */
+html[data-theme] #modalOpSales .pos-zone-1 > div:first-child > div#salesHeaderTitlePill {
+  background: linear-gradient(135deg, #0369a1, #0f294a) !important;
+  border: 1.5px solid #38bdf8 !important;
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.28) !important;
+}
+html[data-theme] #modalOpSales .pos-zone-1 > div:first-child > div#salesHeaderTitlePill h2 {
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
-  box-shadow: 0 4px 12px rgba(225, 29, 72, 0.36) !important;
+  text-shadow: none !important;
+  font-weight: 900 !important;
 }
-#modalOpSales #btnSalesVoiceMic i { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; }
-#modalOpSales #salesHeaderTitlePill {
-  background: linear-gradient(135deg, #0284c7, #0369a1) !important;
-  border: 1.6px solid #38bdf8 !important;
-  color: #ffffff !important;
-  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.32) !important;
+html[data-theme][data-theme-mode="light"] #modalOpSales .pos-zone-1 > div:first-child > div#salesHeaderTitlePill {
+  background: linear-gradient(135deg, #0f172a, #1e3a5f) !important;
+  border: 1.8px solid #020617 !important;
+  box-shadow: 0 2px 7px rgba(15, 23, 42, 0.22) !important;
 }
-#modalOpSales #salesHeaderTitlePill h2 {
-  color: #ffffff !important;
-  -webkit-text-fill-color: #ffffff !important;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+html[data-theme][data-theme-mode="light"] #modalOpSales .pos-zone-1 > div:first-child > div#salesHeaderTitlePill h2 {
+  color: #fef08a !important;
+  -webkit-text-fill-color: #fef08a !important;
 }
-/* USD Exchange Rate Container — High-Contrast Crisp in BOTH Dark & Light Themes */
-#modalOpSales #salesRateContainer {
-  background: linear-gradient(135deg, #063b2d, #091d26) !important;
+
+/* USD Exchange Rate Container — Ultra-Readable High Contrast in BOTH Themes (Beats mobile-suite.css:2651 & 2662!) */
+html[data-theme] #modalOpSales #salesRateContainer {
+  background: #0c1c30 !important;
   border: 1.8px solid #34d399 !important;
-  box-shadow: 0 3px 12px rgba(16, 185, 129, 0.25) !important;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.22) !important;
 }
-#modalOpSales #salesRateContainer.is-cur-sdg {
-  background: linear-gradient(135deg, #451a03, #1c1208) !important;
+html[data-theme] #modalOpSales #salesRateContainer.is-cur-sdg {
+  background: #271705 !important;
   border-color: #fbbf24 !important;
 }
-#modalOpSales #salesUsdRateDisplay {
-  color: #ecfdf5 !important;
-  -webkit-text-fill-color: #ecfdf5 !important;
-  font-size: 14.5px !important;
+/* Ironclad Guards: ZERO duplicate inner mics & ZERO duplicate date overlay inside #modalOpSales */
+html body #modalOpSales .mg-vf-mic-btn,
+html body #modalOpPurchase .mg-vf-mic-btn {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+html body #modalOpSales .mg-vf-wrap {
+  width: 100% !important;
+  display: flex !important;
+}
+html body #modalOpSales .mg-vf-wrap > input {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+html[data-theme] #modalOpSales #salesInvoiceDate,
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesInvoiceDate,
+html[data-theme] #modalOpPurchase #purInvoiceDate,
+html[data-theme][data-theme-mode="light"] #modalOpPurchase #purInvoiceDate {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  opacity: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  cursor: pointer !important;
+  z-index: 10 !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+}
+
+/* Uniform Twin Typography & Level Alignment for Warehouse & Cost Center */
+html[data-theme] #modalOpSales .sales-twin-box {
+  height: 46px !important;
+  min-height: 46px !important;
+  max-height: 46px !important;
+}
+html[data-theme] #modalOpSales .sales-twin-input {
+  color: #f8fafc !important;
+  -webkit-text-fill-color: #f8fafc !important;
   font-weight: 900 !important;
+  line-height: 1.2 !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales .sales-twin-input {
+  color: #020617 !important;
+  -webkit-text-fill-color: #020617 !important;
+}
+
+html[data-theme] #modalOpSales #salesUsdRateDisplay {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-size: 17px !important;
+  font-weight: 900 !important;
+  -webkit-text-stroke: 0.4px currentColor !important;
   font-variant-numeric: tabular-nums !important;
-  letter-spacing: 0.2px !important;
+  letter-spacing: 0.3px !important;
+  text-shadow: none !important;
+  line-height: 1 !important;
+}
+html[data-theme] #modalOpSales #btnSalesCurrencyToggle {
+  background: #059669 !important;
+  border: 1.4px solid #6ee7b7 !important;
+}
+html[data-theme] #modalOpSales #btnSalesCurrencyToggle #salesCurrencySymbol {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
   text-shadow: none !important;
 }
-#modalOpSales #salesRateContainer.is-cur-sdg #salesUsdRateDisplay {
-  color: #fef3c7 !important;
-  -webkit-text-fill-color: #fef3c7 !important;
+html[data-theme] #modalOpSales #salesRateContainer.is-cur-sdg #btnSalesCurrencyToggle {
+  background: #d97706 !important;
+  border-color: #fde047 !important;
 }
-#modalOpSales #btnSalesCurrencyToggle {
-  background: #022c22 !important;
-  border: 1.5px solid #34d399 !important;
-  color: #6ee7b7 !important;
-}
-#modalOpSales #salesRateContainer.is-cur-sdg #btnSalesCurrencyToggle {
-  background: #271203 !important;
-  border-color: #fbbf24 !important;
-  color: #fde047 !important;
-}
-/* Light Theme Override for USD Exchange Rate Container — Bright Mint Surface + Jet Dark Text */
-html[data-theme-mode="light"] #modalOpSales #salesRateContainer {
-  background: linear-gradient(135deg, #ecfdf5, #d1fae5) !important;
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesRateContainer {
+  background: #ffffff !important;
   border: 2px solid #047857 !important;
-  box-shadow: 0 2px 8px rgba(4, 120, 87, 0.16) !important;
+  box-shadow: 0 2px 6px rgba(4, 120, 87, 0.14) !important;
 }
-html[data-theme-mode="light"] #modalOpSales #salesRateContainer.is-cur-sdg {
-  background: linear-gradient(135deg, #fffbeb, #fef3c7) !important;
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesRateContainer.is-cur-sdg {
+  background: #ffffff !important;
   border: 2px solid #b45309 !important;
 }
-html[data-theme-mode="light"] #modalOpSales #salesUsdRateDisplay {
-  color: #022c22 !important;
-  -webkit-text-fill-color: #022c22 !important;
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesUsdRateDisplay {
+  color: #020617 !important;
+  -webkit-text-fill-color: #020617 !important;
 }
-html[data-theme-mode="light"] #modalOpSales #salesRateContainer.is-cur-sdg #salesUsdRateDisplay {
-  color: #451a03 !important;
-  -webkit-text-fill-color: #451a03 !important;
-}
-html[data-theme-mode="light"] #modalOpSales #btnSalesCurrencyToggle {
+html[data-theme][data-theme-mode="light"] #modalOpSales #btnSalesCurrencyToggle {
   background: #047857 !important;
-  border: 1.5px solid #064e3b !important;
-  box-shadow: none !important;
+  border: 1.4px solid #064e3b !important;
 }
-html[data-theme-mode="light"] #modalOpSales #btnSalesCurrencyToggle #salesCurrencySymbol {
-  color: #ffffff !important;
-  -webkit-text-fill-color: #ffffff !important;
-  text-shadow: none !important;
-}
-html[data-theme-mode="light"] #modalOpSales #salesRateContainer.is-cur-sdg #btnSalesCurrencyToggle {
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesRateContainer.is-cur-sdg #btnSalesCurrencyToggle {
   background: #b45309 !important;
-  border: 1.5px solid #78350f !important;
+  border-color: #78350f !important;
 }
 
-/* Calculator Button — Always 100% Visible & Elevated in Both Themes */
-#modalOpSales #btnSalesCalcToggle {
-  background: linear-gradient(135deg, #4c1d95, #2e1065) !important;
-  border: 1.6px solid #c084fc !important;
-  color: #f3e8ff !important;
-  -webkit-text-fill-color: #f3e8ff !important;
-  box-shadow: 0 3px 10px rgba(139, 92, 246, 0.32) !important;
+/* Razor-Sharp SVG Calculator Button — Unmistakable in BOTH Themes */
+html[data-theme] #modalOpSales #btnSalesCalcToggle {
+  background: linear-gradient(180deg, #312e81, #1e1b4b) !important;
+  border: 1.6px solid #a78bfa !important;
+  color: #f5f3ff !important;
+  -webkit-text-fill-color: #f5f3ff !important;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.30) !important;
 }
-#modalOpSales #btnSalesCalcToggle i { color: #f3e8ff !important; -webkit-text-fill-color: #f3e8ff !important; }
-html[data-theme-mode="light"] #modalOpSales #btnSalesCalcToggle {
-  background: linear-gradient(135deg, #ede9fe, #ddd6fe) !important;
-  border: 2px solid #5b21b6 !important;
-  color: #3b0764 !important;
-  -webkit-text-fill-color: #3b0764 !important;
-  box-shadow: 0 2px 7px rgba(91, 33, 182, 0.16) !important;
+html[data-theme] #modalOpSales #btnSalesCalcToggle svg { stroke: #f5f3ff !important; color: #f5f3ff !important; }
+html[data-theme][data-theme-mode="light"] #modalOpSales #btnSalesCalcToggle {
+  background: linear-gradient(180deg, #ffffff, #e0e7ff) !important;
+  border: 2px solid #3730a3 !important;
+  color: #1e1b4b !important;
+  -webkit-text-fill-color: #1e1b4b !important;
+  box-shadow: 0 2px 6px rgba(55, 48, 163, 0.16) !important;
 }
-html[data-theme-mode="light"] #modalOpSales #btnSalesCalcToggle i {
-  color: #3b0764 !important;
-  -webkit-text-fill-color: #3b0764 !important;
-}
-html[data-theme-mode="light"] #modalOpSales .royal-modal-close-x {
-  background: linear-gradient(135deg, #fee2e2, #fecaca) !important;
+html[data-theme][data-theme-mode="light"] #modalOpSales #btnSalesCalcToggle svg { stroke: #1e1b4b !important; color: #1e1b4b !important; }
+html[data-theme][data-theme-mode="light"] #modalOpSales .royal-modal-close-x {
+  background: linear-gradient(180deg, #ffffff, #fee2e2) !important;
   border: 2px solid #b91c1c !important;
   color: #7f1d1d !important;
   -webkit-text-fill-color: #7f1d1d !important;
-  box-shadow: 0 2px 6px rgba(185, 28, 28, 0.16) !important;
+  box-shadow: 0 2px 5px rgba(185, 28, 28, 0.14) !important;
 }
 
 /* Header Row 2: Date & Sales Invoice # Executive Bar */
-#modalOpSales #opSalesDateBox {
-  background: rgba(15, 23, 42, 0.92) !important;
-  border: 1.5px solid rgba(56, 189, 248, 0.58) !important;
+html[data-theme] #modalOpSales #opSalesDateBox {
+  background: #111d35 !important;
+  border: 1.5px solid rgba(56, 189, 248, 0.55) !important;
 }
-#modalOpSales #opSalesHeaderDatePill {
+html[data-theme] #modalOpSales #opSalesHeaderDatePill {
   color: #7dd3fc !important;
   -webkit-text-fill-color: #7dd3fc !important;
   font-size: 13px !important;
   font-weight: 900 !important;
   font-variant-numeric: tabular-nums !important;
 }
-html[data-theme-mode="light"] #modalOpSales #opSalesDateBox {
+html[data-theme][data-theme-mode="light"] #modalOpSales #opSalesDateBox {
   background: #ffffff !important;
-  border: 2px solid #0369a1 !important;
+  border: 1.8px solid #0369a1 !important;
 }
-html[data-theme-mode="light"] #modalOpSales #opSalesHeaderDatePill,
-html[data-theme-mode="light"] #modalOpSales #opSalesDateBox i {
+html[data-theme][data-theme-mode="light"] #modalOpSales #opSalesHeaderDatePill,
+html[data-theme][data-theme-mode="light"] #modalOpSales #opSalesDateBox svg,
+html[data-theme][data-theme-mode="light"] #modalOpSales #opSalesDateBox i {
   color: #0c4a6e !important;
+  stroke: #0c4a6e !important;
   -webkit-text-fill-color: #0c4a6e !important;
 }
-#modalOpSales #opSalesInvoiceSwipeBox {
-  background: linear-gradient(135deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.98)) !important;
-  border: 1.6px solid rgba(251, 191, 36, 0.72) !important;
+html[data-theme] #modalOpSales #opSalesDateBox svg {
+  color: #38bdf8 !important;
+  stroke: #38bdf8 !important;
 }
-#modalOpSales #opSalesInvoiceNoPill {
+html[data-theme] #modalOpSales #opSalesInvoiceSwipeBox {
+  background: #111d35 !important;
+  border: 1.5px solid rgba(251, 191, 36, 0.68) !important;
+}
+html[data-theme] #modalOpSales #opSalesInvoiceNoPill {
   color: #fde047 !important;
   -webkit-text-fill-color: #fde047 !important;
   font-size: 18px !important;
   font-weight: 900 !important;
 }
-html[data-theme-mode="light"] #modalOpSales #opSalesInvoiceSwipeBox {
-  background: linear-gradient(135deg, #fffbeb, #fef3c7) !important;
-  border: 2px solid #b45309 !important;
+html[data-theme][data-theme-mode="light"] #modalOpSales #opSalesInvoiceSwipeBox {
+  background: #ffffff !important;
+  border: 1.8px solid #b45309 !important;
 }
-html[data-theme-mode="light"] #modalOpSales #opSalesInvoiceNoPill {
+html[data-theme][data-theme-mode="light"] #modalOpSales #opSalesInvoiceNoPill {
   color: #78350f !important;
   -webkit-text-fill-color: #78350f !important;
 }
-html[data-theme-mode="light"] #modalOpSales #opSalesInvoiceSwipeBox button {
-  background: #fde68a !important;
+html[data-theme][data-theme-mode="light"] #modalOpSales #opSalesInvoiceSwipeBox button {
+  background: #fef3c7 !important;
   border: 1.5px solid #92400e !important;
   color: #451a03 !important;
   -webkit-text-fill-color: #451a03 !important;
 }
 
-/* Customer Quick Statement Button ("كشف") — NEVER White on Light! */
-#modalOpSales #btnSalesQuickStatement {
-  background: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(2, 132, 199, 0.34)) !important;
-  border: 1.5px solid #38bdf8 !important;
+/* Modern Sleek 2027 Customer Quick Statement Pill ("كشف") — Zero Windows-98 3D Bevel! */
+html[data-theme] #modalOpSales #btnSalesQuickStatement,
+html[data-theme] #modalOpSales #btnSalesQuickStatement.royal-calm-btn {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.24), rgba(3, 105, 161, 0.42)) !important;
+  border: 1.5px solid rgba(56, 189, 248, 0.78) !important;
+  border-bottom: 1.5px solid rgba(56, 189, 248, 0.78) !important;
+  border-radius: 999px !important;
   color: #e0f2fe !important;
   -webkit-text-fill-color: #e0f2fe !important;
   font-weight: 900 !important;
+  text-shadow: none !important;
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
 }
-#modalOpSales #btnSalesQuickStatement * { color: inherit !important; -webkit-text-fill-color: inherit !important; }
-html[data-theme-mode="light"] #modalOpSales #btnSalesQuickStatement {
-  background: linear-gradient(135deg, #0369a1, #075985) !important;
-  border: 1.8px solid #0c4a6e !important;
+html[data-theme] #modalOpSales #btnSalesQuickStatement svg,
+html[data-theme] #modalOpSales #btnSalesQuickStatement.royal-calm-btn svg {
+  display: inline-block !important;
+  stroke: currentColor !important;
+}
+html[data-theme] #modalOpSales #btnSalesQuickStatement * { color: inherit !important; -webkit-text-fill-color: inherit !important; }
+html[data-theme][data-theme-mode="light"] #modalOpSales #btnSalesQuickStatement,
+html[data-theme][data-theme-mode="light"] #modalOpSales #btnSalesQuickStatement.royal-calm-btn {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%) !important;
+  border: 1.5px solid #0369a1 !important;
+  border-bottom: 1.5px solid #0369a1 !important;
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
-  box-shadow: 0 2px 7px rgba(3, 105, 161, 0.26) !important;
+  box-shadow: 0 3px 10px rgba(2, 132, 199, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
 }
 
-/* Multi-Unit 1-Tap Chips Bar */
-#salesItemUnitChips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  padding-top: 2px;
-}
-#salesItemUnitChips .sales-unit-chip {
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 900;
-  cursor: pointer;
-  border: 1.5px solid rgba(52, 211, 153, 0.45);
-  background: rgba(15, 23, 42, 0.85);
+/* Modern Sleek 2027 Custom Units Dropdown Trigger & Popover Menu */
+html[data-theme] #modalOpSales #btnSalesUnitDropdownTrigger {
+  background: linear-gradient(180deg, #0c2231 0%, #091926 100%) !important;
+  border: 1.6px solid rgba(52, 211, 153, 0.62) !important;
   color: #a7f3d0 !important;
   -webkit-text-fill-color: #a7f3d0 !important;
-  transition: transform 0.14s ease, background-color 0.16s ease, border-color 0.16s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28) !important;
 }
-#salesItemUnitChips .sales-unit-chip.is-active {
-  background: #059669 !important;
-  border-color: #6ee7b7 !important;
+html[data-theme] #modalOpSales #btnSalesUnitDropdownTrigger * {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+html[data-theme] #modalOpSales #btnSalesUnitDropdownTrigger svg {
+  stroke: #34d399 !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales #btnSalesUnitDropdownTrigger {
+  background: linear-gradient(180deg, #ffffff 0%, #ecfdf5 100%) !important;
+  border: 1.8px solid #047857 !important;
+  color: #064e3b !important;
+  -webkit-text-fill-color: #064e3b !important;
+  box-shadow: 0 2px 6px rgba(4, 120, 87, 0.14) !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales #btnSalesUnitDropdownTrigger svg {
+  stroke: #047857 !important;
+}
+html[data-theme] #modalOpSales #btnSalesUnitDropdownTrigger.is-open #salesUnitChevronIcon {
+  transform: rotate(180deg) !important;
+}
+html[data-theme] #modalOpSales #salesUnitCustomDropdown {
+  background: #0b1528 !important;
+  border: 1.6px solid rgba(52, 211, 153, 0.68) !important;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.06) inset !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesUnitCustomDropdown {
+  background: #ffffff !important;
+  border: 1.8px solid #047857 !important;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.22) !important;
+}
+html[data-theme] #modalOpSales #salesUnitCustomDropdown .sales-unit-opt-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #e2e8f0 !important;
+  -webkit-text-fill-color: #e2e8f0 !important;
+  font-size: 13.5px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+html[data-theme] #modalOpSales #salesUnitCustomDropdown .sales-unit-opt-row.is-active {
+  background: rgba(16, 185, 129, 0.22) !important;
+  border-color: rgba(52, 211, 153, 0.65) !important;
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
-  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.35);
 }
-html[data-theme-mode="light"] #salesItemUnitChips .sales-unit-chip {
-  background: #f0fdf4 !important;
-  border: 1.6px solid #047857 !important;
+html[data-theme] #modalOpSales #salesUnitCustomDropdown .sales-unit-opt-meta {
+  font-size: 10.5px;
+  font-weight: 800;
+  opacity: 0.85;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc !important;
+  -webkit-text-fill-color: #7dd3fc !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesUnitCustomDropdown .sales-unit-opt-row {
+  color: #0f172a !important;
+  -webkit-text-fill-color: #0f172a !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesUnitCustomDropdown .sales-unit-opt-row.is-active {
+  background: #dcfce7 !important;
+  border-color: #047857 !important;
   color: #064e3b !important;
   -webkit-text-fill-color: #064e3b !important;
 }
-html[data-theme-mode="light"] #salesItemUnitChips .sales-unit-chip.is-active {
-  background: #047857 !important;
-  border-color: #064e3b !important;
-  color: #ffffff !important;
-  -webkit-text-fill-color: #ffffff !important;
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesUnitCustomDropdown .sales-unit-opt-meta {
+  background: #e0f2fe !important;
+  color: #0369a1 !important;
+  -webkit-text-fill-color: #0369a1 !important;
 }
+#salesItemUnitChips { display: none !important; }
 
-/* On-Demand Collapsible Extras Bar (الإضافة • الخصم • العتالة • هامش الربح) */
-#modalOpSales #btnToggleSalesExtras {
-  background: linear-gradient(135deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.95)) !important;
-  border: 1.5px dashed rgba(168, 85, 247, 0.6) !important;
+/* On-Demand Collapsible Extras Bar */
+html[data-theme] #modalOpSales #btnToggleSalesExtras {
+  background: #111d35 !important;
+  border: 1.5px dashed rgba(168, 85, 247, 0.55) !important;
   color: #e9d5ff !important;
   -webkit-text-fill-color: #e9d5ff !important;
 }
-#modalOpSales #btnToggleSalesExtras * { color: inherit !important; -webkit-text-fill-color: inherit !important; }
-html[data-theme-mode="light"] #modalOpSales #btnToggleSalesExtras {
-  background: linear-gradient(135deg, #f5f3ff, #ede9fe) !important;
+html[data-theme] #modalOpSales #btnToggleSalesExtras * { color: inherit !important; -webkit-text-fill-color: inherit !important; }
+html[data-theme][data-theme-mode="light"] #modalOpSales #btnToggleSalesExtras {
+  background: #ffffff !important;
   border: 1.8px dashed #6d28d9 !important;
   color: #3b0764 !important;
   -webkit-text-fill-color: #3b0764 !important;
 }
-
-/* Clear Input Contrast in Light Theme inside #modalOpSales (Recessed crisp white boxes on warm/cool card surface) */
-html[data-theme-mode="light"] #modalOpSales .sales-shell-card {
-  background: var(--ml-bg, #EEF3F9) !important;
-  border: 2px solid var(--ml-border-strong) !important;
-  color: #020617 !important;
-}
-html[data-theme-mode="light"] #modalOpSales .sales-zone-card {
-  background: var(--ml-surface-2, #E2E8F0) !important;
-  border: 1.8px solid var(--ml-border) !important;
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08) !important;
-}
-html[data-theme-mode="light"] #modalOpSales .sales-input-box {
-  background: #ffffff !important;
-  border: 2px solid #1e3a5f !important;
-  box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(255, 255, 255, 0.8) !important;
-}
-html[data-theme-mode="light"] #modalOpSales .sales-input-box input:not(.pos-ghost-default),
-html[data-theme-mode="light"] #modalOpSales .sales-input-box select,
-html[data-theme-mode="light"] #modalOpSales #salesNotesInput {
-  color: #020617 !important;
-  -webkit-text-fill-color: #020617 !important;
-}
-html[data-theme-mode="light"] #modalOpSales #salesItemGrossTotal {
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesItemGrossTotal {
   color: #065f46 !important;
   -webkit-text-fill-color: #065f46 !important;
 }
-html[data-theme-mode="light"] #modalOpSales #salesTotalInput {
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesTotalInput {
   color: #78350f !important;
   -webkit-text-fill-color: #78350f !important;
 }
-html[data-theme-mode="light"] #modalOpSales #btnZoomSalesNotes,
-html[data-theme-mode="light"] #modalOpSales #btnZoomSalesNotes * {
+html[data-theme][data-theme-mode="light"] #modalOpSales #btnZoomSalesNotes,
+html[data-theme][data-theme-mode="light"] #modalOpSales #btnZoomSalesNotes * {
   background: #e0f2fe !important;
   border-color: #0369a1 !important;
   color: #0c4a6e !important;
@@ -1025,16 +1253,16 @@ html[data-theme-mode="light"] #modalOpSales #btnZoomSalesNotes * {
 }
 
 /* Bottom Action Buttons below Save & Approve — Guaranteed High-Contrast in BOTH Dark & Light Themes! */
-#modalOpSales #btnSaveOpSales,
-#modalOpSales #btnSaveOpSales * {
+html[data-theme] #modalOpSales #btnSaveOpSales,
+html[data-theme] #modalOpSales #btnSaveOpSales * {
   background: linear-gradient(135deg, #10b981, #059669 55%, #047857) !important;
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
   border-color: #34d399 !important;
 }
-#modalOpSales #btnSaveOpSales i,
-#modalOpSales #btnSaveOpSales span { background: transparent !important; border: none !important; }
-#modalOpSales #salesBottomActionsGrid .sales-act-btn {
+html[data-theme] #modalOpSales #btnSaveOpSales i,
+html[data-theme] #modalOpSales #btnSaveOpSales span { background: transparent !important; border: none !important; }
+html[data-theme] #modalOpSales #salesBottomActionsGrid .sales-act-btn {
   border-radius: 13px !important;
   font-weight: 900 !important;
   border: 1.5px solid rgba(148, 163, 184, 0.42) !important;
@@ -1043,27 +1271,27 @@ html[data-theme-mode="light"] #modalOpSales #btnZoomSalesNotes * {
   -webkit-text-fill-color: #f8fafc !important;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35) !important;
 }
-#modalOpSales #salesBottomActionsGrid .sales-act-btn * {
+html[data-theme] #modalOpSales #salesBottomActionsGrid .sales-act-btn * {
   color: inherit !important;
   -webkit-text-fill-color: inherit !important;
 }
-#modalOpSales #salesBottomActionsGrid .sales-act-btn.act-wa { border-color: rgba(34, 197, 94, 0.65) !important; color: #86efac !important; -webkit-text-fill-color: #86efac !important; }
-#modalOpSales #salesBottomActionsGrid .sales-act-btn.act-new { border-color: rgba(56, 189, 248, 0.65) !important; color: #7dd3fc !important; -webkit-text-fill-color: #7dd3fc !important; }
-#modalOpSales #salesBottomActionsGrid .sales-act-btn.act-del { border-color: rgba(251, 113, 133, 0.65) !important; color: #fda4af !important; -webkit-text-fill-color: #fda4af !important; }
-#modalOpSales #salesBottomActionsGrid .sales-act-btn.act-exit { border-color: rgba(239, 68, 68, 0.72) !important; background: linear-gradient(180deg, #7f1d1d, #450a0a) !important; color: #fecaca !important; -webkit-text-fill-color: #fecaca !important; }
+html[data-theme] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-wa { border-color: rgba(34, 197, 94, 0.65) !important; color: #86efac !important; -webkit-text-fill-color: #86efac !important; }
+html[data-theme] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-new { border-color: rgba(56, 189, 248, 0.65) !important; color: #7dd3fc !important; -webkit-text-fill-color: #7dd3fc !important; }
+html[data-theme] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-del { border-color: rgba(251, 113, 133, 0.65) !important; color: #fda4af !important; -webkit-text-fill-color: #fda4af !important; }
+html[data-theme] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-exit { border-color: rgba(239, 68, 68, 0.72) !important; background: linear-gradient(180deg, #7f1d1d, #450a0a) !important; color: #fecaca !important; -webkit-text-fill-color: #fecaca !important; }
 
-html[data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn {
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn {
   background: #ffffff !important;
-  border: 2px solid #0f172a !important;
+  border: 1.8px solid #1e293b !important;
   color: #020617 !important;
   -webkit-text-fill-color: #020617 !important;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12) !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.10) !important;
 }
-html[data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-new { background: #e0f2fe !important; border-color: #0369a1 !important; color: #0c4a6e !important; -webkit-text-fill-color: #0c4a6e !important; }
-html[data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-wa { background: #dcfce7 !important; border-color: #15803d !important; color: #14532d !important; -webkit-text-fill-color: #14532d !important; }
-html[data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-del { background: #ffe4e6 !important; border-color: #be123c !important; color: #881337 !important; -webkit-text-fill-color: #881337 !important; }
-html[data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-hold { background: #fef3c7 !important; border-color: #b45309 !important; color: #78350f !important; -webkit-text-fill-color: #78350f !important; }
-html[data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-stmt { background: #ede9fe !important; border-color: #6d28d9 !important; color: #3b0764 !important; -webkit-text-fill-color: #3b0764 !important; }
-html[data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-exit { background: #fee2e2 !important; border-color: #b91c1c !important; color: #7f1d1d !important; -webkit-text-fill-color: #7f1d1d !important; }
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-new { background: #ffffff !important; border-color: #0369a1 !important; color: #0c4a6e !important; -webkit-text-fill-color: #0c4a6e !important; }
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-wa { background: #dcfce7 !important; border-color: #15803d !important; color: #14532d !important; -webkit-text-fill-color: #14532d !important; }
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-del { background: #fff1f2 !important; border-color: #be123c !important; color: #881337 !important; -webkit-text-fill-color: #881337 !important; }
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-hold { background: #fffbeb !important; border-color: #b45309 !important; color: #78350f !important; -webkit-text-fill-color: #78350f !important; }
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-stmt { background: #f5f3ff !important; border-color: #6d28d9 !important; color: #3b0764 !important; -webkit-text-fill-color: #3b0764 !important; }
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-exit { background: #fee2e2 !important; border-color: #b91c1c !important; color: #7f1d1d !important; -webkit-text-fill-color: #7f1d1d !important; }
 
 

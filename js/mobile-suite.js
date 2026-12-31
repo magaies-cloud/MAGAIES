@@ -2795,19 +2795,26 @@
 
       scaleWarehouse(input) {
         if (!input) return;
-        this.fitTextToBox(input, input.value, { maxPx: 16.5, minPx: 10.5, defPx: 14, paddingPx: 16 });
+        this.fitTextToBox(input, input.value, { maxPx: 15.5, minPx: 11, defPx: 14.5, paddingPx: 12 });
       },
 
       scaleCostCenter(input) {
         if (!input) return;
         const val = input.value !== undefined ? input.value : (input.innerText || '');
-        this.fitTextToBox(input, val, { maxPx: 16.5, minPx: 10.5, defPx: 14, paddingPx: 28 });
+        this.fitTextToBox(input, val, { maxPx: 15.5, minPx: 11, defPx: 14.5, paddingPx: 12 });
       },
 
       scaleCustomer(input) {
         if (!input) return;
-        // حجم خط اسم العميل ديناميكي: يبدأ بـ 18px ويصغر تلقائياً حتى 10.5px للاسم الطويل ليظهر بالكامل
-        this.fitTextToBox(input, input.value, { maxPx: 19, minPx: 10.5, defPx: 18, paddingPx: 18 });
+        // حجم خط اسم العميل ديناميكي: يبدأ بـ 18px ويصغر تلقائياً حتى 9.5px للاسم الطويل ليظهر بالكامل داخل المربع
+        this.fitTextToBox(input, input.value, { maxPx: 19, minPx: 9.5, defPx: 18, paddingPx: 12 });
+        if (input.clientWidth > 30 && input.scrollWidth > input.clientWidth) {
+          let px = parseFloat(input.style.fontSize || '18') || 18;
+          while (input.scrollWidth > input.clientWidth && px > 9.5) {
+            px = Math.max(9.5, px - 0.5);
+            input.style.setProperty('font-size', px + 'px', 'important');
+          }
+        }
       },
 
       scaleItem(input) {
@@ -2818,6 +2825,18 @@
       scaleUnit(select) {
         if (!select) return;
         select.style.removeProperty('color');
+        const text = (select.options && select.selectedIndex >= 0) ? select.options[select.selectedIndex].text : (select.value || '');
+        if (select.id === 'salesUnitSelect') {
+          const lbl = document.getElementById('salesUnitDisplayLabel');
+          if (lbl) {
+            const cleanLbl = (text && text.trim()) ? text.trim() : 'الوحدة';
+            lbl.textContent = cleanLbl;
+            this.fitTextToBox(lbl, cleanLbl, { maxPx: 15.5, minPx: 10.5, defPx: 15, paddingPx: 8, weight: '900' });
+          }
+          if (window.SuiteSalesPOS && typeof SuiteSalesPOS.syncUnitDropdownUI === 'function') {
+            SuiteSalesPOS.syncUnitDropdownUI();
+          }
+        }
         if (window.SmartFieldCustomizer && select.id && SmartFieldCustomizer.hasCustomConfig(select.id)) {
           const uCfg = SmartFieldCustomizer.getFieldConfig(select.id);
           if (uCfg.fontMode === 'fixed' && uCfg.fontSize) {
@@ -2826,7 +2845,6 @@
             return;
           }
         }
-        const text = (select.options && select.selectedIndex >= 0) ? select.options[select.selectedIndex].text : (select.value || '');
         this.fitTextToBox(select, text, { maxPx: 16.5, minPx: 10, defPx: 16, paddingPx: 18, weight: '900' });
       },
 
@@ -3399,6 +3417,8 @@ window.SuiteSalesPOS = {
         }
         const chipsBox = document.getElementById('salesItemUnitChips');
         if (chipsBox) { chipsBox.innerHTML = ''; chipsBox.classList.add('hidden'); }
+        this.closeUnitDropdown();
+        this.syncUnitDropdownUI();
         this.toggleExtrasDrawer(false);
         this.updateExtrasSummaryBadge();
 
@@ -4045,19 +4065,93 @@ window.SuiteSalesPOS = {
       },
 
       renderSalesUnitChips(units, selectedName) {
+        // Keep extra chip bar permanently hidden; populate modern sleek Units Popover Dropdown instead
         const box = document.getElementById('salesItemUnitChips');
-        if (!box) return;
-        if (!Array.isArray(units) || units.length <= 1) {
-          box.innerHTML = '';
-          box.classList.add('hidden');
+        if (box) { box.innerHTML = ''; box.classList.add('hidden'); }
+        this.syncUnitDropdownUI(units, selectedName);
+      },
+
+      syncUnitDropdownUI(unitsOverride, selectedOverride) {
+        const uSel = document.getElementById('salesUnitSelect');
+        const lbl = document.getElementById('salesUnitDisplayLabel');
+        const menu = document.getElementById('salesUnitCustomDropdown');
+        if (!uSel) return;
+        const selectedName = (selectedOverride !== undefined && selectedOverride !== null)
+          ? String(selectedOverride)
+          : String(uSel.value || '');
+        const items = [];
+        if (Array.isArray(unitsOverride) && unitsOverride.length > 0) {
+          unitsOverride.forEach(u => {
+            if (u && u.name) items.push({ name: String(u.name), factor: Number(u.factor || 1), price: Number(u.price || 0) });
+          });
+        } else if (uSel.options) {
+          for (let i = 0; i < uSel.options.length; i++) {
+            const o = uSel.options[i];
+            if (!o.value || o.disabled) continue;
+            items.push({
+              name: String(o.value),
+              factor: parseFloat(o.getAttribute('data-factor') || '1') || 1,
+              price: parseFloat(o.getAttribute('data-price') || '0') || 0
+            });
+          }
+        }
+        if (lbl) {
+          const activeLabel = selectedName || (uSel.options && uSel.selectedIndex >= 0 && uSel.options[uSel.selectedIndex].value ? uSel.options[uSel.selectedIndex].text : 'الوحدة');
+          lbl.textContent = activeLabel || 'الوحدة';
+        }
+        if (!menu) return;
+        if (items.length === 0) {
+          menu.innerHTML = '<div class="text-center py-2 text-[11px] font-bold opacity-70">اختر الصنف أولاً</div>';
           return;
         }
-        box.classList.remove('hidden');
-        box.innerHTML = units.map(u => {
+        menu.innerHTML = items.map(u => {
           const isAct = (u.name === selectedName);
-          const safeNm = String(u.name).replace(/'/g, "\\'");
-          return `<button type="button" onclick="SuiteSalesPOS.selectUnitChip('${safeNm}')" class="sales-unit-chip ${isAct ? 'is-active' : ''}">${u.name}</button>`;
+          const safeNm = String(u.name).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+          const escNm = String(u.name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          const metaText = u.price > 0
+            ? Number(u.price).toLocaleString('en-US')
+            : (u.factor > 1 ? ('×' + u.factor) : '');
+          return `<button type="button" data-no-calm="1" onclick="event.stopPropagation(); SuiteSalesPOS.selectUnitOption('${safeNm}')" class="sales-unit-opt-row ${isAct ? 'is-active' : ''}">`
+            + `<span class="flex items-center gap-1.5 min-w-0 truncate">${isAct ? '<span class="text-emerald-400 text-xs">✓</span>' : ''}<span class="truncate">${escNm}</span></span>`
+            + (metaText ? `<span class="sales-unit-opt-meta font-mono shrink-0">${metaText}</span>` : '')
+            + `</button>`;
         }).join('');
+      },
+
+      toggleUnitDropdown(forceState) {
+        try { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); } catch (_) {}
+        const menu = document.getElementById('salesUnitCustomDropdown');
+        const trig = document.getElementById('btnSalesUnitDropdownTrigger');
+        if (!menu || !trig) return;
+        const willOpen = (typeof forceState === 'boolean') ? forceState : menu.classList.contains('hidden');
+        if (willOpen) {
+          this.syncUnitDropdownUI();
+          menu.classList.remove('hidden');
+          trig.classList.add('is-open');
+          if (!this._unitOutsideClickBound) {
+            this._unitOutsideClickBound = true;
+            document.addEventListener('click', (ev) => {
+              const m = document.getElementById('salesUnitCustomDropdown');
+              const t = document.getElementById('btnSalesUnitDropdownTrigger');
+              if (!m || m.classList.contains('hidden')) return;
+              if (t && t.contains(ev.target)) return;
+              if (m.contains(ev.target)) return;
+              this.closeUnitDropdown();
+            }, true);
+          }
+        } else {
+          this.closeUnitDropdown();
+        }
+      },
+
+      closeUnitDropdown() {
+        document.getElementById('salesUnitCustomDropdown')?.classList.add('hidden');
+        document.getElementById('btnSalesUnitDropdownTrigger')?.classList.remove('is-open');
+      },
+
+      selectUnitOption(unitName) {
+        this.closeUnitDropdown();
+        this.selectUnitChip(unitName);
       },
 
       selectUnitChip(unitName) {
@@ -4100,17 +4194,26 @@ window.SuiteSalesPOS = {
       },
 
       startFieldVoice(targetField) {
-        this._voiceTargetField = targetField || '';
+        // NEVER focus input on mic tap so mobile on-screen keyboard does NOT pop up!
+        try { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); } catch (_) {}
         const btnMap = { customer: 'btnSalesCustMic', warehouse: 'btnSalesWhMic', item: 'btnSalesItemMic' };
+        const wrapMap = { customer: 'salesCustomerBoxWrap', warehouse: 'salesWarehouseBoxWrap', item: 'salesItemBoxWrap' };
         const labelMap = { customer: 'العميل', warehouse: 'المستودع', item: 'الصنف' };
+        if (this.isVoiceListening && this._voiceTargetField === targetField) {
+          this.stopVoiceFeed(true, 'تم إيقاف الاستماع');
+          return;
+        }
+        this._voiceTargetField = targetField || '';
         Object.values(btnMap).forEach(id => document.getElementById(id)?.classList.remove('is-listening'));
-        const activeBtn = document.getElementById(btnMap[targetField]);
-        if (activeBtn) activeBtn.classList.add('is-listening');
-        if (targetField === 'customer') document.getElementById('salesCustomerInput')?.focus();
-        else if (targetField === 'warehouse') document.getElementById('salesWarehouseInput')?.focus();
-        else if (targetField === 'item') document.getElementById('salesItemSearchInput')?.focus();
+        Object.values(wrapMap).forEach(id => document.getElementById(id)?.classList.remove('is-voice-target'));
+        document.getElementById(btnMap[targetField])?.classList.add('is-listening');
+        document.getElementById(wrapMap[targetField])?.classList.add('is-voice-target');
+        const statusText = document.getElementById('suiteSalesVoiceStatusText');
+        if (statusText && labelMap[targetField]) {
+          statusText.textContent = `جاري الاستماع لحقل ${labelMap[targetField]}... تحدث الآن`;
+        }
         if (typeof showFloatingToast === 'function' && labelMap[targetField]) {
-          showFloatingToast(`🎙️ انطق اسم ${labelMap[targetField]} الآن...`);
+          showFloatingToast(`جاري الاستماع لحقل ${labelMap[targetField]}... تحدث الآن`);
         }
         if (!this.isVoiceListening) this.toggleVoiceFeed();
       },
@@ -4816,14 +4919,15 @@ window.SuiteSalesPOS = {
       },
 
       toggleVoiceFeed() {
+        // Close mobile keyboard immediately so user can speak comfortably
+        try { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); } catch (_) {}
         const consoleEl = document.getElementById('suiteSalesVoiceConsole');
+        if (this.isVoiceListening) {
+          this.stopVoiceFeed(true, 'تم إيقاف الاستماع');
+          return;
+        }
         if (consoleEl && consoleEl.classList.contains('hidden')) {
           consoleEl.classList.remove('hidden');
-        }
-
-        if (this.isVoiceListening) {
-          this.stopVoiceFeed(true, '⏹️ تم إيقاف التسجيل الصوتي يدوياً');
-          return;
         }
 
         const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -4833,7 +4937,7 @@ window.SuiteSalesPOS = {
         const micBtn = document.getElementById('btnSalesVoiceMic');
 
         if (!SpeechRec) {
-          if (statusText) statusText.innerHTML = '<span class="text-amber-400">ℹ️ المتصفح لا يدعم الميكروفون المباشر. يمكنك استخدام التجارب الجاهزة أدناه أو كتابة الأمر والتفريغ فوراً:</span>';
+          if (statusText) statusText.textContent = 'المتصفح الحالي لا يدعم الإملاء الصوتي المباشر.';
           return;
         }
 
@@ -4849,9 +4953,11 @@ window.SuiteSalesPOS = {
             this.isVoiceListening = true;
             this._lastVoiceActivityAt = Date.now();
             if (pulseDot) pulseDot.classList.remove('hidden');
-            if (micBtn) micBtn.style.setProperty('box-shadow', '0 0 22px rgba(244, 63, 94, 0.95)', 'important');
-            if (statusText) statusText.innerHTML = '<span class="text-rose-400 animate-pulse font-black">🔴 التسجيل مستمر بلا انقطاع... تحدث بأي ترتيب أو قل "حفظ"</span>';
-            if (transcriptEl && !this._pendingInterimVoice) transcriptEl.innerText = 'أستمع إليك الآن بلا توقف... اذكر العميل، المستودع، الصنف، الوحدة، الكمية، السعر بأي ترتيب';
+            if (micBtn) micBtn.classList.add('is-listening');
+            const lblMap = { customer: 'العميل', warehouse: 'المستودع', item: 'الصنف' };
+            const tgtLbl = lblMap[this._voiceTargetField] || '';
+            if (statusText) statusText.textContent = tgtLbl ? `جاري الاستماع لحقل ${tgtLbl}... تحدث الآن` : 'جاري الاستماع بهدوء... تحدث الآن أو قل "حفظ"';
+            if (transcriptEl && !this._pendingInterimVoice) transcriptEl.innerText = tgtLbl ? `انطق اسم ${tgtLbl}...` : 'اذكر العميل، المستودع، الصنف، الكمية، أو السعر...';
             if (window.AppHaptics) AppHaptics.selection();
           };
 
@@ -4926,13 +5032,21 @@ window.SuiteSalesPOS = {
           this.feedVoiceToFields(pending);
         }
         this.isVoiceListening = false;
+        this._voiceTargetField = '';
         const pulseDot = document.getElementById('salesMicPulseDot');
         if (pulseDot) pulseDot.classList.add('hidden');
-        const micBtn = document.getElementById('btnSalesVoiceMic');
-        if (micBtn) micBtn.style.setProperty('box-shadow', '0 0 14px rgba(244, 63, 94, 0.45)', 'important');
+        ['btnSalesVoiceMic', 'btnSalesCustMic', 'btnSalesWhMic', 'btnSalesItemMic'].forEach(id => {
+          const b = document.getElementById(id);
+          if (b) { b.classList.remove('is-listening'); b.style.removeProperty('box-shadow'); }
+        });
+        ['salesCustomerBoxWrap', 'salesWarehouseBoxWrap', 'salesItemBoxWrap'].forEach(id => {
+          document.getElementById(id)?.classList.remove('is-voice-target');
+        });
         const statusText = document.getElementById('suiteSalesVoiceStatusText');
-        if (statusText && customMsg) {
-          statusText.innerHTML = '<span class="text-emerald-400 font-black">' + customMsg + '</span>';
+        if (statusText && customMsg) statusText.textContent = customMsg;
+        if (manual) {
+          const consoleEl = document.getElementById('suiteSalesVoiceConsole');
+          if (consoleEl) consoleEl.classList.add('hidden');
         }
         if (this.voiceRecognitionInstance) {
           try { this.voiceRecognitionInstance.stop(); } catch(e) {}
