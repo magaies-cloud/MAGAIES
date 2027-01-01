@@ -2118,28 +2118,33 @@ html:not([data-invoice-layout="bento"]) .pos-bento-actions-card {
 /* 2. Ultra-High-Contrast 3-Tier Graduated Tokens Across ALL 13 Themes (v211)
       Every theme guarantees 3 distinct visual tiers: Tier 1 (Canvas الخلفية) → Tier 2 (Card البطاقة) → Tier 3 (Field الخانات التي يكتب فيها)! */
 html[data-theme] {
-  /* Midnight Executive (كحلي تنفيذي): Tier 1 Deep Abyss #020714 -> Tier 2 Royal Navy Card #132C58 -> Tier 3 Luminous Sapphire Field #244C91 */
-  --bento-canvas-bg: #020714;
-  --bento-card-bg: linear-gradient(180deg, #142f5e 0%, #0f244a 100%);
-  --bento-field-bg: #234b8e;
+  /* Midnight Executive (كحلي ملكي داكن — Deep Dark Royal Navy):
+     Tier 1 Abyss #01030A -> Tier 2 Dark Royal Navy Card #081224 -> Tier 3 Deep Indigo Field #122446 + Distinct Royal Sapphire-Gold Header Crown */
+  --bento-canvas-bg: #01030a;
+  --bento-hdr-bg: linear-gradient(135deg, #1d3975 0%, #11234a 58%, #0b1733 100%);
+  --bento-hdr-bdr: #facc15;
+  --bento-card-bg: linear-gradient(180deg, #091428 0%, #060d1c 100%);
+  --bento-field-bg: #122548;
   --bento-card-bdr: #38bdf8;
-  --pos-net-distinct-bg: linear-gradient(180deg, #1d407c 0%, #132b56 100%);
+  --pos-net-distinct-bg: linear-gradient(180deg, #173161 0%, #0e1f40 100%);
   --pos-net-distinct-bdr: #facc15;
   --pos-net-distinct-txt: #fef08a;
-  --pos-add-btn-bg: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  --pos-add-btn-bg: linear-gradient(180deg, #1d4ed8 0%, #172554 100%);
   --pos-add-btn-bdr: #93c5fd;
-  --pos-add-btn-btm: #0ea5e9;
+  --pos-add-btn-btm: #0284c7;
   --pos-add-btn-txt: #ffffff;
-  --pos-key-bg: linear-gradient(180deg, #264985 0%, #172f5c 100%);
+  --pos-key-bg: linear-gradient(180deg, #162d57 0%, #0c1a36 100%);
   --pos-key-bdr: #7dd3fc;
   --pos-key-btm: #0284c7;
   --pos-key-txt: #ffffff;
 }
 html[data-theme="obsidian-gold"] {
-  /* Royal 24K (ملكي 24K): Tier 1 Pure Black #040301 -> Tier 2 Rich 24K Bronze Card #2D220C -> Tier 3 Burnished Gold-Umber Field #4A3815 */
+  /* Royal 24K (ملكي 24K): Tier 1 Pure Black #040301 -> Tier 2 Dark Bronze Card #221908 -> Tier 3 Gold-Umber Field #3B2C0F + Distinct 24K Burnished Gold Header Crown */
   --bento-canvas-bg: #040301;
-  --bento-card-bg: linear-gradient(180deg, #2e230d 0%, #221909 100%);
-  --bento-field-bg: #4a3815;
+  --bento-hdr-bg: linear-gradient(135deg, #6b4e12 0%, #4a350a 55%, #302205 100%);
+  --bento-hdr-bdr: #fef08a;
+  --bento-card-bg: linear-gradient(180deg, #241b09 0%, #191306 100%);
+  --bento-field-bg: #3d2e10;
   --bento-card-bdr: #facc15;
   --pos-net-distinct-bg: linear-gradient(180deg, #473611 0%, #2e230a 100%);
   --pos-net-distinct-bdr: #fef08a;
@@ -2148,32 +2153,37 @@ html[data-theme="obsidian-gold"] {
   --pos-add-btn-bdr: #fef08a;
   --pos-add-btn-btm: #ca8a04;
   --pos-add-btn-txt: #090702;
-  --pos-key-bg: linear-gradient(180deg, #423315 0%, #261d0b 100%);
+  --pos-key-bg: linear-gradient(180deg, #3b2d12 0%, #221909 100%);
   --pos-key-bdr: #facc15;
   --pos-key-btm: #ca8a04;
   --pos-key-txt: #fef9c3;
 }
 html[data-theme="emerald-exec"] {
-  /* Luxury Emerald (زمردي فاخر): Tier 1 Deep Forest #010A07 -> Tier 2 Imperial Jade Card #103A2C -> Tier 3 Luminous Emerald Field #1D614B */
-  --bento-canvas-bg: #010a07;
-  --bento-card-bg: linear-gradient(180deg, #113d2f 0%, #0c2c22 100%);
-  --bento-field-bg: #1d614b;
-  --bento-card-bdr: #34d399;
-  --pos-net-distinct-bg: linear-gradient(180deg, #1e634d 0%, #123f31 100%);
-  --pos-net-distinct-bdr: #a7f3d0;
-  --pos-net-distinct-txt: #fef08a;
-  --pos-add-btn-bg: linear-gradient(180deg, #10b981 0%, #047857 100%);
+  /* Soft Royal Emerald (زمردي ناعم ملكي — Calm Velvety Aristocratic Emerald):
+     Tier 1 Deep Forest #020806 -> Tier 2 Soft Velvet Emerald Card #091E18 -> Tier 3 Calm Satin Jade Field #13362C + Distinct Royal Champagne-Jade Header Crown */
+  --bento-canvas-bg: #020806;
+  --bento-hdr-bg: linear-gradient(135deg, #1d5745 0%, #123b2e 58%, #0c271f 100%);
+  --bento-hdr-bdr: #fde68a;
+  --bento-card-bg: linear-gradient(180deg, #0a201a 0%, #071612 100%);
+  --bento-field-bg: #13382d;
+  --bento-card-bdr: #52b79a;
+  --pos-net-distinct-bg: linear-gradient(180deg, #194d3d 0%, #0f3328 100%);
+  --pos-net-distinct-bdr: #fde68a;
+  --pos-net-distinct-txt: #fef3c7;
+  --pos-add-btn-bg: linear-gradient(180deg, #0d9488 0%, #065f46 100%);
   --pos-add-btn-bdr: #a7f3d0;
   --pos-add-btn-btm: #34d399;
-  --pos-add-btn-txt: #021c15;
-  --pos-key-bg: linear-gradient(180deg, #205c49 0%, #11382c 100%);
+  --pos-add-btn-txt: #ffffff;
+  --pos-key-bg: linear-gradient(180deg, #164235 0%, #0c261e 100%);
   --pos-key-bdr: #6ee7b7;
-  --pos-key-btm: #059669;
+  --pos-key-btm: #0d9488;
   --pos-key-txt: #ecfdf5;
 }
 html[data-theme][data-theme-mode="light"] {
-  /* Pure Platinum / Ultra White (أبيض ناصع): Tier 1 Steel-Blue #9FB8D8 -> Tier 2 Crisp Ice Card #EBF3FC -> Tier 3 Pure White Fields #FFFFFF */
+  /* Pure Platinum / Ultra White (أبيض ناصع): Distinct Ice-Sapphire Header Crown */
   --bento-canvas-bg: #9fb8d8;
+  --bento-hdr-bg: linear-gradient(135deg, #bfd6f2 0%, #a5c3e8 100%);
+  --bento-hdr-bdr: #0c4a6e;
   --bento-card-bg: linear-gradient(180deg, #edf4fc 0%, #dfeaf8 100%);
   --bento-field-bg: #ffffff;
   --bento-card-bdr: #0f172a;
@@ -2190,8 +2200,10 @@ html[data-theme][data-theme-mode="light"] {
   --pos-key-txt: #020617;
 }
 html[data-theme="pearl-platinum"] {
-  /* Pearl Platinum (رمادي بلاتيني): Deep Architectural Slate Canvas -> Silver Card -> Pure White Fields + Jet-Black 3D Lips */
+  /* Pearl Platinum (رمادي بلاتيني): Distinct Deep Metallic Silver-Slate Header Crown */
   --bento-canvas-bg: #8fa1b8;
+  --bento-hdr-bg: linear-gradient(135deg, #b6c6d9 0%, #9cb0c9 100%);
+  --bento-hdr-bdr: #020617;
   --bento-card-bg: linear-gradient(180deg, #e5ecf4 0%, #d4dee9 100%);
   --bento-field-bg: #ffffff;
   --bento-card-bdr: #020617;
@@ -2208,8 +2220,10 @@ html[data-theme="pearl-platinum"] {
   --pos-key-txt: #020617;
 }
 html[data-theme="warm-alabaster"] {
-  /* Warm Alabaster (بيج كريمي): Rich Warm Sand Canvas -> Soft Cream Card -> Pure Crisp Ivory-White Fields + Deep Espresso 3D Lips */
+  /* Warm Alabaster (بيج كريمي): Distinct Rich Amber-Sand Header Crown */
   --bento-canvas-bg: #cca974;
+  --bento-hdr-bg: linear-gradient(135deg, #dfc08e 0%, #caa46c 100%);
+  --bento-hdr-bdr: #3e2007;
   --bento-card-bg: linear-gradient(180deg, #f7ebd4 0%, #ead6b3 100%);
   --bento-field-bg: #ffffff;
   --bento-card-bdr: #4a280a;
@@ -2228,6 +2242,8 @@ html[data-theme="warm-alabaster"] {
 html[data-theme="royal-rose"] {
   /* زهري ملكي ناعم (Light) */
   --bento-canvas-bg: #dfaec0;
+  --bento-hdr-bg: linear-gradient(135deg, #f2c4d6 0%, #e5abc2 100%);
+  --bento-hdr-bdr: #500724;
   --bento-card-bg: linear-gradient(180deg, #fff5f8 0%, #fae3ec 100%);
   --bento-field-bg: #ffffff;
   --bento-card-bdr: #6b1235;
@@ -2246,6 +2262,8 @@ html[data-theme="royal-rose"] {
 html[data-theme="sky-oasis"] {
   /* سماوي صحراوي فاتح (Light) */
   --bento-canvas-bg: #a5d4f0;
+  --bento-hdr-bg: linear-gradient(135deg, #bee2f8 0%, #a2d1f0 100%);
+  --bento-hdr-bdr: #082f49;
   --bento-card-bg: linear-gradient(180deg, #f2faff 0%, #dff0fc 100%);
   --bento-field-bg: #ffffff;
   --bento-card-bdr: #0c4a6e;
@@ -2264,6 +2282,8 @@ html[data-theme="sky-oasis"] {
 html[data-theme="emerald-pearl"] {
   /* لؤلؤي زمردي هادئ (Light) */
   --bento-canvas-bg: #a4d6bc;
+  --bento-hdr-bg: linear-gradient(135deg, #bde8d1 0%, #9fd7ba 100%);
+  --bento-hdr-bdr: #022c22;
   --bento-card-bg: linear-gradient(180deg, #f2fcf7 0%, #dcf5e8 100%);
   --bento-field-bg: #ffffff;
   --bento-card-bdr: #064e3b;
@@ -2774,7 +2794,7 @@ html body #row2OperationalBar,
 html[data-theme] body #row2OperationalBar,
 html[data-mobile-layout="zen_global"] body #row2OperationalBar {
   display: grid !important;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(68px, 1.52fr) repeat(2, minmax(0, 1fr)) !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(68px, 1.52fr) minmax(0, 1fr) !important;
   grid-auto-flow: column !important;
   align-items: center !important;
   gap: 4px !important;
@@ -2812,30 +2832,16 @@ html body #row2OperationalBar #row2BourseOffCnt {
 
 /* 11. EXECUTIVE SCREEN TITLE ("مبيعات" / "مشتريات"), DISTINCT HEADER CROWN CARD, LUXURY GLOWING MIC, DYNAMIC ELASTIC TWIN ROWS, CENTERED EXTRAS & SEPARATE ITEM CARDS */
 html[data-theme] #modalOpSales .sales-header-bar,
-html[data-theme] #modalOpPurchase .sales-header-bar {
-  background: linear-gradient(135deg, var(--bento-field-bg) 0%, var(--bento-canvas-bg) 165%) !important;
-  border: 2.5px solid var(--pos-net-distinct-bdr, var(--bento-card-bdr)) !important;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28), inset 0 1.8px 0 rgba(255, 255, 255, 0.32) !important;
-}
+html[data-theme] #modalOpPurchase .sales-header-bar,
 html[data-theme][data-theme-mode="light"] #modalOpSales .sales-header-bar,
 html[data-theme][data-theme-mode="light"] #modalOpPurchase .sales-header-bar {
-  background: linear-gradient(135deg, var(--ml-surface-2, #e2e8f0) 0%, var(--bento-field-bg, #ffffff) 115%) !important;
-  border: 2.5px solid var(--bento-card-bdr) !important;
-  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.16), inset 0 1.8px 0 rgba(255, 255, 255, 0.85) !important;
+  background: var(--bento-hdr-bg, linear-gradient(135deg, var(--bento-field-bg) 0%, var(--bento-canvas-bg) 140%)) !important;
+  border: 2.5px solid var(--bento-hdr-bdr, var(--pos-net-distinct-bdr, var(--bento-card-bdr))) !important;
+  box-shadow: 0 7px 18px rgba(0, 0, 0, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.48), inset 0 -1px 0 rgba(0, 0, 0, 0.22) !important;
 }
-html[data-theme="warm-alabaster"] #modalOpSales .sales-header-bar,
-html[data-theme="warm-alabaster"] #modalOpPurchase .sales-header-bar {
-  background: linear-gradient(135deg, #ead1a5 0%, #dfc290 100%) !important;
-}
-html[data-theme="obsidian-gold"] #modalOpSales .sales-header-bar,
-html[data-theme="obsidian-gold"] #modalOpPurchase .sales-header-bar {
-  background: linear-gradient(135deg, #3f2f0e 0%, #291e08 100%) !important;
-  border-color: #fef08a !important;
-}
-html[data-theme="midnight-executive"] #modalOpSales .sales-header-bar,
-html[data-theme="midnight-executive"] #modalOpPurchase .sales-header-bar {
-  background: linear-gradient(135deg, #1c4182 0%, #112954 100%) !important;
-  border-color: #7dd3fc !important;
+html[data-theme] #modalOpSales .sales-header-bar .sales-micro-btn:active,
+html[data-theme] #modalOpPurchase .sales-header-bar .sales-micro-btn:active {
+  transform: translateY(1.5px) scale(0.97) !important;
 }
 html[data-theme] body #modalOpSales #salesHeaderTitlePill,
 html[data-theme] body #modalOpPurchase #purHeaderTitlePill {
@@ -2960,6 +2966,18 @@ html[data-theme] .pos-added-item-subgrid {
   background: var(--bento-card-bg) !important;
   border: 1.5px solid var(--bento-card-bdr) !important;
   border-radius: 10px !important;
+}
+
+/* 12. RAZOR-SHARP GLYPH EDGES ACROSS ALL 13 THEMES & ENTIRE MOBILE SUITE (ZERO TEXT SHADOW / ZERO HALO / ZERO STROKE BLUR) */
+html body,
+html body *,
+html body *::before,
+html body *::after {
+  text-shadow: none !important;
+  -webkit-text-stroke: 0 transparent !important;
+  -webkit-font-smoothing: antialiased !important;
+  -moz-osx-font-smoothing: grayscale !important;
+  text-rendering: geometricPrecision !important;
 }
 
 

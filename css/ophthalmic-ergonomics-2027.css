@@ -1347,4 +1347,16 @@
       width: 100%; max-width: 100%; margin-inline: auto; box-sizing: border-box;
     }
   }
+
+  /* 12. RAZOR-SHARP VECTOR TYPOGRAPHY ACROSS ENTIRE ERP (ZERO TEXT SHADOW / HALO / BLUR) */
+  html body,
+  html body *,
+  html body *::before,
+  html body *::after {
+    text-shadow: none !important;
+    -webkit-text-stroke: 0 transparent !important;
+    -webkit-font-smoothing: antialiased !important;
+    -moz-osx-font-smoothing: grayscale !important;
+    text-rendering: geometricPrecision !important;
+  }
 }

@@ -127,12 +127,19 @@ $pActPos = strpos($msHtml, 'id="purBottomActionsGrid"');
 ok($sTotPos !== false && $sNotePos !== false && $sActPos !== false && $sTotPos < $sNotePos && $sNotePos < $sActPos && $pTotPos !== false && $pNotePos !== false && $pActPos !== false && $pTotPos < $pNotePos && $pNotePos < $pActPos, 'v211 البيان / الملحوظة positioned directly below الصافي and between الصافي and الأزرار in Sales & Purchases');
 ok(strpos($msHtml, '>الأستاذ</span>') !== false && strpos($mlb, 'width: 17px !important') !== false, 'v211 In-field quick ledger button renamed to الأستاذ with compact far-left dropdown chevrons');
 
+$ophth = (string)file_get_contents($root . '/css/ophthalmic-ergonomics-2027.css');
+ok(strpos($mlb, 'text-shadow: none !important') !== false && strpos($ophth, 'text-shadow: none !important') !== false && strpos($ophth, '-webkit-text-stroke: 0 transparent !important') !== false, 'v212 Global razor-sharp vector typography (zero text-shadow/halo/blur) enforced across entire ERP');
+$boursePos = strpos($msHtml, 'id="row2BourseHeaderBtn"');
+$fxPos = strpos($msHtml, 'id="quickFxRateHeaderBtn"');
+$deskPos = strpos($msHtml, 'id="row2DesktopSwitchBtn"');
+ok($boursePos !== false && $fxPos !== false && $deskPos !== false && $boursePos < $fxPos && $fxPos < $deskPos && strpos($mlb, 'repeat(5, minmax(0, 1fr)) minmax(68px, 1.52fr) minmax(0, 1fr)') !== false, 'v212 Row 2 exact sequence: الكاميرا → الإيميل → الجرس → الحاسبة → البورصة → الدولار → التبديل');
+
 // 5. Verify Back-Swipe & Cache-Busting Integration
 $chrome = (string)file_get_contents($root . '/js/mobile-top-chrome-2027.js');
 ok(strpos($chrome, "'mgMobileMasterDataModal'") !== false, 'mobile-top-chrome-2027.js wires Edge-Swipe Back for #mgMobileMasterDataModal');
 ok(strpos($chrome, 'mobile-master-data-2027.js') !== false, 'mobile-top-chrome-2027.js bootstraps mobile-master-data-2027.js');
 $sw = (string)file_get_contents($root . '/sw.js');
-ok(strpos($sw, 'v211') !== false, 'sw.js cache version bumped to v211');
+ok(strpos($sw, 'v212') !== false, 'sw.js cache version bumped to v212');
 
 // 6. JS Balanced Braces/Parens/Brackets Sanity Check (handles nested template ${...}, strings, comments & regex literals)
 $jsFiles = [

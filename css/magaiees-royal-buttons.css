@@ -607,3 +607,17 @@ html body .royal-calm-btn.royal-wa-mini-icon svg.wa-mini-svg {
     height: 15px !important;
     flex-shrink: 0 !important;
 }
+/* Global Razor-Sharp Button Typography: Zero Shadow / Zero Halo */
+html body button,
+html body button *,
+html body .btn,
+html body .btn *,
+html body .royal-btn,
+html body .royal-btn *,
+html body .royal-calm-btn,
+html body .royal-calm-btn * {
+    text-shadow: none !important;
+    -webkit-text-stroke: 0 transparent !important;
+    -webkit-font-smoothing: antialiased !important;
+    text-rendering: geometricPrecision !important;
+}
