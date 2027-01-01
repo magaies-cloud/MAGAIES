@@ -1223,18 +1223,42 @@ html[data-theme][data-theme-mode="light"] #modalOpSales #salesUnitCustomDropdown
 #salesItemUnitChips { display: none !important; }
 
 /* On-Demand Collapsible Extras Bar */
-html[data-theme] #modalOpSales #btnToggleSalesExtras {
-  background: #111d35 !important;
-  border: 1.5px dashed rgba(168, 85, 247, 0.55) !important;
-  color: #e9d5ff !important;
-  -webkit-text-fill-color: #e9d5ff !important;
+html[data-theme] #modalOpSales #btnToggleSalesExtras,
+html[data-theme] #modalOpPurchase #btnTogglePurExtras {
+  background: linear-gradient(180deg, #1f2e4d 0%, #111b33 100%) !important;
+  border: 2px solid #7dd3fc !important;
+  border-bottom: 4px solid #0284c7 !important;
+  border-radius: 13px !important;
+  color: #f0f9ff !important;
+  -webkit-text-fill-color: #f0f9ff !important;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.34), inset 0 1.5px 0 rgba(255, 255, 255, 0.24) !important;
 }
-html[data-theme] #modalOpSales #btnToggleSalesExtras * { color: inherit !important; -webkit-text-fill-color: inherit !important; }
-html[data-theme][data-theme-mode="light"] #modalOpSales #btnToggleSalesExtras {
-  background: #ffffff !important;
-  border: 1.8px dashed #6d28d9 !important;
-  color: #3b0764 !important;
-  -webkit-text-fill-color: #3b0764 !important;
+html[data-theme="obsidian-gold"] #modalOpSales #btnToggleSalesExtras,
+html[data-theme="obsidian-gold"] #modalOpPurchase #btnTogglePurExtras {
+  background: linear-gradient(180deg, #2c2312 0%, #18130a 100%) !important;
+  border-color: #facc15 !important;
+  border-bottom-color: #a16207 !important;
+  color: #fef08a !important;
+  -webkit-text-fill-color: #fef08a !important;
+}
+html[data-theme="emerald-exec"] #modalOpSales #btnToggleSalesExtras,
+html[data-theme="emerald-exec"] #modalOpPurchase #btnTogglePurExtras {
+  background: linear-gradient(180deg, #143f34 0%, #0a241d 100%) !important;
+  border-color: #34d399 !important;
+  border-bottom-color: #047857 !important;
+  color: #d1fae5 !important;
+  -webkit-text-fill-color: #d1fae5 !important;
+}
+html[data-theme] #modalOpSales #btnToggleSalesExtras *,
+html[data-theme] #modalOpPurchase #btnTogglePurExtras * { color: inherit !important; -webkit-text-fill-color: inherit !important; }
+html[data-theme][data-theme-mode="light"] #modalOpSales #btnToggleSalesExtras,
+html[data-theme][data-theme-mode="light"] #modalOpPurchase #btnTogglePurExtras {
+  background: linear-gradient(180deg, #ffffff 0%, var(--ml-surface-2, #f1f5f9) 100%) !important;
+  border: 2.2px solid var(--ml-border-strong, #334155) !important;
+  border-bottom: 4.5px solid var(--ml-border-strong, #1e293b) !important;
+  color: var(--ml-text, #020617) !important;
+  -webkit-text-fill-color: var(--ml-text, #020617) !important;
+  box-shadow: 0 5px 12px rgba(15, 23, 42, 0.14), inset 0 2px 0 rgba(255, 255, 255, 0.95) !important;
 }
 html[data-theme][data-theme-mode="light"] #modalOpSales #salesItemGrossTotal {
   color: #065f46 !important;
@@ -1292,6 +1316,755 @@ html[data-theme][data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid 
 html[data-theme][data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-del { background: #fff1f2 !important; border-color: #be123c !important; color: #881337 !important; -webkit-text-fill-color: #881337 !important; }
 html[data-theme][data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-hold { background: #fffbeb !important; border-color: #b45309 !important; color: #78350f !important; -webkit-text-fill-color: #78350f !important; }
 html[data-theme][data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-stmt { background: #f5f3ff !important; border-color: #6d28d9 !important; color: #3b0764 !important; -webkit-text-fill-color: #3b0764 !important; }
-html[data-theme][data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-exit { background: #fee2e2 !important; border-color: #b91c1c !important; color: #7f1d1d !important; -webkit-text-fill-color: #7f1d1d !important; }
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-exit,
+html[data-theme][data-theme-mode="light"] #modalOpPurchase #purBottomActionsGrid .sales-act-btn.act-exit { background: #fee2e2 !important; border-color: #b91c1c !important; color: #7f1d1d !important; -webkit-text-fill-color: #7f1d1d !important; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   v209 GLOBAL SOVEREIGN DESIGN SYSTEM:
+   1. Two New Approved Flagship Dark Palettes across ALL Mobile Screens:
+      - obsidian-gold (ملكي 24K)
+      - emerald-exec  (زمردي فاخر)
+   2. Thick Sleek 2.5px–3px Executive Borders + Harmonized Elegant External Labels
+   3. Twin Styling for BOTH #modalOpSales & #modalOpPurchase
+   4. 2-Layout Architecture: data-invoice-layout="standard" vs "bento"
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* A. Refined Harmonized Label Accent Tokens (Elegant Jewel/Metallic — Never Clashing Neon!) */
+html[data-theme] {
+  --mg-lbl-wh: #93c5fd;
+  --mg-lbl-cc: #67e8f9;
+  --mg-lbl-item: #fcd34d;
+  --mg-lbl-unit: #6ee7b7;
+  --mg-lbl-qty: #6ee7b7;
+  --mg-lbl-price: #fca5a5;
+  --mg-lbl-note: #7dd3fc;
+  --mg-rib-cust: #38bdf8;
+  --mg-rib-wh: #818cf8;
+  --mg-rib-cc: #22d3ee;
+  --mg-rib-item: #f59e0b;
+  --mg-rib-unit: #10b981;
+  --mg-rib-qty: #10b981;
+  --mg-rib-price: #f43f5e;
+  --mg-rib-total: #eab308;
+}
+html[data-theme][data-theme-mode="light"] {
+  --mg-lbl-wh: #3730a3;
+  --mg-lbl-cc: #0f766e;
+  --mg-lbl-item: #92400e;
+  --mg-lbl-unit: #065f46;
+  --mg-lbl-qty: #065f46;
+  --mg-lbl-price: #9f1239;
+  --mg-lbl-note: #0369a1;
+  --mg-rib-cust: #0284c7;
+  --mg-rib-wh: #4f46e5;
+  --mg-rib-cc: #0f766e;
+  --mg-rib-item: #b45309;
+  --mg-rib-unit: #047857;
+  --mg-rib-qty: #047857;
+  --mg-rib-price: #be123c;
+  --mg-rib-total: #b45309;
+}
+html[data-theme="warm-alabaster"] {
+  --mg-lbl-wh: #5a3210;
+  --mg-lbl-cc: #1e4e5f;
+  --mg-lbl-item: #7c3f0c;
+  --mg-lbl-unit: #14532d;
+  --mg-lbl-qty: #14532d;
+  --mg-lbl-price: #7f1d1d;
+  --mg-lbl-note: #1e3a5f;
+}
+
+/* B. GLOBAL THEME: 👑 ملكي 24K (obsidian-gold) — Applies to ALL Mobile Screens */
+html[data-theme="obsidian-gold"] {
+  --mg-lbl-wh: #fde68a;
+  --mg-lbl-cc: #fcd34d;
+  --mg-lbl-item: #facc15;
+  --mg-lbl-unit: #86efac;
+  --mg-lbl-qty: #fef08a;
+  --mg-lbl-price: #fda4af;
+  --mg-lbl-note: #fde68a;
+}
+html[data-theme="obsidian-gold"] body { background: #080705 !important; color: #fefce8 !important; }
+html[data-theme="obsidian-gold"] .mobile-app-wrapper { background: #0d0b07 !important; border-color: #b48a14 !important; color: #fefce8 !important; }
+html[data-theme="obsidian-gold"] header.app-main-header,
+html[data-theme="obsidian-gold"] nav.glass-dock { background: rgba(14, 11, 7, 0.98) !important; border-color: #d4a017 !important; border-width: 2px !important; }
+html[data-theme="obsidian-gold"] .glass-base,
+html[data-theme="obsidian-gold"] .glass-card-interactive,
+html[data-theme="obsidian-gold"] .bg-slate-900,
+html[data-theme="obsidian-gold"] .bg-slate-950 { background: #17130c !important; border: 2px solid #a17812 !important; color: #fefce8 !important; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55) !important; }
+html[data-theme="obsidian-gold"] .bg-slate-800 { background: #241d11 !important; border-color: #ca9a1c !important; color: #fefce8 !important; }
+html[data-theme="obsidian-gold"] .op-btn,
+html[data-theme="obsidian-gold"] .flagship-tile,
+html[data-theme="obsidian-gold"] .row2-glass-tile,
+html[data-theme="obsidian-gold"] .crystal-flagship-btn { background: #17130c !important; border: 2px solid #b48a14 !important; color: #fef9c3 !important; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5) !important; }
+html[data-theme="obsidian-gold"] .op-btn:active,
+html[data-theme="obsidian-gold"] .flagship-tile:active { border-color: #facc15 !important; }
+html[data-theme="obsidian-gold"] .op-btn .w-9.h-9,
+html[data-theme="obsidian-gold"] .op-btn div[class*="bg-"],
+html[data-theme="obsidian-gold"] .crystal-flagship-btn .btn-emblem { background: #261f12 !important; border: 1.5px solid #d4a017 !important; }
+html[data-theme="obsidian-gold"] .op-btn .w-9.h-9 i,
+html[data-theme="obsidian-gold"] .op-btn .w-9.h-9 svg,
+html[data-theme="obsidian-gold"] .flagship-brand-badge.is-online .brand-text,
+html[data-theme="obsidian-gold"] .crystal-flagship-btn .btn-emblem svg { color: #facc15 !important; stroke: #facc15 !important; }
+html[data-theme="obsidian-gold"] #activeThemeBadge { background: #facc15 !important; color: #080705 !important; }
+
+/* C. GLOBAL THEME: 💚 زمردي فاخر (emerald-exec) — Applies to ALL Mobile Screens */
+html[data-theme="emerald-exec"] {
+  --mg-lbl-wh: #a7f3d0;
+  --mg-lbl-cc: #67e8f9;
+  --mg-lbl-item: #fde68a;
+  --mg-lbl-unit: #34d399;
+  --mg-lbl-qty: #6ee7b7;
+  --mg-lbl-price: #fda4af;
+  --mg-lbl-note: #a7f3d0;
+}
+html[data-theme="emerald-exec"] body { background: #04120e !important; color: #ecfdf5 !important; }
+html[data-theme="emerald-exec"] .mobile-app-wrapper { background: #071b16 !important; border-color: #10b981 !important; color: #ecfdf5 !important; }
+html[data-theme="emerald-exec"] header.app-main-header,
+html[data-theme="emerald-exec"] nav.glass-dock { background: rgba(6, 24, 19, 0.98) !important; border-color: #10b981 !important; border-width: 2px !important; }
+html[data-theme="emerald-exec"] .glass-base,
+html[data-theme="emerald-exec"] .glass-card-interactive,
+html[data-theme="emerald-exec"] .bg-slate-900,
+html[data-theme="emerald-exec"] .bg-slate-950 { background: #0b241e !important; border: 2px solid #059669 !important; color: #ecfdf5 !important; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5) !important; }
+html[data-theme="emerald-exec"] .bg-slate-800 { background: #12382e !important; border-color: #10b981 !important; color: #ecfdf5 !important; }
+html[data-theme="emerald-exec"] .op-btn,
+html[data-theme="emerald-exec"] .flagship-tile,
+html[data-theme="emerald-exec"] .row2-glass-tile,
+html[data-theme="emerald-exec"] .crystal-flagship-btn { background: #0b241e !important; border: 2px solid #059669 !important; color: #ecfdf5 !important; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45) !important; }
+html[data-theme="emerald-exec"] .op-btn:active,
+html[data-theme="emerald-exec"] .flagship-tile:active { border-color: #34d399 !important; }
+html[data-theme="emerald-exec"] .op-btn .w-9.h-9,
+html[data-theme="emerald-exec"] .op-btn div[class*="bg-"],
+html[data-theme="emerald-exec"] .crystal-flagship-btn .btn-emblem { background: #12382e !important; border: 1.5px solid #34d399 !important; }
+html[data-theme="emerald-exec"] .op-btn .w-9.h-9 i,
+html[data-theme="emerald-exec"] .op-btn .w-9.h-9 svg,
+html[data-theme="emerald-exec"] .flagship-brand-badge.is-online .brand-text,
+html[data-theme="emerald-exec"] .crystal-flagship-btn .btn-emblem svg { color: #34d399 !important; stroke: #34d399 !important; }
+html[data-theme="emerald-exec"] #activeThemeBadge { background: #34d399 !important; color: #021f16 !important; }
+
+/* D. UNIFIED THICK SLEEK 2.5px–3px BORDERS & TWIN RULES FOR BOTH #modalOpSales & #modalOpPurchase */
+html[data-theme] #modalOpSales .sales-shell-card,
+html[data-theme] #modalOpPurchase .sales-shell-card {
+  border-width: 2.5px !important;
+  border-radius: 24px !important;
+}
+html[data-theme="obsidian-gold"] #modalOpSales .sales-shell-card,
+html[data-theme="obsidian-gold"] #modalOpPurchase .sales-shell-card {
+  background: linear-gradient(180deg, #130f08 0%, #080705 100%) !important;
+  border-color: #d4a017 !important;
+}
+html[data-theme="emerald-exec"] #modalOpSales .sales-shell-card,
+html[data-theme="emerald-exec"] #modalOpPurchase .sales-shell-card {
+  background: linear-gradient(180deg, #09201a 0%, #04120e 100%) !important;
+  border-color: #10b981 !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpPurchase .sales-shell-card {
+  background: var(--ml-bg, #f3e6cc) !important;
+  border: 2.5px solid var(--ml-border-strong, #5a3210) !important;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.24) !important;
+}
+html[data-theme] #modalOpSales .sales-header-bar,
+html[data-theme] #modalOpPurchase .sales-header-bar {
+  border-width: 2.5px !important;
+  border-radius: 16px !important;
+}
+html[data-theme] #modalOpPurchase .sales-header-bar {
+  background: #0d1629 !important;
+  border-color: rgba(56, 189, 248, 0.45) !important;
+}
+html[data-theme="obsidian-gold"] #modalOpSales .sales-header-bar,
+html[data-theme="obsidian-gold"] #modalOpPurchase .sales-header-bar {
+  background: #17130c !important;
+  border-color: #d4a017 !important;
+}
+html[data-theme="emerald-exec"] #modalOpSales .sales-header-bar,
+html[data-theme="emerald-exec"] #modalOpPurchase .sales-header-bar {
+  background: #0b241e !important;
+  border-color: #34d399 !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales .sales-header-bar,
+html[data-theme][data-theme-mode="light"] #modalOpPurchase .sales-header-bar {
+  background: var(--ml-surface, #ffffff) !important;
+  border: 2.5px solid var(--ml-border-strong, #334155) !important;
+}
+
+/* Thick Crisp 2.5px Borders on ALL Inputs & Dropdown Triggers across Sales & Purchases */
+html[data-theme] #modalOpSales .sales-input-box,
+html[data-theme] #modalOpPurchase .sales-input-box {
+  border-width: 2.5px !important;
+  border-radius: 13px !important;
+  background: #111d35 !important;
+  border-color: rgba(125, 211, 252, 0.48) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.30) !important;
+}
+html[data-theme="obsidian-gold"] #modalOpSales .sales-input-box,
+html[data-theme="obsidian-gold"] #modalOpPurchase .sales-input-box {
+  background: #17130c !important;
+  border-color: #d4a017 !important;
+}
+html[data-theme="emerald-exec"] #modalOpSales .sales-input-box,
+html[data-theme="emerald-exec"] #modalOpPurchase .sales-input-box {
+  background: #0b241e !important;
+  border-color: #34d399 !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales .sales-input-box,
+html[data-theme][data-theme-mode="light"] #modalOpPurchase .sales-input-box {
+  background: var(--ml-surface, #ffffff) !important;
+  border: 2.5px solid var(--ml-border-strong, #1e293b) !important;
+  box-shadow: 0 2px 7px rgba(15, 23, 42, 0.11), inset 0 1px 0 #ffffff !important;
+}
+html[data-theme] #modalOpPurchase .sales-input-box input:not(.pos-ghost-default),
+html[data-theme] #modalOpPurchase .sales-input-box select {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpPurchase .sales-input-box input:not(.pos-ghost-default),
+html[data-theme][data-theme-mode="light"] #modalOpPurchase .sales-input-box select,
+html[data-theme][data-theme-mode="light"] #modalOpPurchase #purNotesInput {
+  color: #020617 !important;
+  -webkit-text-fill-color: #020617 !important;
+}
+
+/* Harmonized External Field Labels Above Inputs (Small, Bold, Theme-Tuned!) */
+html[data-theme] .pos-ext-lbl {
+  font-size: 11px !important;
+  font-weight: 900 !important;
+  line-height: 1.15 !important;
+  margin-bottom: 3px !important;
+  padding: 0 3px !important;
+}
+html[data-theme] .pos-ext-lbl.lbl-wh    { color: var(--mg-lbl-wh) !important;    -webkit-text-fill-color: var(--mg-lbl-wh) !important; }
+html[data-theme] .pos-ext-lbl.lbl-cc    { color: var(--mg-lbl-cc) !important;    -webkit-text-fill-color: var(--mg-lbl-cc) !important; }
+html[data-theme] .pos-ext-lbl.lbl-item  { color: var(--mg-lbl-item) !important;  -webkit-text-fill-color: var(--mg-lbl-item) !important; }
+html[data-theme] .pos-ext-lbl.lbl-unit  { color: var(--mg-lbl-unit) !important;  -webkit-text-fill-color: var(--mg-lbl-unit) !important; }
+html[data-theme] .pos-ext-lbl.lbl-qty   { color: var(--mg-lbl-qty) !important;   -webkit-text-fill-color: var(--mg-lbl-qty) !important; }
+html[data-theme] .pos-ext-lbl.lbl-price { color: var(--mg-lbl-price) !important; -webkit-text-fill-color: var(--mg-lbl-price) !important; }
+html[data-theme] .pos-ext-lbl.lbl-note  { color: var(--mg-lbl-note) !important;  -webkit-text-fill-color: var(--mg-lbl-note) !important; }
+
+/* Wider Item (2.2fr ≈ 69%) + Compact Unit Dropdown (1fr ≈ 31%) */
+.pos-item-unit-grid {
+  display: grid !important;
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) !important;
+  gap: 7px !important;
+  align-items: end !important;
+}
+
+/* Prominent Full-Width Net Total Box (Label "الصافي" INSIDE!) — 3px Border */
+html[data-theme] #modalOpSales .sales-input-box.pos-field-total,
+html[data-theme] #modalOpPurchase .sales-input-box.pos-field-total {
+  border-width: 3px !important;
+  border-radius: 15px !important;
+  min-height: 58px !important;
+  height: 58px !important;
+  background: linear-gradient(135deg, #1b2838, #0f1b2e) !important;
+  border-color: #fbbf24 !important;
+  padding: 0 12px !important;
+}
+html[data-theme="obsidian-gold"] #modalOpSales .sales-input-box.pos-field-total,
+html[data-theme="obsidian-gold"] #modalOpPurchase .sales-input-box.pos-field-total {
+  background: linear-gradient(135deg, #291f09, #3b2d0c) !important;
+  border-color: #facc15 !important;
+}
+html[data-theme="emerald-exec"] #modalOpSales .sales-input-box.pos-field-total,
+html[data-theme="emerald-exec"] #modalOpPurchase .sales-input-box.pos-field-total {
+  background: linear-gradient(135deg, #0f382b, #154a3a) !important;
+  border-color: #34d399 !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales .sales-input-box.pos-field-total,
+html[data-theme][data-theme-mode="light"] #modalOpPurchase .sales-input-box.pos-field-total {
+  background: linear-gradient(135deg, var(--ml-accent-bg, #ead3aa), var(--ml-surface-2, #faf0dc)) !important;
+  border-color: var(--ml-border-strong, #5a3210) !important;
+}
+html[data-theme] .pos-net-inner-tag {
+  font-size: 11.5px !important;
+  font-weight: 900 !important;
+  padding: 3px 9px !important;
+  border-radius: 999px !important;
+  background: rgba(250, 204, 21, 0.18) !important;
+  color: #fde047 !important;
+  -webkit-text-fill-color: #fde047 !important;
+  border: 1.5px solid rgba(250, 204, 21, 0.5) !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+html[data-theme][data-theme-mode="light"] .pos-net-inner-tag {
+  background: var(--ml-border-strong, #5a3210) !important;
+  color: #fef08a !important;
+  -webkit-text-fill-color: #fef08a !important;
+  border-color: var(--ml-border-strong, #5a3210) !important;
+}
+
+/* Twin Purchase Header, Date, Invoice #, Statement, Unit Popover & Actions Styling */
+html[data-theme] #modalOpPurchase .sales-mic-unified {
+  background: linear-gradient(180deg, #1e293b, #0f172a) !important;
+  border: 2px solid #38bdf8 !important;
+  color: #7dd3fc !important;
+  -webkit-text-fill-color: #7dd3fc !important;
+}
+html[data-theme="obsidian-gold"] #modalOpSales .sales-mic-unified,
+html[data-theme="obsidian-gold"] #modalOpPurchase .sales-mic-unified {
+  background: #261f12 !important;
+  border-color: #facc15 !important;
+  color: #fef08a !important;
+  -webkit-text-fill-color: #fef08a !important;
+}
+html[data-theme="emerald-exec"] #modalOpSales .sales-mic-unified,
+html[data-theme="emerald-exec"] #modalOpPurchase .sales-mic-unified {
+  background: #12382e !important;
+  border-color: #34d399 !important;
+  color: #d1fae5 !important;
+  -webkit-text-fill-color: #d1fae5 !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpPurchase .sales-mic-unified {
+  background: linear-gradient(180deg, #ffffff, #e0f2fe) !important;
+  border: 2px solid var(--ml-border-strong, #0369a1) !important;
+  color: var(--ml-text, #0c4a6e) !important;
+  -webkit-text-fill-color: var(--ml-text, #0c4a6e) !important;
+}
+html[data-theme] #modalOpPurchase #purHeaderTitlePill {
+  background: linear-gradient(135deg, #92400e, #451a03) !important;
+  border: 2px solid #fbbf24 !important;
+}
+html[data-theme] #modalOpPurchase #purHeaderTitlePill h2 {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-weight: 900 !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpPurchase #purHeaderTitlePill {
+  background: linear-gradient(135deg, #5a3210, #7c4a1d) !important;
+  border: 2px solid #3e2007 !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpPurchase #purHeaderTitlePill h2 {
+  color: #fef08a !important;
+  -webkit-text-fill-color: #fef08a !important;
+}
+html[data-theme] #modalOpPurchase #btnPurQuickStatement,
+html[data-theme] #modalOpPurchase #btnPurQuickStatement.royal-calm-btn {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(180, 83, 9, 0.45)) !important;
+  border: 1.8px solid rgba(251, 191, 36, 0.8) !important;
+  border-radius: 999px !important;
+  color: #fef3c7 !important;
+  -webkit-text-fill-color: #fef3c7 !important;
+  font-weight: 900 !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpPurchase #btnPurQuickStatement,
+html[data-theme][data-theme-mode="light"] #modalOpPurchase #btnPurQuickStatement.royal-calm-btn {
+  background: linear-gradient(135deg, #5a3210, #7c4a1d) !important;
+  border-color: #3e2007 !important;
+  color: #fef08a !important;
+  -webkit-text-fill-color: #fef08a !important;
+}
+html[data-theme] #modalOpPurchase #btnPurUnitDropdownTrigger {
+  background: linear-gradient(180deg, #0c2231 0%, #091926 100%) !important;
+  border: 2.5px solid rgba(52, 211, 153, 0.65) !important;
+  color: #a7f3d0 !important;
+  -webkit-text-fill-color: #a7f3d0 !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpPurchase #btnPurUnitDropdownTrigger {
+  background: linear-gradient(180deg, #ffffff 0%, #ecfdf5 100%) !important;
+  border: 2.5px solid #047857 !important;
+  color: #064e3b !important;
+  -webkit-text-fill-color: #064e3b !important;
+}
+html[data-theme] #modalOpPurchase #purUnitCustomDropdown {
+  background: #0b1528 !important;
+  border: 2.5px solid rgba(52, 211, 153, 0.72) !important;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.72) !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpPurchase #purUnitCustomDropdown {
+  background: #ffffff !important;
+  border: 2.5px solid #047857 !important;
+}
+html[data-theme] #modalOpPurchase #purUnitCustomDropdown .sales-unit-opt-row {
+  width: 100%; display: flex; align-items: center; justify-content: space-between;
+  padding: 9px 11px; border-radius: 11px; font-size: 13.5px; font-weight: 900;
+  color: #e2e8f0 !important; -webkit-text-fill-color: #e2e8f0 !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpPurchase #purUnitCustomDropdown .sales-unit-opt-row {
+  color: #0f172a !important; -webkit-text-fill-color: #0f172a !important;
+}
+html[data-theme] #modalOpPurchase #purUnitCustomDropdown .sales-unit-opt-row.is-active {
+  background: rgba(16, 185, 129, 0.22) !important;
+}
+html[data-theme] #modalOpPurchase #btnTogglePurExtras {
+  background: #111d35 !important;
+  border: 2px dashed rgba(168, 85, 247, 0.6) !important;
+  color: #e9d5ff !important;
+  -webkit-text-fill-color: #e9d5ff !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpPurchase #btnTogglePurExtras {
+  background: #ffffff !important;
+  border: 2px dashed var(--ml-border-strong, #6d28d9) !important;
+  color: var(--ml-text, #3b0764) !important;
+  -webkit-text-fill-color: var(--ml-text, #3b0764) !important;
+}
+html[data-theme] #modalOpPurchase #btnSaveOpPurchase,
+html[data-theme] #modalOpPurchase #btnSaveOpPurchase * {
+  background: linear-gradient(135deg, #10b981, #059669 55%, #047857) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #34d399 !important;
+}
+html[data-theme] #modalOpPurchase #btnSaveOpPurchase i,
+html[data-theme] #modalOpPurchase #btnSaveOpPurchase span { background: transparent !important; border: none !important; }
+html[data-theme="obsidian-gold"] #modalOpSales #btnSaveOpSales,
+html[data-theme="obsidian-gold"] #modalOpPurchase #btnSaveOpPurchase {
+  background: linear-gradient(135deg, #ca8a04, #facc15) !important;
+  border-color: #fef08a !important;
+  color: #080705 !important;
+  -webkit-text-fill-color: #080705 !important;
+}
+html[data-theme="obsidian-gold"] #modalOpSales #btnSaveOpSales *,
+html[data-theme="obsidian-gold"] #modalOpPurchase #btnSaveOpPurchase * {
+  color: #080705 !important;
+  -webkit-text-fill-color: #080705 !important;
+}
+html[data-theme] #modalOpPurchase #purBottomActionsGrid .sales-act-btn {
+  border-radius: 13px !important;
+  font-weight: 900 !important;
+  border: 2px solid rgba(148, 163, 184, 0.45) !important;
+  background: linear-gradient(180deg, #1e293b, #0f172a) !important;
+  color: #f8fafc !important;
+  -webkit-text-fill-color: #f8fafc !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpPurchase #purBottomActionsGrid .sales-act-btn {
+  background: #ffffff !important;
+  border: 2.5px solid var(--ml-border-strong, #1e293b) !important;
+  color: #020617 !important;
+  -webkit-text-fill-color: #020617 !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn {
+  border-width: 2.5px !important;
+}
+html[data-theme] #modalOpPurchase #opPurDateBox {
+  background: #111d35 !important;
+  border: 2px solid rgba(56, 189, 248, 0.55) !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpPurchase #opPurDateBox {
+  background: #ffffff !important;
+  border: 2.5px solid var(--ml-border-strong, #0369a1) !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpPurchase #opPurHeaderDatePill,
+html[data-theme][data-theme-mode="light"] #modalOpPurchase #opPurDateBox svg {
+  color: #0c4a6e !important;
+  stroke: #0c4a6e !important;
+  -webkit-text-fill-color: #0c4a6e !important;
+}
+html[data-theme] #modalOpPurchase #opPurInvoiceSwipeBox {
+  background: #111d35 !important;
+  border: 2px solid rgba(251, 191, 36, 0.68) !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpPurchase #opPurInvoiceSwipeBox {
+  background: #ffffff !important;
+  border: 2.5px solid var(--ml-border-strong, #b45309) !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpPurchase #opPurchaseNoPill {
+  color: #78350f !important;
+  -webkit-text-fill-color: #78350f !important;
+}
+
+/* E. COMPACT 1-TAP LAYOUT SWITCHER PILL ("قياسي" ⇄ "بينتو") */
+html[data-theme] .pos-layout-toggle-pill {
+  height: 36px !important;
+  padding: 0 8px !important;
+  border-radius: 11px !important;
+  border: 2px solid rgba(56, 189, 248, 0.65) !important;
+  background: rgba(15, 23, 42, 0.85) !important;
+  color: #7dd3fc !important;
+  -webkit-text-fill-color: #7dd3fc !important;
+  font-size: 11px !important;
+  font-weight: 900 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+}
+html[data-theme="obsidian-gold"] .pos-layout-toggle-pill {
+  background: #261f12 !important;
+  border-color: #facc15 !important;
+  color: #fef08a !important;
+  -webkit-text-fill-color: #fef08a !important;
+}
+html[data-theme="emerald-exec"] .pos-layout-toggle-pill {
+  background: #12382e !important;
+  border-color: #34d399 !important;
+  color: #d1fae5 !important;
+  -webkit-text-fill-color: #d1fae5 !important;
+}
+html[data-theme][data-theme-mode="light"] .pos-layout-toggle-pill {
+  background: var(--ml-surface-2, #faf0dc) !important;
+  border: 2px solid var(--ml-border-strong, #5a3210) !important;
+  color: var(--ml-text, #120700) !important;
+  -webkit-text-fill-color: var(--ml-text, #120700) !important;
+}
+
+/* F. SMART STRUCTURAL DISTINCTION: STANDARD vs BENTO MODE */
+/* 1. Default (Standard): Top Bento Live Net Strip hidden, clean uniform 2.5px cards */
+#salesBentoLiveStrip,
+#purBentoLiveStrip {
+  display: none !important;
+}
+/* 2. Bento Mode: Reveals Live Pinned Net Total Strip inside Top Header + Refined 5px Color-Coded Right Ribbons & Softer 16px Bento Radii! */
+html[data-invoice-layout="bento"] #salesBentoLiveStrip,
+html[data-invoice-layout="bento"] #purBentoLiveStrip {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 6px 11px !important;
+  border-radius: 13px !important;
+  border: 2.5px solid #38bdf8 !important;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.20), rgba(14, 165, 233, 0.16)) !important;
+  color: #fef08a !important;
+  -webkit-text-fill-color: #fef08a !important;
+}
+html[data-invoice-layout="bento"][data-theme="obsidian-gold"] #salesBentoLiveStrip,
+html[data-invoice-layout="bento"][data-theme="obsidian-gold"] #purBentoLiveStrip {
+  border-color: #facc15 !important;
+  background: linear-gradient(135deg, #291f09, #3b2d0c) !important;
+}
+html[data-invoice-layout="bento"][data-theme="emerald-exec"] #salesBentoLiveStrip,
+html[data-invoice-layout="bento"][data-theme="emerald-exec"] #purBentoLiveStrip {
+  border-color: #34d399 !important;
+  background: linear-gradient(135deg, #0f382b, #154a3a) !important;
+}
+html[data-invoice-layout="bento"][data-theme-mode="light"] #salesBentoLiveStrip,
+html[data-invoice-layout="bento"][data-theme-mode="light"] #purBentoLiveStrip {
+  border-color: var(--ml-border-strong, #5a3210) !important;
+  background: linear-gradient(135deg, var(--ml-accent-bg, #ead3aa), var(--ml-surface-2, #faf0dc)) !important;
+  color: var(--ml-text, #120700) !important;
+  -webkit-text-fill-color: var(--ml-text, #120700) !important;
+}
+html[data-invoice-layout="bento"] #modalOpSales .sales-input-box,
+html[data-invoice-layout="bento"] #modalOpPurchase .sales-input-box {
+  border-radius: 16px !important;
+}
+html[data-invoice-layout="bento"] #modalOpSales .pos-field-customer,
+html[data-invoice-layout="bento"] #modalOpPurchase .pos-field-customer   { border-right: 6px solid var(--mg-rib-cust) !important; }
+html[data-invoice-layout="bento"] #modalOpSales .pos-field-warehouse,
+html[data-invoice-layout="bento"] #modalOpPurchase .pos-field-warehouse  { border-right: 6px solid var(--mg-rib-wh) !important; }
+html[data-invoice-layout="bento"] #modalOpSales .pos-field-costcenter,
+html[data-invoice-layout="bento"] #modalOpPurchase .pos-field-costcenter { border-right: 6px solid var(--mg-rib-cc) !important; }
+html[data-invoice-layout="bento"] #modalOpSales .pos-field-note,
+html[data-invoice-layout="bento"] #modalOpPurchase .pos-field-note       { border-right: 6px solid var(--mg-rib-cc) !important; }
+html[data-invoice-layout="bento"] #modalOpSales .pos-field-item,
+html[data-invoice-layout="bento"] #modalOpPurchase .pos-field-item       { border-right: 6px solid var(--mg-rib-item) !important; }
+html[data-invoice-layout="bento"] #modalOpSales .sales-unit-trigger,
+html[data-invoice-layout="bento"] #modalOpPurchase .sales-unit-trigger   { border-right: 6px solid var(--mg-rib-unit) !important; }
+html[data-invoice-layout="bento"] #modalOpSales .pos-field-qty,
+html[data-invoice-layout="bento"] #modalOpPurchase .pos-field-qty        { border-right: 6px solid var(--mg-rib-qty) !important; }
+html[data-invoice-layout="bento"] #modalOpSales .pos-field-price,
+html[data-invoice-layout="bento"] #modalOpPurchase .pos-field-price      { border-right: 6px solid var(--mg-rib-price) !important; }
+html[data-invoice-layout="bento"] #modalOpSales .pos-field-total,
+html[data-invoice-layout="bento"] #modalOpPurchase .pos-field-total      { border-right: 6px solid var(--mg-rib-total) !important; }
+
+/* G. COMPACT BENTO MODE: Tighter Gaps + Floating Micro-Labels INSIDE Each Bento Field
+      (Standard layout stays strictly untouched with external labels above!) */
+html[data-invoice-layout="bento"] #modalOpSales .sales-shell-card,
+html[data-invoice-layout="bento"] #modalOpPurchase .sales-shell-card {
+  gap: 5px !important;
+}
+html[data-invoice-layout="bento"] #modalOpSales .sales-shell-card > * + *,
+html[data-invoice-layout="bento"] #modalOpPurchase .sales-shell-card > * + * {
+  margin-top: 6px !important;
+}
+html[data-invoice-layout="bento"] #modalOpSales #suiteSalesItemBox > * + *,
+html[data-invoice-layout="bento"] #modalOpPurchase #suitePurItemBox > * + * {
+  margin-top: 5px !important;
+}
+html[data-invoice-layout="bento"] #modalOpSales .pos-zone-3 .col-span-6,
+html[data-invoice-layout="bento"] #modalOpPurchase .pos-zone-3 .col-span-6,
+html[data-invoice-layout="bento"] #modalOpSales .pos-zone-4 .pos-item-unit-grid > div,
+html[data-invoice-layout="bento"] #modalOpPurchase .pos-zone-4 .pos-item-unit-grid > div,
+html[data-invoice-layout="bento"] #modalOpSales .pos-zone-4 .grid.grid-cols-2 > div,
+html[data-invoice-layout="bento"] #modalOpPurchase .pos-zone-4 .grid.grid-cols-2 > div {
+  position: relative !important;
+}
+html[data-invoice-layout="bento"] #modalOpSales .pos-zone-3 .col-span-6 > div:first-child,
+html[data-invoice-layout="bento"] #modalOpSales .pos-zone-4 .pos-item-unit-grid > div > div:first-child {
+  position: absolute !important;
+  top: 2px !important;
+  right: 10px !important;
+  left: 6px !important;
+  height: 16px !important;
+  margin-bottom: 0 !important;
+  z-index: 5 !important;
+  pointer-events: none !important;
+}
+html[data-invoice-layout="bento"] #modalOpSales .pos-zone-3 .col-span-6 > div:first-child button,
+html[data-invoice-layout="bento"] #modalOpSales .pos-zone-4 .pos-item-unit-grid > div > div:first-child button {
+  pointer-events: auto !important;
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+}
+html[data-invoice-layout="bento"] #modalOpSales .pos-zone-4 .grid.grid-cols-2 > div > label.pos-ext-lbl,
+html[data-invoice-layout="bento"] #modalOpPurchase .pos-zone-3 .col-span-6 > label.pos-ext-lbl,
+html[data-invoice-layout="bento"] #modalOpPurchase .pos-zone-4 .pos-item-unit-grid > div > label.pos-ext-lbl,
+html[data-invoice-layout="bento"] #modalOpPurchase .pos-zone-4 .grid.grid-cols-2 > div > label.pos-ext-lbl {
+  position: absolute !important;
+  top: 3px !important;
+  right: 11px !important;
+  font-size: 9.5px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  z-index: 5 !important;
+  pointer-events: none !important;
+}
+html[data-invoice-layout="bento"] #modalOpSales .pos-zone-3 .pos-ext-lbl,
+html[data-invoice-layout="bento"] #modalOpSales .pos-zone-4 .pos-ext-lbl {
+  font-size: 9.5px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+html[data-invoice-layout="bento"] #modalOpSales .sales-twin-box,
+html[data-invoice-layout="bento"] #modalOpPurchase .sales-twin-box,
+html[data-invoice-layout="bento"] #modalOpSales #salesItemBoxWrap,
+html[data-invoice-layout="bento"] #modalOpPurchase .pos-field-item,
+html[data-invoice-layout="bento"] #modalOpSales #btnSalesUnitDropdownTrigger,
+html[data-invoice-layout="bento"] #modalOpPurchase #btnPurUnitDropdownTrigger {
+  height: 50px !important;
+  min-height: 50px !important;
+  max-height: 50px !important;
+  padding-top: 14px !important;
+}
+html[data-invoice-layout="bento"] #modalOpSales .pos-field-qty,
+html[data-invoice-layout="bento"] #modalOpSales .pos-field-price,
+html[data-invoice-layout="bento"] #modalOpPurchase .pos-field-qty,
+html[data-invoice-layout="bento"] #modalOpPurchase .pos-field-price {
+  height: 50px !important;
+  padding-top: 12px !important;
+}
+
+/* H. LUXURY SCULPTED 3D TACTILE BUTTONS (جديد • مشاركة • خروج • إضافة صنف • حفظ واعتماد) */
+html[data-theme] .pos-3d-btn,
+html[data-theme] #modalOpSales #salesBottomActionsGrid .sales-act-btn,
+html[data-theme] #modalOpPurchase #purBottomActionsGrid .sales-act-btn,
+html[data-theme] #modalOpFinance #finBottomActionsGrid .sales-act-btn {
+  border-radius: 14px !important;
+  border-width: 2px !important;
+  border-bottom-width: 4.5px !important;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.32), inset 0 2px 0 rgba(255, 255, 255, 0.28) !important;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, border-bottom-width 0.08s ease !important;
+}
+html[data-theme] .pos-3d-btn:active,
+html[data-theme] #modalOpSales #salesBottomActionsGrid .sales-act-btn:active,
+html[data-theme] #modalOpPurchase #purBottomActionsGrid .sales-act-btn:active,
+html[data-theme] #modalOpFinance #finBottomActionsGrid .sales-act-btn:active {
+  transform: translateY(2px) !important;
+  border-bottom-width: 2px !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
+}
+html[data-theme] #btnSalesAddItem,
+html[data-theme] #btnPurAddItem {
+  border-width: 2px !important;
+  border-bottom-width: 4.5px !important;
+  border-radius: 13px !important;
+  box-shadow: 0 6px 14px rgba(2, 132, 199, 0.34), inset 0 2px 0 rgba(255, 255, 255, 0.35) !important;
+}
+html[data-theme] #btnSaveOpSales,
+html[data-theme] #btnSaveOpPurchase,
+html[data-theme] #finTransferSubmitBtn {
+  border-width: 2px !important;
+  border-bottom-width: 5px !important;
+  box-shadow: 0 8px 20px rgba(5, 150, 105, 0.36), inset 0 2px 0 rgba(255, 255, 255, 0.38) !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-new,
+html[data-theme][data-theme-mode="light"] #modalOpPurchase #purBottomActionsGrid .sales-act-btn.act-new,
+html[data-theme][data-theme-mode="light"] #modalOpFinance #finBottomActionsGrid .sales-act-btn.act-new {
+  background: linear-gradient(180deg, #ffffff 0%, #e0f2fe 100%) !important;
+  border-color: #0369a1 !important;
+  border-bottom-color: #075985 !important;
+  color: #0c4a6e !important;
+  -webkit-text-fill-color: #0c4a6e !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-wa,
+html[data-theme][data-theme-mode="light"] #modalOpPurchase #purBottomActionsGrid .sales-act-btn.act-wa,
+html[data-theme][data-theme-mode="light"] #modalOpFinance #finBottomActionsGrid .sales-act-btn.act-wa {
+  background: linear-gradient(180deg, #f0fdf4 0%, #bbf7d0 100%) !important;
+  border-color: #15803d !important;
+  border-bottom-color: #14532d !important;
+  color: #14532d !important;
+  -webkit-text-fill-color: #14532d !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-exit,
+html[data-theme][data-theme-mode="light"] #modalOpPurchase #purBottomActionsGrid .sales-act-btn.act-exit,
+html[data-theme][data-theme-mode="light"] #modalOpFinance #finBottomActionsGrid .sales-act-btn.act-exit {
+  background: linear-gradient(180deg, #fff1f2 0%, #fecdd3 100%) !important;
+  border-color: #be123c !important;
+  border-bottom-color: #881337 !important;
+  color: #881337 !important;
+  -webkit-text-fill-color: #881337 !important;
+}
+html[data-theme] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-new,
+html[data-theme] #modalOpPurchase #purBottomActionsGrid .sales-act-btn.act-new,
+html[data-theme] #modalOpFinance #finBottomActionsGrid .sales-act-btn.act-new {
+  background: linear-gradient(180deg, #0c4a6e 0%, #082f49 100%) !important;
+  border-color: #38bdf8 !important;
+  border-bottom-color: #0284c7 !important;
+  color: #e0f2fe !important;
+  -webkit-text-fill-color: #e0f2fe !important;
+}
+html[data-theme] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-wa,
+html[data-theme] #modalOpPurchase #purBottomActionsGrid .sales-act-btn.act-wa,
+html[data-theme] #modalOpFinance #finBottomActionsGrid .sales-act-btn.act-wa {
+  background: linear-gradient(180deg, #065f46 0%, #022c22 100%) !important;
+  border-color: #34d399 !important;
+  border-bottom-color: #059669 !important;
+  color: #d1fae5 !important;
+  -webkit-text-fill-color: #d1fae5 !important;
+}
+html[data-theme] #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-exit,
+html[data-theme] #modalOpPurchase #purBottomActionsGrid .sales-act-btn.act-exit,
+html[data-theme] #modalOpFinance #finBottomActionsGrid .sales-act-btn.act-exit {
+  background: linear-gradient(180deg, #991b1b 0%, #450a0a 100%) !important;
+  border-color: #f87171 !important;
+  border-bottom-color: #7f1d1d !important;
+  color: #fee2e2 !important;
+  -webkit-text-fill-color: #fee2e2 !important;
+}
+
+/* I. UNIFIED FINANCIAL MOVEMENT SCREEN (#modalOpFinance + mobile-voucher.php) */
+html[data-theme] #modalOpFinance .sales-shell-card {
+  border-width: 2.5px !important;
+  border-radius: 24px !important;
+}
+html[data-theme="obsidian-gold"] #modalOpFinance .sales-shell-card {
+  background: linear-gradient(180deg, #130f08 0%, #080705 100%) !important;
+  border-color: #d4a017 !important;
+}
+html[data-theme="emerald-exec"] #modalOpFinance .sales-shell-card {
+  background: linear-gradient(180deg, #09201a 0%, #04120e 100%) !important;
+  border-color: #10b981 !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpFinance .sales-shell-card {
+  background: var(--ml-bg, #f3e6cc) !important;
+  border: 2.5px solid var(--ml-border-strong, #5a3210) !important;
+}
+html[data-theme] #modalOpFinance .fin-panel-card {
+  border-width: 2.5px !important;
+  border-radius: 16px !important;
+}
+html[data-invoice-layout="bento"] #modalOpFinance .fin-panel-from   { border-right: 6px solid #f43f5e !important; border-radius: 16px !important; }
+html[data-invoice-layout="bento"] #modalOpFinance .fin-panel-to     { border-right: 6px solid #10b981 !important; border-radius: 16px !important; }
+html[data-invoice-layout="bento"] #modalOpFinance .fin-panel-amount { border-right: 6px solid #eab308 !important; border-radius: 16px !important; }
+html[data-invoice-layout="bento"] #modalOpFinance .fin-panel-meta   { border-right: 6px solid #38bdf8 !important; border-radius: 16px !important; }
+html[data-invoice-layout="bento"] #mobileContainer #fromAccountCard     { border-right: 6px solid #f43f5e !important; border-radius: 16px !important; }
+html[data-invoice-layout="bento"] #mobileContainer #toAccountCard       { border-right: 6px solid #10b981 !important; border-radius: 16px !important; }
+html[data-invoice-layout="bento"] #mobileContainer #amountContainerCard { border-right: 6px solid #eab308 !important; border-radius: 16px !important; }
+html[data-invoice-layout="bento"] #mobileContainer #transferContainer   { border-right: 6px solid #38bdf8 !important; border-radius: 16px !important; }
+html[data-theme] #mobileContainer .bottom-bar-fixed button {
+  border-width: 2px !important;
+  border-bottom-width: 4.5px !important;
+  border-radius: 13px !important;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.28), inset 0 1.5px 0 rgba(255, 255, 255, 0.30) !important;
+}
+html[data-theme] #mobileContainer .bottom-bar-fixed button:active {
+  transform: translateY(2px) !important;
+  border-bottom-width: 2px !important;
+}
+
+
 
 

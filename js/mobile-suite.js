@@ -2104,31 +2104,31 @@
         salesCustomerInput:    { label: 'اسم العميل', isNumeric: false, defSize: 21, defColor: '#38bdf8', defMode: 'ai' },
         salesWarehouseInput:   { label: 'المستودع', isNumeric: false, defSize: 14.5, defColor: '#ffffff', defMode: 'ai' },
         salesCostCenterInput:  { label: 'مركز الكلفة', isNumeric: false, defSize: 14.5, defColor: '#bae6fd', defMode: 'ai' },
-        salesItemSearchInput:  { label: 'الصنف', isNumeric: false, defSize: 21, defColor: '#fcd34d', defMode: 'ai' },
-        salesUnitSelect:       { label: 'الوحدات', isNumeric: false, defSize: 21, defColor: '#34d399', defMode: 'ai' },
-        salesQtyInput:         { label: 'الكمية', isNumeric: true, defSize: 28, defColor: '#ffffff', defMode: 'fixed', defDecimals: 'auto', defThousands: ',' },
-        salesPriceInput:       { label: 'السعر', isNumeric: true, defSize: 28, defColor: '#67e8f9', defMode: 'fixed', defDecimals: 'auto', defThousands: ',' },
-        salesItemGrossTotal:   { label: 'الجملة', isNumeric: true, defSize: 46, defColor: '#34d399', defMode: 'fixed', defDecimals: 2, defThousands: ',' },
-        salesTaxInput:         { label: 'الإضافة', isNumeric: true, defSize: 28, defColor: '#d8b4fe', defMode: 'fixed', defDecimals: 'auto', defThousands: ',' },
-        salesDiscountInput:    { label: 'الخصم', isNumeric: true, defSize: 28, defColor: '#fb7185', defMode: 'fixed', defDecimals: 'auto', defThousands: ',' },
-        salesLaborInput:       { label: 'العتالة', isNumeric: true, defSize: 28, defColor: '#fcd34d', defMode: 'fixed', defDecimals: 'auto', defThousands: ',' },
-        salesTotalInput:       { label: 'الإجمالي الصافي', isNumeric: true, defSize: 46, defColor: '#fcd34d', defMode: 'fixed', defDecimals: 2, defThousands: ',' },
+        salesItemSearchInput:  { label: 'الصنف', isNumeric: false, defSize: 16.5, defColor: '#fcd34d', defMode: 'ai' },
+        salesUnitSelect:       { label: 'الوحدات', isNumeric: false, defSize: 14, defColor: '#34d399', defMode: 'ai' },
+        salesQtyInput:         { label: 'الكمية', isNumeric: true, defSize: 22, defColor: '#ffffff', defMode: 'fixed', defDecimals: 'auto', defThousands: ',' },
+        salesPriceInput:       { label: 'السعر', isNumeric: true, defSize: 22, defColor: '#67e8f9', defMode: 'fixed', defDecimals: 'auto', defThousands: ',' },
+        salesItemGrossTotal:   { label: 'الجملة', isNumeric: true, defSize: 22, defColor: '#34d399', defMode: 'fixed', defDecimals: 2, defThousands: ',' },
+        salesTaxInput:         { label: 'الإضافة', isNumeric: true, defSize: 18, defColor: '#d8b4fe', defMode: 'fixed', defDecimals: 'auto', defThousands: ',' },
+        salesDiscountInput:    { label: 'الخصم', isNumeric: true, defSize: 18, defColor: '#fb7185', defMode: 'fixed', defDecimals: 'auto', defThousands: ',' },
+        salesLaborInput:       { label: 'العتالة', isNumeric: true, defSize: 18, defColor: '#fcd34d', defMode: 'fixed', defDecimals: 'auto', defThousands: ',' },
+        salesTotalInput:       { label: 'الإجمالي الصافي', isNumeric: true, defSize: 28, defColor: '#fcd34d', defMode: 'fixed', defDecimals: 2, defThousands: ',' },
         suiteGrandTotalDisplay:{ label: 'إجمالي الأسطر', isNumeric: true, defSize: 14, defColor: '#34d399', defMode: 'fixed', defDecimals: 2, defThousands: ',' },
-        salesUsdRateDisplay:   { label: 'سعر صرف الدولار', isNumeric: true, defSize: 19, defColor: '#ffffff', defMode: 'fixed', defDecimals: 'auto', defThousands: 'none' },
-        salesNotesInput:       { label: 'البيان / الملحوظة', isNumeric: false, defSize: 15, defColor: '#ffffff', defMode: 'ai' },
+        salesUsdRateDisplay:   { label: 'سعر صرف الدولار', isNumeric: true, defSize: 17, defColor: '#ffffff', defMode: 'fixed', defDecimals: 'auto', defThousands: 'none' },
+        salesNotesInput:       { label: 'البيان / الملحوظة', isNumeric: false, defSize: 14.5, defColor: '#ffffff', defMode: 'ai' },
         // حقول المشتريات أيضاً
-        purchaseSupplierInput: { label: 'اسم المورد (مشتريات)', isNumeric: false, defSize: 21, defColor: '#fbbf24', defMode: 'ai' },
-        purchaseWarehouseInput:{ label: 'المستودع (مشتريات)', isNumeric: false, defSize: 14, defColor: '#ffffff', defMode: 'ai' },
-        purItemSearchInput:    { label: 'الصنف (مشتريات)', isNumeric: false, defSize: 21, defColor: '#fcd34d', defMode: 'ai' },
-        purUnitSelect:         { label: 'الوحدات (مشتريات)', isNumeric: false, defSize: 21, defColor: '#34d399', defMode: 'ai' },
-        purQtyInput:           { label: 'الكمية (مشتريات)', isNumeric: true, defSize: 39, defColor: '#ffffff', defMode: 'fixed', defDecimals: 'auto', defThousands: ',' },
-        purPriceInput:         { label: 'السعر (مشتريات)', isNumeric: true, defSize: 32, defColor: '#67e8f9', defMode: 'fixed', defDecimals: 'auto', defThousands: ',' },
-        purItemGrossTotal:     { label: 'الجملة (مشتريات)', isNumeric: true, defSize: 43, defColor: '#34d399', defMode: 'fixed', defDecimals: 2, defThousands: ',' },
-        purTaxInput:           { label: 'الإضافة (مشتريات)', isNumeric: true, defSize: 28, defColor: '#d8b4fe', defMode: 'fixed', defDecimals: 'auto', defThousands: ',' },
-        purDiscountInput:      { label: 'الخصم (مشتريات)', isNumeric: true, defSize: 28, defColor: '#fb7185', defMode: 'fixed', defDecimals: 'auto', defThousands: ',' },
-        purLaborInput:         { label: 'العتالة (مشتريات)', isNumeric: true, defSize: 28, defColor: '#fcd34d', defMode: 'fixed', defDecimals: 'auto', defThousands: ',' },
-        purTotalInput:         { label: 'الإجمالي الصافي (مشتريات)', isNumeric: true, defSize: 43, defColor: '#fcd34d', defMode: 'fixed', defDecimals: 2, defThousands: ',' },
-        purNotesInput:         { label: 'البيان (مشتريات)', isNumeric: false, defSize: 14, defColor: '#ffffff', defMode: 'ai' }
+        purchaseSupplierInput: { label: 'اسم المورد (مشتريات)', isNumeric: false, defSize: 17.5, defColor: '#fbbf24', defMode: 'ai' },
+        purchaseWarehouseInput:{ label: 'المستودع (مشتريات)', isNumeric: false, defSize: 14.5, defColor: '#ffffff', defMode: 'ai' },
+        purItemSearchInput:    { label: 'الصنف (مشتريات)', isNumeric: false, defSize: 16.5, defColor: '#fcd34d', defMode: 'ai' },
+        purUnitSelect:         { label: 'الوحدات (مشتريات)', isNumeric: false, defSize: 14, defColor: '#34d399', defMode: 'ai' },
+        purQtyInput:           { label: 'الكمية (مشتريات)', isNumeric: true, defSize: 22, defColor: '#ffffff', defMode: 'fixed', defDecimals: 'auto', defThousands: ',' },
+        purPriceInput:         { label: 'السعر (مشتريات)', isNumeric: true, defSize: 22, defColor: '#67e8f9', defMode: 'fixed', defDecimals: 'auto', defThousands: ',' },
+        purItemGrossTotal:     { label: 'الجملة (مشتريات)', isNumeric: true, defSize: 22, defColor: '#34d399', defMode: 'fixed', defDecimals: 2, defThousands: ',' },
+        purTaxInput:           { label: 'الإضافة (مشتريات)', isNumeric: true, defSize: 18, defColor: '#d8b4fe', defMode: 'fixed', defDecimals: 'auto', defThousands: ',' },
+        purDiscountInput:      { label: 'الخصم (مشتريات)', isNumeric: true, defSize: 18, defColor: '#fb7185', defMode: 'fixed', defDecimals: 'auto', defThousands: ',' },
+        purLaborInput:         { label: 'العتالة (مشتريات)', isNumeric: true, defSize: 18, defColor: '#fcd34d', defMode: 'fixed', defDecimals: 'auto', defThousands: ',' },
+        purTotalInput:         { label: 'الإجمالي الصافي (مشتريات)', isNumeric: true, defSize: 28, defColor: '#fcd34d', defMode: 'fixed', defDecimals: 2, defThousands: ',' },
+        purNotesInput:         { label: 'البيان (مشتريات)', isNumeric: false, defSize: 14.5, defColor: '#ffffff', defMode: 'ai' }
       },
 
       init() {
@@ -2766,31 +2766,27 @@
 
       scaleQty(input) {
         if (!input) return;
-        const isSales = input.id === 'salesQtyInput';
-        this._applyCustomNumericOrScale(input, isSales ? 28 : 39, [[9, 0.6], [7, 0.72], [5, 0.85]]);
+        this._applyCustomNumericOrScale(input, 22, [[10, 0.68], [8, 0.78], [6, 0.88]]);
       },
 
       scalePrice(input) {
         if (!input) return;
-        const isSales = input.id === 'salesPriceInput';
-        this._applyCustomNumericOrScale(input, isSales ? 28 : 32, [[9, 0.6], [7, 0.72], [5, 0.85]]);
+        this._applyCustomNumericOrScale(input, 22, [[10, 0.68], [8, 0.78], [6, 0.88]]);
       },
 
       scaleGross(input) {
         if (!input) return;
-        const isSales = input.id === 'salesItemGrossTotal';
-        this._applyCustomNumericOrScale(input, isSales ? 46 : 43, [[13, 0.58], [11, 0.68], [9, 0.78], [7, 0.88]]);
+        this._applyCustomNumericOrScale(input, 22, [[13, 0.66], [10, 0.76], [8, 0.88]]);
       },
 
       scaleTotal(input) {
         if (!input) return;
-        const isSales = input.id === 'salesTotalInput';
-        this._applyCustomNumericOrScale(input, isSales ? 46 : 43, [[13, 0.58], [11, 0.68], [9, 0.78], [7, 0.88]]);
+        this._applyCustomNumericOrScale(input, 28, [[14, 0.62], [11, 0.72], [9, 0.84]]);
       },
 
       scaleTax(input) {
         if (!input) return;
-        this._applyCustomNumericOrScale(input, 28, [[9, 0.6], [7, 0.72], [5, 0.85]]);
+        this._applyCustomNumericOrScale(input, 18, [[9, 0.72], [7, 0.84]]);
       },
 
       scaleWarehouse(input) {
@@ -2976,6 +2972,11 @@ window.SuiteSalesPOS = {
         }
         try { localStorage.setItem('magaies_currency_mode', this.currencyMode); } catch(e) {}
         this.syncCurrencyDisplay();
+        const curLbl = (this.currencyMode === 'USD') ? '$' : 'ج.س';
+        const bCur = document.getElementById('salesBentoLiveCur');
+        const nCur = document.getElementById('salesNetCurrencyBadge');
+        if (bCur) bCur.textContent = curLbl;
+        if (nCur) nCur.textContent = curLbl;
         if (window.triggerHapticPulse) triggerHapticPulse(15);
         if (window.AudioEngine && AudioEngine.playTick) AudioEngine.playTick();
         if (window.SafeInvoiceGuard) SafeInvoiceGuard.setUnsavedChanges(true, 'modalOpSales');
@@ -4257,6 +4258,7 @@ window.SuiteSalesPOS = {
           uSel.value = resolvedUnits[0].name;
           this.renderSalesUnitChips(resolvedUnits, uSel.value);
           if (window.SmartPOSFontAI) window.SmartPOSFontAI.scaleUnit(uSel);
+          if (typeof this.syncUnitDropdownUI === 'function') this.syncUnitDropdownUI();
         }
 
         this.calcItemSubtotal();
@@ -4315,6 +4317,15 @@ window.SuiteSalesPOS = {
             totInp.value = fmtNum('salesTotalInput', cartSum + netTotal);
           }
         }
+        // مزامنة شريط الصافي الحي العلوي (في هيكل بينتو) + العملة المعادلة
+        const bentoLiveVal = document.getElementById('salesBentoLiveNetVal');
+        const bentoLiveCur = document.getElementById('salesBentoLiveCur');
+        const curSymEl = document.getElementById('salesCurrencySymbol');
+        const curSym = curSymEl ? curSymEl.textContent : '$';
+        if (bentoLiveVal) bentoLiveVal.textContent = (totInp && totInp.value) ? totInp.value : '0.00';
+        if (bentoLiveCur) bentoLiveCur.textContent = curSym === '$' ? '$' : 'ج.س';
+        const netCurBadge = document.getElementById('salesNetCurrencyBadge');
+        if (netCurBadge) netCurBadge.textContent = curSym === '$' ? '$' : 'ج.س';
         if (typeof this.updateExtrasSummaryBadge === 'function') this.updateExtrasSummaryBadge();
         if (window.SmartFieldCustomizer) window.SmartFieldCustomizer.applyAllSavedStyles();
         if (window.SmartPOSFontAI) window.SmartPOSFontAI.scaleAll();
@@ -6710,6 +6721,11 @@ window.SuiteSalesPOS = {
       toggleCurrency() {
         this.currencyMode = this.currencyMode === 'USD' ? 'SDG' : 'USD';
         this.syncCurrencyDisplay();
+        const curLbl = (this.currencyMode === 'USD') ? '$' : 'ج.س';
+        const bCur = document.getElementById('purBentoLiveCur');
+        const nCur = document.getElementById('purNetCurrencyBadge');
+        if (bCur) bCur.textContent = curLbl;
+        if (nCur) nCur.textContent = curLbl;
         if (window.triggerHapticPulse) triggerHapticPulse(15);
       },
 
@@ -6930,6 +6946,7 @@ window.SuiteSalesPOS = {
             localStorage.setItem('magaies_saved_unit_factors_v1', JSON.stringify(allFactors));
           } catch(e) {}
           if (window.SmartPOSFontAI) window.SmartPOSFontAI.scaleUnit(uSel);
+          if (typeof this.syncUnitDropdownUI === 'function') this.syncUnitDropdownUI();
         }
 
         // Pre-fill last purchase price or cost if available
@@ -6994,7 +7011,110 @@ window.SuiteSalesPOS = {
       },
 
       onUnitChange() {
+        if (typeof this.syncUnitDropdownUI === 'function') this.syncUnitDropdownUI();
         this.calcItemSubtotal();
+      },
+
+      syncUnitDropdownUI() {
+        const uSel = document.getElementById('purUnitSelect');
+        const lbl = document.getElementById('purUnitDisplayLabel');
+        const menu = document.getElementById('purUnitCustomDropdown');
+        if (!uSel) return;
+        const selectedName = String(uSel.value || '');
+        const items = [];
+        if (uSel.options) {
+          for (let i = 0; i < uSel.options.length; i++) {
+            const o = uSel.options[i];
+            if (!o.value || o.disabled) continue;
+            items.push({ name: String(o.value), factor: parseFloat(o.dataset?.factor || '1') || 1 });
+          }
+        }
+        if (lbl) lbl.textContent = selectedName || 'الوحدة';
+        if (!menu) return;
+        if (items.length === 0) {
+          menu.innerHTML = '<div class="text-center py-2 text-[11px] font-bold opacity-70">اختر الصنف أولاً</div>';
+          return;
+        }
+        menu.innerHTML = items.map(u => {
+          const isAct = (u.name === selectedName);
+          const safeNm = String(u.name).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+          const escNm = String(u.name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          const meta = u.factor > 1 ? ('×' + u.factor) : '';
+          return `<button type="button" data-no-calm="1" onclick="event.stopPropagation(); SuitePurchasePOS.selectUnitOption('${safeNm}')" class="sales-unit-opt-row ${isAct ? 'is-active' : ''}">`
+            + `<span class="flex items-center gap-1.5 min-w-0 truncate">${isAct ? '<span class="text-emerald-400 text-xs">✓</span>' : ''}<span class="truncate">${escNm}</span></span>`
+            + (meta ? `<span class="sales-unit-opt-meta font-mono shrink-0">${meta}</span>` : '')
+            + `</button>`;
+        }).join('');
+      },
+
+      toggleUnitDropdown(forceState) {
+        try { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); } catch (_) {}
+        const menu = document.getElementById('purUnitCustomDropdown');
+        const trig = document.getElementById('btnPurUnitDropdownTrigger');
+        if (!menu || !trig) return;
+        const willOpen = (typeof forceState === 'boolean') ? forceState : menu.classList.contains('hidden');
+        if (willOpen) {
+          this.syncUnitDropdownUI();
+          menu.classList.remove('hidden');
+          trig.classList.add('is-open');
+          if (!this._purUnitOutsideClickBound) {
+            this._purUnitOutsideClickBound = true;
+            document.addEventListener('click', (ev) => {
+              const m = document.getElementById('purUnitCustomDropdown');
+              const t = document.getElementById('btnPurUnitDropdownTrigger');
+              if (!m || m.classList.contains('hidden')) return;
+              if ((t && t.contains(ev.target)) || m.contains(ev.target)) return;
+              this.closeUnitDropdown();
+            }, true);
+          }
+        } else {
+          this.closeUnitDropdown();
+        }
+      },
+
+      closeUnitDropdown() {
+        document.getElementById('purUnitCustomDropdown')?.classList.add('hidden');
+        document.getElementById('btnPurUnitDropdownTrigger')?.classList.remove('is-open');
+      },
+
+      selectUnitOption(unitName) {
+        this.closeUnitDropdown();
+        const uSel = document.getElementById('purUnitSelect');
+        if (!uSel) return;
+        uSel.value = unitName;
+        this.onUnitChange();
+        if (window.SmartPOSFontAI) window.SmartPOSFontAI.scaleUnit(uSel);
+        if (window.triggerHapticPulse) triggerHapticPulse(12);
+      },
+
+      toggleExtrasDrawer(forceOpen) {
+        const box = document.getElementById('purExtrasCollapsible');
+        const chev = document.getElementById('purExtrasChevron');
+        if (!box) return;
+        const willOpen = (typeof forceOpen === 'boolean') ? forceOpen : box.classList.contains('hidden');
+        box.classList.toggle('hidden', !willOpen);
+        if (chev) chev.textContent = willOpen ? '▴' : '▾';
+        if (willOpen && window.triggerHapticPulse) triggerHapticPulse(12);
+      },
+
+      updateExtrasSummaryBadge() {
+        const badge = document.getElementById('purExtrasSummaryBadge');
+        if (!badge) return;
+        const pNum = (id) => parseFloat(String(document.getElementById(id)?.value || '').replace(/,/g, '')) || 0;
+        const tax = pNum('purTaxInput');
+        const disc = pNum('purDiscountInput');
+        const labor = pNum('purLaborInput');
+        const parts = [];
+        if (tax > 0) parts.push('+' + tax.toLocaleString('en-US'));
+        if (disc > 0) parts.push('-' + disc.toLocaleString('en-US'));
+        if (labor > 0) parts.push('عتالة ' + labor.toLocaleString('en-US'));
+        if (parts.length > 0) {
+          badge.textContent = parts.join(' | ');
+          badge.classList.remove('hidden');
+        } else {
+          badge.textContent = '';
+          badge.classList.add('hidden');
+        }
       },
 
       calcItemSubtotal() {
@@ -7015,6 +7135,15 @@ window.SuiteSalesPOS = {
         if (totInp) {
           totInp.value = (netTotal > 0) ? netTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00';
         }
+        const bentoLiveVal = document.getElementById('purBentoLiveNetVal');
+        const bentoLiveCur = document.getElementById('purBentoLiveCur');
+        const curSymEl = document.getElementById('purCurrencySymbol');
+        const curSym = curSymEl ? curSymEl.textContent : '$';
+        if (bentoLiveVal) bentoLiveVal.textContent = (totInp && totInp.value) ? totInp.value : '0.00';
+        if (bentoLiveCur) bentoLiveCur.textContent = curSym === '$' ? '$' : 'ج.س';
+        const netCurBadge = document.getElementById('purNetCurrencyBadge');
+        if (netCurBadge) netCurBadge.textContent = curSym === '$' ? '$' : 'ج.س';
+        if (typeof this.updateExtrasSummaryBadge === 'function') this.updateExtrasSummaryBadge();
         if (window.SmartPOSFontAI) window.SmartPOSFontAI.scaleAll();
         if (typeof this.updateErpSmartStatusStrip === 'function') this.updateErpSmartStatusStrip();
         return netTotal;
@@ -12977,16 +13106,18 @@ async function commitOpSales(andPay = false) {
 
     // ========================================================
     // ========================================================
-    // 7 MASTER SCIENTIFIC ERGONOMIC THEMES ENGINE (معيار WCAG AAA الموحد - مطابق لشاشة الحركة المالية)
+    // MASTER SCIENTIFIC ERGONOMIC THEMES ENGINE + 2-LAYOUT INVOICE SWITCHER (v209)
     // ========================================================
     const THEMES_PALETTE_CONFIG = {
-      // ☀️ سمات نهارية فاتحة (خط داكن حاد)
-      'warm-alabaster':     { name: 'بيج كريمي', icon: '📜', category: 'light', mode: 'light', desktopKey: 'warm_cream', bg: '#FBF8F1' },
-      'pure-platinum':      { name: 'أبيض ناصع', icon: '☀️', category: 'light', mode: 'light', desktopKey: 'ultra_white', bg: '#FFFFFF' },
-      'pearl-platinum':     { name: 'بلاتيني', icon: '🏛️', category: 'light', mode: 'light', desktopKey: 'exec_gray', bg: '#EEF2F6' },
+      // ☀️ سمات نهارية فاتحة (خط داكن حاد وحواف عريضة)
+      'warm-alabaster':     { name: 'بيج كريمي', icon: '📜', category: 'light', mode: 'light', desktopKey: 'warm_cream', bg: '#F3E6CC' },
+      'pure-platinum':      { name: 'أبيض ناصع', icon: '☀️', category: 'light', mode: 'light', desktopKey: 'ultra_white', bg: '#EEF3F9' },
+      'pearl-platinum':     { name: 'رمادي بلاتيني', icon: '🏛️', category: 'light', mode: 'light', desktopKey: 'exec_gray', bg: '#DCE4EE' },
 
-      // 🌙 سمات ليلية داكنة (خط فاتح ناصع)
-      'midnight-executive': { name: 'كحلي ملكي', icon: '🌌', category: 'dark', mode: 'dark', desktopKey: 'midnight_obsidian', bg: '#04091A' },
+      // 🌙 سمات ليلية داكنة معتمدة (كحلي تنفيذي • ملكي 24K • زمردي فاخر + السمات الإضافية)
+      'midnight-executive': { name: 'كحلي تنفيذي', icon: '🌌', category: 'dark', mode: 'dark', desktopKey: 'midnight_obsidian', bg: '#04091A' },
+      'obsidian-gold':      { name: 'ملكي 24K', icon: '👑', category: 'dark', mode: 'dark', desktopKey: 'obsidian_gold', bg: '#080705' },
+      'emerald-exec':       { name: 'زمردي فاخر', icon: '💚', category: 'dark', mode: 'dark', desktopKey: 'emerald_exec', bg: '#04120E' },
       'sepia-brown':        { name: 'بني موكا', icon: '☕', category: 'dark', mode: 'dark', desktopKey: 'mocha_brown', bg: '#1A110B' },
       'obsidian-charcoal':  { name: 'أسود OLED', icon: '🌑', category: 'dark', mode: 'dark', desktopKey: 'pure_oled', bg: '#000000' },
       'twilight-indigo':    { name: 'رمادي داكن', icon: '🛡️', category: 'dark', mode: 'dark', desktopKey: 'slate_twilight', bg: '#1E293B' }
@@ -13015,12 +13146,17 @@ async function commitOpSales(andPay = false) {
       'navy-command': 'midnight-executive',
       'royal-sapphire': 'midnight-executive',
       'oceanic-teal': 'midnight-executive',
-      'emerald-vault': 'midnight-executive',
       'navy-kohl': 'midnight-executive',
       'royal-blue': 'midnight-executive',
       'ocean-navy': 'midnight-executive',
       'petrol-cyan': 'midnight-executive',
       'dark': 'midnight-executive',
+      'obsidian_gold': 'obsidian-gold',
+      'royal_24k': 'obsidian-gold',
+      'gold-24k': 'obsidian-gold',
+      'emerald_exec': 'emerald-exec',
+      'emerald-vault': 'emerald-exec',
+      'emerald-forest': 'emerald-exec',
       'mocha_brown': 'sepia-brown',
       'espresso-gold': 'sepia-brown',
       'crimson-velvet': 'sepia-brown',
@@ -13031,9 +13167,56 @@ async function commitOpSales(andPay = false) {
       'midnight': 'obsidian-charcoal',
       'sunlight-titanium': 'obsidian-charcoal',
       'slate_twilight': 'twilight-indigo',
-      'amethyst-night': 'twilight-indigo',
-      'emerald-forest': 'twilight-indigo'
+      'amethyst-night': 'twilight-indigo'
     };
+
+    window.MgInvoiceLayout = {
+      STORAGE_KEY: 'mg_mobile_invoice_layout',
+      get() {
+        try {
+          const saved = localStorage.getItem(this.STORAGE_KEY);
+          if (saved === 'bento' || saved === 'standard') return saved;
+        } catch (_) {}
+        return 'standard';
+      },
+      apply(mode, notify = true) {
+        const m = (mode === 'bento') ? 'bento' : 'standard';
+        try {
+          localStorage.setItem(this.STORAGE_KEY, m);
+          document.cookie = 'mg_mobile_invoice_layout=' + m + '; path=/; max-age=315360000; SameSite=Lax';
+        } catch (_) {}
+        document.documentElement.setAttribute('data-invoice-layout', m);
+        if (document.body) document.body.setAttribute('data-invoice-layout', m);
+        this.syncButtons(m);
+        if (notify) {
+          if (typeof AudioEngine !== 'undefined' && AudioEngine.play) AudioEngine.play('numpad');
+          if (typeof triggerHapticPulse === 'function') triggerHapticPulse(20);
+          if (typeof showFloatingToast === 'function') {
+            showFloatingToast(m === 'bento' ? '🎨 تم التبديل إلى هيكل: بينتو المرمّز (الصافي الحي بالأعلى)' : '📐 تم التبديل إلى هيكل: القياسي المتدرج المعدّل');
+          }
+        }
+        return m;
+      },
+      toggle() {
+        return this.apply(this.get() === 'bento' ? 'standard' : 'bento', true);
+      },
+      syncButtons(mode) {
+        const m = mode || this.get();
+        document.querySelectorAll('[data-invoice-layout-btn]').forEach(btn => {
+          const isAct = btn.getAttribute('data-invoice-layout-btn') === m;
+          btn.style.outline = isAct ? '2px solid #10b981' : 'none';
+        });
+        ['btnSalesLayoutToggle', 'btnPurLayoutToggle', 'btnFinLayoutToggle'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.setAttribute('data-mode', m);
+            const lbl = el.querySelector('[data-layout-lbl]');
+            if (lbl) lbl.textContent = (m === 'bento') ? 'بينتو' : 'قياسي';
+          }
+        });
+      }
+    };
+    window.MgInvoiceLayout.apply(window.MgInvoiceLayout.get(), false);
 
     function resolveMasterThemeKey(rawKey) {
       if (!rawKey) return 'midnight-executive';
@@ -13066,7 +13249,7 @@ async function commitOpSales(andPay = false) {
         localStorage.setItem('magaiees_global_theme', themeKey);
         localStorage.setItem('ui_theme', conf.mode === 'light' ? 'light' : 'dark');
         localStorage.setItem('erp_theme', conf.mode === 'light' ? 'light' : 'dark');
-        const toneMap = { 'warm-alabaster': 'ivory_default', 'pure-platinum': 'crystal_silver', 'pearl-platinum': 'platinum_gray', 'midnight-executive': 'dark_midnight', 'sepia-brown': 'warm_mocha_dark', 'obsidian-charcoal': 'dark_midnight', 'twilight-indigo': 'deep_slate_dark' };
+        const toneMap = { 'warm-alabaster': 'ivory_default', 'pure-platinum': 'crystal_silver', 'pearl-platinum': 'platinum_gray', 'midnight-executive': 'dark_midnight', 'obsidian-gold': 'dark_midnight', 'emerald-exec': 'dark_midnight', 'sepia-brown': 'warm_mocha_dark', 'obsidian-charcoal': 'dark_midnight', 'twilight-indigo': 'deep_slate_dark' };
         if (toneMap[themeKey]) localStorage.setItem('magaies_light_tone', toneMap[themeKey]);
         document.cookie = 'magaiees_mobile_theme=' + encodeURIComponent(themeKey) + '; path=/; max-age=315360000; SameSite=Lax';
         if (toneMap[themeKey]) document.cookie = 'magaies_light_tone=' + encodeURIComponent(toneMap[themeKey]) + '; path=/; max-age=315360000; SameSite=Lax';
@@ -13129,11 +13312,22 @@ async function commitOpSales(andPay = false) {
               <button type="button" data-vtheme="pearl-platinum" onclick="applyTheme('pearl-platinum'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-slate-400 flex flex-col items-center gap-0.5 text-[9.5px] font-black transition active:scale-95" style="background:#EEF2F6 !important; color:#0F172A !important;"><span style="color:#0F172A !important;">🏛️ بلاتيني</span></button>
             </div>
             <div class="text-[9.5px] font-bold text-slate-400 pt-1" style="color:#94a3b8 !important;">🌙 سمات ليلية داكنة (خط فاتح ناصع):</div>
-            <div class="grid grid-cols-2 gap-1">
-              <button type="button" data-vtheme="midnight-executive" onclick="applyTheme('midnight-executive'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-indigo-500/50 flex items-center justify-center gap-1 text-[9.5px] font-black transition active:scale-95" style="background:#04091A !important; color:#F8FAFC !important;"><span style="color:#F8FAFC !important;">🌌 كحلي ملكي</span></button>
-              <button type="button" data-vtheme="sepia-brown" onclick="applyTheme('sepia-brown'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-amber-600/50 flex items-center justify-center gap-1 text-[9.5px] font-black transition active:scale-95" style="background:#1A110B !important; color:#FDF8F5 !important;"><span style="color:#FDF8F5 !important;">☕ بني موكا</span></button>
-              <button type="button" data-vtheme="obsidian-charcoal" onclick="applyTheme('obsidian-charcoal'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-zinc-600 flex items-center justify-center gap-1 text-[9.5px] font-black transition active:scale-95" style="background:#000000 !important; color:#FFFFFF !important;"><span style="color:#FFFFFF !important;">🌑 أسود OLED</span></button>
-              <button type="button" data-vtheme="twilight-indigo" onclick="applyTheme('twilight-indigo'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-slate-500 flex items-center justify-center gap-1 text-[9.5px] font-black transition active:scale-95" style="background:#1E293B !important; color:#F8FAFC !important;"><span style="color:#F8FAFC !important;">🛡️ رمادي داكن</span></button>
+            <div class="grid grid-cols-3 gap-1">
+              <button type="button" data-vtheme="midnight-executive" onclick="applyTheme('midnight-executive'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-sky-400/60 flex items-center justify-center gap-1 text-[9.5px] font-black transition active:scale-95" style="background:#04091A !important; color:#F8FAFC !important;"><span style="color:#F8FAFC !important;">🌌 كحلي تنفيذي</span></button>
+              <button type="button" data-vtheme="obsidian-gold" onclick="applyTheme('obsidian-gold'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-amber-400/80 flex items-center justify-center gap-1 text-[9.5px] font-black transition active:scale-95" style="background:#080705 !important; color:#FEF08A !important;"><span style="color:#FEF08A !important;">👑 ملكي 24K</span></button>
+              <button type="button" data-vtheme="emerald-exec" onclick="applyTheme('emerald-exec'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-emerald-400/80 flex items-center justify-center gap-1 text-[9.5px] font-black transition active:scale-95" style="background:#04120E !important; color:#D1FAE5 !important;"><span style="color:#D1FAE5 !important;">💚 زمردي فاخر</span></button>
+            </div>
+            <div class="grid grid-cols-3 gap-1">
+              <button type="button" data-vtheme="sepia-brown" onclick="applyTheme('sepia-brown'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1 rounded-xl border border-amber-600/50 flex items-center justify-center text-[9px] font-black transition active:scale-95" style="background:#1A110B !important; color:#FDF8F5 !important;"><span style="color:#FDF8F5 !important;">☕ بني موكا</span></button>
+              <button type="button" data-vtheme="obsidian-charcoal" onclick="applyTheme('obsidian-charcoal'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1 rounded-xl border border-zinc-600 flex items-center justify-center text-[9px] font-black transition active:scale-95" style="background:#000000 !important; color:#FFFFFF !important;"><span style="color:#FFFFFF !important;">🌑 أسود OLED</span></button>
+              <button type="button" data-vtheme="twilight-indigo" onclick="applyTheme('twilight-indigo'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1 rounded-xl border border-slate-500 flex items-center justify-center text-[9px] font-black transition active:scale-95" style="background:#1E293B !important; color:#F8FAFC !important;"><span style="color:#F8FAFC !important;">🛡️ رمادي داكن</span></button>
+            </div>
+            <div class="pt-1.5 mt-1 border-t border-slate-800" style="border-color:#1e293b !important;">
+              <div class="text-[9.5px] font-bold text-slate-400 mb-1" style="color:#94a3b8 !important;">📐 هيكل الفواتير (المبيعات والمشتريات):</div>
+              <div class="grid grid-cols-2 gap-1">
+                <button type="button" data-invoice-layout-btn="standard" onclick="window.MgInvoiceLayout && MgInvoiceLayout.apply('standard', true); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl bg-slate-800 border border-emerald-500/50 text-emerald-200 text-[9.5px] font-black cursor-pointer">📐 القياسي المعدّل</button>
+                <button type="button" data-invoice-layout-btn="bento" onclick="window.MgInvoiceLayout && MgInvoiceLayout.apply('bento', true); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl bg-slate-800 border border-sky-500/50 text-sky-200 text-[9.5px] font-black cursor-pointer">🎨 بينتو المرمّز</button>
+              </div>
             </div>
             <div class="pt-1.5 mt-1 border-t border-slate-800" style="border-color:#1e293b !important;">
               <div class="text-[9.5px] font-bold text-slate-400 mb-1" style="color:#94a3b8 !important;">👁️ راحة العين وحجم وسماكة الخط:</div>

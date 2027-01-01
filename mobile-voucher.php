@@ -2413,7 +2413,25 @@ if (!headers_sent()) {
       --mv-input: #040918;
       --mv-text: #F8FAFC;
       --mv-text-sub: #CBD5E1;
-      --mv-border: rgba(99, 102, 241, 0.38);
+      --mv-border: rgba(56, 189, 248, 0.55);
+    }
+    html[data-theme="obsidian-gold"] {
+      --mv-bg: #080705;
+      --mv-surface: #120F09;
+      --mv-card: #17130C;
+      --mv-input: #0E0B07;
+      --mv-text: #FEFCE8;
+      --mv-text-sub: #F3E5B8;
+      --mv-border: #D4A017;
+    }
+    html[data-theme="emerald-exec"] {
+      --mv-bg: #04120E;
+      --mv-surface: #081F19;
+      --mv-card: #0B241E;
+      --mv-input: #061813;
+      --mv-text: #ECFDF5;
+      --mv-text-sub: #D1FAE5;
+      --mv-border: #10B981;
     }
     html[data-theme="sepia-brown"] {
       --mv-bg: #1A110B;
@@ -2443,13 +2461,17 @@ if (!headers_sent()) {
       --mv-border: rgba(148, 163, 184, 0.42);
     }
 
-    /* تطبيق الخلفيات والألوان الموحدة للسمات الداكنة المخصصة (البني الموكا، الأسود الفحمي، الرمادي الداكن) */
+    /* تطبيق الخلفيات والألوان الموحدة للسمات الداكنة المخصصة (ملكي 24K، زمردي فاخر، البني الموكا، الأسود الفحمي، الرمادي الداكن) */
+    html[data-theme="obsidian-gold"] body,
+    html[data-theme="emerald-exec"] body,
     html[data-theme="sepia-brown"] body,
     html[data-theme="obsidian-charcoal"] body,
     html[data-theme="twilight-indigo"] body {
       background-color: var(--mv-bg) !important;
       color: var(--mv-text) !important;
     }
+    html[data-theme="obsidian-gold"] #mobileContainer,
+    html[data-theme="emerald-exec"] #mobileContainer,
     html[data-theme="sepia-brown"] #mobileContainer,
     html[data-theme="obsidian-charcoal"] #mobileContainer,
     html[data-theme="twilight-indigo"] #mobileContainer {
@@ -2457,32 +2479,47 @@ if (!headers_sent()) {
       background-image: none !important;
       border-color: var(--mv-border) !important;
     }
+    html[data-theme="obsidian-gold"] #mobileContainer > div.sticky,
+    html[data-theme="emerald-exec"] #mobileContainer > div.sticky,
     html[data-theme="sepia-brown"] #mobileContainer > div.sticky,
     html[data-theme="obsidian-charcoal"] #mobileContainer > div.sticky,
     html[data-theme="twilight-indigo"] #mobileContainer > div.sticky,
+    html[data-theme="obsidian-gold"] .bottom-bar-fixed,
+    html[data-theme="emerald-exec"] .bottom-bar-fixed,
     html[data-theme="sepia-brown"] .bottom-bar-fixed,
     html[data-theme="obsidian-charcoal"] .bottom-bar-fixed,
     html[data-theme="twilight-indigo"] .bottom-bar-fixed {
       background: var(--mv-surface) !important;
       border-color: var(--mv-border) !important;
     }
+    html[data-theme="obsidian-gold"] #amountContainerCard,
+    html[data-theme="emerald-exec"] #amountContainerCard,
     html[data-theme="sepia-brown"] #amountContainerCard,
     html[data-theme="obsidian-charcoal"] #amountContainerCard,
     html[data-theme="twilight-indigo"] #amountContainerCard,
+    html[data-theme="obsidian-gold"] #fromAccountCard,
+    html[data-theme="emerald-exec"] #fromAccountCard,
     html[data-theme="sepia-brown"] #fromAccountCard,
     html[data-theme="obsidian-charcoal"] #fromAccountCard,
     html[data-theme="twilight-indigo"] #fromAccountCard,
+    html[data-theme="obsidian-gold"] #toAccountCard,
+    html[data-theme="emerald-exec"] #toAccountCard,
     html[data-theme="sepia-brown"] #toAccountCard,
     html[data-theme="obsidian-charcoal"] #toAccountCard,
     html[data-theme="twilight-indigo"] #toAccountCard,
+    html[data-theme="obsidian-gold"] #transferContainer,
+    html[data-theme="emerald-exec"] #transferContainer,
     html[data-theme="sepia-brown"] #transferContainer,
     html[data-theme="obsidian-charcoal"] #transferContainer,
     html[data-theme="twilight-indigo"] #transferContainer,
+    html[data-theme="obsidian-gold"] main > div,
+    html[data-theme="emerald-exec"] main > div,
     html[data-theme="sepia-brown"] main > div,
     html[data-theme="obsidian-charcoal"] main > div,
     html[data-theme="twilight-indigo"] main > div {
       background: var(--mv-card) !important;
       background-image: none !important;
+      border: 2.5px solid var(--mv-border) !important;
     }
     html[data-theme="sepia-brown"] #sdgAmountCard,
     html[data-theme="obsidian-charcoal"] #sdgAmountCard,
@@ -2963,13 +3000,21 @@ if (!headers_sent()) {
         'nordic-frost': 'obsidian-charcoal',
         'slate_twilight': 'twilight-indigo',
         'twilight-indigo': 'twilight-indigo',
-        'amethyst-night': 'twilight-indigo'
+        'amethyst-night': 'twilight-indigo',
+        'obsidian-gold': 'obsidian-gold',
+        'obsidian_gold': 'obsidian-gold',
+        'royal_24k': 'obsidian-gold',
+        'emerald-exec': 'emerald-exec',
+        'emerald_exec': 'emerald-exec',
+        'emerald-vault': 'emerald-exec'
       };
       const DESKTOP_SYNC_MAP = {
         'warm-alabaster': 'warm_cream',
         'pure-platinum': 'ultra_white',
         'pearl-platinum': 'exec_gray',
         'midnight-executive': 'midnight_obsidian',
+        'obsidian-gold': 'obsidian_gold',
+        'emerald-exec': 'emerald_exec',
         'sepia-brown': 'mocha_brown',
         'obsidian-charcoal': 'pure_oled',
         'twilight-indigo': 'slate_twilight'
@@ -3028,13 +3073,33 @@ if (!headers_sent()) {
           window.applyVoucherMasterTheme(e.newValue, false);
         }
       });
+      window.applyVoucherLayout = function(mode, persist) {
+        const m = (mode === 'bento') ? 'bento' : 'standard';
+        document.documentElement.setAttribute('data-invoice-layout', m);
+        if (persist !== false) {
+          try {
+            localStorage.setItem('mg_mobile_invoice_layout', m);
+            document.cookie = 'mg_mobile_invoice_layout=' + m + '; path=/; max-age=315360000; SameSite=Lax';
+          } catch (_) {}
+        }
+        const lbl = document.getElementById('voucherLayoutLbl');
+        if (lbl) lbl.textContent = (m === 'bento') ? 'بينتو' : 'قياسي';
+      };
+      window.toggleVoucherLayout = function() {
+        const cur = document.documentElement.getAttribute('data-invoice-layout') === 'bento' ? 'bento' : 'standard';
+        window.applyVoucherLayout(cur === 'bento' ? 'standard' : 'bento', true);
+      };
+      try {
+        const savedL = localStorage.getItem('mg_mobile_invoice_layout') || 'standard';
+        window.applyVoucherLayout(savedL, false);
+      } catch (_) {}
     })();
   </script>
   <link rel="stylesheet" href="css/magaiees-royal-buttons.css?v=<?= file_exists(__DIR__ . '/css/magaiees-royal-buttons.css') ? filemtime(__DIR__ . '/css/magaiees-royal-buttons.css') : time() ?>">
   <script src="js/magaiees-royal-buttons.js?v=<?= file_exists(__DIR__ . '/js/magaiees-royal-buttons.js') ? filemtime(__DIR__ . '/js/magaiees-royal-buttons.js') : time() ?>" defer></script>
     <style id="global-zero-lag-css">.ambient-bg,.ambient-bg .orb,.preset-ribbon-btn::after,.preset-btn::after,.btn-action-hero::after,.btn-run::after,.action-tab.active::before,.sticky-footer::before{display:none!important;content:none!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}button,a,input,select,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button,.btn,.modern-btn,.preset-ribbon-btn,.preset-btn,.btn-action-hero,.btn-run,.action-tab,.fin-card,.pos-grid tbody tr{transition:background-color .08s ease,border-color .08s ease,opacity .08s ease!important}button:hover,.btn:hover,.modern-btn:hover,.preset-ribbon-btn:hover,.preset-btn:hover,.btn-action-hero:hover,.del-btn:hover,.modal-close:hover{transform:none!important}</style>
     <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v8">
-    <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_12_01_v3">
+    <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_12_31_v209">
     <script src="js/lang.js?v=2027"></script>
 </head>
 <body class="flex flex-col items-center justify-start antialiased selection:bg-blue-600 selection:text-white">
@@ -3115,46 +3180,43 @@ if (!headers_sent()) {
         </div>
       </div>
 
-      <!-- اليسار: زر السمات السبع الموحدة + الساعة الحقيقية -->
-      <div class="flex items-center gap-1.5 text-slate-300 relative">
-        <button type="button" onclick="const d=document.getElementById('voucherQuickThemeDrawer'); if(d) d.classList.toggle('hidden');" class="w-7 h-7 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-amber-500/40 text-amber-400 flex items-center justify-center text-xs shadow-sm active:scale-95 transition" title="السمات المحاسبية السبع المعتمدة (7 Themes)">
+      <!-- اليسار: زر الهيكل (قياسي/بينتو) + زر السمات المعتمدة + الساعة -->
+      <div class="flex items-center gap-1 text-slate-300 relative">
+        <button type="button" onclick="window.toggleVoucherLayout && window.toggleVoucherLayout();" class="h-7 px-2 rounded-lg bg-slate-900/90 border-2 border-sky-400/60 text-sky-300 text-[10px] font-black flex items-center justify-center cursor-pointer" title="تبديل الهيكل: قياسي ⇄ بينتو">
+          <span id="voucherLayoutLbl">قياسي</span>
+        </button>
+        <button type="button" onclick="const d=document.getElementById('voucherQuickThemeDrawer'); if(d) d.classList.toggle('hidden');" class="w-7 h-7 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-amber-500/40 text-amber-400 flex items-center justify-center text-xs shadow-sm active:scale-95 transition" title="السمات المحاسبية المعتمدة">
           <i class="fa-solid fa-palette"></i>
         </button>
         <span id="voucherNatureHeaderBadge" class="hidden"></span>
         <span id="currentTime" class="font-bold font-mono text-cyan-200/90 text-[11px] bg-slate-900/90 px-2 py-0.5 rounded-lg border border-indigo-900/60 shadow-inner">13:15</span>
 
-        <!-- نافذة سريعة لاختيار إحدى السمات السبع المعتمدة مباشرة من شاشة الحركة المالية -->
+        <!-- نافذة سريعة لاختيار السمات المعتمدة وهيكل الشاشة مباشرة -->
         <div id="voucherQuickThemeDrawer" class="hidden absolute top-9 left-0 w-64 rounded-2xl bg-slate-900 border-2 border-amber-500/60 p-2.5 shadow-2xl z-50 space-y-1.5 text-right" dir="rtl">
           <div class="flex items-center justify-between border-b border-slate-800 pb-1.5 mb-1">
-            <span class="text-[11px] font-black text-amber-400">🎨 السمات المحاسبية الـ 7 (AAA)</span>
+            <span class="text-[11px] font-black text-amber-400">🎨 السمات المعتمدة + الهيكل</span>
             <button type="button" onclick="document.getElementById('voucherQuickThemeDrawer').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs font-bold px-1">✕</button>
           </div>
           <div class="text-[9.5px] font-bold text-slate-400">☀️ سمات نهارية فاتحة (خط داكن حاد):</div>
           <div class="grid grid-cols-3 gap-1">
-            <button type="button" data-vtheme="warm-alabaster" onclick="window.applyVoucherMasterTheme('warm-alabaster', true); document.getElementById('voucherQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-amber-400/60 flex flex-col items-center gap-0.5 text-[9.5px] font-black" style="background:#FBF8F1; color:#18130A;">
-              <span>📜 بيج كريمي</span>
-            </button>
-            <button type="button" data-vtheme="pure-platinum" onclick="window.applyVoucherMasterTheme('pure-platinum', true); document.getElementById('voucherQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-slate-300 flex flex-col items-center gap-0.5 text-[9.5px] font-black" style="background:#FFFFFF; color:#000000;">
-              <span>☀️ أبيض ناصع</span>
-            </button>
-            <button type="button" data-vtheme="pearl-platinum" onclick="window.applyVoucherMasterTheme('pearl-platinum', true); document.getElementById('voucherQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-slate-400 flex flex-col items-center gap-0.5 text-[9.5px] font-black" style="background:#EEF2F6; color:#0F172A;">
-              <span>🏛️ بلاتيني</span>
-            </button>
+            <button type="button" data-vtheme="warm-alabaster" onclick="window.applyVoucherMasterTheme('warm-alabaster', true); document.getElementById('voucherQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-amber-400/60 flex flex-col items-center gap-0.5 text-[9.5px] font-black" style="background:#F3E6CC; color:#18130A;"><span>📜 بيج كريمي</span></button>
+            <button type="button" data-vtheme="pure-platinum" onclick="window.applyVoucherMasterTheme('pure-platinum', true); document.getElementById('voucherQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-slate-300 flex flex-col items-center gap-0.5 text-[9.5px] font-black" style="background:#FFFFFF; color:#000000;"><span>☀️ أبيض ناصع</span></button>
+            <button type="button" data-vtheme="pearl-platinum" onclick="window.applyVoucherMasterTheme('pearl-platinum', true); document.getElementById('voucherQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-slate-400 flex flex-col items-center gap-0.5 text-[9.5px] font-black" style="background:#DCE4EE; color:#0F172A;"><span>🏛️ بلاتيني</span></button>
           </div>
-          <div class="text-[9.5px] font-bold text-slate-400 pt-1">🌙 سمات ليلية داكنة (خط فاتح ناصع):</div>
-          <div class="grid grid-cols-2 gap-1">
-            <button type="button" data-vtheme="midnight-executive" onclick="window.applyVoucherMasterTheme('midnight-executive', true); document.getElementById('voucherQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-indigo-500/50 flex items-center justify-center gap-1 text-[9.5px] font-black" style="background:#04091A; color:#F8FAFC;">
-              <span>🌌 كحلي ملكي</span>
-            </button>
-            <button type="button" data-vtheme="sepia-brown" onclick="window.applyVoucherMasterTheme('sepia-brown', true); document.getElementById('voucherQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-amber-600/50 flex items-center justify-center gap-1 text-[9.5px] font-black" style="background:#1A110B; color:#FDF8F5;">
-              <span>☕ بني موكا</span>
-            </button>
-            <button type="button" data-vtheme="obsidian-charcoal" onclick="window.applyVoucherMasterTheme('obsidian-charcoal', true); document.getElementById('voucherQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-zinc-600 flex items-center justify-center gap-1 text-[9.5px] font-black" style="background:#000000; color:#FFFFFF;">
-              <span>🌑 أسود OLED</span>
-            </button>
-            <button type="button" data-vtheme="twilight-indigo" onclick="window.applyVoucherMasterTheme('twilight-indigo', true); document.getElementById('voucherQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-slate-500 flex items-center justify-center gap-1 text-[9.5px] font-black" style="background:#1E293B; color:#F8FAFC;">
-              <span>🛡️ رمادي داكن</span>
-            </button>
+          <div class="text-[9.5px] font-bold text-slate-400 pt-1">🌙 سمات ليلية داكنة (فخامة وتباين عالٍ):</div>
+          <div class="grid grid-cols-3 gap-1">
+            <button type="button" data-vtheme="midnight-executive" onclick="window.applyVoucherMasterTheme('midnight-executive', true); document.getElementById('voucherQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-sky-400/60 flex items-center justify-center text-[9.5px] font-black" style="background:#04091A; color:#F8FAFC;"><span>🌌 كحلي تنفيذي</span></button>
+            <button type="button" data-vtheme="obsidian-gold" onclick="window.applyVoucherMasterTheme('obsidian-gold', true); document.getElementById('voucherQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-amber-400/80 flex items-center justify-center text-[9.5px] font-black" style="background:#080705; color:#FEF08A;"><span>👑 ملكي 24K</span></button>
+            <button type="button" data-vtheme="emerald-exec" onclick="window.applyVoucherMasterTheme('emerald-exec', true); document.getElementById('voucherQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-emerald-400/80 flex items-center justify-center text-[9.5px] font-black" style="background:#04120E; color:#D1FAE5;"><span>💚 زمردي فاخر</span></button>
+          </div>
+          <div class="grid grid-cols-3 gap-1">
+            <button type="button" data-vtheme="sepia-brown" onclick="window.applyVoucherMasterTheme('sepia-brown', true); document.getElementById('voucherQuickThemeDrawer').classList.add('hidden');" class="p-1 rounded-xl border border-amber-600/50 flex items-center justify-center text-[9px] font-black" style="background:#1A110B; color:#FDF8F5;"><span>☕ موكا</span></button>
+            <button type="button" data-vtheme="obsidian-charcoal" onclick="window.applyVoucherMasterTheme('obsidian-charcoal', true); document.getElementById('voucherQuickThemeDrawer').classList.add('hidden');" class="p-1 rounded-xl border border-zinc-600 flex items-center justify-center text-[9px] font-black" style="background:#000000; color:#FFFFFF;"><span>🌑 OLED</span></button>
+            <button type="button" data-vtheme="twilight-indigo" onclick="window.applyVoucherMasterTheme('twilight-indigo', true); document.getElementById('voucherQuickThemeDrawer').classList.add('hidden');" class="p-1 rounded-xl border border-slate-500 flex items-center justify-center text-[9px] font-black" style="background:#1E293B; color:#F8FAFC;"><span>🛡️ داكن</span></button>
+          </div>
+          <div class="grid grid-cols-2 gap-1 pt-1 border-t border-slate-800">
+            <button type="button" onclick="window.applyVoucherLayout('standard', true); document.getElementById('voucherQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl bg-slate-800 border border-emerald-500/60 text-emerald-200 text-[9.5px] font-black">📐 القياسي المعدّل</button>
+            <button type="button" onclick="window.applyVoucherLayout('bento', true); document.getElementById('voucherQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl bg-slate-800 border border-sky-400/60 text-sky-200 text-[9.5px] font-black">🎨 بينتو المرمّز</button>
           </div>
         </div>
       </div>

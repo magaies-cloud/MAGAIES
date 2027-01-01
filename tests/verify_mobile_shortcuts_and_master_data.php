@@ -80,7 +80,12 @@ $vfJs = (string)file_get_contents($root . '/js/voice-field-filter.js');
 ok(strpos($vfJs, '#modalOpSales, #modalOpPurchase') !== false, 'voice-field-filter.js skips #modalOpSales inputs so no duplicate inner mic appears');
 $msHtml = (string)$html;
 ok(strpos($msHtml, 'id="btnSalesCalcToggle"') !== false && strpos($msHtml, 'id="btnSalesQuickStatement"') !== false && strpos($msHtml, 'sales-stmt-pill') !== false, 'Mobile Sales header Calculator & modern sleek 2027 Customer Statement pill present');
-ok(strpos($msHtml, '>فاتورة مبيعات</h2>') !== false && strpos($msHtml, 'sales-mic-unified') !== false, 'Mobile Sales header displays crisp "فاتورة مبيعات" title & unified SVG microphones');
+ok(strpos($msHtml, '>مبيعات</h2>') !== false && strpos($msHtml, '>مشتريات</h2>') !== false && strpos($msHtml, 'sales-mic-unified') !== false, 'Mobile Sales & Purchases headers display crisp "مبيعات" / "مشتريات" titles & unified SVG microphones');
+ok(strpos($msHtml, 'id="salesBentoLiveStrip"') !== false && strpos($msHtml, 'id="purBentoLiveStrip"') !== false && strpos($msHtml, 'id="btnSalesLayoutToggle"') !== false && strpos($msHtml, 'id="btnPurLayoutToggle"') !== false && strpos($msHtml, 'id="btnFinLayoutToggle"') !== false, 'Dual-layout toggle (Standard vs Compact Bento) & Bento Live Net strip wired across Sales, Purchases & Finance');
+ok(strpos($msHtml, 'data-vtheme="obsidian-gold"') !== false && strpos($msHtml, 'data-vtheme="emerald-exec"') !== false && strpos($mlb, 'html[data-theme="obsidian-gold"]') !== false && strpos($mlb, 'html[data-theme="emerald-exec"]') !== false, 'All 6 approved themes including obsidian-gold (ملكي 24K) & emerald-exec (زمردي فاخر) registered globally');
+ok(strpos($msHtml, 'pos-3d-btn') !== false && strpos($mlb, 'border-bottom-width: 4.5px !important') !== false && strpos($mlb, 'COMPACT BENTO MODE') !== false, 'Sculpted 3D tactile action buttons & Compact Bento inner-label rules active in CSS/HTML');
+$mvPhp = (string)file_get_contents($root . '/mobile-voucher.php');
+ok(strpos($mvPhp, 'obsidian-gold') !== false && strpos($mvPhp, 'emerald-exec') !== false && strpos($mvPhp, 'toggleVoucherLayout') !== false && strpos($mvPhp, 'v209') !== false, 'Standalone Financial Movement screen (mobile-voucher.php) unified with all 6 themes & 2-layout switcher');
 ok(strpos($msHtml, 'id="btnSalesWhMic"') !== false && strpos($msHtml, 'id="btnSalesItemMic"') !== false && strpos($msHtml, 'id="btnSalesCustMic"') !== false, 'Per-field compact Mic buttons positioned ONLY in label rows above Customer, Warehouse & Item');
 ok(strpos($msHtml, 'id="btnSalesUnitDropdownTrigger"') !== false && strpos($msHtml, 'id="salesUnitCustomDropdown"') !== false && strpos($msHtml, 'id="btnToggleSalesExtras"') !== false && strpos($msHtml, 'id="salesExtrasCollapsible"') !== false, 'Sleek custom 2027 Units Dropdown popover & on-demand collapsible Extras/Margin drawer present in Mobile Sales');
 $msJs = (string)file_get_contents($root . '/js/mobile-suite.js');
@@ -113,7 +118,7 @@ $chrome = (string)file_get_contents($root . '/js/mobile-top-chrome-2027.js');
 ok(strpos($chrome, "'mgMobileMasterDataModal'") !== false, 'mobile-top-chrome-2027.js wires Edge-Swipe Back for #mgMobileMasterDataModal');
 ok(strpos($chrome, 'mobile-master-data-2027.js') !== false, 'mobile-top-chrome-2027.js bootstraps mobile-master-data-2027.js');
 $sw = (string)file_get_contents($root . '/sw.js');
-ok(strpos($sw, 'v208') !== false, 'sw.js cache version bumped to v208');
+ok(strpos($sw, 'v209') !== false, 'sw.js cache version bumped to v209');
 
 // 6. JS Balanced Braces/Parens/Brackets Sanity Check (handles nested template ${...}, strings, comments & regex literals)
 $jsFiles = [
