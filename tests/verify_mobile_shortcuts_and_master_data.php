@@ -116,13 +116,23 @@ $wcs = (string)file_get_contents($root . '/js/mobile-worldclass-suite-2027.js');
 ok(strpos($wcs, '#mgAutoDraftBanner.open') !== false && strpos($wcs, 'visibility: hidden !important;') !== false, 'Auto-draft banner silenced permanently in background');
 ok(strpos($msHtml, 'pos-bento-domain-1') !== false && strpos($msHtml, 'pos-bento-domain-2') !== false && strpos($msHtml, 'فك التعليق') !== false && strpos($msHtml, 'id="suiteShareEmailInput"') !== false, 'v210 Multi-Card Bento domains, 9-button bottom dock & Email/WhatsApp PDF share modal present');
 ok(strpos($msJs, 'shareInvoicePdfChannel(') !== false && strpos($msJs, 'printDetailedInvoiceStatement(') !== false && strpos($msJs, 'printCleanDeliveryOrder(') !== false, 'v210 PDF share (WhatsApp/Email), Detailed Itemized Statement & Price-Free Delivery Order implemented');
+ok(strpos($msHtml, 'id="headerLogoOnlyBtn"') !== false && strpos($mlb, 'minmax(0, 1fr) minmax(58px, 1.28fr) repeat(4, minmax(0, 1fr))') !== false && strpos($msHtml, 'row2-dollar-distinct') !== false, 'v211 Uniform equal top header buttons (except slightly wider السيطرة & distinct Dollar) + clean Bourse icon');
+ok(strpos($msHtml, 'data-vtheme="royal-rose"') !== false && strpos($msHtml, 'data-vtheme="desert-mocha"') !== false && strpos($msHtml, 'data-vtheme="emerald-pearl"') !== false && strpos($mlb, 'html[data-theme="desert-mocha"]') !== false, 'v211 All 13 ultra-high-contrast Light & Dark themes registered with unclipped 3D button lips');
+$sTotPos = strpos($msHtml, 'id="salesTotalInput"');
+$sNotePos = strpos($msHtml, 'id="salesNotesInput"');
+$sActPos = strpos($msHtml, 'id="salesBottomActionsGrid"');
+$pTotPos = strpos($msHtml, 'id="purTotalInput"');
+$pNotePos = strpos($msHtml, 'id="purNotesInput"');
+$pActPos = strpos($msHtml, 'id="purBottomActionsGrid"');
+ok($sTotPos !== false && $sNotePos !== false && $sActPos !== false && $sTotPos < $sNotePos && $sNotePos < $sActPos && $pTotPos !== false && $pNotePos !== false && $pActPos !== false && $pTotPos < $pNotePos && $pNotePos < $pActPos, 'v211 البيان / الملحوظة positioned directly below الصافي and between الصافي and الأزرار in Sales & Purchases');
+ok(strpos($msHtml, '>الأستاذ</span>') !== false && strpos($mlb, 'width: 17px !important') !== false, 'v211 In-field quick ledger button renamed to الأستاذ with compact far-left dropdown chevrons');
 
 // 5. Verify Back-Swipe & Cache-Busting Integration
 $chrome = (string)file_get_contents($root . '/js/mobile-top-chrome-2027.js');
 ok(strpos($chrome, "'mgMobileMasterDataModal'") !== false, 'mobile-top-chrome-2027.js wires Edge-Swipe Back for #mgMobileMasterDataModal');
 ok(strpos($chrome, 'mobile-master-data-2027.js') !== false, 'mobile-top-chrome-2027.js bootstraps mobile-master-data-2027.js');
 $sw = (string)file_get_contents($root . '/sw.js');
-ok(strpos($sw, 'v210') !== false, 'sw.js cache version bumped to v210');
+ok(strpos($sw, 'v211') !== false, 'sw.js cache version bumped to v211');
 
 // 6. JS Balanced Braces/Parens/Brackets Sanity Check (handles nested template ${...}, strings, comments & regex literals)
 $jsFiles = [

@@ -194,12 +194,12 @@
   })();
   </script>
   <!-- External Modular Stylesheet (Split for Fast Caching & Maintainability) -->
-  <link rel="stylesheet" href="css/mobile-suite.css?v=2027_12_31_v210">
+  <link rel="stylesheet" href="css/mobile-suite.css?v=2027_12_31_v211">
   <link id="magaies-sovereign-multidevice-css" rel="stylesheet" href="css/sovereign-multidevice-2027.css?v=2027_12_31_v194">
     <style id="global-zero-lag-css">.ambient-bg,.ambient-bg .orb,.preset-ribbon-btn::after,.preset-btn::after,.btn-action-hero::after,.btn-run::after,.action-tab.active::before,.sticky-footer::before{display:none!important;content:none!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}button,a,input,select,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button,.btn,.modern-btn,.preset-ribbon-btn,.preset-btn,.btn-action-hero,.btn-run,.action-tab,.fin-card,.pos-grid tbody tr{transition:background-color .08s ease,border-color .08s ease,opacity .08s ease!important}button:hover,.btn:hover,.modern-btn:hover,.preset-ribbon-btn:hover,.preset-btn:hover,.btn-action-hero:hover,.del-btn:hover,.modal-close:hover{transform:none!important}</style>
     <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v15">
-    <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_12_31_v210">
-    <script>(function(){try{var ck=(document.cookie.match(/(?:^|;\s*)magaiees_mobile_theme=([^;]+)/)||[])[1];var t=localStorage.getItem('magaiees_mobile_theme')||(ck?decodeURIComponent(ck):'')||localStorage.getItem('magaiees_global_theme')||'midnight-executive';var aliases={'warm_cream':'warm-alabaster','ivory':'warm-alabaster','paper-ivory':'warm-alabaster','ultra_white':'pure-platinum','light':'pure-platinum','exec_gray':'pearl-platinum','midnight_obsidian':'midnight-executive','dark':'midnight-executive','obsidian_gold':'obsidian-gold','royal_24k':'obsidian-gold','emerald_exec':'emerald-exec','emerald-vault':'emerald-exec','mocha_brown':'sepia-brown','pure_oled':'obsidian-charcoal','slate_twilight':'twilight-indigo'};if(aliases[t])t=aliases[t];var light=['warm-alabaster','pure-platinum','pearl-platinum'].indexOf(t)!==-1;document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-theme-mode',light?'light':'dark');var ilCk=(document.cookie.match(/(?:^|;\s*)mg_mobile_invoice_layout=([^;]+)/)||[])[1];var il=localStorage.getItem('mg_mobile_invoice_layout')||(ilCk?decodeURIComponent(ilCk):'')||'standard';document.documentElement.setAttribute('data-invoice-layout',il==='bento'?'bento':'standard');var lck=(document.cookie.match(/(?:^|;\s*)magaiees_mobile_layout_mode=([^;]+)/)||[])[1];var ulm=(new URLSearchParams(location.search)).get('layout');var lm=(ulm==='classic'||ulm==='zen_global')?ulm:(localStorage.getItem('magaiees_mobile_layout_mode')||(lck?decodeURIComponent(lck):'')||'classic');if(ulm){try{localStorage.setItem('magaiees_mobile_layout_mode',lm);}catch(e){}}document.documentElement.setAttribute('data-mobile-layout',lm);}catch(e){}})();</script>
+    <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_12_31_v211">
+    <script>(function(){try{var ck=(document.cookie.match(/(?:^|;\s*)magaiees_mobile_theme=([^;]+)/)||[])[1];var t=localStorage.getItem('magaiees_mobile_theme')||(ck?decodeURIComponent(ck):'')||localStorage.getItem('magaiees_global_theme')||'midnight-executive';var aliases={'warm_cream':'warm-alabaster','ivory':'warm-alabaster','paper-ivory':'warm-alabaster','ultra_white':'pure-platinum','light':'pure-platinum','exec_gray':'pearl-platinum','midnight_obsidian':'midnight-executive','dark':'midnight-executive','obsidian_gold':'obsidian-gold','royal_24k':'obsidian-gold','emerald_exec':'emerald-exec','emerald-vault':'emerald-exec','mocha_brown':'sepia-brown','pure_oled':'obsidian-charcoal','slate_twilight':'twilight-indigo'};if(aliases[t])t=aliases[t];var light=['warm-alabaster','pure-platinum','pearl-platinum','royal-rose','sky-oasis','emerald-pearl'].indexOf(t)!==-1;document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-theme-mode',light?'light':'dark');var ilCk=(document.cookie.match(/(?:^|;\s*)mg_mobile_invoice_layout=([^;]+)/)||[])[1];var il=localStorage.getItem('mg_mobile_invoice_layout')||(ilCk?decodeURIComponent(ilCk):'')||'standard';document.documentElement.setAttribute('data-invoice-layout',il==='bento'?'bento':'standard');var lck=(document.cookie.match(/(?:^|;\s*)magaiees_mobile_layout_mode=([^;]+)/)||[])[1];var ulm=(new URLSearchParams(location.search)).get('layout');var lm=(ulm==='classic'||ulm==='zen_global')?ulm:(localStorage.getItem('magaiees_mobile_layout_mode')||(lck?decodeURIComponent(lck):'')||'classic');if(ulm){try{localStorage.setItem('magaiees_mobile_layout_mode',lm);}catch(e){}}document.documentElement.setAttribute('data-mobile-layout',lm);}catch(e){}})();</script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen p-0 md:p-6 flex flex-col justify-start items-center">
 
@@ -239,20 +239,24 @@
         .mob-saytara-3d-btn img{width:23px;height:23px;object-fit:contain;animation:mobCoinSpin360 6.8s linear infinite}
       </style>
       <div class="flagship-top-bar" id="flagshipTopBar">
-        <!-- 1. شعار السيطرة الملكي 24K + الرئيسية -->
-        <button id="headerBrandLogoBadge" type="button" onclick="if(typeof switchTab==='function')switchTab('dashboard'); if(window.AudioEngine)AudioEngine.play('numpad'); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="flagship-tile flagship-brand-badge is-online" title="منظومة السيطرة — العودة للرئيسية">
-          <span class="mob-saytara-3d-mini"><img src="assets/logo_obsidian_24k.png?v=24k_v6" alt="السيطرة"></span>
+        <!-- 1A. مربع منفصل فاخر لشعار وأيقونة السيطرة الملكية 24K -->
+        <button id="headerLogoOnlyBtn" type="button" onclick="if(typeof switchTab==='function')switchTab('dashboard'); if(window.AudioEngine)AudioEngine.play('numpad'); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="flagship-tile flagship-logo-square" title="شعار منظومة السيطرة — العودة للرئيسية">
+          <img src="assets/logo_obsidian_24k.png?v=24k_v6" alt="شعار السيطرة">
+        </button>
+
+        <!-- 1B. مربع اسم «السيطرة» بجواره مباشرة -->
+        <button id="headerBrandLogoBadge" type="button" onclick="if(typeof switchTab==='function')switchTab('dashboard'); if(window.AudioEngine)AudioEngine.play('numpad'); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="flagship-tile flagship-brand-badge is-online" title="السيطرة — العودة للرئيسية">
           <span id="headerBrandText" class="brand-text font-black tracking-tight shrink-0">السيطرة</span>
         </button>
 
-        <!-- 2. البحث الذكي الفوري العائم (يعمل من أي تبويب) -->
+        <!-- 2. البحث الذكي الفوري -->
         <button id="headerOmniSearchBtn" type="button" onclick="if(window.openInstantMobileSearch){window.openInstantMobileSearch();}else if(typeof focusOmniSearch==='function'){focusOmniSearch();} if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile flagship-tile-search" title="البحث الذكي الفوري (حسابات، أصناف، شاشات)">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
           </svg>
         </button>
 
-        <!-- 3. درع الخصوصية الفوري (إخفاء/إظهار الأرقام بلمسة واحدة) -->
+        <!-- 3. العين (درع الخصوصية الفوري) -->
         <button id="privacyToggleBtn" type="button" onclick="togglePrivacyMode(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile flagship-tile-eye" title="وضع الخصوصية: إخفاء الأرقام فوراً">
           <svg id="privacyIconEyeOpen" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
@@ -263,24 +267,14 @@
           </svg>
         </button>
 
-        <!-- 4. الآلة الحاسبة المحاسبية الذكية (أيقونة مدمجة متناسقة في الصف الأول) -->
-        <button id="quickCalcHeaderBtn" type="button" onclick="openAccountingNumpad(null, 'الآلة الحاسبة'); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="flagship-tile flagship-action-tile flagship-tile-calc" title="الآلة الحاسبة المحاسبية الذكية">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <rect x="5" y="3" width="14" height="18" rx="2.5" stroke-width="2.2"/>
-            <line x1="8" y1="7.5" x2="16" y2="7.5" stroke-width="2.2" stroke-linecap="round"/>
-            <circle cx="8.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="12" r="1.2" fill="currentColor" stroke="none"/>
-            <circle cx="8.5" cy="16" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="16" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="16" r="1.2" fill="currentColor" stroke="none"/>
-          </svg>
-        </button>
-
-        <!-- 5. المزامنة وطابور الأوفلاين (هادئ عند 0، ينبض عند انقطاع الشبكة أو وجود عمليات) -->
+        <!-- 4. السحابة (المزامنة وطابور الأوفلاين) -->
         <button id="suiteSyncAuditHeaderBtn" type="button" onclick="window.UnifiedOfflineQueueEngine ? window.UnifiedOfflineQueueEngine.openSyncCenter() : (window.MagaiesOffline && window.MagaiesOffline.showSyncAuditModal()); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile flagship-tile-shield relative" title="المزامنة الفورية وطابور الأوفلاين">
           <i id="headerOfflineShieldIcon" class="fa-solid fa-cloud-arrow-up text-emerald-400 text-sm"></i>
           <span id="suiteSyncAuditPendingBadge" class="absolute -top-1 -right-1 bg-emerald-500 text-slate-950 text-[8px] font-mono font-black px-1 rounded-full shadow border border-slate-950">0</span>
         </button>
 
-        <!-- 6. مركز السيطرة والإعدادات الموحد (الواجهات + السمات + الخطوط + اللغات + الحارس + الطوارئ + التثبيت + الدليل) -->
-        <button id="btnThemePalette" type="button" onclick="openThemePaletteDrawer(event); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile flagship-tile-theme relative" title="مركز الإعدادات الشامل: الواجهات، السمات، اللغات، الحارس الأمين، الدليل">
+        <!-- 5. السمات ومركز الإعدادات الموحد -->
+        <button id="btnThemePalette" type="button" onclick="openThemePaletteDrawer(event); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile flagship-tile-theme relative" title="مركز السمات والإعدادات الشامل">
           <svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
@@ -319,23 +313,26 @@
           </div>
         </div>
 
-        <!-- 3. السمات المحاسبية المعتمدة (3 فاتحة + 3 ليلية رائدة + 3 إضافية) + هيكل الفواتير -->
+        <!-- 3. السمات المحاسبية المعتمدة (13 سمة عالية التباين: 6 نهارية + 7 ليلية فاخرة) + هيكل الفواتير -->
         <div class="border-t border-slate-800 pt-2 space-y-1.5" style="border-color:#1e293b !important;">
-          <div class="text-[10px] font-black text-amber-300" style="color:#fcd34d !important;">🎨 السمات المعتمدة (3 نهارية حادة • 3 ليلية فاخرة):</div>
+          <div class="text-[10px] font-black text-amber-300" style="color:#fcd34d !important;">☀️ سمات نهارية عالية التباين (6 سمات):</div>
           <div class="grid grid-cols-3 gap-1">
-            <button type="button" data-vtheme="warm-alabaster" onclick="applyTheme('warm-alabaster'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-amber-400/60 flex flex-col items-center text-[9.5px] font-black cursor-pointer" style="background:#F3E6CC !important; color:#18130A !important;"><span style="color:#18130A !important;">📜 بيج كريمي</span></button>
-            <button type="button" data-vtheme="pure-platinum" onclick="applyTheme('pure-platinum'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-slate-300 flex flex-col items-center text-[9.5px] font-black cursor-pointer" style="background:#FFFFFF !important; color:#000000 !important;"><span style="color:#000000 !important;">☀️ أبيض ناصع</span></button>
-            <button type="button" data-vtheme="pearl-platinum" onclick="applyTheme('pearl-platinum'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-slate-400 flex flex-col items-center text-[9.5px] font-black cursor-pointer" style="background:#DCE4EE !important; color:#0F172A !important;"><span style="color:#0F172A !important;">🏛️ بلاتيني</span></button>
+            <button type="button" data-vtheme="warm-alabaster" onclick="applyTheme('warm-alabaster'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-amber-700 flex flex-col items-center text-[9px] font-black cursor-pointer" style="background:#F3E6CC !important; color:#18130A !important;"><span style="color:#18130A !important;">📜 بيج كريمي</span></button>
+            <button type="button" data-vtheme="pure-platinum" onclick="applyTheme('pure-platinum'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-slate-400 flex flex-col items-center text-[9px] font-black cursor-pointer" style="background:#FFFFFF !important; color:#020617 !important;"><span style="color:#020617 !important;">☀️ أبيض ناصع</span></button>
+            <button type="button" data-vtheme="pearl-platinum" onclick="applyTheme('pearl-platinum'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-slate-500 flex flex-col items-center text-[9px] font-black cursor-pointer" style="background:#DCE4EE !important; color:#020617 !important;"><span style="color:#020617 !important;">🏛️ بلاتيني</span></button>
+            <button type="button" data-vtheme="royal-rose" onclick="applyTheme('royal-rose'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-pink-700 flex flex-col items-center text-[9px] font-black cursor-pointer" style="background:#FCE7F3 !important; color:#500724 !important;"><span style="color:#500724 !important;">🌸 زهري ملكي</span></button>
+            <button type="button" data-vtheme="sky-oasis" onclick="applyTheme('sky-oasis'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-sky-700 flex flex-col items-center text-[9px] font-black cursor-pointer" style="background:#E0F2FE !important; color:#082F49 !important;"><span style="color:#082F49 !important;">🌤️ سماوي فاتح</span></button>
+            <button type="button" data-vtheme="emerald-pearl" onclick="applyTheme('emerald-pearl'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-emerald-700 flex flex-col items-center text-[9px] font-black cursor-pointer" style="background:#D1FAE5 !important; color:#022C22 !important;"><span style="color:#022C22 !important;">🍃 لؤلؤي زمردي</span></button>
           </div>
+          <div class="text-[10px] font-black text-sky-300 pt-0.5" style="color:#7dd3fc !important;">🌙 سمات ليلية فاخرة عالية التباين (7 سمات):</div>
           <div class="grid grid-cols-3 gap-1">
-            <button type="button" data-vtheme="midnight-executive" onclick="applyTheme('midnight-executive'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-sky-400/60 text-[9.5px] font-black cursor-pointer" style="background:#04091A !important; color:#F8FAFC !important;"><span style="color:#F8FAFC !important;">🌌 كحلي تنفيذي</span></button>
-            <button type="button" data-vtheme="obsidian-gold" onclick="applyTheme('obsidian-gold'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-amber-400/80 text-[9.5px] font-black cursor-pointer" style="background:#080705 !important; color:#FEF08A !important;"><span style="color:#FEF08A !important;">👑 ملكي 24K</span></button>
-            <button type="button" data-vtheme="emerald-exec" onclick="applyTheme('emerald-exec'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-emerald-400/80 text-[9.5px] font-black cursor-pointer" style="background:#04120E !important; color:#D1FAE5 !important;"><span style="color:#D1FAE5 !important;">💚 زمردي فاخر</span></button>
-          </div>
-          <div class="grid grid-cols-3 gap-1">
-            <button type="button" data-vtheme="sepia-brown" onclick="applyTheme('sepia-brown'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1 rounded-xl border border-amber-600/50 text-[9px] font-black cursor-pointer" style="background:#1A110B !important; color:#FDF8F5 !important;"><span style="color:#FDF8F5 !important;">☕ بني موكا</span></button>
-            <button type="button" data-vtheme="obsidian-charcoal" onclick="applyTheme('obsidian-charcoal'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1 rounded-xl border border-zinc-600 text-[9px] font-black cursor-pointer" style="background:#000000 !important; color:#FFFFFF !important;"><span style="color:#FFFFFF !important;">🌑 أسود OLED</span></button>
-            <button type="button" data-vtheme="twilight-indigo" onclick="applyTheme('twilight-indigo'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1 rounded-xl border border-slate-500 text-[9px] font-black cursor-pointer" style="background:#1E293B !important; color:#F8FAFC !important;"><span style="color:#F8FAFC !important;">🛡️ رمادي داكن</span></button>
+            <button type="button" data-vtheme="midnight-executive" onclick="applyTheme('midnight-executive'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-sky-400 text-[9px] font-black cursor-pointer" style="background:#07122B !important; color:#FFFFFF !important;"><span style="color:#FFFFFF !important;">🌌 كحلي تنفيذي</span></button>
+            <button type="button" data-vtheme="obsidian-gold" onclick="applyTheme('obsidian-gold'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-amber-400 text-[9px] font-black cursor-pointer" style="background:#141008 !important; color:#FEF08A !important;"><span style="color:#FEF08A !important;">👑 ملكي 24K</span></button>
+            <button type="button" data-vtheme="emerald-exec" onclick="applyTheme('emerald-exec'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-emerald-400 text-[9px] font-black cursor-pointer" style="background:#061D17 !important; color:#D1FAE5 !important;"><span style="color:#D1FAE5 !important;">💚 زمردي فاخر</span></button>
+            <button type="button" data-vtheme="twilight-indigo" onclick="applyTheme('twilight-indigo'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-slate-300 text-[9px] font-black cursor-pointer" style="background:#1E293B !important; color:#F8FAFC !important;"><span style="color:#F8FAFC !important;">🛡️ رصاصي فحمي</span></button>
+            <button type="button" data-vtheme="sepia-brown" onclick="applyTheme('sepia-brown'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-amber-400 text-[9px] font-black cursor-pointer" style="background:#24150C !important; color:#FDE68A !important;"><span style="color:#FDE68A !important;">☕ بني قهوة فخم</span></button>
+            <button type="button" data-vtheme="desert-mocha" onclick="applyTheme('desert-mocha'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-orange-300 text-[9px] font-black cursor-pointer" style="background:#2C1F17 !important; color:#FFEDD5 !important;"><span style="color:#FFEDD5 !important;">🏜️ موكا صحراوي</span></button>
+            <button type="button" data-vtheme="obsidian-charcoal" onclick="applyTheme('obsidian-charcoal'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="col-span-3 p-1.5 rounded-xl border border-slate-300 text-[9px] font-black cursor-pointer" style="background:#09090B !important; color:#FFFFFF !important;"><span style="color:#FFFFFF !important;">🌑 أسود ناعم للشاشات (OLED)</span></button>
           </div>
           <div class="pt-1 space-y-1">
             <div class="text-[9.5px] font-black text-emerald-300" style="color:#6ee7b7 !important;">📐 هيكل الفواتير (المبيعات والمشتريات):</div>
@@ -401,35 +398,44 @@
         </div>
       </div>
 
-      <!-- 💎 الصف الثاني (6 أزرار متوازنة في صف واحد): الكاميرا + الرسائل + التنبيهات + سعر الصرف + البورصة (مدمجة) + التبديل لشاشة اللابتوب -->
-      <div class="mt-1.5 grid grid-cols-6 gap-1 items-center" id="row2OperationalBar">
-        <button id="bankOcrQuickBtn" type="button" onclick="openUnifiedSmartCameraModal('ocr'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-mint flex items-center justify-center text-emerald-300 transition relative group active:scale-95 cursor-pointer" title="الكاميرا الذكية المباشرة (مسح إشعارات بنكك + فواتير + باركود)">
+      <!-- 💎 الصف الثاني (أزرار متساوية تماماً عدا الدولار المميز): الكاميرا + الإيميل + الجرس + الآلة الحاسبة + الدولار (مختلف) + البورصة (صغير بدون أرقام جانبية) + اللابتوب -->
+      <div class="mt-1.5 items-center" id="row2OperationalBar">
+        <button id="bankOcrQuickBtn" type="button" onclick="openUnifiedSmartCameraModal('ocr'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-mint flex items-center justify-center text-emerald-300 transition relative group active:scale-95 cursor-pointer" title="الكاميرا الذكية المباشرة">
           <svg class="row2-inner-icon text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
         </button>
 
-        <button id="quickWaTrayHeaderBtn" type="button" onclick="if(window.MgMobileAI2027)window.MgMobileAI2027.open('wa_tray'); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="row2-glass-tile r2-indigo flex items-center justify-center text-sky-300 relative cursor-pointer active:scale-95 transition" title="رسائل وترحيلات الإشعارات والحسابات الواردة من العملاء">
+        <button id="quickWaTrayHeaderBtn" type="button" onclick="if(window.MgMobileAI2027)window.MgMobileAI2027.open('wa_tray'); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="row2-glass-tile r2-indigo flex items-center justify-center text-sky-300 relative cursor-pointer active:scale-95 transition" title="رسائل وترحيلات الإشعارات الواردة">
           <svg class="row2-inner-icon text-sky-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
         </button>
 
-        <button id="quickSmartAlertsHeaderBtn" type="button" onclick="if(window.MgMobileLedgerPro2027){window.MgMobileLedgerPro2027.openAlerts();}else{switchTab('alerts');} if(window.triggerHapticPulse)triggerHapticPulse(20);" class="row2-glass-tile r2-amber flex items-center justify-center text-amber-300 relative cursor-pointer active:scale-95 transition" title="جرس التنبيهات الذكية الشاملة (السيولة، الديون، المخازن، الشيكات)">
+        <button id="quickSmartAlertsHeaderBtn" type="button" onclick="if(window.MgMobileLedgerPro2027){window.MgMobileLedgerPro2027.openAlerts();}else{switchTab('alerts');} if(window.triggerHapticPulse)triggerHapticPulse(20);" class="row2-glass-tile r2-amber flex items-center justify-center text-amber-300 relative cursor-pointer active:scale-95 transition" title="جرس التنبيهات الذكية">
           <svg class="row2-inner-icon text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
           <span id="mgSmartAlertsBellBadge" class="mg-hdr-alerts-badge" style="display:none">0</span>
         </button>
 
-        <button id="quickFxRateHeaderBtn" type="button" onclick="if(window.MgMobileGovBourse2027){window.MgMobileGovBourse2027.openFxSettings();}else if(window.SuiteFXManager){SuiteFXManager.openModal();} if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-emerald px-1 flex items-center justify-center text-emerald-300 relative active:scale-95 transition cursor-pointer" title="سعر الدولار الحي ومصدره (المنشأة / ساس / البورصة / يدوي)">
+        <button id="quickCalcHeaderBtn" type="button" onclick="openAccountingNumpad(null, 'الآلة الحاسبة'); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="row2-glass-tile r2-cyan flex items-center justify-center text-cyan-300 relative cursor-pointer active:scale-95 transition" title="الآلة الحاسبة المحاسبية الذكية">
+          <svg class="row2-inner-icon text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <rect x="5" y="3" width="14" height="18" rx="2.5" stroke-width="2.2"/>
+            <line x1="8" y1="7.5" x2="16" y2="7.5" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="8.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="12" r="1.2" fill="currentColor" stroke="none"/>
+            <circle cx="8.5" cy="16" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="16" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="16" r="1.2" fill="currentColor" stroke="none"/>
+          </svg>
+        </button>
+
+        <button id="quickFxRateHeaderBtn" type="button" onclick="if(window.MgMobileGovBourse2027){window.MgMobileGovBourse2027.openFxSettings();}else if(window.SuiteFXManager){SuiteFXManager.openModal();} if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-emerald row2-dollar-distinct px-1.5 flex items-center justify-center text-emerald-300 relative active:scale-95 transition cursor-pointer" title="سعر الدولار والعملات">
           <span class="flex items-center gap-0.5 font-mono text-[12.5px] font-black whitespace-nowrap">
             <span class="text-amber-400">$</span>
             <span id="headerQuickFxRateVal">...</span>
           </span>
         </button>
 
-        <button id="row2BourseHeaderBtn" type="button" onclick="if(window.MgMobileGovBourse2027)window.MgMobileGovBourse2027.openBourseDrawer(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-gold flex items-center justify-center gap-0.5 relative active:scale-95 transition cursor-pointer" title="بورصة السيطرة: طلبات (أحمر) وعروض (أخضر) + التحكم بالشريط">
-          <span id="row2BourseReqCnt" class="mb-r2-cnt" style="background:#dc2626">0</span>
-          <span class="r2-bourse-ico" style="font-size:12.5px;line-height:1;flex-shrink:0">🏛️</span>
-          <span id="row2BourseOffCnt" class="mb-r2-cnt" style="background:#059669">0</span>
+        <button id="row2BourseHeaderBtn" type="button" onclick="if(window.MgMobileGovBourse2027)window.MgMobileGovBourse2027.openBourseDrawer(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-gold flex items-center justify-center relative active:scale-95 transition cursor-pointer" title="بورصة السيطرة">
+          <span id="row2BourseReqCnt" class="hidden" style="display:none !important">0</span>
+          <svg class="row2-inner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V10l7-6 7 6v11"/><path d="M9 21v-6h6v6"/></svg>
+          <span id="row2BourseOffCnt" class="hidden" style="display:none !important">0</span>
         </button>
 
-        <button id="row2DesktopSwitchBtn" type="button" onclick="if(window.MgSovereignDeviceBridge){window.MgSovereignDeviceBridge.switchToDesktop();}else{document.cookie='mg_session_ui_mode=desktop; path=/; SameSite=Lax';window.location.href='magaiees_unified_dashboard.php?force_desktop=1';}" class="row2-glass-tile r2-desktop flex items-center justify-center text-sky-300 relative active:scale-95 transition cursor-pointer" title="التبديل إلى شاشة اللابتوب الكاملة (بتنسيق متجاوب ذكي للجوال)" aria-label="التبديل إلى شاشة اللابتوب">
+        <button id="row2DesktopSwitchBtn" type="button" onclick="if(window.MgSovereignDeviceBridge){window.MgSovereignDeviceBridge.switchToDesktop();}else{document.cookie='mg_session_ui_mode=desktop; path=/; SameSite=Lax';window.location.href='magaiees_unified_dashboard.php?force_desktop=1';}" class="row2-glass-tile r2-desktop flex items-center justify-center text-sky-300 relative active:scale-95 transition cursor-pointer" title="التبديل إلى شاشة اللابتوب الكاملة" aria-label="التبديل إلى شاشة اللابتوب">
           <svg class="row2-inner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
             <rect x="3" y="4" width="18" height="12" rx="2" stroke-width="2.2"/>
             <path d="M2 19h20" stroke-width="2.3" stroke-linecap="round"/>
@@ -3185,8 +3191,8 @@
               <span id="salesMicPulseDot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-400 rounded-full border border-white"></span>
             </button>
 
-            <div id="salesHeaderTitlePill" class="px-2.5 h-9 rounded-xl flex items-center justify-center shrink-0">
-              <h2 class="font-black text-[14px] tracking-tight whitespace-nowrap select-none m-0">مبيعات</h2>
+            <div id="salesHeaderTitlePill" class="flex-1 min-w-[76px] max-w-[148px] px-3 h-9 rounded-xl flex items-center justify-center">
+              <h2 class="font-black text-[18px] tracking-tight whitespace-nowrap select-none m-0">مبيعات</h2>
             </div>
 
             <!-- زر سعر الصرف وتبديل العملة المدمج -->
@@ -3296,15 +3302,14 @@
                    oninput="SuiteSalesPOS.onCustomerInput(this.value); window.SmartPOSFontAI && SmartPOSFontAI.scaleCustomer(this);"
                    onfocus="SuiteSalesPOS.onCustomerFocus(this)"
                    onblur="SuiteSalesPOS.onCustomerBlur && SuiteSalesPOS.onCustomerBlur(this)" />
+            <button type="button" id="btnSalesQuickStatement" data-no-calm="1" onclick="event.stopPropagation(); SuiteSalesPOS.printCustomerStatement();"
+                    class="sales-stmt-pill sales-micro-btn px-2 h-[24px] rounded-full text-[10px] font-black flex items-center justify-center shrink-0 cursor-pointer"
+                    title="دفتر أستاذ العميل">
+              <span>الأستاذ</span>
+            </button>
             <button type="button" data-no-calm="1" onclick="event.stopPropagation(); SuiteSalesPOS.toggleFieldDropdown('customer');"
                     class="pos-dd-chev-btn shrink-0" title="عرض قائمة العملاء">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
-            <button type="button" id="btnSalesQuickStatement" data-no-calm="1" onclick="event.stopPropagation(); SuiteSalesPOS.printCustomerStatement();"
-                    class="sales-stmt-pill sales-micro-btn px-2.5 h-[28px] rounded-full text-[11px] font-black flex items-center gap-1 shrink-0 cursor-pointer"
-                    title="كشف حساب العميل">
-              <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-              <span>كشف حساب</span>
+              <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
             </button>
           </div>
           <div id="salesCustomerDropdown" class="hidden absolute top-full right-0 left-0 mt-1.5 bg-slate-950/98 border-2 border-sky-500/70 rounded-2xl p-2 space-y-1.5 shadow-[0_25px_60px_rgba(0,0,0,0.95)] max-h-[70vh] overflow-y-auto z-[999] text-xs"></div>
@@ -3328,10 +3333,10 @@
           </div>
         </div>
 
-        <!-- 3. WAREHOUSE & COST CENTER ZONE -->
+        <!-- 3. WAREHOUSE & COST CENTER ZONE (Dynamic Elastic Twin Row — Priority to Warehouse) -->
         <div class="pos-zone-3 sales-zone-card relative overflow-visible">
-          <div class="grid grid-cols-12 gap-2 items-end relative">
-            <div class="col-span-6 relative">
+          <div id="salesWhCcFlexRow" class="pos-wh-cc-flex-row flex gap-1.5 items-end relative w-full">
+            <div id="salesWhFlexCol" class="pos-twin-elastic-col relative min-w-0" style="flex: 1.15 1 0%;">
               <div class="flex items-center justify-between gap-1 mb-0.5">
                 <label for="salesWarehouseInput" class="pos-ext-lbl lbl-wh m-0 truncate">المستودع</label>
                 <button type="button" id="btnSalesWhMic" data-no-calm="1" onclick="event.stopPropagation(); SuiteSalesPOS.startFieldVoice('warehouse');"
@@ -3359,7 +3364,7 @@
               <input type="hidden" id="salesWarehouseSelect" value="المستودع الرئيسي">
             </div>
 
-            <div class="col-span-6 relative">
+            <div id="salesCcFlexCol" class="pos-twin-elastic-col relative min-w-0" style="flex: 1 1 0%;">
               <div class="flex items-center justify-between gap-1 mb-0.5">
                 <label for="salesCostCenterInput" class="pos-ext-lbl lbl-cc m-0 truncate">مركز الكلفة</label>
                 <button type="button" id="btnSalesCostCenterSearch" data-no-calm="1" onclick="event.stopPropagation(); SuiteSalesPOS.openCostCenterSearch();"
@@ -3400,9 +3405,9 @@
         <div class="pos-bento-group pos-bento-domain-2 space-y-2">
         <div id="suiteSalesItemBox" class="pos-zone-4 sales-zone-card space-y-2 text-xs relative overflow-visible">
 
-          <!-- الصنف (مساحة أكبر 2.2fr) + الوحدة (مدمجة 1fr) -->
-          <div class="pos-item-unit-grid relative">
-            <div class="relative min-w-0">
+          <!-- الصنف + الوحدة (حركة ديناميكية تشاركية مع الأولوية للصنف على الوحدات) -->
+          <div id="salesItemUnitFlexRow" class="pos-item-unit-grid relative">
+            <div id="salesItemFlexCol" class="pos-twin-elastic-col relative min-w-0" style="flex: 2.15 1 0%;">
               <div class="flex items-center justify-between gap-1 mb-0.5">
                 <label for="salesItemSearchInput" class="pos-ext-lbl lbl-item m-0 truncate">الصنف</label>
                 <button type="button" id="btnSalesItemMic" data-no-calm="1" onclick="event.stopPropagation(); SuiteSalesPOS.startFieldVoice('item');"
@@ -3429,7 +3434,7 @@
               <input type="hidden" id="salesItemSelectVal" value="">
             </div>
 
-            <div class="relative min-w-0">
+            <div id="salesUnitFlexCol" class="pos-twin-elastic-col relative min-w-0" style="flex: 1 1 0%;">
               <div class="flex items-center mb-0.5 h-[26px]">
                 <label for="btnSalesUnitDropdownTrigger" class="pos-ext-lbl lbl-unit m-0 truncate">الوحدة</label>
               </div>
@@ -3504,14 +3509,17 @@
             </button>
 
             <button type="button" id="btnToggleSalesExtras" data-no-calm="1" onclick="SuiteSalesPOS.toggleExtrasDrawer()"
-                    class="sales-micro-btn pos-3d-btn col-span-7 px-2.5 py-2 rounded-xl flex items-center justify-between gap-1 text-[11px] font-black cursor-pointer">
-              <span class="flex items-center gap-1 truncate">
-                <i class="fa-solid fa-sliders text-[10px]"></i>
-                <span class="truncate">إضافة • خصم • عتالة</span>
+                    class="sales-micro-btn pos-3d-btn pos-extras-centered-btn col-span-7 px-3 py-2 rounded-xl flex items-center justify-center relative text-[11.5px] font-black cursor-pointer">
+              <span class="pos-extras-elegant-lbl flex items-center justify-center gap-1.5 mx-auto">
+                <span>إضافة</span>
+                <span class="pos-extras-dot">•</span>
+                <span>خصم</span>
+                <span class="pos-extras-dot">•</span>
+                <span>عتالة</span>
               </span>
-              <span class="flex items-center gap-1 shrink-0">
-                <span id="salesExtrasSummaryBadge" class="hidden px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-black bg-purple-600 text-white"></span>
-                <span id="salesExtrasChevron" class="text-xs font-black">▾</span>
+              <span class="pos-extras-left-pin flex items-center gap-1">
+                <span id="salesExtrasSummaryBadge" class="hidden px-1.5 py-0.5 rounded-full text-[9px] font-mono font-black bg-purple-600 text-white"></span>
+                <span id="salesExtrasChevron" class="text-[11px] font-black leading-none">▾</span>
               </span>
             </button>
           </div>
@@ -3589,16 +3597,6 @@
         </div>
         </div>
 
-        <!-- المربع الكبير المستقل للصافي (سطح متباين منفصل عن الخلفية) -->
-        <div onclick="document.getElementById('salesTotalInput')?.focus()" class="sales-input-box w-full flex items-center justify-between gap-2 relative overflow-hidden pos-field-interactive pos-field-total cursor-pointer">
-          <span class="pos-net-inner-tag">الصافي</span>
-          <input type="text" id="salesTotalInput" readonly placeholder="0.00"
-                 class="pos-dyn-font flex-1 min-w-0 h-full text-center font-black font-mono text-amber-300 outline-none bg-transparent border-none pos-thick-bold-num cursor-pointer"
-                 style="background: transparent !important; font-weight: 900 !important; font-size: 28px !important;"
-                 title="الصافي" />
-          <span id="salesNetCurrencyBadge" class="text-xs font-black opacity-85 shrink-0 font-mono">$</span>
-        </div>
-
         <!-- ═══════════════════════════════════════════════════════════════
              6. INVOICE LINES ZONE: أسطر الفاتورة
              ═══════════════════════════════════════════════════════════════ -->
@@ -3633,21 +3631,31 @@
           </div>
         </div>
 
-        <!-- 7. البيان -->
-        <div class="sales-zone-card rounded-2xl border space-y-0.5">
+        <!-- المربع الكبير المستقل للصافي (سطح متباين منفصل عن الخلفية) -->
+        <div onclick="document.getElementById('salesTotalInput')?.focus()" class="sales-input-box w-full flex items-center justify-between gap-2 relative overflow-hidden pos-field-interactive pos-field-total cursor-pointer">
+          <span class="pos-net-inner-tag">الصافي</span>
+          <input type="text" id="salesTotalInput" readonly placeholder="0.00"
+                 class="pos-dyn-font flex-1 min-w-0 h-full text-center font-black font-mono text-amber-300 outline-none bg-transparent border-none pos-thick-bold-num cursor-pointer"
+                 style="background: transparent !important; font-weight: 900 !important; font-size: 28px !important;"
+                 title="الصافي" />
+          <span id="salesNetCurrencyBadge" class="text-xs font-black opacity-85 shrink-0 font-mono">$</span>
+        </div>
+
+        <!-- 7. البيان / الملحوظة (أسفل الصافي مباشرة وبين الصافي والأزرار) -->
+        <div class="pos-bento-note-card sales-zone-card rounded-2xl border space-y-0.5">
           <label for="salesNotesInput" class="pos-ext-lbl lbl-note block">البيان</label>
-          <div class="sales-input-box glow-input-field glow-cyan pos-field-interactive pos-field-note w-full h-[44px] px-2.5 flex items-center justify-between gap-2 relative overflow-hidden">
+          <div class="sales-input-box glow-input-field glow-cyan pos-field-interactive pos-field-note w-full h-[42px] px-2.5 flex items-center justify-between gap-2 relative overflow-hidden">
             <input type="text" id="salesNotesInput"
                    data-no-voice-mic="1"
-                   placeholder="اكتب البيان أو الملحوظة هنا..."
+                   placeholder="البيان أو الملحوظة..."
                    autocomplete="off"
                    oninput="window.SmartPOSFontAI && SmartPOSFontAI.scaleNotes(this);"
                    class="pos-dyn-font flex-1 min-w-0 bg-transparent font-black text-sm text-white outline-none text-right cursor-text border-none p-0 m-0 truncate"
-                   style="font-size: 14.5px;" title="البيان / الملحوظة" />
+                   style="font-size: 14px;" title="البيان / الملحوظة" />
             <button type="button" id="btnZoomSalesNotes" onclick="event.stopPropagation(); SuiteSalesPOS.openNotesModal('sales');"
-                    class="sales-micro-btn w-7 h-7 rounded-lg flex items-center justify-center shrink-0 cursor-pointer border border-cyan-400/70 bg-cyan-500/20 text-cyan-200"
+                    class="sales-micro-btn w-6 h-6 rounded-lg flex items-center justify-center shrink-0 cursor-pointer border border-cyan-400/70 bg-cyan-500/20 text-cyan-200"
                     title="تكبير مربع البيان">
-              <i class="fa-solid fa-up-right-and-down-left-from-center text-[10px]"></i>
+              <i class="fa-solid fa-up-right-and-down-left-from-center text-[9.5px]"></i>
             </button>
           </div>
         </div>
@@ -4093,8 +4101,8 @@
               <span id="purMicPulseDot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 bg-rose-500 rounded-full border border-white"></span>
             </button>
 
-            <div id="purHeaderTitlePill" class="px-2.5 h-9 rounded-xl flex items-center justify-center shrink-0">
-              <h2 class="font-black text-[14px] tracking-tight whitespace-nowrap select-none m-0">مشتريات</h2>
+            <div id="purHeaderTitlePill" class="flex-1 min-w-[76px] max-w-[148px] px-3 h-9 rounded-xl flex items-center justify-center">
+              <h2 class="font-black text-[18px] tracking-tight whitespace-nowrap select-none m-0">مشتريات</h2>
             </div>
 
             <div id="purRateContainer" onclick="SuiteFXManager.openModal()"
@@ -4198,15 +4206,14 @@
                    oninput="SuitePurchasePOS.onSupplierInput(this.value); window.SmartPOSFontAI && SmartPOSFontAI.scaleCustomer(this);"
                    onfocus="SuitePurchasePOS.onSupplierFocus(this)"
                    onclick="this.select()" />
+            <button type="button" id="btnPurQuickStatement" data-no-calm="1" onclick="event.stopPropagation(); SuitePurchasePOS.printSupplierStatement();"
+                    class="sales-stmt-pill sales-micro-btn px-2 h-[24px] rounded-full text-[10px] font-black flex items-center justify-center shrink-0 cursor-pointer"
+                    title="دفتر أستاذ المورد">
+              <span>الأستاذ</span>
+            </button>
             <button type="button" data-no-calm="1" onclick="event.stopPropagation(); SuitePurchasePOS.toggleFieldDropdown('supplier');"
                     class="pos-dd-chev-btn shrink-0" title="عرض قائمة الموردين">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
-            <button type="button" id="btnPurQuickStatement" data-no-calm="1" onclick="event.stopPropagation(); SuitePurchasePOS.printSupplierStatement();"
-                    class="sales-stmt-pill sales-micro-btn px-2.5 h-[28px] rounded-full text-[11px] font-black flex items-center gap-1 shrink-0 cursor-pointer"
-                    title="كشف حساب المورد">
-              <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-              <span>كشف حساب</span>
+              <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
             </button>
           </div>
           <div id="purchaseSupplierDropdown" class="hidden absolute top-full right-0 left-0 mt-1.5 bg-slate-950/98 border-2 border-amber-500/70 rounded-2xl p-2 space-y-1.5 shadow-[0_25px_60px_rgba(0,0,0,0.98)] max-h-[75vh] overflow-y-auto z-[999] text-xs"></div>
@@ -4217,10 +4224,10 @@
           <div id="purErpItemStockBadge" class="flex items-center gap-1 text-emerald-300 truncate font-mono"><span></span></div>
         </div>
 
-        <!-- 3. WAREHOUSE & COST CENTER (TWIN OF SALES!) -->
+        <!-- 3. WAREHOUSE & COST CENTER (Dynamic Elastic Twin Row — Priority to Warehouse) -->
         <div class="pos-zone-3 sales-zone-card relative overflow-visible">
-          <div class="grid grid-cols-12 gap-2 items-end relative">
-            <div class="col-span-6 relative">
+          <div id="purWhCcFlexRow" class="pos-wh-cc-flex-row flex gap-1.5 items-end relative w-full">
+            <div id="purWhFlexCol" class="pos-twin-elastic-col relative min-w-0" style="flex: 1.15 1 0%;">
               <label for="purchaseWarehouseInput" class="pos-ext-lbl lbl-wh block truncate">المستودع</label>
               <div class="sales-input-box sales-twin-box glow-input-field glow-purple pos-field-interactive pos-field-warehouse w-full h-[44px] px-2 flex items-center justify-between gap-1 relative overflow-hidden">
                 <input type="text" id="purchaseWarehouseInput"
@@ -4241,7 +4248,7 @@
               <input type="hidden" id="purchaseWarehouseSelect" value="المستودع الرئيسي">
             </div>
 
-            <div class="col-span-6 relative">
+            <div id="purCcFlexCol" class="pos-twin-elastic-col relative min-w-0" style="flex: 1 1 0%;">
               <label class="pos-ext-lbl lbl-cc block truncate">مركز الكلفة</label>
               <div onclick="SuitePurchasePOS.openCostCenterSearch()" class="sales-input-box sales-twin-box glow-input-field glow-cyan pos-field-interactive pos-field-costcenter w-full h-[44px] px-2 flex items-center justify-between gap-1 cursor-pointer relative overflow-hidden" title="اضغط لاختيار مركز الكلفة">
                 <div id="purCostCenterDisplayName" class="font-black text-[14.5px] truncate text-center flex-1 min-w-0 pos-placeholder-tone"><span>مركز الكلفة</span></div>
@@ -4258,8 +4265,8 @@
         <!-- DOMAIN CARD 2 (Purchases Bento Option 2): الصنف + وحدات الصنف فقط + الكمية والسعر + الإضافات -->
         <div class="pos-bento-group pos-bento-domain-2 space-y-2">
         <div id="suitePurItemBox" class="pos-zone-4 sales-zone-card space-y-2 text-xs relative overflow-visible">
-          <div class="pos-item-unit-grid relative">
-            <div class="relative min-w-0">
+          <div id="purItemUnitFlexRow" class="pos-item-unit-grid relative">
+            <div id="purItemFlexCol" class="pos-twin-elastic-col relative min-w-0" style="flex: 2.15 1 0%;">
               <label for="purItemSearchInput" class="pos-ext-lbl lbl-item block truncate">الصنف</label>
               <div class="sales-input-box glow-input-field glow-amber pos-field-interactive pos-field-item w-full h-[46px] px-2 flex items-center justify-between gap-1 relative overflow-hidden">
                 <input type="text" id="purItemSearchInput"
@@ -4280,7 +4287,7 @@
               <input type="hidden" id="purItemSelectVal" value="">
             </div>
 
-            <div class="relative min-w-0">
+            <div id="purUnitFlexCol" class="pos-twin-elastic-col relative min-w-0" style="flex: 1 1 0%;">
               <label for="btnPurUnitDropdownTrigger" class="pos-ext-lbl lbl-unit block truncate">الوحدة</label>
               <button type="button" id="btnPurUnitDropdownTrigger" data-no-calm="1"
                       onclick="event.stopPropagation(); SuitePurchasePOS.toggleUnitDropdown();"
@@ -4342,14 +4349,17 @@
             </button>
 
             <button type="button" id="btnTogglePurExtras" data-no-calm="1" onclick="SuitePurchasePOS.toggleExtrasDrawer()"
-                    class="sales-micro-btn pos-3d-btn col-span-7 px-2.5 py-2 rounded-xl flex items-center justify-between gap-1 text-[11px] font-black cursor-pointer">
-              <span class="flex items-center gap-1 truncate">
-                <i class="fa-solid fa-sliders text-[10px]"></i>
-                <span class="truncate">إضافة • خصم • عتالة</span>
+                    class="sales-micro-btn pos-3d-btn pos-extras-centered-btn col-span-7 px-3 py-2 rounded-xl flex items-center justify-center relative text-[11.5px] font-black cursor-pointer">
+              <span class="pos-extras-elegant-lbl flex items-center justify-center gap-1.5 mx-auto">
+                <span>إضافة</span>
+                <span class="pos-extras-dot">•</span>
+                <span>خصم</span>
+                <span class="pos-extras-dot">•</span>
+                <span>عتالة</span>
               </span>
-              <span class="flex items-center gap-1 shrink-0">
-                <span id="purExtrasSummaryBadge" class="hidden px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-black bg-purple-600 text-white"></span>
-                <span id="purExtrasChevron" class="text-xs font-black">▾</span>
+              <span class="pos-extras-left-pin flex items-center gap-1">
+                <span id="purExtrasSummaryBadge" class="hidden px-1.5 py-0.5 rounded-full text-[9px] font-mono font-black bg-purple-600 text-white"></span>
+                <span id="purExtrasChevron" class="text-[11px] font-black leading-none">▾</span>
               </span>
             </button>
           </div>
@@ -4397,14 +4407,6 @@
         </div>
         </div>
 
-        <div onclick="document.getElementById('purTotalInput')?.focus()" class="sales-input-box w-full flex items-center justify-between gap-2 relative overflow-hidden pos-field-interactive pos-field-total cursor-pointer">
-          <span class="pos-net-inner-tag">الصافي</span>
-          <input type="text" id="purTotalInput" readonly placeholder="0.00"
-                 class="pos-dyn-font flex-1 min-w-0 h-full text-center font-black font-mono text-amber-300 outline-none bg-transparent border-none pos-thick-bold-num cursor-pointer"
-                 style="background: transparent !important; font-weight: 900 !important; font-size: 28px !important;" title="الصافي" />
-          <span id="purNetCurrencyBadge" class="text-xs font-black opacity-85 shrink-0 font-mono">$</span>
-        </div>
-
         <!-- 6. INVOICE LINES -->
         <div class="pos-zone-6 sales-zone-card rounded-2xl border space-y-1.5 relative overflow-hidden">
           <div class="flex items-center justify-between pb-1 border-b border-slate-800/60">
@@ -4431,16 +4433,24 @@
           </div>
         </div>
 
-        <!-- 7. البيان -->
-        <div class="sales-zone-card rounded-2xl border space-y-0.5">
+        <div onclick="document.getElementById('purTotalInput')?.focus()" class="sales-input-box w-full flex items-center justify-between gap-2 relative overflow-hidden pos-field-interactive pos-field-total cursor-pointer">
+          <span class="pos-net-inner-tag">الصافي</span>
+          <input type="text" id="purTotalInput" readonly placeholder="0.00"
+                 class="pos-dyn-font flex-1 min-w-0 h-full text-center font-black font-mono text-amber-300 outline-none bg-transparent border-none pos-thick-bold-num cursor-pointer"
+                 style="background: transparent !important; font-weight: 900 !important; font-size: 28px !important;" title="الصافي" />
+          <span id="purNetCurrencyBadge" class="text-xs font-black opacity-85 shrink-0 font-mono">$</span>
+        </div>
+
+        <!-- 7. البيان / الملحوظة (أسفل الصافي مباشرة وبين الصافي والأزرار) -->
+        <div class="pos-bento-note-card sales-zone-card rounded-2xl border space-y-0.5">
           <label for="purNotesInput" class="pos-ext-lbl lbl-note block">البيان</label>
-          <div class="sales-input-box glow-input-field glow-cyan pos-field-interactive pos-field-note w-full h-[44px] px-2.5 flex items-center relative overflow-hidden">
+          <div class="sales-input-box glow-input-field glow-cyan pos-field-interactive pos-field-note w-full h-[42px] px-2.5 flex items-center relative overflow-hidden">
             <input type="text" id="purNotesInput"
                    data-no-voice-mic="1"
-                   placeholder="بيان الفاتورة / ملاحظات..."
+                   placeholder="البيان أو الملحوظة..."
                    autocomplete="off"
                    class="w-full bg-transparent font-black text-sm text-white outline-none text-right cursor-text border-none p-0 m-0 truncate"
-                   style="font-size: 14.5px;" title="البيان" />
+                   style="font-size: 14px;" title="البيان / الملحوظة" />
           </div>
         </div>
 
@@ -7068,9 +7078,9 @@
       </div>
   </div>
   
-  <script src="js/mobile-suite.js?v=2027_12_31_v210" defer></script>
+  <script src="js/mobile-suite.js?v=2027_12_31_v211" defer></script>
   <script src="js/mobile-ai-automation-2027.js?v=2027_12_31_v208" defer></script>
-  <script src="js/mobile-ledger-pro-2027.js?v=2027_12_31_v210" defer></script>
+  <script src="js/mobile-ledger-pro-2027.js?v=2027_12_31_v211" defer></script>
   <script src="js/mobile-master-data-2027.js?v=2027_12_31_v208" defer></script>
   <script src="js/mobile-ledger-templates-2027.js?v=2027_12_27_gl22" defer></script>
   <script src="js/mobile-ledger-fx-models-2027.js?v=2027_12_27_gl22" defer></script>
@@ -7079,7 +7089,7 @@
 <script src="js/lazy-assets-2027.js?v=2027_12_06" defer></script>
 <script src="js/mobile-offline-pro-2027.js?v=2027_12_27_v182" defer></script>
 <script src="js/saas-behavior-telemetry-2027.js?v=2027_12_16" defer></script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_12_31_v210" defer></script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_31_v211" defer></script>
 <script src="js/sovereign-device-bridge-2027.js?v=2027_v204" defer></script>
 <script src="js/sovereign-realtime-sync-core.js?v=2027_rt1" defer></script>
 <script>(function(){var mods=['js/mobile-visual-bi-2027.js?v=2027_12_31_v207','js/mobile-gov-bourse-2027.js?v=2027_12_31_v207','js/voice-field-filter.js?v=2027_12_31_v208'],loaded=false;function loadSec(){if(loaded)return;loaded=true;mods.forEach(function(src){var s=document.createElement('script');s.src=src;s.defer=true;document.body.appendChild(s);});}window.mgLoadSecondaryMobileModules=loadSec;var c=navigator.connection||{};var weak=Boolean(c.saveData||/^(slow-2g|2g)$/i.test(String(c.effectiveType||''))||!navigator.onLine);if(weak){['pointerdown','touchstart','scroll'].forEach(function(ev){window.addEventListener(ev,loadSec,{once:true,passive:true});});}else{if(window.requestIdleCallback)requestIdleCallback(loadSec,{timeout:2500});else setTimeout(loadSec,1200);}})();</script>

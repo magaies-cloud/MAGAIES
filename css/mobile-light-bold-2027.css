@@ -47,15 +47,48 @@ html[data-theme="pure-platinum"] {
   --ml-accent-bg: #DBEAFE;
 }
 html[data-theme="pearl-platinum"] {
-  --ml-bg: #DCE4EE;
-  --ml-surface: #F8FAFC;
-  --ml-surface-2: #E2E8F0;
+  --ml-bg: #C5D1E0;
+  --ml-surface: #F1F5F9;
+  --ml-surface-2: #FFFFFF;
   --ml-border: #1E293B;
-  --ml-border-strong: #090D16;
+  --ml-border-strong: #020617;
   --ml-text: #020617;
   --ml-text-muted: #0F172A;
-  --ml-shadow: 0 4px 12px rgba(15, 23, 42, 0.19);
+  --ml-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
   --ml-accent-bg: #CBD5E1;
+}
+html[data-theme="royal-rose"] {
+  --ml-bg: #E6BACB;
+  --ml-surface: #FFF5F8;
+  --ml-surface-2: #FFFFFF;
+  --ml-border: #831843;
+  --ml-border-strong: #500724;
+  --ml-text: #2E0214;
+  --ml-text-muted: #6B1633;
+  --ml-shadow: 0 4px 12px rgba(80, 7, 36, 0.18);
+  --ml-accent-bg: #FCE7F3;
+}
+html[data-theme="sky-oasis"] {
+  --ml-bg: #B5DCF2;
+  --ml-surface: #F2FAFF;
+  --ml-surface-2: #FFFFFF;
+  --ml-border: #0369A1;
+  --ml-border-strong: #082F49;
+  --ml-text: #041A2B;
+  --ml-text-muted: #0C4A6E;
+  --ml-shadow: 0 4px 12px rgba(8, 47, 73, 0.18);
+  --ml-accent-bg: #E0F2FE;
+}
+html[data-theme="emerald-pearl"] {
+  --ml-bg: #AEDAC3;
+  --ml-surface: #F2FCF7;
+  --ml-surface-2: #FFFFFF;
+  --ml-border: #047857;
+  --ml-border-strong: #022C22;
+  --ml-text: #011B14;
+  --ml-text-muted: #064E3B;
+  --ml-shadow: 0 4px 12px rgba(2, 44, 34, 0.18);
+  --ml-accent-bg: #D1FAE5;
 }
 
 /* 2. Global Canvas, Headers, Bottom Nav & Cards */
@@ -579,9 +612,9 @@ html[data-theme-mode="light"] #opCategoryTabs .op-cat-btn.active { background: #
 html[data-theme-mode="light"] #opCategoryTabs .op-cat-btn.active * { color: #ffffff !important; }
 
 /* Unified Extra-Thick Bold High-Contrast Light Theme Styling (Deep Dark Colors + Crisp Header Borders) */
-html[data-theme-mode="light"] #flagshipTopBar .flagship-tile:not(#headerBrandLogoBadge),
+html[data-theme-mode="light"] #flagshipTopBar .flagship-tile:not(#headerBrandLogoBadge):not(#headerLogoOnlyBtn),
 html[data-theme-mode="light"] #row2OperationalBar .row2-glass-tile { background: var(--ml-surface) !important; background-image: none !important; border: 2px solid var(--ml-border-strong) !important; box-shadow: 0 2px 6px rgba(2, 6, 23, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important; color: #020617 !important; }
-html[data-theme-mode="light"] #flagshipTopBar .flagship-tile:not(#headerBrandLogoBadge) svg,
+html[data-theme-mode="light"] #flagshipTopBar .flagship-tile:not(#headerBrandLogoBadge):not(#headerLogoOnlyBtn) svg,
 html[data-theme-mode="light"] #row2OperationalBar .row2-glass-tile svg,
 html[data-theme-mode="light"] .op-btn svg,
 html[data-theme-mode="light"] nav svg { stroke: currentColor !important; stroke-width: 2.5 !important; }
@@ -613,7 +646,7 @@ html[data-theme-mode="light"] .bottom-dock-tab span,
 html[data-theme-mode="light"] .bottom-dock-tab svg { color: #020617 !important; stroke: #020617 !important; font-weight: 900 !important; }
 
 /* High-Contrast Luminous Icons on ALL Dark Themes (Never Navy-on-Navy) */
-html[data-theme-mode="dark"] #flagshipTopBar .flagship-tile:not(#headerBrandLogoBadge),
+html[data-theme-mode="dark"] #flagshipTopBar .flagship-tile:not(#headerBrandLogoBadge):not(#headerLogoOnlyBtn),
 html[data-theme-mode="dark"] #row2OperationalBar .row2-glass-tile { background: #14223e !important; border: 1.8px solid rgba(125, 211, 252, 0.55) !important; color: #f8fafc !important; }
 html[data-theme-mode="dark"] #flagshipTopBar #quickCalcHeaderBtn { border-color: rgba(251, 191, 36, 0.62) !important; color: #fcd34d !important; }
 html[data-theme-mode="dark"] #row2OperationalBar #row2DesktopSwitchBtn { background: linear-gradient(145deg, #0c254a, #173b6e) !important; border-color: rgba(56, 189, 248, 0.88) !important; color: #7dd3fc !important; }
@@ -2082,116 +2115,266 @@ html:not([data-invoice-layout="bento"]) .pos-bento-actions-card {
   border-radius: 0 !important;
 }
 
-/* 2. Monochromatic Graduated Tokens (Canvas → Card → Field from Same Base Hue) + Cohesive Keycaps */
+/* 2. Ultra-High-Contrast 3-Tier Graduated Tokens Across ALL 13 Themes (v211)
+      Every theme guarantees 3 distinct visual tiers: Tier 1 (Canvas الخلفية) → Tier 2 (Card البطاقة) → Tier 3 (Field الخانات التي يكتب فيها)! */
 html[data-theme] {
-  --bento-canvas-bg: #040a18;
-  --bento-card-bg: linear-gradient(180deg, #0d1a35 0%, #091327 100%);
-  --bento-field-bg: #15274c;
+  /* Midnight Executive (كحلي تنفيذي): Tier 1 Deep Abyss #020714 -> Tier 2 Royal Navy Card #132C58 -> Tier 3 Luminous Sapphire Field #244C91 */
+  --bento-canvas-bg: #020714;
+  --bento-card-bg: linear-gradient(180deg, #142f5e 0%, #0f244a 100%);
+  --bento-field-bg: #234b8e;
   --bento-card-bdr: #38bdf8;
-  --pos-net-distinct-bg: linear-gradient(180deg, #17305c 0%, #102344 100%);
+  --pos-net-distinct-bg: linear-gradient(180deg, #1d407c 0%, #132b56 100%);
   --pos-net-distinct-bdr: #facc15;
   --pos-net-distinct-txt: #fef08a;
-  --pos-add-btn-bg: linear-gradient(180deg, #1e40af 0%, #172554 100%);
-  --pos-add-btn-bdr: #60a5fa;
-  --pos-add-btn-btm: #0b132b;
-  --pos-add-btn-txt: #f0f9ff;
-  --pos-key-bg: linear-gradient(180deg, #182849 0%, #0e182e 100%);
-  --pos-key-bdr: #4b6ea8;
-  --pos-key-btm: #060b16;
-  --pos-key-txt: #f1f5f9;
+  --pos-add-btn-bg: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  --pos-add-btn-bdr: #93c5fd;
+  --pos-add-btn-btm: #0ea5e9;
+  --pos-add-btn-txt: #ffffff;
+  --pos-key-bg: linear-gradient(180deg, #264985 0%, #172f5c 100%);
+  --pos-key-bdr: #7dd3fc;
+  --pos-key-btm: #0284c7;
+  --pos-key-txt: #ffffff;
 }
 html[data-theme="obsidian-gold"] {
-  --bento-canvas-bg: #060503;
-  --bento-card-bg: linear-gradient(180deg, #17120a 0%, #100d07 100%);
-  --bento-field-bg: #241d10;
-  --bento-card-bdr: #d4a017;
-  --pos-net-distinct-bg: linear-gradient(180deg, #30250c 0%, #211908 100%);
-  --pos-net-distinct-bdr: #fde047;
+  /* Royal 24K (ملكي 24K): Tier 1 Pure Black #040301 -> Tier 2 Rich 24K Bronze Card #2D220C -> Tier 3 Burnished Gold-Umber Field #4A3815 */
+  --bento-canvas-bg: #040301;
+  --bento-card-bg: linear-gradient(180deg, #2e230d 0%, #221909 100%);
+  --bento-field-bg: #4a3815;
+  --bento-card-bdr: #facc15;
+  --pos-net-distinct-bg: linear-gradient(180deg, #473611 0%, #2e230a 100%);
+  --pos-net-distinct-bdr: #fef08a;
   --pos-net-distinct-txt: #fef9c3;
-  --pos-add-btn-bg: linear-gradient(180deg, #ca8a04 0%, #854d0e 100%);
-  --pos-add-btn-bdr: #fde047;
-  --pos-add-btn-btm: #451a03;
-  --pos-add-btn-txt: #fefce8;
-  --pos-key-bg: linear-gradient(180deg, #272012 0%, #161209 100%);
-  --pos-key-bdr: #ca9a1c;
-  --pos-key-btm: #070604;
+  --pos-add-btn-bg: linear-gradient(180deg, #eab308 0%, #a16207 100%);
+  --pos-add-btn-bdr: #fef08a;
+  --pos-add-btn-btm: #ca8a04;
+  --pos-add-btn-txt: #090702;
+  --pos-key-bg: linear-gradient(180deg, #423315 0%, #261d0b 100%);
+  --pos-key-bdr: #facc15;
+  --pos-key-btm: #ca8a04;
   --pos-key-txt: #fef9c3;
 }
 html[data-theme="emerald-exec"] {
-  --bento-canvas-bg: #020b08;
-  --bento-card-bg: linear-gradient(180deg, #0b251e 0%, #071914 100%);
-  --bento-field-bg: #12382d;
-  --bento-card-bdr: #10b981;
-  --pos-net-distinct-bg: linear-gradient(180deg, #164b3b 0%, #0f3529 100%);
-  --pos-net-distinct-bdr: #6ee7b7;
+  /* Luxury Emerald (زمردي فاخر): Tier 1 Deep Forest #010A07 -> Tier 2 Imperial Jade Card #103A2C -> Tier 3 Luminous Emerald Field #1D614B */
+  --bento-canvas-bg: #010a07;
+  --bento-card-bg: linear-gradient(180deg, #113d2f 0%, #0c2c22 100%);
+  --bento-field-bg: #1d614b;
+  --bento-card-bdr: #34d399;
+  --pos-net-distinct-bg: linear-gradient(180deg, #1e634d 0%, #123f31 100%);
+  --pos-net-distinct-bdr: #a7f3d0;
   --pos-net-distinct-txt: #fef08a;
-  --pos-add-btn-bg: linear-gradient(180deg, #059669 0%, #064e3b 100%);
-  --pos-add-btn-bdr: #6ee7b7;
-  --pos-add-btn-btm: #022c22;
-  --pos-add-btn-txt: #ecfdf5;
-  --pos-key-bg: linear-gradient(180deg, #133b30 0%, #09211b 100%);
-  --pos-key-bdr: #34d399;
-  --pos-key-btm: #02120e;
+  --pos-add-btn-bg: linear-gradient(180deg, #10b981 0%, #047857 100%);
+  --pos-add-btn-bdr: #a7f3d0;
+  --pos-add-btn-btm: #34d399;
+  --pos-add-btn-txt: #021c15;
+  --pos-key-bg: linear-gradient(180deg, #205c49 0%, #11382c 100%);
+  --pos-key-bdr: #6ee7b7;
+  --pos-key-btm: #059669;
   --pos-key-txt: #ecfdf5;
 }
 html[data-theme][data-theme-mode="light"] {
-  --bento-canvas-bg: #d5e1ef;
-  --bento-card-bg: linear-gradient(180deg, #f3f7fc 0%, #e7eff8 100%);
+  /* Pure Platinum / Ultra White (أبيض ناصع): Tier 1 Steel-Blue #9FB8D8 -> Tier 2 Crisp Ice Card #EBF3FC -> Tier 3 Pure White Fields #FFFFFF */
+  --bento-canvas-bg: #9fb8d8;
+  --bento-card-bg: linear-gradient(180deg, #edf4fc 0%, #dfeaf8 100%);
   --bento-field-bg: #ffffff;
-  --bento-card-bdr: #1e3a5f;
+  --bento-card-bdr: #0f172a;
   --pos-net-distinct-bg: #ffffff;
   --pos-net-distinct-bdr: #047857;
   --pos-net-distinct-txt: #022c22;
-  --pos-add-btn-bg: linear-gradient(180deg, #1e3a5f 0%, #0f172a 100%);
-  --pos-add-btn-bdr: #334155;
+  --pos-add-btn-bg: linear-gradient(180deg, #1e3a8a 0%, #0f172a 100%);
+  --pos-add-btn-bdr: #020617;
   --pos-add-btn-btm: #020617;
   --pos-add-btn-txt: #ffffff;
-  --pos-key-bg: linear-gradient(180deg, #ffffff 0%, #e5edf7 100%);
-  --pos-key-bdr: #334155;
-  --pos-key-btm: #0f172a;
-  --pos-key-txt: #0f172a;
+  --pos-key-bg: linear-gradient(180deg, #ffffff 0%, #d6e4f5 100%);
+  --pos-key-bdr: #0f172a;
+  --pos-key-btm: #020617;
+  --pos-key-txt: #020617;
 }
 html[data-theme="pearl-platinum"] {
-  --bento-canvas-bg: #bfccdb;
-  --bento-card-bg: linear-gradient(180deg, #e3eaf2 0%, #d5dfe9 100%);
-  --bento-field-bg: #f8fafc;
-  --bento-card-bdr: #1e293b;
+  /* Pearl Platinum (رمادي بلاتيني): Deep Architectural Slate Canvas -> Silver Card -> Pure White Fields + Jet-Black 3D Lips */
+  --bento-canvas-bg: #8fa1b8;
+  --bento-card-bg: linear-gradient(180deg, #e5ecf4 0%, #d4dee9 100%);
+  --bento-field-bg: #ffffff;
+  --bento-card-bdr: #020617;
   --pos-net-distinct-bg: #ffffff;
-  --pos-net-distinct-bdr: #0f172a;
+  --pos-net-distinct-bdr: #020617;
   --pos-net-distinct-txt: #020617;
+  --pos-add-btn-bg: linear-gradient(180deg, #1e293b 0%, #090d16 100%);
+  --pos-add-btn-bdr: #020617;
+  --pos-add-btn-btm: #000000;
+  --pos-add-btn-txt: #fef08a;
+  --pos-key-bg: linear-gradient(180deg, #ffffff 0%, #cbd5e1 100%);
+  --pos-key-bdr: #0f172a;
+  --pos-key-btm: #020617;
+  --pos-key-txt: #020617;
 }
 html[data-theme="warm-alabaster"] {
-  --bento-canvas-bg: #dfc699;
-  --bento-card-bg: linear-gradient(180deg, #f8edd9 0%, #efe0c4 100%);
-  --bento-field-bg: #fffcf5;
-  --bento-card-bdr: #6b3f18;
+  /* Warm Alabaster (بيج كريمي): Rich Warm Sand Canvas -> Soft Cream Card -> Pure Crisp Ivory-White Fields + Deep Espresso 3D Lips */
+  --bento-canvas-bg: #cca974;
+  --bento-card-bg: linear-gradient(180deg, #f7ebd4 0%, #ead6b3 100%);
+  --bento-field-bg: #ffffff;
+  --bento-card-bdr: #4a280a;
   --pos-net-distinct-bg: #ffffff;
-  --pos-net-distinct-bdr: #5a3210;
-  --pos-net-distinct-txt: #1a0a00;
-  --pos-add-btn-bg: linear-gradient(180deg, #7c4a1d 0%, #5a3210 100%);
-  --pos-add-btn-bdr: #9c622b;
-  --pos-add-btn-btm: #2b1402;
+  --pos-net-distinct-bdr: #3e2007;
+  --pos-net-distinct-txt: #140700;
+  --pos-add-btn-bg: linear-gradient(180deg, #7c4a1d 0%, #4a280a 100%);
+  --pos-add-btn-bdr: #2b1402;
+  --pos-add-btn-btm: #1c0b00;
   --pos-add-btn-txt: #fef08a;
-  --pos-key-bg: linear-gradient(180deg, #fffefb 0%, #edd9bc 100%);
-  --pos-key-bdr: #7c4a1d;
-  --pos-key-btm: #4a290c;
-  --pos-key-txt: #231102;
+  --pos-key-bg: linear-gradient(180deg, #ffffff 0%, #e9d2b0 100%);
+  --pos-key-bdr: #5a3210;
+  --pos-key-btm: #2b1402;
+  --pos-key-txt: #1a0b00;
+}
+html[data-theme="royal-rose"] {
+  /* زهري ملكي ناعم (Light) */
+  --bento-canvas-bg: #dfaec0;
+  --bento-card-bg: linear-gradient(180deg, #fff5f8 0%, #fae3ec 100%);
+  --bento-field-bg: #ffffff;
+  --bento-card-bdr: #6b1235;
+  --pos-net-distinct-bg: #ffffff;
+  --pos-net-distinct-bdr: #500724;
+  --pos-net-distinct-txt: #2e0214;
+  --pos-add-btn-bg: linear-gradient(180deg, #9d174d 0%, #500724 100%);
+  --pos-add-btn-bdr: #3b0419;
+  --pos-add-btn-btm: #24010e;
+  --pos-add-btn-txt: #fff1f2;
+  --pos-key-bg: linear-gradient(180deg, #ffffff 0%, #f9d5e4 100%);
+  --pos-key-bdr: #831843;
+  --pos-key-btm: #500724;
+  --pos-key-txt: #2e0214;
+}
+html[data-theme="sky-oasis"] {
+  /* سماوي صحراوي فاتح (Light) */
+  --bento-canvas-bg: #a5d4f0;
+  --bento-card-bg: linear-gradient(180deg, #f2faff 0%, #dff0fc 100%);
+  --bento-field-bg: #ffffff;
+  --bento-card-bdr: #0c4a6e;
+  --pos-net-distinct-bg: #ffffff;
+  --pos-net-distinct-bdr: #082f49;
+  --pos-net-distinct-txt: #041a2b;
+  --pos-add-btn-bg: linear-gradient(180deg, #0284c7 0%, #0c4a6e 100%);
+  --pos-add-btn-bdr: #082f49;
+  --pos-add-btn-btm: #041a2b;
+  --pos-add-btn-txt: #ffffff;
+  --pos-key-bg: linear-gradient(180deg, #ffffff 0%, #d4ecfc 100%);
+  --pos-key-bdr: #0369a1;
+  --pos-key-btm: #082f49;
+  --pos-key-txt: #041a2b;
+}
+html[data-theme="emerald-pearl"] {
+  /* لؤلؤي زمردي هادئ (Light) */
+  --bento-canvas-bg: #a4d6bc;
+  --bento-card-bg: linear-gradient(180deg, #f2fcf7 0%, #dcf5e8 100%);
+  --bento-field-bg: #ffffff;
+  --bento-card-bdr: #064e3b;
+  --pos-net-distinct-bg: #ffffff;
+  --pos-net-distinct-bdr: #022c22;
+  --pos-net-distinct-txt: #011b14;
+  --pos-add-btn-bg: linear-gradient(180deg, #059669 0%, #064e3b 100%);
+  --pos-add-btn-bdr: #022c22;
+  --pos-add-btn-btm: #011710;
+  --pos-add-btn-txt: #ffffff;
+  --pos-key-bg: linear-gradient(180deg, #ffffff 0%, #cef3e0 100%);
+  --pos-key-bdr: #047857;
+  --pos-key-btm: #022c22;
+  --pos-key-txt: #011b14;
+}
+html[data-theme="twilight-indigo"] {
+  /* رصاصي فحمي غامق: Tier 1 #070A10 -> Tier 2 #1E293B -> Tier 3 #344663 */
+  --bento-canvas-bg: #070a10;
+  --bento-card-bg: linear-gradient(180deg, #202c3f 0%, #172130 100%);
+  --bento-field-bg: #354764;
+  --bento-card-bdr: #cbd5e1;
+  --pos-net-distinct-bg: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+  --pos-net-distinct-bdr: #fde047;
+  --pos-net-distinct-txt: #fef08a;
+  --pos-add-btn-bg: linear-gradient(180deg, #475569 0%, #334155 100%);
+  --pos-add-btn-bdr: #e2e8f0;
+  --pos-add-btn-btm: #94a3b8;
+  --pos-add-btn-txt: #ffffff;
+  --pos-key-bg: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+  --pos-key-bdr: #cbd5e1;
+  --pos-key-btm: #64748b;
+  --pos-key-txt: #f8fafc;
+}
+html[data-theme="sepia-brown"] {
+  /* بني قهوة فخم: Tier 1 #080402 -> Tier 2 #2B180C -> Tier 3 #482A17 */
+  --bento-canvas-bg: #080402;
+  --bento-card-bg: linear-gradient(180deg, #2d190d 0%, #211209 100%);
+  --bento-field-bg: #4a2b17;
+  --bento-card-bdr: #f59e0b;
+  --pos-net-distinct-bg: linear-gradient(180deg, #422716 0%, #2b180d 100%);
+  --pos-net-distinct-bdr: #fde68a;
+  --pos-net-distinct-txt: #fef3c7;
+  --pos-add-btn-bg: linear-gradient(180deg, #d97706 0%, #92400e 100%);
+  --pos-add-btn-bdr: #fde68a;
+  --pos-add-btn-btm: #f59e0b;
+  --pos-add-btn-txt: #fffbeb;
+  --pos-key-bg: linear-gradient(180deg, #3b2314 0%, #24140b 100%);
+  --pos-key-bdr: #fbbf24;
+  --pos-key-btm: #b45309;
+  --pos-key-txt: #fef3c7;
+}
+html[data-theme="desert-mocha"] {
+  /* موكا صحراوي غامق: Tier 1 #0C0806 -> Tier 2 #32231A -> Tier 3 #523B2C */
+  --bento-canvas-bg: #0c0806;
+  --bento-card-bg: linear-gradient(180deg, #33241a 0%, #261a13 100%);
+  --bento-field-bg: #523b2c;
+  --bento-card-bdr: #fdba74;
+  --pos-net-distinct-bg: linear-gradient(180deg, #4a3528 0%, #33241b 100%);
+  --pos-net-distinct-bdr: #fed7aa;
+  --pos-net-distinct-txt: #ffedd5;
+  --pos-add-btn-bg: linear-gradient(180deg, #c2410c 0%, #7c2d12 100%);
+  --pos-add-btn-bdr: #fdba74;
+  --pos-add-btn-btm: #ea580c;
+  --pos-add-btn-txt: #fff7ed;
+  --pos-key-bg: linear-gradient(180deg, #443227 0%, #291e17 100%);
+  --pos-key-bdr: #fdba74;
+  --pos-key-btm: #c2410c;
+  --pos-key-txt: #ffedd5;
+}
+html[data-theme="obsidian-charcoal"] {
+  /* أسود ناعم للشاشات: Tier 1 #000000 -> Tier 2 #1D1D24 -> Tier 3 #32323E */
+  --bento-canvas-bg: #000000;
+  --bento-card-bg: linear-gradient(180deg, #1e1e26 0%, #16161c 100%);
+  --bento-field-bg: #32323e;
+  --bento-card-bdr: #e4e4e7;
+  --pos-net-distinct-bg: linear-gradient(180deg, #27272a 0%, #18181b 100%);
+  --pos-net-distinct-bdr: #fde047;
+  --pos-net-distinct-txt: #fef08a;
+  --pos-add-btn-bg: linear-gradient(180deg, #3f3f46 0%, #27272a 100%);
+  --pos-add-btn-bdr: #f4f4f5;
+  --pos-add-btn-btm: #a1a1aa;
+  --pos-add-btn-txt: #ffffff;
+  --pos-key-bg: linear-gradient(180deg, #27272a 0%, #161618 100%);
+  --pos-key-bdr: #d4d4d8;
+  --pos-key-btm: #71717a;
+  --pos-key-txt: #fafafa;
 }
 
-/* 3. Option 2 (Bento Cards): Graduated Domain Cards + Single-Line Disappearing Placeholders (NO 2-line stacking!) */
-html[data-invoice-layout="bento"] #modalOpSales .sales-shell-card,
-html[data-invoice-layout="bento"] #modalOpPurchase .sales-shell-card {
+/* 3. Strict 3-Tier Contrast (Canvas -> Card -> Input Field) in BOTH Bento (Option 2) AND Standard (Option 1)! */
+html[data-theme] #modalOpSales .sales-shell-card,
+html[data-theme] #modalOpPurchase .sales-shell-card {
   background: var(--bento-canvas-bg) !important;
 }
-html[data-invoice-layout="bento"] #modalOpSales .sales-header-bar,
-html[data-invoice-layout="bento"] #modalOpPurchase .sales-header-bar,
-html[data-invoice-layout="bento"] .pos-bento-group,
-html[data-invoice-layout="bento"] .pos-bento-actions-card {
+html[data-theme] #modalOpSales .sales-header-bar,
+html[data-theme] #modalOpPurchase .sales-header-bar,
+html[data-theme] #modalOpSales .pos-bento-group,
+html[data-theme] #modalOpPurchase .pos-bento-group,
+html[data-theme] #modalOpSales .pos-bento-note-card,
+html[data-theme] #modalOpPurchase .pos-bento-note-card,
+html[data-theme] #modalOpSales .pos-bento-actions-card,
+html[data-theme] #modalOpPurchase .pos-bento-actions-card {
   background: var(--bento-card-bg) !important;
-  border: 2.5px solid var(--bento-card-bdr) !important;
+  border: 2.3px solid var(--bento-card-bdr) !important;
   border-radius: 18px !important;
   padding: 7.5px !important;
-  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+html[data-theme] #modalOpSales .sales-input-box:not(.pos-field-total),
+html[data-theme] #modalOpPurchase .sales-input-box:not(.pos-field-total) {
+  background: var(--bento-field-bg) !important;
+  border-color: var(--bento-card-bdr) !important;
 }
 html[data-invoice-layout="bento"] .pos-bento-domain-1 {
   border-right: 6px solid var(--mg-rib-cust, #0284c7) !important;
@@ -2212,15 +2395,31 @@ html[data-invoice-layout="bento"] #modalOpPurchase .pos-bento-group .sales-input
 }
 /* Hide stacked external/floating labels in Bento so fields stay 100% SINGLE-LINE with centered light placeholder! */
 html[data-invoice-layout="bento"] #modalOpSales .pos-bento-group .pos-ext-lbl,
-html[data-invoice-layout="bento"] #modalOpPurchase .pos-bento-group .pos-ext-lbl {
+html[data-invoice-layout="bento"] #modalOpPurchase .pos-bento-group .pos-ext-lbl,
+html[data-invoice-layout="bento"] #modalOpSales .pos-bento-note-card .pos-ext-lbl,
+html[data-invoice-layout="bento"] #modalOpPurchase .pos-bento-note-card .pos-ext-lbl {
   display: none !important;
+}
+html[data-invoice-layout="bento"] #modalOpSales .pos-bento-note-card .sales-input-box.pos-field-note,
+html[data-invoice-layout="bento"] #modalOpPurchase .pos-bento-note-card .sales-input-box.pos-field-note {
+  background: var(--bento-field-bg) !important;
+  border: 2px solid var(--bento-card-bdr) !important;
+  border-radius: 12px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+}
+html[data-theme] #modalOpSales #salesNotesInput,
+html[data-theme] #modalOpPurchase #purNotesInput {
+  color: var(--pos-key-txt) !important;
+  -webkit-text-fill-color: var(--pos-key-txt) !important;
 }
 html[data-invoice-layout="bento"] #modalOpSales .pos-zone-3 .col-span-6 > div:first-child,
 html[data-invoice-layout="bento"] #modalOpSales .pos-zone-4 .pos-item-unit-grid > div > div:first-child {
   top: 50% !important;
   transform: translateY(-50%) !important;
-  left: 6px !important;
-  right: auto !important;
+  right: 5px !important;
+  left: auto !important;
   width: auto !important;
   height: auto !important;
 }
@@ -2371,22 +2570,23 @@ html[data-theme][data-mobile-layout="zen_global"] body #operationsGrid .op-btn s
   padding: 0 2px !important;
 }
 
-/* 9. SLEEK DROPDOWN CHEVRON INDICATORS (▾) + ULTRA-CLEAR LUXURY DROPDOWN MENUS & UNIT TRIGGER (v210) */
+/* 9. SLEEK COMPACT FAR-LEFT DROPDOWN CHEVRON INDICATORS (▾) + ULTRA-CLEAR LUXURY DROPDOWN MENUS (v211) */
 html[data-theme] .pos-dd-chev-btn {
-  width: 22px !important;
-  height: 22px !important;
-  min-width: 22px !important;
-  border-radius: 7px !important;
-  border: 1.5px solid var(--bento-card-bdr) !important;
+  width: 17px !important;
+  height: 17px !important;
+  min-width: 17px !important;
+  border-radius: 5.5px !important;
+  border: 1.4px solid var(--pos-key-bdr) !important;
   background: var(--pos-key-bg) !important;
   color: var(--pos-key-txt) !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
   padding: 0 !important;
+  margin-left: -3px !important;
   cursor: pointer !important;
   opacity: 0.92 !important;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16) !important;
 }
 html[data-theme] .pos-dd-chev-btn svg {
   stroke: currentColor !important;
@@ -2416,6 +2616,19 @@ html[data-theme] body #modalOpPurchase #purUnitDisplayLabel {
 html[data-theme] body #modalOpSales #btnSalesUnitDropdownTrigger svg,
 html[data-theme] body #modalOpPurchase #btnPurUnitDropdownTrigger svg {
   stroke: var(--pos-key-txt) !important;
+}
+
+/* Zero button clipping across all themes & 3D bottom lips */
+html[data-theme] #modalOpSales .pos-zone-5,
+html[data-theme] #modalOpPurchase .pos-zone-5,
+html[data-theme] #modalOpSales #salesBottomActionsGrid,
+html[data-theme] #modalOpPurchase #purBottomActionsGrid,
+html[data-theme] .pos-bento-actions-card {
+  overflow: visible !important;
+}
+html[data-theme] #modalOpSales #salesBottomActionsGrid,
+html[data-theme] #modalOpPurchase #purBottomActionsGrid {
+  padding-bottom: 7px !important;
 }
 
 /* Prevent dropdown clipping & elevate active domain card above sibling zones */
@@ -2501,6 +2714,252 @@ html[data-theme] body #salesUnitCustomDropdown .sales-unit-opt-row.is-active *,
 html[data-theme] body #purUnitCustomDropdown .sales-unit-opt-row.is-active * {
   color: var(--pos-add-btn-txt) !important;
   -webkit-text-fill-color: var(--pos-add-btn-txt) !important;
+}
+
+/* 10. MAIN MOBILE HEADER ARCHITECTURE (v211 — Equal Button Sizes Except Slightly Larger "السيطرة" & Distinct Dollar):
+       Row 1: [Luxury 24K Logo (1fr)] | [السيطرة (1.28fr)] | [Search (1fr)] | [Eye (1fr)] | [Cloud (1fr)] | [Themes (1fr)]
+       Row 2: [Camera (1fr)] | [Email (1fr)] | [Bell (1fr)] | [Calculator (1fr)] | [Distinct Dollar $ (1.52fr)] | [Clean Bourse (1fr)] | [Desktop (1fr)] */
+html body #flagshipTopBar,
+html[data-theme] body #flagshipTopBar,
+html[data-mobile-layout="zen_global"] body #flagshipTopBar {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(58px, 1.28fr) repeat(4, minmax(0, 1fr)) !important;
+  grid-auto-flow: column !important;
+  align-items: center !important;
+  gap: 4px !important;
+  width: 100% !important;
+}
+html body #flagshipTopBar > .flagship-tile,
+html[data-device-tier] body #flagshipTopBar > .flagship-tile,
+html[data-device-tier="T1"] body #flagshipTopBar > .flagship-brand-badge {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  border-radius: 11px !important;
+  box-sizing: border-box !important;
+}
+html[data-theme] body #flagshipTopBar #headerLogoOnlyBtn.flagship-tile.flagship-logo-square,
+html[data-theme-mode="light"] body #flagshipTopBar #headerLogoOnlyBtn.flagship-tile.flagship-logo-square,
+html[data-theme-mode="dark"] body #flagshipTopBar #headerLogoOnlyBtn.flagship-tile.flagship-logo-square {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  padding: 2px !important;
+  border-radius: 11px !important;
+  background: radial-gradient(circle at 30% 25%, #2a200c 0%, #070604 76%) !important;
+  border: 2px solid #facc15 !important;
+  border-bottom: 3.5px solid #a16207 !important;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45), 0 0 11px rgba(250, 204, 21, 0.36), inset 0 1.5px 0 rgba(254, 249, 195, 0.44) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+}
+html body #flagshipTopBar #headerLogoOnlyBtn.flagship-logo-square img {
+  width: 23px !important;
+  height: 23px !important;
+  max-width: 23px !important;
+  max-height: 23px !important;
+  object-fit: contain !important;
+  display: block !important;
+  filter: drop-shadow(0 1px 3px rgba(250, 204, 21, 0.5)) !important;
+}
+html body #row2OperationalBar,
+html[data-theme] body #row2OperationalBar,
+html[data-mobile-layout="zen_global"] body #row2OperationalBar {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(68px, 1.52fr) repeat(2, minmax(0, 1fr)) !important;
+  grid-auto-flow: column !important;
+  align-items: center !important;
+  gap: 4px !important;
+  width: 100% !important;
+}
+html body #row2OperationalBar .row2-glass-tile:not(#quickFxRateHeaderBtn) {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  border-radius: 11px !important;
+  padding: 0 !important;
+}
+html body #row2OperationalBar #quickFxRateHeaderBtn.row2-dollar-distinct {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  border-radius: 11px !important;
+  border-width: 2px !important;
+  border-bottom-width: 3.5px !important;
+  box-shadow: 0 4px 10px rgba(16, 185, 129, 0.26), inset 0 1.5px 0 rgba(255, 255, 255, 0.36) !important;
+}
+html body #row2OperationalBar #row2BourseHeaderBtn .mb-r2-cnt,
+html[data-theme-mode="light"] body #row2OperationalBar #row2BourseHeaderBtn .mb-r2-cnt,
+html[data-theme-mode="dark"] body #row2OperationalBar #row2BourseHeaderBtn .mb-r2-cnt,
+html body #row2OperationalBar #row2BourseReqCnt,
+html body #row2OperationalBar #row2BourseOffCnt {
+  display: none !important;
+}
+
+/* 11. EXECUTIVE SCREEN TITLE ("مبيعات" / "مشتريات"), DISTINCT HEADER CROWN CARD, LUXURY GLOWING MIC, DYNAMIC ELASTIC TWIN ROWS, CENTERED EXTRAS & SEPARATE ITEM CARDS */
+html[data-theme] #modalOpSales .sales-header-bar,
+html[data-theme] #modalOpPurchase .sales-header-bar {
+  background: linear-gradient(135deg, var(--bento-field-bg) 0%, var(--bento-canvas-bg) 165%) !important;
+  border: 2.5px solid var(--pos-net-distinct-bdr, var(--bento-card-bdr)) !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28), inset 0 1.8px 0 rgba(255, 255, 255, 0.32) !important;
+}
+html[data-theme][data-theme-mode="light"] #modalOpSales .sales-header-bar,
+html[data-theme][data-theme-mode="light"] #modalOpPurchase .sales-header-bar {
+  background: linear-gradient(135deg, var(--ml-surface-2, #e2e8f0) 0%, var(--bento-field-bg, #ffffff) 115%) !important;
+  border: 2.5px solid var(--bento-card-bdr) !important;
+  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.16), inset 0 1.8px 0 rgba(255, 255, 255, 0.85) !important;
+}
+html[data-theme="warm-alabaster"] #modalOpSales .sales-header-bar,
+html[data-theme="warm-alabaster"] #modalOpPurchase .sales-header-bar {
+  background: linear-gradient(135deg, #ead1a5 0%, #dfc290 100%) !important;
+}
+html[data-theme="obsidian-gold"] #modalOpSales .sales-header-bar,
+html[data-theme="obsidian-gold"] #modalOpPurchase .sales-header-bar {
+  background: linear-gradient(135deg, #3f2f0e 0%, #291e08 100%) !important;
+  border-color: #fef08a !important;
+}
+html[data-theme="midnight-executive"] #modalOpSales .sales-header-bar,
+html[data-theme="midnight-executive"] #modalOpPurchase .sales-header-bar {
+  background: linear-gradient(135deg, #1c4182 0%, #112954 100%) !important;
+  border-color: #7dd3fc !important;
+}
+html[data-theme] body #modalOpSales #salesHeaderTitlePill,
+html[data-theme] body #modalOpPurchase #purHeaderTitlePill {
+  flex: 1 1 auto !important;
+  min-width: 78px !important;
+  max-width: 152px !important;
+  height: 38px !important;
+  border-radius: 12px !important;
+  background: var(--pos-add-btn-bg) !important;
+  border: 2px solid var(--pos-add-btn-bdr) !important;
+  border-bottom: 3.5px solid var(--pos-add-btn-btm) !important;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25), inset 0 1.5px 0 rgba(255, 255, 255, 0.36) !important;
+}
+html[data-theme] body #modalOpSales #salesHeaderTitlePill h2,
+html[data-theme] body #modalOpPurchase #purHeaderTitlePill h2 {
+  font-size: 18px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.2px !important;
+  color: var(--pos-add-btn-txt) !important;
+  -webkit-text-fill-color: var(--pos-add-btn-txt) !important;
+  line-height: 1 !important;
+}
+
+/* Luxury Studio 3D Microphone Button (NEVER plain white!) + Radiant Glowing Live Recording State */
+@keyframes mgVoiceBeaconGlow {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.35), 0 0 16px rgba(244, 63, 94, 0.82), inset 0 1.5px 0 rgba(255, 255, 255, 0.45); }
+  50% { box-shadow: 0 0 0 6px rgba(244, 63, 94, 0.52), 0 0 24px rgba(16, 185, 129, 0.85), inset 0 1.5px 0 rgba(255, 255, 255, 0.65); }
+}
+html[data-theme] body #modalOpSales .sales-mic-unified,
+html[data-theme][data-theme-mode="light"] body #modalOpSales .sales-mic-unified,
+html[data-theme] body #modalOpPurchase .sales-mic-unified,
+html[data-theme][data-theme-mode="light"] body #modalOpPurchase .sales-mic-unified {
+  background: linear-gradient(145deg, #1e3a8a 0%, #0f172a 65%, #172554 100%) !important;
+  border: 2px solid #facc15 !important;
+  border-bottom: 3.5px solid #a16207 !important;
+  color: #fef08a !important;
+  -webkit-text-fill-color: #fef08a !important;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.35), 0 0 8px rgba(250, 204, 21, 0.25), inset 0 1.5px 0 rgba(255, 255, 255, 0.32) !important;
+}
+html[data-theme] body #modalOpSales .sales-mic-unified svg,
+html[data-theme] body #modalOpPurchase .sales-mic-unified svg {
+  stroke: #fef08a !important;
+  color: #fef08a !important;
+}
+html[data-theme] body #modalOpSales .sales-mic-unified.is-listening,
+html[data-theme][data-theme-mode="light"] body #modalOpSales .sales-mic-unified.is-listening,
+html[data-theme] body #modalOpPurchase .sales-mic-unified.is-listening,
+html[data-theme][data-theme-mode="light"] body #modalOpPurchase .sales-mic-unified.is-listening {
+  background: linear-gradient(135deg, #e11d48 0%, #be123c 55%, #059669 100%) !important;
+  border: 2px solid #fef08a !important;
+  border-bottom: 3.5px solid #9f1239 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  animation: mgVoiceBeaconGlow 1.35s ease-in-out infinite !important;
+}
+html[data-theme] body #modalOpSales .sales-mic-unified.is-listening svg,
+html[data-theme] body #modalOpPurchase .sales-mic-unified.is-listening svg {
+  stroke: #ffffff !important;
+  color: #ffffff !important;
+}
+
+/* Dynamic Elastic Twin Rows (المستودع ⇄ مركز الكلفة & الصنف ⇄ الوحدات) */
+html[data-theme] #modalOpSales .pos-wh-cc-flex-row,
+html[data-theme] #modalOpPurchase .pos-wh-cc-flex-row,
+html[data-theme] #modalOpSales .pos-item-unit-grid,
+html[data-theme] #modalOpPurchase .pos-item-unit-grid {
+  display: flex !important;
+  align-items: flex-end !important;
+  gap: 6px !important;
+  width: 100% !important;
+}
+html[data-theme] .pos-twin-elastic-col {
+  min-width: 0 !important;
+  transition: flex-grow 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* Centered Ultra-Elegant "إضافة • خصم • عتالة" Typography */
+html[data-theme] body #btnToggleSalesExtras.pos-extras-centered-btn,
+html[data-theme] body #btnTogglePurExtras.pos-extras-centered-btn {
+  justify-content: center !important;
+  position: relative !important;
+  padding-left: 20px !important;
+  padding-right: 10px !important;
+}
+html[data-theme] body .pos-extras-elegant-lbl {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  font-size: 12px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.15px !important;
+  text-align: center !important;
+  margin: 0 auto !important;
+}
+html[data-theme] body .pos-extras-dot {
+  opacity: 0.65 !important;
+  font-size: 11px !important;
+}
+html[data-theme] body .pos-extras-left-pin {
+  position: absolute !important;
+  left: 7px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+}
+
+/* Distinct Independent Card per Added Item (#suiteCartItemsContainer & #suitePurCartItemsContainer) */
+html[data-theme] .pos-added-item-card {
+  background: var(--bento-field-bg) !important;
+  border: 2.2px solid var(--bento-card-bdr) !important;
+  border-radius: 15px !important;
+  padding: 8px 10px !important;
+  box-shadow: 0 4px 11px rgba(0, 0, 0, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+  color: var(--pos-key-txt) !important;
+}
+html[data-theme] .pos-added-item-card .pos-added-item-title,
+html[data-theme] .pos-added-item-card .pos-added-item-num {
+  color: var(--pos-key-txt) !important;
+  -webkit-text-fill-color: var(--pos-key-txt) !important;
+}
+html[data-theme] .pos-added-item-subgrid {
+  background: var(--bento-card-bg) !important;
+  border: 1.5px solid var(--bento-card-bdr) !important;
+  border-radius: 10px !important;
 }
 
 

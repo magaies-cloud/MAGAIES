@@ -2816,25 +2816,74 @@
         this._applyCustomNumericOrScale(input, 18, [[9, 0.72], [7, 0.84]]);
       },
 
+      rebalanceTwinRows() {
+        // 1) المستودع ⇄ مركز الكلفة (الأولوية للمستودع 1.25x عند التنافس)
+        const rebalancePair = (colAId, colBId, textA, textB, prioA, minShareA, maxShareA) => {
+          const colA = document.getElementById(colAId);
+          const colB = document.getElementById(colBId);
+          if (!colA || !colB) return;
+          const lenA = Math.max(6, String(textA || '').trim().length);
+          const lenB = Math.max(5, String(textB || '').trim().length);
+          const wA = lenA * prioA;
+          const wB = lenB * 1.0;
+          const shareA = Math.min(maxShareA, Math.max(minShareA, wA / (wA + wB)));
+          const shareB = 1 - shareA;
+          colA.style.flex = `${(shareA * 3).toFixed(2)} 1 0%`;
+          colB.style.flex = `${(shareB * 3).toFixed(2)} 1 0%`;
+        };
+
+        const sWh = document.getElementById('salesWarehouseInput')?.value || 'المستودع';
+        const sCc = document.getElementById('salesCostCenterInput')?.value || 'مركز الكلفة';
+        rebalancePair('salesWhFlexCol', 'salesCcFlexCol', sWh, sCc, 1.25, 0.36, 0.68);
+
+        const pWh = document.getElementById('purchaseWarehouseInput')?.value || 'المستودع';
+        const pCc = document.getElementById('purCostCenterDisplayName')?.innerText || 'مركز الكلفة';
+        rebalancePair('purWhFlexCol', 'purCcFlexCol', pWh, pCc, 1.25, 0.36, 0.68);
+
+        // 2) الصنف ⇄ الوحدات (الأولوية للصنف 1.55x على الوحدات)
+        const sIt = document.getElementById('salesItemSearchInput')?.value || 'الصنف';
+        const sUn = document.getElementById('salesUnitDisplayLabel')?.innerText || 'الوحدة';
+        rebalancePair('salesItemFlexCol', 'salesUnitFlexCol', sIt, sUn, 1.55, 0.56, 0.76);
+
+        const pIt = document.getElementById('purItemSearchInput')?.value || 'الصنف';
+        const pUn = document.getElementById('purUnitDisplayLabel')?.innerText || 'الوحدة';
+        rebalancePair('purItemFlexCol', 'purUnitFlexCol', pIt, pUn, 1.55, 0.56, 0.76);
+      },
+
       scaleWarehouse(input) {
         if (!input) return;
-        this.fitTextToBox(input, input.value, { maxPx: 15.5, minPx: 11, defPx: 14.5, paddingPx: 12 });
+        this.rebalanceTwinRows();
+        this.fitTextToBox(input, input.value, { maxPx: 16.5, minPx: 9, defPx: 15.5, paddingPx: 10 });
+        if (input.clientWidth > 24 && input.scrollWidth > input.clientWidth) {
+          let px = parseFloat(input.style.fontSize || '15.5') || 15.5;
+          while (input.scrollWidth > input.clientWidth && px > 9) {
+            px = Math.max(9, px - 0.4);
+            input.style.setProperty('font-size', px + 'px', 'important');
+          }
+        }
       },
 
       scaleCostCenter(input) {
         if (!input) return;
+        this.rebalanceTwinRows();
         const val = input.value !== undefined ? input.value : (input.innerText || '');
-        this.fitTextToBox(input, val, { maxPx: 15.5, minPx: 11, defPx: 14.5, paddingPx: 12 });
+        this.fitTextToBox(input, val, { maxPx: 16.5, minPx: 9, defPx: 15.5, paddingPx: 10 });
+        if (input.clientWidth > 24 && input.scrollWidth > input.clientWidth) {
+          let px = parseFloat(input.style.fontSize || '15.5') || 15.5;
+          while (input.scrollWidth > input.clientWidth && px > 9) {
+            px = Math.max(9, px - 0.4);
+            input.style.setProperty('font-size', px + 'px', 'important');
+          }
+        }
       },
 
       scaleCustomer(input) {
         if (!input) return;
-        // حجم خط اسم العميل ديناميكي: يبدأ بـ 18px ويصغر تلقائياً حتى 9.5px للاسم الطويل ليظهر بالكامل داخل المربع
-        this.fitTextToBox(input, input.value, { maxPx: 19, minPx: 9.5, defPx: 18, paddingPx: 12 });
+        this.fitTextToBox(input, input.value, { maxPx: 19.5, minPx: 10, defPx: 18, paddingPx: 10 });
         if (input.clientWidth > 30 && input.scrollWidth > input.clientWidth) {
           let px = parseFloat(input.style.fontSize || '18') || 18;
-          while (input.scrollWidth > input.clientWidth && px > 9.5) {
-            px = Math.max(9.5, px - 0.5);
+          while (input.scrollWidth > input.clientWidth && px > 10) {
+            px = Math.max(10, px - 0.4);
             input.style.setProperty('font-size', px + 'px', 'important');
           }
         }
@@ -2842,11 +2891,20 @@
 
       scaleItem(input) {
         if (!input) return;
-        this.fitTextToBox(input, input.value, { maxPx: 18.5, minPx: 10.5, defPx: 18, paddingPx: 14 });
+        this.rebalanceTwinRows();
+        this.fitTextToBox(input, input.value, { maxPx: 18.5, minPx: 9.5, defPx: 17, paddingPx: 12 });
+        if (input.clientWidth > 30 && input.scrollWidth > input.clientWidth) {
+          let px = parseFloat(input.style.fontSize || '17') || 17;
+          while (input.scrollWidth > input.clientWidth && px > 9.5) {
+            px = Math.max(9.5, px - 0.4);
+            input.style.setProperty('font-size', px + 'px', 'important');
+          }
+        }
       },
 
       scaleUnit(select) {
         if (!select) return;
+        this.rebalanceTwinRows();
         select.style.removeProperty('color');
         const text = (select.options && select.selectedIndex >= 0) ? select.options[select.selectedIndex].text : (select.value || '');
         if (select.id === 'salesUnitSelect') {
@@ -2854,7 +2912,7 @@
           if (lbl) {
             const cleanLbl = (text && text.trim()) ? text.trim() : 'الوحدة';
             lbl.textContent = cleanLbl;
-            this.fitTextToBox(lbl, cleanLbl, { maxPx: 15.5, minPx: 10.5, defPx: 15, paddingPx: 8, weight: '900' });
+            this.fitTextToBox(lbl, cleanLbl, { maxPx: 16, minPx: 11, defPx: 15, paddingPx: 8, weight: '900' });
           }
           if (window.SuiteSalesPOS && typeof SuiteSalesPOS.syncUnitDropdownUI === 'function') {
             SuiteSalesPOS.syncUnitDropdownUI();
@@ -4570,34 +4628,39 @@ window.SuiteSalesPOS = {
 
         let html = '';
         let grandTot = 0;
+        const cardAccents = ['#0284c7', '#059669', '#d97706', '#7c3aed', '#e11d48'];
 
         this.cart.forEach((item, idx) => {
           grandTot += item.subtotal;
+          const accColor = cardAccents[idx % cardAccents.length];
           html += `
-            <div class="p-2 sm:p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-1 relative overflow-hidden" style="border-right: 3px solid #38bdf8;">
-              <div class="flex justify-between items-start">
-                <div class="min-w-0 flex-1 pr-1">
-                  <span class="font-black text-slate-100 text-xs sm:text-sm block truncate">${item.name}</span>
-                  <div class="flex items-center gap-1.5 text-[10px] text-slate-400 mt-0.5 flex-wrap">
-                    <span class="text-purple-300 font-bold"><i class="fa-solid fa-warehouse text-[9px]"></i> ${item.warehouse}</span>
+            <div class="pos-added-item-card space-y-1.5 relative overflow-hidden" style="border-right: 6px solid ${accColor} !important;">
+              <div class="flex justify-between items-start gap-2">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5">
+                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-black text-white shrink-0" style="background:${accColor};">#${idx + 1}</span>
+                    <span class="pos-added-item-title font-black text-xs sm:text-sm block truncate">${item.name}</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 text-[10.5px] opacity-85 mt-0.5 flex-wrap font-bold">
+                    <span>${item.warehouse}</span>
                     <span>•</span>
-                    <span class="text-emerald-300 font-bold"><i class="fa-solid fa-scale-balanced text-[9px]"></i> ${item.unit}</span>
-                    ${item.costCenter ? `<span>•</span><span class="text-amber-300 font-bold">${item.costCenter}</span>` : ''}
+                    <span>${item.unit}</span>
+                    ${item.costCenter ? `<span>•</span><span>${item.costCenter}</span>` : ''}
                   </div>
                 </div>
                 <div class="text-left shrink-0">
-                  <span class="font-black text-emerald-400 font-mono text-xs sm:text-sm block">${item.subtotal.toLocaleString()} ${curr}</span>
-                  <button type="button" onclick="SuiteSalesPOS.removeItem(${idx})" class="text-rose-400 hover:text-rose-300 text-[10.5px] mt-0.5 font-bold flex items-center gap-1 cursor-pointer">
-                    <i class="fa-solid fa-trash-can text-[9px]"></i> حذف السطر
+                  <span class="pos-added-item-num font-black font-mono text-xs sm:text-sm block">${item.subtotal.toLocaleString()} ${curr}</span>
+                  <button type="button" onclick="SuiteSalesPOS.removeItem(${idx})" class="text-rose-500 hover:text-rose-400 text-[10.5px] mt-0.5 font-black flex items-center gap-1 cursor-pointer">
+                    <i class="fa-solid fa-trash-can text-[9px]"></i> حذف
                   </button>
                 </div>
               </div>
 
-              <div class="grid grid-cols-4 gap-1 text-center bg-slate-950/90 rounded-lg p-1 text-[9.5px] font-mono">
-                <div><span class="text-slate-500 block">الكمية</span><span class="text-white font-black">${item.qty}</span></div>
-                <div><span class="text-slate-500 block">السعر</span><span class="text-cyan-300 font-black">${item.price.toLocaleString()}</span></div>
-                <div><span class="text-slate-500 block">الخصم</span><span class="text-rose-400 font-black">${item.discount.toLocaleString()}</span></div>
-                <div><span class="text-slate-500 block">إضافة/عتالة</span><span class="text-purple-300 font-black">${(item.tax + item.labor).toLocaleString()}</span></div>
+              <div class="pos-added-item-subgrid grid grid-cols-4 gap-1 text-center p-1 text-[9.5px] font-mono">
+                <div><span class="opacity-70 block">الكمية</span><span class="pos-added-item-num font-black">${item.qty}</span></div>
+                <div><span class="opacity-70 block">السعر</span><span class="pos-added-item-num font-black">${item.price.toLocaleString()}</span></div>
+                <div><span class="opacity-70 block">الخصم</span><span class="text-rose-500 font-black">${item.discount.toLocaleString()}</span></div>
+                <div><span class="opacity-70 block">إضافة/عتالة</span><span class="pos-added-item-num font-black">${(item.tax + item.labor).toLocaleString()}</span></div>
               </div>
             </div>`;
         });
@@ -5042,6 +5105,8 @@ window.SuiteSalesPOS = {
         const transcriptEl = document.getElementById('suiteSalesVoiceTranscript');
         const pulseDot = document.getElementById('salesMicPulseDot');
         const micBtn = document.getElementById('btnSalesVoiceMic');
+        if (micBtn) micBtn.classList.add('is-listening');
+        if (pulseDot) pulseDot.classList.remove('hidden');
 
         if (!SpeechRec) {
           if (statusText) statusText.textContent = 'المتصفح الحالي لا يدعم الإملاء الصوتي المباشر.';
@@ -5184,6 +5249,9 @@ window.SuiteSalesPOS = {
           s = s.replace(/(\d)[,،](\d{3})/g, '$1$2');
 
           const compoundMap = [
+            [/مليونين|مليونان/gi, '2000000'],
+            [/مليون\s*و\s*نص|مليون\s*ونصف/gi, '1500000'],
+            [/مليون/gi, '1000000'],
             [/سبعين\s*الف/gi, '70000'],
             [/ستين\s*الف/gi, '60000'],
             [/خمسين\s*الف/gi, '50000'],
@@ -5358,15 +5426,33 @@ window.SuiteSalesPOS = {
         }
 
         // ─────────────────────────────────────────────────────────────
-        // ج) التعرف الذكي على مركز الكلفة (Cost Center)
+        // ج) التعرف الذكي على مركز الكلفة المحفوظ في النظام (Cost Center — بأي ترتيب مبعثر!)
         // ─────────────────────────────────────────────────────────────
         let matchedCC = null;
-        const mCC = raw.match(/(?:مركز الكلفة|مركز كلفة|المركز)\s+([^\s,،]+(?:\s+[^\s,،]+){0,2})/i);
-        if (mCC && mCC[1]) {
-          const candCC = mCC[1].replace(/(?:مخزن|مستودع|صنف|وحدة|كمية|سعر|خصم|إضافة|اضافة|حفظ).*/i, '').trim();
-          if (candCC) {
-            matchedCC = candCC;
-            residualText = residualText.replace(mCC[0], ' ');
+        const sortedCC = [...(this.dbCostCenters || [])].sort((a, b) => ((b.name || b) + '').length - ((a.name || a) + '').length);
+        for (const ccEntry of sortedCC) {
+          const ccName = typeof ccEntry === 'string' ? ccEntry : (ccEntry && ccEntry.name ? ccEntry.name : '');
+          const ccNorm = norm(ccName);
+          if (ccNorm && ccNorm.length >= 3 && cleanText.includes(ccNorm)) {
+            matchedCC = ccName;
+            residualText = residualText.replace(new RegExp(ccName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ' ');
+            break;
+          }
+          const ccTokens = ccNorm.split(' ').filter(t => t.length >= 3 && t !== 'مركز' && t !== 'المركز');
+          if (ccTokens.length >= 1 && ccTokens.every(t => cleanText.includes(t))) {
+            matchedCC = ccName;
+            ccTokens.forEach(t => { residualText = residualText.replace(new RegExp(t, 'gi'), ' '); });
+            break;
+          }
+        }
+        if (!matchedCC) {
+          const mCC = raw.match(/(?:مركز الكلفة|مركز كلفة|المركز|مشروع)\s+([^\s,،]+(?:\s+[^\s,،]+){0,2})/i);
+          if (mCC && mCC[1]) {
+            const candCC = mCC[1].replace(/(?:مخزن|مستودع|صنف|وحدة|كمية|سعر|خصم|إضافة|اضافة|حفظ).*/i, '').trim();
+            if (candCC) {
+              matchedCC = candCC;
+              residualText = residualText.replace(mCC[0], ' ');
+            }
           }
         }
         if (matchedCC) {
@@ -5613,24 +5699,21 @@ window.SuiteSalesPOS = {
             const uNorm = norm(targetUnit);
             let foundUnitIdx = -1;
             for (let i = 0; i < uSel.options.length; i++) {
+              if (uSel.options[i].disabled) continue;
               const optNorm = norm(uSel.options[i].value || uSel.options[i].text);
               if (optNorm && (optNorm === uNorm || optNorm.includes(uNorm) || uNorm.includes(optNorm))) {
                 foundUnitIdx = i;
                 break;
               }
             }
-            if (foundUnitIdx === -1) {
-              const newOpt = document.createElement('option');
-              newOpt.value = targetUnit;
-              newOpt.text = targetUnit;
-              newOpt.setAttribute('data-factor', targetUnit.includes('عددي') ? '135' : (targetUnit.includes('وزني') ? '140' : '1'));
-              uSel.appendChild(newOpt);
-              foundUnitIdx = uSel.options.length - 1;
+            if (foundUnitIdx !== -1) {
+              uSel.selectedIndex = foundUnitIdx;
+              if (window.SmartPOSFontAI) window.SmartPOSFontAI.scaleUnit(uSel);
+              this.onUnitChange();
+              feedback.push('الوحدة: ' + uSel.options[foundUnitIdx].value);
+            } else {
+              feedback.push('حوكمة الوحدة: الصنف المختار لا يحتوي على وحدة "' + targetUnit + '"');
             }
-            uSel.selectedIndex = foundUnitIdx;
-            if (window.SmartPOSFontAI) window.SmartPOSFontAI.scaleUnit(uSel);
-            this.onUnitChange();
-            feedback.push('الوحدة: ' + uSel.options[foundUnitIdx].value);
           }
         } else if (prevUnitVal) {
           const uSel = document.getElementById('salesUnitSelect');
@@ -5648,6 +5731,21 @@ window.SuiteSalesPOS = {
         // ─────────────────────────────────────────────────────────────
         // ز) تفريغ القيم الرقمية المستخرجة في الحقول وتحديث الجملة والصافي فوراً
         // ─────────────────────────────────────────────────────────────
+        // ذكاء اصطناعي للكلمات والأرقام المبعثرة (مثل: "عاصم، الأبراج، 15، سيخ 12، 1750000" بدون ذكر كلمة الكمية أو السعر!)
+        if (spokenQty === null || spokenPrice === null) {
+          const cleanedNumsText = residualText
+            .replace(/سيخ\s*\d+\s*(?:لينيا|لينية|لينيه|لنيه|لين|ل|ملم|مللي)?/gi, ' ')
+            .replace(/\d+\s*(?:لينيا|لينية|لينيه|لنيه|لين|مللي|ملم|كجم)/gi, ' ');
+          const bareNums = (cleanedNumsText.match(/\b\d+(?:\.\d+)?\b/g) || []).map(Number).filter(n => n > 0);
+          for (const n of bareNums) {
+            if (spokenQty === null && n <= 999) {
+              spokenQty = n;
+            } else if (spokenPrice === null && n >= 1000) {
+              spokenPrice = n;
+            }
+          }
+        }
+
         const fmtField = (id, val) => window.SmartFieldCustomizer ? SmartFieldCustomizer.formatNumberForField(id, val) : val;
 
         if (spokenQty !== null && spokenQty > 0) {
@@ -5728,6 +5826,12 @@ window.SuiteSalesPOS = {
         if (netSubtotal > 0) {
           feedback.push('الصافي: ' + netSubtotal.toLocaleString());
         }
+
+        if (/(?:اضافة\s*صنف|إضافة\s*صنف|اضف\s*الصنف|أضف\s*الصنف|نزل\s*الصنف)/i.test(cleanText)) {
+          this.addItemToCart();
+          feedback.push('تمت إضافة الصنف في بطاقة مستقلة');
+        }
+        if (window.SmartPOSFontAI) window.SmartPOSFontAI.rebalanceTwinRows();
 
         // تحديث شريط حالة الـ ERP الذكي
         if (typeof this.updateErpSmartStatusStrip === 'function') {
@@ -7915,29 +8019,34 @@ window.SuiteSalesPOS = {
 
         let html = '';
         let grandTot = 0;
+        const purAccents = ['#d97706', '#059669', '#0284c7', '#7c3aed', '#e11d48'];
         this.cart.forEach((item, idx) => {
           grandTot += item.subtotal;
+          const accColor = purAccents[idx % purAccents.length];
           html += `
-            <div class="p-2.5 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-1 relative overflow-hidden" style="border-right: 3px solid #f59e0b;">
-              <div class="flex justify-between items-start">
-                <div>
-                  <span class="font-black text-slate-100 text-xs">${item.name}</span>
-                  <div class="flex items-center gap-1.5 text-[10px] text-slate-400 mt-0.5">
-                    <span class="text-purple-300 font-bold"><i class="fa-solid fa-warehouse"></i> ${item.warehouse}</span>
+            <div class="pos-added-item-card space-y-1.5 relative overflow-hidden" style="border-right: 6px solid ${accColor} !important;">
+              <div class="flex justify-between items-start gap-2">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5">
+                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-black text-white shrink-0" style="background:${accColor};">#${idx + 1}</span>
+                    <span class="pos-added-item-title font-black text-xs block truncate">${item.name}</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 text-[10.5px] opacity-85 mt-0.5 font-bold">
+                    <span>${item.warehouse}</span>
                     <span>•</span>
-                    <span class="text-emerald-300 font-bold"><i class="fa-solid fa-scale-balanced"></i> ${item.unit}</span>
+                    <span>${item.unit}</span>
                   </div>
                 </div>
-                <div class="text-right">
-                  <span class="font-black text-amber-400 font-mono text-xs">${item.subtotal.toLocaleString()} SDG</span>
-                  <button type="button" onclick="SuitePurchasePOS.removeItem(${idx})" class="block mr-auto text-rose-400 hover:text-rose-300 text-[10px] mt-0.5 font-bold cursor-pointer"><i class="fa-solid fa-trash-can"></i> حذف</button>
+                <div class="text-left shrink-0">
+                  <span class="pos-added-item-num font-black font-mono text-xs block">${item.subtotal.toLocaleString()} SDG</span>
+                  <button type="button" onclick="SuitePurchasePOS.removeItem(${idx})" class="block mr-auto text-rose-500 hover:text-rose-400 text-[10.5px] mt-0.5 font-black cursor-pointer"><i class="fa-solid fa-trash-can"></i> حذف</button>
                 </div>
               </div>
-              <div class="grid grid-cols-4 gap-1 text-center bg-slate-950/90 rounded-xl p-1 text-[9px] font-mono">
-                <div><span class="text-slate-500 block">الكمية</span><span class="text-white font-black">${item.qty}</span></div>
-                <div><span class="text-slate-500 block">السعر</span><span class="text-cyan-300 font-black">${item.price.toLocaleString()}</span></div>
-                <div><span class="text-slate-500 block">الخصم</span><span class="text-rose-400 font-black">${item.discount.toLocaleString()}</span></div>
-                <div><span class="text-slate-500 block">إضافة/إعالة</span><span class="text-purple-300 font-black">${(item.tax + item.labor).toLocaleString()}</span></div>
+              <div class="pos-added-item-subgrid grid grid-cols-4 gap-1 text-center p-1 text-[9.5px] font-mono">
+                <div><span class="opacity-70 block">الكمية</span><span class="pos-added-item-num font-black">${item.qty}</span></div>
+                <div><span class="opacity-70 block">السعر</span><span class="pos-added-item-num font-black">${item.price.toLocaleString()}</span></div>
+                <div><span class="opacity-70 block">الخصم</span><span class="text-rose-500 font-black">${item.discount.toLocaleString()}</span></div>
+                <div><span class="opacity-70 block">إضافة/عتالة</span><span class="pos-added-item-num font-black">${(item.tax + item.labor).toLocaleString()}</span></div>
               </div>
             </div>`;
         });
@@ -8225,6 +8334,8 @@ window.SuiteSalesPOS = {
         const transcriptEl = document.getElementById('suitePurVoiceTranscript');
         const pulseDot = document.getElementById('purMicPulseDot');
         const micBtn = document.getElementById('btnPurVoiceMic');
+        if (micBtn) micBtn.classList.add('is-listening');
+        if (pulseDot) pulseDot.classList.remove('hidden');
 
         if (!SpeechRec) {
           if (statusText) statusText.innerHTML = '<span class="text-amber-400">ℹ️ المتصفح لا يدعم الميكروفون المباشر. يمكنك كتابة الأمر أدناه والتفريغ فوراً:</span>';
@@ -13520,18 +13631,22 @@ async function commitOpSales(andPay = false) {
     // MASTER SCIENTIFIC ERGONOMIC THEMES ENGINE + 2-LAYOUT INVOICE SWITCHER (v209)
     // ========================================================
     const THEMES_PALETTE_CONFIG = {
-      // ☀️ سمات نهارية فاتحة (خط داكن حاد وحواف عريضة)
-      'warm-alabaster':     { name: 'بيج كريمي', icon: '📜', category: 'light', mode: 'light', desktopKey: 'warm_cream', bg: '#F3E6CC' },
-      'pure-platinum':      { name: 'أبيض ناصع', icon: '☀️', category: 'light', mode: 'light', desktopKey: 'ultra_white', bg: '#EEF3F9' },
-      'pearl-platinum':     { name: 'رمادي بلاتيني', icon: '🏛️', category: 'light', mode: 'light', desktopKey: 'exec_gray', bg: '#DCE4EE' },
+      // ☀️ سمات نهارية فاتحة عالية التباين (6 سمات)
+      'warm-alabaster':     { name: 'بيج كريمي', icon: '📜', category: 'light', mode: 'light', desktopKey: 'warm_cream', bg: '#CCA974' },
+      'pure-platinum':      { name: 'أبيض ناصع', icon: '☀️', category: 'light', mode: 'light', desktopKey: 'ultra_white', bg: '#B6CAE2' },
+      'pearl-platinum':     { name: 'رمادي بلاتيني', icon: '🏛️', category: 'light', mode: 'light', desktopKey: 'exec_gray', bg: '#8FA1B8' },
+      'royal-rose':         { name: 'زهري ملكي ناعم', icon: '🌸', category: 'light', mode: 'light', desktopKey: 'warm_cream', bg: '#DFAEC0' },
+      'sky-oasis':          { name: 'سماوي صحراوي فاتح', icon: '🌤️', category: 'light', mode: 'light', desktopKey: 'ultra_white', bg: '#A5D4F0' },
+      'emerald-pearl':      { name: 'لؤلؤي زمردي هادئ', icon: '🍃', category: 'light', mode: 'light', desktopKey: 'warm_cream', bg: '#A4D6BC' },
 
-      // 🌙 سمات ليلية داكنة معتمدة (كحلي تنفيذي • ملكي 24K • زمردي فاخر + السمات الإضافية)
-      'midnight-executive': { name: 'كحلي تنفيذي', icon: '🌌', category: 'dark', mode: 'dark', desktopKey: 'midnight_obsidian', bg: '#04091A' },
-      'obsidian-gold':      { name: 'ملكي 24K', icon: '👑', category: 'dark', mode: 'dark', desktopKey: 'obsidian_gold', bg: '#080705' },
-      'emerald-exec':       { name: 'زمردي فاخر', icon: '💚', category: 'dark', mode: 'dark', desktopKey: 'emerald_exec', bg: '#04120E' },
-      'sepia-brown':        { name: 'بني موكا', icon: '☕', category: 'dark', mode: 'dark', desktopKey: 'mocha_brown', bg: '#1A110B' },
-      'obsidian-charcoal':  { name: 'أسود OLED', icon: '🌑', category: 'dark', mode: 'dark', desktopKey: 'pure_oled', bg: '#000000' },
-      'twilight-indigo':    { name: 'رمادي داكن', icon: '🛡️', category: 'dark', mode: 'dark', desktopKey: 'slate_twilight', bg: '#1E293B' }
+      // 🌙 سمات ليلية داكنة فاخرة عالية التباين (7 سمات)
+      'midnight-executive': { name: 'كحلي تنفيذي', icon: '🌌', category: 'dark', mode: 'dark', desktopKey: 'midnight_obsidian', bg: '#020612' },
+      'obsidian-gold':      { name: 'ملكي 24K', icon: '👑', category: 'dark', mode: 'dark', desktopKey: 'obsidian_gold', bg: '#030201' },
+      'emerald-exec':       { name: 'زمردي فاخر', icon: '💚', category: 'dark', mode: 'dark', desktopKey: 'emerald_exec', bg: '#010806' },
+      'twilight-indigo':    { name: 'رصاصي فحمي غامق', icon: '🛡️', category: 'dark', mode: 'dark', desktopKey: 'slate_twilight', bg: '#0F141C' },
+      'sepia-brown':        { name: 'بني قهوة فخم', icon: '☕', category: 'dark', mode: 'dark', desktopKey: 'mocha_brown', bg: '#0E0704' },
+      'desert-mocha':       { name: 'موكا صحراوي غامق', icon: '🏜️', category: 'dark', mode: 'dark', desktopKey: 'mocha_brown', bg: '#140E0A' },
+      'obsidian-charcoal':  { name: 'أسود ناعم للشاشات', icon: '🌑', category: 'dark', mode: 'dark', desktopKey: 'pure_oled', bg: '#000000' }
     };
 
     const THEME_ALIAS_MAP = {
@@ -13572,7 +13687,7 @@ async function commitOpSales(andPay = false) {
       'espresso-gold': 'sepia-brown',
       'crimson-velvet': 'sepia-brown',
       'pale-gold': 'sepia-brown',
-      'desert-mocha': 'sepia-brown',
+      'slate-charcoal': 'twilight-indigo',
       'pure_oled': 'obsidian-charcoal',
       'nordic-frost': 'obsidian-charcoal',
       'midnight': 'obsidian-charcoal',
