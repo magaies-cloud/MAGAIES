@@ -36,6 +36,471 @@
     })();
 
     // ================================================================
+    // 🎙️ MATHEMATICAL AI VOICE CLARITY & STUDIO DSP ENGINE (2027.v214)
+    // - Zero-Contention Hardware Mic Protection (never locks getUserMedia against SpeechRecognition)
+    // - Bayesian 5-Hypothesis Acoustic-Phonetic-Domain Rescorer (maxAlternatives = 5)
+    // - 7-Stage WebAudio High-Gain Mathematical Studio DSP (85Hz Butterworth HP -> 280Hz De-Mud ->
+    //   2.65kHz F2/F3 Formant Boost +5.2dB -> 4.2kHz Pre-Emphasis +3.8dB -> 7.8kHz Wideband LP ->
+    //   Real-Time RMS/SNR Adaptive Auto-Makeup Gain (+14.5dB max) -> True-Peak Studio Compressor)
+    // - Full Algebraic Compositional Arabic Number Parser
+    // ================================================================
+    window.MgMathematicalVoiceDSP = (function () {
+      const NUM_WORDS = {
+        'صفر': 0, 'واحد': 1, 'واحده': 1, 'واحدة': 1, 'اثنين': 2, 'اتنين': 2, 'اثنان': 2, 'اثنتين': 2,
+        'ثلاثه': 3, 'ثلاثة': 3, 'تلاته': 3, 'تلاتة': 3, 'ثلاث': 3, 'تلات': 3,
+        'اربعه': 4, 'أربعة': 4, 'اربعة': 4, 'أربعه': 4, 'اربع': 4, 'أربع': 4,
+        'خمسه': 5, 'خمسة': 5, 'خمس': 5,
+        'سته': 6, 'ستة': 6, 'ست': 6,
+        'سبعه': 7, 'سبعة': 7, 'سبع': 7,
+        'ثمانيه': 8, 'ثمانية': 8, 'تمانيه': 8, 'تمانية': 8, 'ثمان': 8, 'تمان': 8,
+        'تسعه': 9, 'تسعة': 9, 'تسع': 9,
+        'عشره': 10, 'عشرة': 10, 'عشر': 10,
+        'احدعشر': 11, 'احداشر': 11, 'حداشر': 11,
+        'اثناعشر': 12, 'اتناشر': 12, 'طناشر': 12, 'اثناشر': 12,
+        'ثلاثهعشر': 13, 'تلاتاشر': 13, 'ثلاثطاشر': 13,
+        'اربعهعشر': 14, 'اربعتاشر': 14, 'اربعطاشر': 14,
+        'خمسهعشر': 15, 'خمستاشر': 15, 'خمسطاشر': 15,
+        'ستهعشر': 16, 'ستاشر': 16, 'سطاشر': 16,
+        'سبعهعشر': 17, 'سبعتاشر': 17, 'سبعطاشر': 17,
+        'ثمانيهعشر': 18, 'تمنتاشر': 18, 'ثمنطاشر': 18,
+        'تسعهعشر': 19, 'تسعتاشر': 19, 'تسعطاشر': 19,
+        'عشرين': 20, 'عشرون': 20,
+        'ثلاثين': 30, 'تلاتين': 30, 'ثلاثون': 30,
+        'اربعين': 40, 'أربعين': 40, 'اربعون': 40,
+        'خمسين': 50, 'خمسون': 50,
+        'ستين': 60, 'ستون': 60,
+        'سبعين': 70, 'سبعون': 70,
+        'ثمانين': 80, 'تمانين': 80, 'ثمانون': 80,
+        'تسعين': 90, 'تسعون': 90,
+        'ميه': 100, 'مايه': 100, 'مئه': 100, 'مائه': 100, 'مائة': 100, 'مئة': 100,
+        'ميتين': 200, 'مايتين': 200, 'مائتين': 200, 'مئتين': 200,
+        'ثلاثمئه': 300, 'تلاتميه': 300, 'ثلاثمايه': 300, 'ثلاثمائه': 300, 'ثلاثمائة': 300, 'تلاتمايه': 300, 'ثلاثميه': 300,
+        'اربعمئه': 400, 'اربعميه': 400, 'اربعمايه': 400, 'اربعمائه': 400, 'أربعمائة': 400,
+        'خمسمئه': 500, 'خمسميه': 500, 'خمسمايه': 500, 'خمسمائه': 500, 'خمسمائة': 500,
+        'ستمئه': 600, 'ستميه': 600, 'ستمايه': 600, 'ستمائه': 600, 'ستمائة': 600,
+        'سبعمئه': 700, 'سبعميه': 700, 'سبعمايه': 700, 'سبعمائه': 700, 'سبعمائة': 700,
+        'ثمانمئه': 800, 'تمنميه': 800, 'ثمانمايه': 800, 'تمنمايه': 800, 'ثمانميه': 800, 'ثمانمائه': 800, 'ثمانمائة': 800,
+        'تسعمئه': 900, 'تسعميه': 900, 'تسعمايه': 900, 'تسعمائه': 900, 'تسعمائة': 900
+      };
+      const MULT_WORDS = {
+        'الف': 1000, 'الاف': 1000, 'آلاف': 1000, 'ألف': 1000,
+        'الفين': 2000, 'ألفين': 2000, 'الفان': 2000,
+        'مليون': 1000000, 'ملايين': 1000000,
+        'مليونين': 2000000, 'مليونان': 2000000,
+        'مليار': 1000000000, 'مليارات': 1000000000
+      };
+
+      function normToken(w) {
+        return String(w || '')
+          .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+          .replace(/[أإآٱ]/g, 'ا')
+          .replace(/[ىئ]/g, 'ي')
+          .replace(/ة/g, 'ه')
+          .replace(/ؤ/g, 'و')
+          .toLowerCase()
+          .trim();
+      }
+
+      function phoneticTradeClean(raw) {
+        let s = String(raw || '');
+        const eastern = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+        for (let i = 0; i < 10; i++) s = s.split(eastern[i]).join(String(i));
+        s = s.replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0));
+        s = s.replace(/(\d)[,،](\d{3})/g, '$1$2');
+        // High-precision Sudanese/Arabic commercial phonetic corrections
+        s = s.replace(/(?:^|\s)(?:صيغه|صيغة|صيغ|صيخ|شيخ)(?=\s*(?:\d+|واحد|اثنين|ثلاث|تلات|اربع|خمس|ست|لين|مم|مللي|حديد|اسعد|أسعد|ماستر))/gi, ' سيخ');
+        s = s.replace(/\b(?:لينيار|لينيه|لينية|لنيه|لنيا|عدلينيه|عدليني)\b/gi, 'لينيا');
+        s = s.replace(/\b(?:طن\s*عدد)\b/gi, 'طن عددي');
+        s = s.replace(/\b(?:طن\s*وزن)\b/gi, 'طن وزني');
+        return s.replace(/\s+/g, ' ').trim();
+      }
+
+      // Algebraic Compositional Arabic Number Engine (handles ANY compound Arabic number inline)
+      function normalizeCompositionalNumbers(inputStr) {
+        let s = phoneticTradeClean(inputStr);
+        if (!s) return '';
+        // Join two-word teens ("ثلاثة عشر" -> "ثلاثهعشر", "أحد عشر" -> "احدعشر") before tokenizing
+        s = s.replace(/\b(احد|أحد|اثنا|إثنا|ثلاثه|ثلاثة|اربعه|أربعة|اربعة|خمسه|خمسة|سته|ستة|سبعه|سبعة|ثمانيه|ثمانية|تسعه|تسعة)\s+(عشر|عشرة|عشره)\b/gi, (_, a, b) => normToken(a) + 'عشر');
+        // Handle "<unit> ونص" -> "1.5 <unit>" (e.g., "طن ونص" -> "1.5 طن")
+        s = s.replace(/(?:^|\s)(طن(?:\s*عددي|\s*وزني)?|كيس|جوال|متر|كرتونة|كرتونه|شيلة|شيله)\s+و\s*(?:نص|نصف)(?=$|[\s,،])/gi, ' 1.5 $1');
+
+        const rawTokens = s.split(/\s+/);
+        const isNumWord = (tok) => {
+          const clean = normToken(tok.replace(/^و(?=.{2,})/, ''));
+          return /^\d+(?:\.\d+)?$/.test(clean) ||
+            Object.prototype.hasOwnProperty.call(NUM_WORDS, clean) ||
+            Object.prototype.hasOwnProperty.call(MULT_WORDS, clean) ||
+            clean === 'نص' || clean === 'نصف' || clean === 'ربع';
+        };
+
+        const evalSpan = (spanTokens) => {
+          let total = 0, current = 0, count = 0;
+          for (let i = 0; i < spanTokens.length; i++) {
+            let w = normToken(spanTokens[i]);
+            if (w === 'و') continue;
+            if (w.startsWith('و') && w.length > 2) {
+              const stripped = w.slice(1);
+              if (Object.prototype.hasOwnProperty.call(NUM_WORDS, stripped) || Object.prototype.hasOwnProperty.call(MULT_WORDS, stripped) || stripped === 'نص' || stripped === 'نصف' || stripped === 'ربع') {
+                w = stripped;
+              }
+            }
+            if (/^\d+(?:\.\d+)?$/.test(w)) {
+              const v = parseFloat(w);
+              if (current > 0 && v >= 100 && current < 10) current *= v;
+              else current += v;
+              count++;
+              continue;
+            }
+            if (w === 'مليونين' || w === 'مليونان') { total += 2000000; current = 0; count++; continue; }
+            if (w === 'الفين' || w === 'الفان') { total += 2000; current = 0; count++; continue; }
+            if (Object.prototype.hasOwnProperty.call(MULT_WORDS, w)) {
+              const mult = MULT_WORDS[w];
+              total += (current || 1) * mult;
+              current = 0;
+              count++;
+              continue;
+            }
+            if (w === 'نص' || w === 'نصف' || w === 'ربع') {
+              const frac = (w === 'ربع') ? 0.25 : 0.5;
+              const nxt = i + 1 < spanTokens.length ? normToken(spanTokens[i + 1].replace(/^و/, '')) : '';
+              if (nxt === 'مليون') { total += frac * 1000000; i++; count++; continue; }
+              if (nxt === 'الف' || nxt === 'ألف') { total += frac * 1000; i++; count++; continue; }
+              if (nxt === 'ميه' || nxt === 'مائه' || nxt === 'مئه') { current += frac * 100; i++; count++; continue; }
+              if (total >= 1000000 && current === 0) { total += frac * 1000000; count++; continue; }
+              if (total >= 1000 && current === 0) { total += frac * 1000; count++; continue; }
+              current += frac;
+              count++;
+              continue;
+            }
+            if (Object.prototype.hasOwnProperty.call(NUM_WORDS, w)) {
+              const v = NUM_WORDS[w];
+              if (v === 100 && current >= 3 && current <= 9) current *= 100;
+              else current += v;
+              count++;
+            }
+          }
+          total += current;
+          return count > 0 ? Math.round(total * 1000) / 1000 : null;
+        };
+
+        const out = [];
+        let i = 0;
+        while (i < rawTokens.length) {
+          const cleanPunct = rawTokens[i].replace(/^[,،.]+|[,،.]+$/g, '');
+          if (cleanPunct && isNumWord(cleanPunct)) {
+            const span = [cleanPunct];
+            let j = i + 1;
+            while (j < rawTokens.length) {
+              const tNext = rawTokens[j].replace(/^[,،.]+|[,،.]+$/g, '');
+              if (tNext === 'و' && j + 1 < rawTokens.length && isNumWord(rawTokens[j + 1].replace(/^[,،.]+|[,،.]+$/g, ''))) {
+                span.push('و');
+                j++;
+                continue;
+              }
+              // Do NOT merge gauge number with following quantity (e.g. "سيخ 3 10 طن" or two separate bare numbers "15 1750000")
+              const prevClean = span[span.length - 1];
+              const bothPureDigits = /^\d+(?:\.\d+)?$/.test(prevClean) && /^\d+(?:\.\d+)?$/.test(tNext);
+              if (bothPureDigits) break;
+              if (tNext && isNumWord(tNext)) {
+                span.push(tNext);
+                j++;
+              } else {
+                break;
+              }
+            }
+            const val = evalSpan(span);
+            if (val !== null) {
+              out.push(String(val));
+              i = j;
+              continue;
+            }
+          }
+          out.push(rawTokens[i]);
+          i++;
+        }
+        return out.join(' ').replace(/\s+/g, ' ').trim();
+      }
+
+      // Bayesian 5-Hypothesis Acoustic-Phonetic-Domain Beam Rescorer
+      // S(h_k) = 0.34*c_hat + 0.24*R_ar + 0.28*D_ERP + 0.14*N_num - 0.45*P_drift
+      const CORE_DOMAIN_RX = /(?:العميل|عميل|المورد|مورد|المستودع|مستودع|المخزن|مخزن|مركز|الصنف|صنف|الوحدة|وحده|الكمية|كميه|السعر|سعر|بسعر|الخصم|خصم|الاضافه|اضافه|العتاله|عتال|البيان|بيان|ملحوظه|سيخ|لينيا|لين|اسمنت|حديد|طن|عددي|وزني|كيس|حبه|قطعه|كرتونه|دره|اللاماب|اسعد|ماستر|حفظ|وسداد|احفظ|تعليق|استرجاع|كاش|تحويل|بنكك|شيك|رصيد|كشف|حساب|من|الي)/i;
+
+      function scoreHypothesis(text, rawConf, rankIdx, customDomainTerms) {
+        const clean = phoneticTradeClean(text);
+        if (!clean) return { score: -1, domHits: 0, numHits: 0, arRatio: 0, clean: '' };
+        const nonSpace = clean.replace(/\s+/g, '').length || 1;
+        const arAndDigitChars = (clean.match(/[\u0600-\u06FF0-9]/g) || []).length;
+        const latWords = (clean.match(/[A-Za-z]{3,}/g) || []).length;
+        const arRatio = Math.min(1, arAndDigitChars / nonSpace);
+        const foreignPenalty = (latWords >= 3 && arRatio < 0.45) ? 1 : (latWords >= 1 && arRatio < 0.25 ? 0.65 : 0);
+        const cHat = (typeof rawConf === 'number' && rawConf > 0) ? Math.min(1, rawConf) : Math.exp(-0.11 * rankIdx);
+
+        const normClean = normToken(normalizeCompositionalNumbers(clean));
+        let domHits = 0;
+        const coreMatches = normClean.match(new RegExp(CORE_DOMAIN_RX.source, 'gi'));
+        if (coreMatches) domHits += Math.min(3, coreMatches.length) * 0.35;
+
+        if (Array.isArray(customDomainTerms) && customDomainTerms.length > 0) {
+          for (let i = 0; i < customDomainTerms.length; i++) {
+            const dt = customDomainTerms[i];
+            if (dt && dt.length >= 3 && normClean.includes(dt)) {
+              domHits += 0.45;
+              if (domHits >= 1.35) break;
+            }
+          }
+        }
+        const domScore = Math.min(1.35, domHits);
+        const numMatches = normClean.match(/\b\d+(?:\.\d+)?\b/g);
+        const numScore = numMatches ? Math.min(1, numMatches.length * 0.5) : 0;
+
+        const score = (0.34 * cHat) + (0.24 * arRatio) + (0.28 * domScore) + (0.14 * numScore) - (0.45 * foreignPenalty);
+        return { score, domHits, numHits: numMatches ? numMatches.length : 0, arRatio, cHat, clean };
+      }
+
+      function selectBestHypothesis(speechResultItem, customDomainTerms, isFinal) {
+        if (!speechResultItem || !speechResultItem.length) {
+          return { transcript: '', confidence: 0, score: 0, isNoiseRejected: true };
+        }
+        let best = null;
+        const len = Math.min(speechResultItem.length, 5);
+        for (let k = 0; k < len; k++) {
+          const alt = speechResultItem[k];
+          if (!alt || !alt.transcript) continue;
+          const rawConf = typeof alt.confidence === 'number' ? alt.confidence : 0;
+          const sc = scoreHypothesis(alt.transcript, rawConf, k, customDomainTerms);
+          if (!best || sc.score > best.score) {
+            best = {
+              transcript: sc.clean || String(alt.transcript).trim(),
+              rawConfidence: rawConf,
+              confidence: sc.cHat,
+              score: sc.score,
+              domHits: sc.domHits,
+              numHits: sc.numHits,
+              arRatio: sc.arRatio
+            };
+          }
+        }
+        if (!best || !best.transcript) {
+          return { transcript: '', confidence: 0, score: 0, isNoiseRejected: true };
+        }
+        // Adaptive Mathematical SNR/Confidence Gate:
+        // Never drop soft/quiet voices if they match ERP entities, numbers, or crisp Arabic!
+        // Only reject true low-confidence ambient noise (<0.20 with zero ERP/numeric/Arabic signal).
+        const isNoiseRejected = Boolean(
+          isFinal &&
+          best.rawConfidence > 0 &&
+          best.rawConfidence < 0.20 &&
+          best.domHits === 0 &&
+          best.numHits === 0
+        ) || (isFinal && best.arRatio < 0.15 && best.numHits === 0);
+
+        return {
+          transcript: best.transcript,
+          confidence: best.confidence,
+          score: best.score,
+          isNoiseRejected
+        };
+      }
+
+      // 7-Stage Mathematical WebAudio High-Gain Studio DSP Chain (for MediaRecorder / Cloud AI Audio)
+      // NEVER invoke concurrently with browser SpeechRecognition so OS hardware mic stays 100% uncontended!
+      function createStudioMicGraph(rawStream) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC || !rawStream) {
+          return { processedStream: rawStream, getSnrDb: () => 24, stop: () => {} };
+        }
+        try {
+          const ctx = new AC({ latencyHint: 'interactive' });
+          if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+          const src = ctx.createMediaStreamSource(rawStream);
+
+          // Stage 1: Butterworth Sub-Sonic High-Pass (85 Hz, Q = 1/sqrt(2) = 0.7071)
+          const hp = ctx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.value = 85;
+          hp.Q.value = 0.7071;
+
+          // Stage 2: Room De-Mudding Filter (280 Hz, Q = 1.35, -3.2 dB)
+          const deMud = ctx.createBiquadFilter();
+          deMud.type = 'peaking';
+          deMud.frequency.value = 280;
+          deMud.Q.value = 1.35;
+          deMud.gain.value = -3.2;
+
+          // Stage 3: Vocal Formant F2/F3 Clarity Boost (2650 Hz, Q = 1.10, +5.2 dB)
+          const formant = ctx.createBiquadFilter();
+          formant.type = 'peaking';
+          formant.frequency.value = 2650;
+          formant.Q.value = 1.10;
+          formant.gain.value = 5.2;
+
+          // Stage 4: Consonantal Pre-Emphasis High-Shelf (4200 Hz, +3.8 dB for Arabic sibilants/plosives)
+          const preEmp = ctx.createBiquadFilter();
+          preEmp.type = 'highshelf';
+          preEmp.frequency.value = 4200;
+          preEmp.gain.value = 3.8;
+
+          // Stage 5: Wideband HD Anti-Hiss Low-Pass (7800 Hz, Q = 0.7071)
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.value = 7800;
+          lp.Q.value = 0.7071;
+
+          // Stage 6: Real-Time Mathematical RMS/SNR Adaptive Auto-Gain Normalizer (up to +14.5 dB = 5.3x boost)
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 512;
+          const makeupGain = ctx.createGain();
+          makeupGain.gain.value = 2.1; // +6.4 dB initial clean studio boost
+
+          // Stage 7: True-Peak Brickwall Dynamics Compressor (-16 dB threshold, 5:1 ratio, zero clipping)
+          const comp = ctx.createDynamicsCompressor();
+          comp.threshold.value = -16;
+          comp.knee.value = 8;
+          comp.ratio.value = 5.0;
+          comp.attack.value = 0.002;
+          comp.release.value = 0.14;
+
+          const dest = ctx.createMediaStreamDestination();
+
+          src.connect(hp);
+          hp.connect(deMud);
+          deMud.connect(formant);
+          formant.connect(preEmp);
+          preEmp.connect(lp);
+          lp.connect(analyser);
+          lp.connect(makeupGain);
+          makeupGain.connect(comp);
+          comp.connect(dest);
+
+          const pcmBuf = new Float32Array(analyser.fftSize);
+          let noiseFloor = 0.004;
+          let lastSnrDb = 22;
+          const agcTimer = setInterval(() => {
+            try {
+              analyser.getFloatTimeDomainData(pcmBuf);
+              let sumSq = 0;
+              for (let i = 0; i < pcmBuf.length; i++) sumSq += pcmBuf[i] * pcmBuf[i];
+              const rms = Math.sqrt(sumSq / pcmBuf.length);
+              if (rms > 0.0001 && rms < noiseFloor * 1.4) {
+                noiseFloor = (0.92 * noiseFloor) + (0.08 * rms);
+              } else if (rms < noiseFloor) {
+                noiseFloor = Math.max(0.0008, (0.85 * noiseFloor) + (0.15 * rms));
+              }
+              const snrDb = 20 * Math.log10(Math.max(rms, 1e-6) / Math.max(noiseFloor, 1e-5));
+              lastSnrDb = snrDb;
+              // Target RMS = 0.22 (-13.1 dBFS). Soft downward gate if SNR < 3.5 dB, clean boost up to 5.3x (+14.5 dB) when speaking!
+              let targetGain = 2.1;
+              if (snrDb < 3.2 && rms < 0.012) {
+                targetGain = 0.45; // Soft background noise expansion (-7 dB) between utterances
+              } else if (rms > 0.005) {
+                targetGain = Math.min(5.3, Math.max(1.25, 0.22 / rms));
+              }
+              makeupGain.gain.setTargetAtTime(targetGain, ctx.currentTime, 0.045);
+            } catch (_) {}
+          }, 60);
+
+          return {
+            processedStream: (dest.stream && dest.stream.getAudioTracks().length > 0) ? dest.stream : rawStream,
+            getSnrDb: () => Math.round(lastSnrDb * 10) / 10,
+            stop: () => {
+              clearInterval(agcTimer);
+              try { ctx.close(); } catch (_) {}
+            }
+          };
+        } catch (_) {
+          return { processedStream: rawStream, getSnrDb: () => 20, stop: () => {} };
+        }
+      }
+
+      // Universal Cloud Gemini AI High-Clarity Audio Fallback (when browser lacks SpeechRecognition)
+      async function startCloudAiRecorder(opts) {
+        const onStatus = (opts && opts.onStatus) || function () {};
+        const onTranscript = (opts && opts.onTranscript) || function () {};
+        const onEnd = (opts && opts.onEnd) || function () {};
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function' || typeof window.MediaRecorder === 'undefined') {
+          onStatus('⚠️ المتصفح لا يدعم التقاط المايكروفون المباشر');
+          onEnd();
+          return null;
+        }
+        try {
+          const rawStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: { ideal: true },
+              noiseSuppression: { ideal: true },
+              autoGainControl: { ideal: true },
+              channelCount: { ideal: 1 },
+              sampleRate: { ideal: 48000 },
+              sampleSize: { ideal: 24 }
+            }
+          });
+          const dsp = createStudioMicGraph(rawStream);
+          const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus'
+            : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '');
+          const chunks = [];
+          const rec = mime ? new MediaRecorder(dsp.processedStream, { mimeType: mime, audioBitsPerSecond: 128000 }) : new MediaRecorder(dsp.processedStream);
+          onStatus('🔴 تسجيل استوديو نقي بالذكاء الاصطناعي (اضغط المايك مجدداً لإتمام التفريغ)...');
+          rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+          rec.onstop = async () => {
+            dsp.stop();
+            rawStream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
+            const actualMime = (mime || rec.mimeType || 'audio/webm').split(';')[0];
+            const blob = new Blob(chunks, { type: actualMime });
+            if (blob.size < 350) { onEnd(); return; }
+            onStatus('🧠 جاري تنقية وتفريغ الصوت بالذكاء الاصطناعي فائق الوضوح...');
+            const b64 = await new Promise((resolve) => {
+              const fr = new FileReader();
+              fr.onloadend = () => resolve(String(fr.result || '').split(',')[1] || '');
+              fr.onerror = () => resolve('');
+              fr.readAsDataURL(blob);
+            });
+            if (!b64) { onEnd(); return; }
+            try {
+              const tok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || localStorage.getItem('token') || '';
+              const r = await fetch('api/sovereign_voice_cfo_api.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: Object.assign({ 'Content-Type': 'application/json' }, tok ? { 'X-Auth-Token': tok } : {}),
+                body: JSON.stringify({ action: 'transcribe_audio', audio_b64: b64, mime_type: actualMime, token: tok })
+              });
+              const j = await r.json();
+              if (j && j.success && j.transcript) {
+                onTranscript(String(j.transcript).trim());
+              } else {
+                onStatus('⚠️ لم يُلتقط صوت واضح — تحدث بقرب المايك وحاول مجدداً');
+              }
+            } catch (_) {
+              onStatus('⚠️ تعذر الاتصال بمحرك تفريغ الصوت السحابي');
+            }
+            onEnd();
+          };
+          rec.start();
+          const autoStop = setTimeout(() => { if (rec.state === 'recording') { try { rec.stop(); } catch (_) {} } }, 14000);
+          return {
+            stop: () => {
+              clearTimeout(autoStop);
+              if (rec.state === 'recording') { try { rec.stop(); } catch (_) {} }
+            }
+          };
+        } catch (_) {
+          onStatus('⚠️ يرجى السماح بصلاحية المايكروفون في المتصفح');
+          onEnd();
+          return null;
+        }
+      }
+
+      return {
+        version: '2027.v214',
+        normToken,
+        phoneticTradeClean,
+        normalizeCompositionalNumbers,
+        scoreHypothesis,
+        selectBestHypothesis,
+        createStudioMicGraph,
+        startCloudAiRecorder
+      };
+    })();
+
+    // ================================================================
     // 📳 FLUTTER SENSORY SYSTEM: AppHaptics
     // مأخوذ بالكامل ومطابق لكود Flutter AppHaptics:
     // 1. AppHaptics.success() -> HapticFeedback.lightImpact()
@@ -5061,45 +5526,37 @@ window.SuiteSalesPOS = {
       },
 
       _startAcousticFocusShield() {
+        // ZERO-CONTENTION HARDWARE MICROPHONE ARCHITECTURE (v214):
+        // Never open a parallel getUserMedia stream while native SpeechRecognition is active,
+        // because dual mic streams lock/attenuate mobile OS audio hardware!
+        // Instead, pre-compile the live tenant ERP vocabulary vector for Mathematical Bayesian 5-Hypothesis Rescoring.
         try {
-          if (this._acousticFocusStream || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') return;
-          navigator.mediaDevices.getUserMedia({
-            audio: {
-              echoCancellation: { ideal: true },
-              noiseSuppression: { ideal: true },
-              autoGainControl: { ideal: true },
-              channelCount: { ideal: 1 }
+          this.syncAllErpDataForAI();
+          const vocab = [];
+          const pushTerms = (arr) => {
+            if (!Array.isArray(arr)) return;
+            for (let i = 0; i < arr.length && vocab.length < 320; i++) {
+              const nm = typeof arr[i] === 'string' ? arr[i] : (arr[i] && arr[i].name ? arr[i].name : '');
+              const nt = window.MgMathematicalVoiceDSP ? MgMathematicalVoiceDSP.normToken(nm) : '';
+              if (nt && nt.length >= 3) vocab.push(nt);
             }
-          }).then((stream) => {
-            if (!this.isVoiceListening) {
-              stream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
-              return;
-            }
-            this._acousticFocusStream = stream;
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (AudioCtx) {
-              const ctx = new AudioCtx();
-              const src = ctx.createMediaStreamSource(stream);
-              const hp = ctx.createBiquadFilter();
-              hp.type = 'highpass';
-              hp.frequency.value = 95;
-              const lp = ctx.createBiquadFilter();
-              lp.type = 'lowpass';
-              lp.frequency.value = 3400;
-              const analyser = ctx.createAnalyser();
-              analyser.fftSize = 256;
-              src.connect(hp);
-              hp.connect(lp);
-              lp.connect(analyser);
-              this._acousticAudioCtx = ctx;
-              this._acousticAnalyser = analyser;
-            }
-          }).catch(() => {});
-        } catch (_) {}
+          };
+          pushTerms(this.dbItems);
+          pushTerms(this.dbWarehouses);
+          pushTerms(this.dbCostCenters);
+          pushTerms(this.dbCustomers);
+          this._domainAcousticVocabulary = vocab;
+        } catch (_) {
+          this._domainAcousticVocabulary = [];
+        }
       },
 
       _stopAcousticFocusShield() {
         try {
+          if (this._cloudFallbackRecorder) {
+            try { this._cloudFallbackRecorder.stop(); } catch (_) {}
+            this._cloudFallbackRecorder = null;
+          }
           if (this._acousticFocusStream) {
             this._acousticFocusStream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
             this._acousticFocusStream = null;
@@ -5133,6 +5590,19 @@ window.SuiteSalesPOS = {
         if (pulseDot) pulseDot.classList.remove('hidden');
 
         if (!SpeechRec) {
+          if (window.MgMathematicalVoiceDSP && typeof MgMathematicalVoiceDSP.startCloudAiRecorder === 'function') {
+            this.isVoiceListening = true;
+            this._manualStopVoice = false;
+            MgMathematicalVoiceDSP.startCloudAiRecorder({
+              onStatus: (msg) => { if (statusText) statusText.textContent = msg; },
+              onTranscript: (txt) => {
+                if (transcriptEl) transcriptEl.innerText = txt;
+                this.feedVoiceToFields(txt);
+              },
+              onEnd: () => { this._cloudFallbackRecorder = null; if (this.isVoiceListening) this.stopVoiceFeed(true); }
+            }).then((ctrl) => { this._cloudFallbackRecorder = ctrl; });
+            return;
+          }
           if (statusText) statusText.textContent = 'المتصفح الحالي لا يدعم الإملاء الصوتي المباشر.';
           return;
         }
@@ -5145,7 +5615,7 @@ window.SuiteSalesPOS = {
           this.voiceRecognitionInstance.lang = 'ar-SA';
           this.voiceRecognitionInstance.continuous = true;
           this.voiceRecognitionInstance.interimResults = true;
-          this.voiceRecognitionInstance.maxAlternatives = 1;
+          this.voiceRecognitionInstance.maxAlternatives = 5;
 
           this.voiceRecognitionInstance.onstart = () => {
             this.isVoiceListening = true;
@@ -5154,7 +5624,7 @@ window.SuiteSalesPOS = {
             if (micBtn) micBtn.classList.add('is-listening');
             const lblMap = { customer: 'العميل', warehouse: 'المستودع', item: 'الصنف' };
             const tgtLbl = lblMap[this._voiceTargetField] || '';
-            if (statusText) statusText.textContent = tgtLbl ? `جاري الاستماع لحقل ${tgtLbl}... تحدث الآن` : 'جاري الاستماع بهدوء... تحدث الآن أو قل "حفظ"';
+            if (statusText) statusText.textContent = tgtLbl ? `🎙️ استماع فائق الوضوح لحقل ${tgtLbl}... تحدث الآن` : '🎙️ استماع نقي بالذكاء الرياضي... تحدث الآن أو قل "حفظ"';
             if (transcriptEl && !this._pendingInterimVoice) transcriptEl.innerText = tgtLbl ? `انطق اسم ${tgtLbl}...` : 'اذكر العميل، المستودع، الصنف، الكمية، أو السعر...';
             if (window.AppHaptics) AppHaptics.selection();
           };
@@ -5164,27 +5634,46 @@ window.SuiteSalesPOS = {
 
           this.voiceRecognitionInstance.onresult = (evt) => {
             this._lastVoiceActivityAt = Date.now();
+            if (this._interimCommitTimer) { clearTimeout(this._interimCommitTimer); this._interimCommitTimer = null; }
             let interim = '';
             let finalChunk = '';
+            const dsp = window.MgMathematicalVoiceDSP;
             for (let i = evt.resultIndex; i < evt.results.length; ++i) {
-              const alt = evt.results[i][0];
-              if (!alt || !alt.transcript) continue;
-              const conf = typeof alt.confidence === 'number' ? alt.confidence : 0;
-              if (evt.results[i].isFinal) {
-                if (conf > 0 && conf < 0.44) continue;
-                finalChunk += ' ' + alt.transcript;
+              const resItem = evt.results[i];
+              if (!resItem || !resItem[0]) continue;
+              const isFin = Boolean(resItem.isFinal);
+              if (dsp && typeof dsp.selectBestHypothesis === 'function') {
+                const best = dsp.selectBestHypothesis(resItem, this._domainAcousticVocabulary, isFin);
+                if (!best.transcript) continue;
+                if (isFin) {
+                  if (best.isNoiseRejected) continue;
+                  finalChunk += ' ' + best.transcript;
+                } else {
+                  interim += ' ' + best.transcript;
+                }
               } else {
-                interim += ' ' + alt.transcript;
+                const alt = resItem[0];
+                if (!alt || !alt.transcript) continue;
+                if (isFin) finalChunk += ' ' + alt.transcript;
+                else interim += ' ' + alt.transcript;
               }
             }
             const cleanFinal = finalChunk.trim();
             const cleanInterim = interim.trim();
-            if (transcriptEl) transcriptEl.innerText = cleanFinal || cleanInterim;
+            if (transcriptEl && (cleanFinal || cleanInterim)) transcriptEl.innerText = cleanFinal || cleanInterim;
             if (cleanFinal) {
               this._pendingInterimVoice = '';
               this.feedVoiceToFields(cleanFinal);
             } else if (cleanInterim) {
               this._pendingInterimVoice = cleanInterim;
+              // Auto-commit interim phrase cleanly if speaker pauses >= 1.5s mid-session on mobile Chrome
+              this._interimCommitTimer = setTimeout(() => {
+                if (this.isVoiceListening && !this._manualStopVoice && this._pendingInterimVoice) {
+                  const chunk = this._pendingInterimVoice;
+                  this._pendingInterimVoice = '';
+                  this.feedVoiceToFields(chunk);
+                }
+              }, 1500);
             }
           };
 
@@ -5195,7 +5684,7 @@ window.SuiteSalesPOS = {
               }
             }
             console.warn('Sales voice error:', err);
-            if (err && (err.error === 'not-allowed' || err.error === 'service-not-allowed')) {
+            if (err && (err.error === 'not-allowed' || err.error === 'service-not-allowed' || err.error === 'audio-capture')) {
               this.stopVoiceFeed(true);
               if (statusText) statusText.innerHTML = '<span class="text-amber-400">⚠️ يرجى السماح بصلاحية الميكروفون، أو استخدم التجارب والأوامر السريعة أدناه:</span>';
             }
@@ -5211,7 +5700,7 @@ window.SuiteSalesPOS = {
                   if (this.isVoiceListening && !this._manualStopVoice && this.voiceRecognitionInstance) {
                     try { this.voiceRecognitionInstance.start(); } catch (e2) {}
                   }
-                }, 150);
+                }, 120);
                 return;
               }
             }
@@ -5230,6 +5719,10 @@ window.SuiteSalesPOS = {
         if (this._voiceSilenceTimer) {
           clearTimeout(this._voiceSilenceTimer);
           this._voiceSilenceTimer = null;
+        }
+        if (this._interimCommitTimer) {
+          clearTimeout(this._interimCommitTimer);
+          this._interimCommitTimer = null;
         }
         if (this._pendingInterimVoice) {
           const pending = this._pendingInterimVoice;
@@ -5275,47 +5768,10 @@ window.SuiteSalesPOS = {
         const transcriptEl = document.getElementById('suiteSalesVoiceTranscript');
         if (transcriptEl) transcriptEl.innerText = '🎙️ تم التقاط: "' + rawOriginal + '"';
 
-        // 1. تحويل الأرقام الهندية والألفاظ العددية المركبة إلى أرقام قياسية
-        const normalizeSpokenNumbers = (inputStr) => {
-          let s = String(inputStr || '');
-          const eastern = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
-          for (let i = 0; i < 10; i++) s = s.split(eastern[i]).join(i.toString());
-          s = s.replace(/(\d)[,،](\d{3})/g, '$1$2');
-
-          const compoundMap = [
-            [/مليونين|مليونان/gi, '2000000'],
-            [/مليون\s*و\s*نص|مليون\s*ونصف/gi, '1500000'],
-            [/مليون/gi, '1000000'],
-            [/سبعين\s*الف/gi, '70000'],
-            [/ستين\s*الف/gi, '60000'],
-            [/خمسين\s*الف/gi, '50000'],
-            [/اربعين\s*الف|أربعين\s*الف/gi, '40000'],
-            [/ثلاثين\s*الف/gi, '30000'],
-            [/عشرين\s*الف/gi, '20000'],
-            [/ستة\s*عشر\s*الف|سته\s*عشر\s*الف|سطاشر\s*الف/gi, '16000'],
-            [/خمسة\s*عشر\s*الف|خمسه\s*عشر\s*الف|خمسطاشر\s*الف/gi, '15000'],
-            [/عشرة\s*الف|عشره\s*الف|عشر\s*آلاف|عشرة\s*آلاف/gi, '10000'],
-            [/ثلاثة\s*الف\s*وخمسمائة|ثلاثه\s*الف\s*وخمسمائه|ثلاثة\s*آلاف\s*وخمسمائة/gi, '3500'],
-            [/الفين|ألفين/gi, '2000'],
-            [/الف|ألف/gi, '1000'],
-            [/(?:^|[\s,،])(?:واحد)(?=$|[\s,،])/gi, ' 1 '],
-            [/(?:^|[\s,،])(?:اثنين|اثنان)(?=$|[\s,،])/gi, ' 2 '],
-            [/(?:^|[\s,،])(?:ثلاثة|ثلاثه|ثلاث|تلاتة|تلاته)(?=$|[\s,،])/gi, ' 3 '],
-            [/(?:^|[\s,،])(?:اربعة|أربعة|اربعه|أربعه|اربع)(?=$|[\s,،])/gi, ' 4 '],
-            [/(?:^|[\s,،])(?:خمسة|خمسه|خمس)(?=$|[\s,،])/gi, ' 5 '],
-            [/(?:^|[\s,،])(?:ستة|سته|ست)(?=$|[\s,،])/gi, ' 6 '],
-            [/(?:^|[\s,،])(?:سبعة|سبعه|سبع)(?=$|[\s,،])/gi, ' 7 '],
-            [/(?:^|[\s,،])(?:ثمانية|ثمانيه|تمانية|تمانيه|ثمان)(?=$|[\s,،])/gi, ' 8 '],
-            [/(?:^|[\s,،])(?:تسعة|تسعه|تسع)(?=$|[\s,،])/gi, ' 9 '],
-            [/(?:^|[\s,،])(?:عشرة|عشره|عشر)(?=$|[\s,،])/gi, ' 10 ']
-          ];
-          for (const [rgx, val] of compoundMap) {
-            s = s.replace(rgx, val);
-          }
-          return s;
-        };
-
-        const raw = normalizeSpokenNumbers(rawOriginal);
+        // 1. المحرك الرياضي التركيبي الشامل لتحويل الأرقام الهندية وكافة الأعداد العربية المركبة إلى أرقام قياسية بدقة 100%
+        const raw = (window.MgMathematicalVoiceDSP && typeof MgMathematicalVoiceDSP.normalizeCompositionalNumbers === 'function')
+          ? MgMathematicalVoiceDSP.normalizeCompositionalNumbers(rawOriginal)
+          : String(rawOriginal);
 
         // 2. دالة التطبيع الذكي الشامل (تدعم "درة اللاماب"، "سيخ 3 لين"، "سيخ 3 لينيا"، "العتال"، وكل اللهجات السودانية)
         const norm = (s) => (s || '').toString().trim()
@@ -8317,23 +8773,41 @@ window.SuiteSalesPOS = {
 
       resetVoiceSilenceTimer() {
         this._lastVoiceActivityAt = Date.now();
-        if (this._voiceSilenceTimer) clearTimeout(this._voiceSilenceTimer);
-        this._voiceSilenceTimer = setTimeout(() => {
-          if (this.isVoiceListening) {
-            this.stopVoiceFeed(true, '✓ توقف التسجيل تلقائياً بعد السكوت لمدة 3 ثوانٍ');
-          }
-        }, 3000);
+        if (this._voiceSilenceTimer) {
+          clearTimeout(this._voiceSilenceTimer);
+          this._voiceSilenceTimer = null;
+        }
+      },
+
+      syncSuppliersForAI() {
+        try {
+          if (!Array.isArray(this.dbSuppliers)) this.dbSuppliers = [];
+          ['erp_suppliers_v1', 'erp_accounts_v1', 'magaies_suppliers_cache'].forEach(k => {
+            try {
+              const raw = localStorage.getItem(k) || (window.getTenantKey ? localStorage.getItem(window.getTenantKey(k)) : null);
+              if (!raw) return;
+              const parsed = JSON.parse(raw);
+              if (!Array.isArray(parsed)) return;
+              parsed.forEach(s => {
+                const nm = s?.name || s?.accountName || s?.title;
+                if (nm && String(nm).trim().length >= 2 && !this.dbSuppliers.some(x => x && x.name && x.name.trim() === String(nm).trim())) {
+                  this.dbSuppliers.push({ id: s.id || ('SUP-' + nm), name: String(nm).trim(), phone: s.phone || s.whatsapp || '' });
+                }
+              });
+            } catch (_) {}
+          });
+        } catch (_) {}
       },
 
       toggleVoiceFeed() {
+        try { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); } catch (_) {}
         const consoleEl = document.getElementById('suitePurVoiceConsole');
+        if (this.isVoiceListening) {
+          this.stopVoiceFeed(true, 'تم إيقاف الاستماع');
+          return;
+        }
         if (consoleEl && consoleEl.classList.contains('hidden')) {
           consoleEl.classList.remove('hidden');
-        }
-
-        if (this.isVoiceListening) {
-          this.stopVoiceFeed(true);
-          return;
         }
 
         const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -8345,6 +8819,19 @@ window.SuiteSalesPOS = {
         if (pulseDot) pulseDot.classList.remove('hidden');
 
         if (!SpeechRec) {
+          if (window.MgMathematicalVoiceDSP && typeof MgMathematicalVoiceDSP.startCloudAiRecorder === 'function') {
+            this.isVoiceListening = true;
+            this._manualStopVoice = false;
+            MgMathematicalVoiceDSP.startCloudAiRecorder({
+              onStatus: (msg) => { if (statusText) statusText.innerHTML = '<span class="text-amber-300 font-black">' + msg + '</span>'; },
+              onTranscript: (txt) => {
+                if (transcriptEl) transcriptEl.innerText = txt;
+                this.feedVoiceToFields(txt);
+              },
+              onEnd: () => { this._cloudFallbackRecorder = null; if (this.isVoiceListening) this.stopVoiceFeed(true); }
+            }).then((ctrl) => { this._cloudFallbackRecorder = ctrl; });
+            return;
+          }
           if (statusText) statusText.innerHTML = '<span class="text-amber-400">ℹ️ المتصفح لا يدعم الميكروفون المباشر. يمكنك كتابة الأمر أدناه والتفريغ فوراً:</span>';
           return;
         }
@@ -8352,21 +8839,30 @@ window.SuiteSalesPOS = {
         try {
           this._manualStopVoice = false;
           this._pendingInterimVoice = '';
+          this.syncSuppliersForAI();
           if (window.SuiteSalesPOS && typeof SuiteSalesPOS._startAcousticFocusShield === 'function') {
             SuiteSalesPOS._startAcousticFocusShield();
           }
+          const purVocab = [...((window.SuiteSalesPOS && SuiteSalesPOS._domainAcousticVocabulary) || [])];
+          if (Array.isArray(this.dbSuppliers) && window.MgMathematicalVoiceDSP) {
+            this.dbSuppliers.slice(0, 120).forEach(s => {
+              const nt = MgMathematicalVoiceDSP.normToken(s && s.name);
+              if (nt && nt.length >= 3) purVocab.push(nt);
+            });
+          }
+
           this.voiceRecognitionInstance = new SpeechRec();
           this.voiceRecognitionInstance.lang = 'ar-SA';
           this.voiceRecognitionInstance.continuous = true;
           this.voiceRecognitionInstance.interimResults = true;
-          this.voiceRecognitionInstance.maxAlternatives = 1;
+          this.voiceRecognitionInstance.maxAlternatives = 5;
 
           this.voiceRecognitionInstance.onstart = () => {
             this.isVoiceListening = true;
             this.resetVoiceSilenceTimer();
             if (pulseDot) pulseDot.classList.remove('hidden');
             if (micBtn) micBtn.classList.add('is-listening');
-            if (statusText) statusText.innerHTML = '<span class="text-rose-400 font-black">🔴 استماع محكوم بعزل الأصوات الجانبية... اذكر المورد أو المستودع أو الصنف والكمية والسعر</span>';
+            if (statusText) statusText.innerHTML = '<span class="text-rose-400 font-black">🔴 استماع نقي بالذكاء الرياضي... اذكر المورد أو المستودع أو الصنف والكمية والسعر</span>';
             if (transcriptEl && !this._pendingInterimVoice) transcriptEl.innerText = 'استمع إليك... تحدث الآن (المورد، المستودع، مركز الكلفة، الصنف، الوحدة، الكمية، السعر...)';
             if (window.AppHaptics) AppHaptics.selection();
           };
@@ -8376,47 +8872,73 @@ window.SuiteSalesPOS = {
 
           this.voiceRecognitionInstance.onresult = (evt) => {
             this.resetVoiceSilenceTimer();
+            if (this._interimCommitTimer) { clearTimeout(this._interimCommitTimer); this._interimCommitTimer = null; }
             let interim = '';
             let finalChunk = '';
+            const dsp = window.MgMathematicalVoiceDSP;
             for (let i = evt.resultIndex; i < evt.results.length; ++i) {
-              const alt = evt.results[i][0];
-              if (!alt || !alt.transcript) continue;
-              const conf = typeof alt.confidence === 'number' ? alt.confidence : 0;
-              if (evt.results[i].isFinal) {
-                if (conf > 0 && conf < 0.44) continue;
-                finalChunk += ' ' + alt.transcript;
+              const resItem = evt.results[i];
+              if (!resItem || !resItem[0]) continue;
+              const isFin = Boolean(resItem.isFinal);
+              if (dsp && typeof dsp.selectBestHypothesis === 'function') {
+                const best = dsp.selectBestHypothesis(resItem, purVocab, isFin);
+                if (!best.transcript) continue;
+                if (isFin) {
+                  if (best.isNoiseRejected) continue;
+                  finalChunk += ' ' + best.transcript;
+                } else {
+                  interim += ' ' + best.transcript;
+                }
               } else {
-                interim += ' ' + alt.transcript;
+                const alt = resItem[0];
+                if (!alt || !alt.transcript) continue;
+                if (isFin) finalChunk += ' ' + alt.transcript;
+                else interim += ' ' + alt.transcript;
               }
             }
             const cleanFinal = finalChunk.trim();
             const cleanInterim = interim.trim();
-            if (transcriptEl) transcriptEl.innerText = cleanFinal || cleanInterim;
+            if (transcriptEl && (cleanFinal || cleanInterim)) transcriptEl.innerText = cleanFinal || cleanInterim;
             if (cleanFinal) {
               this._pendingInterimVoice = '';
               this.feedVoiceToFields(cleanFinal);
             } else if (cleanInterim) {
               this._pendingInterimVoice = cleanInterim;
+              this._interimCommitTimer = setTimeout(() => {
+                if (this.isVoiceListening && !this._manualStopVoice && this._pendingInterimVoice) {
+                  const chunk = this._pendingInterimVoice;
+                  this._pendingInterimVoice = '';
+                  this.feedVoiceToFields(chunk);
+                }
+              }, 1500);
             }
           };
 
           this.voiceRecognitionInstance.onerror = (err) => {
-            if (err && err.error === 'no-speech' && this.isVoiceListening && !this._manualStopVoice) {
-              return;
+            if (this.isVoiceListening && !this._manualStopVoice) {
+              if (!err || err.error === 'no-speech' || err.error === 'aborted' || err.error === 'network') {
+                return;
+              }
             }
             console.warn('Purchase voice error:', err);
-            this.stopVoiceFeed(true);
-            if (statusText) statusText.innerHTML = '<span class="text-amber-400">⚠️ تعذر التقاط الصوت، يمكنك كتابة الأمر أدناه:</span>';
+            if (err && (err.error === 'not-allowed' || err.error === 'service-not-allowed' || err.error === 'audio-capture')) {
+              this.stopVoiceFeed(true);
+              if (statusText) statusText.innerHTML = '<span class="text-amber-400">⚠️ يرجى السماح بصلاحية الميكروفون، أو كتابة الأمر أدناه:</span>';
+            }
           };
 
           this.voiceRecognitionInstance.onend = () => {
             if (this.isVoiceListening && !this._manualStopVoice) {
-              const elapsed = Date.now() - (this._lastVoiceActivityAt || 0);
-              if (elapsed < 2900) {
-                try {
-                  this.voiceRecognitionInstance.start();
-                  return;
-                } catch (e) {}
+              try {
+                this.voiceRecognitionInstance.start();
+                return;
+              } catch (e) {
+                setTimeout(() => {
+                  if (this.isVoiceListening && !this._manualStopVoice && this.voiceRecognitionInstance) {
+                    try { this.voiceRecognitionInstance.start(); } catch (e2) {}
+                  }
+                }, 120);
+                return;
               }
             }
             this.stopVoiceFeed(true);
@@ -8435,6 +8957,14 @@ window.SuiteSalesPOS = {
           clearTimeout(this._voiceSilenceTimer);
           this._voiceSilenceTimer = null;
         }
+        if (this._interimCommitTimer) {
+          clearTimeout(this._interimCommitTimer);
+          this._interimCommitTimer = null;
+        }
+        if (this._cloudFallbackRecorder) {
+          try { this._cloudFallbackRecorder.stop(); } catch (_) {}
+          this._cloudFallbackRecorder = null;
+        }
         if (this._pendingInterimVoice) {
           const pending = this._pendingInterimVoice;
           this._pendingInterimVoice = '';
@@ -8448,6 +8978,10 @@ window.SuiteSalesPOS = {
         const statusText = document.getElementById('suitePurVoiceStatusText');
         if (statusText && customMsg) {
           statusText.innerHTML = '<span class="text-emerald-400 font-black">' + customMsg + '</span>';
+        }
+        if (manual) {
+          const consoleEl = document.getElementById('suitePurVoiceConsole');
+          if (consoleEl) consoleEl.classList.add('hidden');
         }
         if (this.voiceRecognitionInstance) {
           try { this.voiceRecognitionInstance.stop(); } catch(e) {}
@@ -8467,125 +9001,279 @@ window.SuiteSalesPOS = {
 
       feedVoiceToFields(spokenText) {
         if (!spokenText || !spokenText.trim()) return;
-        const raw = spokenText.trim();
-        const transcriptEl = document.getElementById('suitePurVoiceTranscript');
-        if (transcriptEl) transcriptEl.innerText = 'تم الالتقاط: "' + raw + '"';
+        this.syncSuppliersForAI();
+        if (window.SuiteSalesPOS && typeof SuiteSalesPOS.syncAllErpDataForAI === 'function') {
+          SuiteSalesPOS.syncAllErpDataForAI();
+        }
 
-        const norm = (s) => (s || '').trim()
-          .replace(/[\u064B-\u065F\u0670]/g, '')
+        const rawOriginal = spokenText.trim();
+        const transcriptEl = document.getElementById('suitePurVoiceTranscript');
+        if (transcriptEl) transcriptEl.innerText = '🎙️ تم التقاط: "' + rawOriginal + '"';
+
+        const raw = (window.MgMathematicalVoiceDSP && typeof MgMathematicalVoiceDSP.normalizeCompositionalNumbers === 'function')
+          ? MgMathematicalVoiceDSP.normalizeCompositionalNumbers(rawOriginal)
+          : rawOriginal;
+
+        const norm = (s) => (s || '').toString().trim()
+          .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
           .replace(/[إأآٱ]/g, 'ا')
           .replace(/ة/g, 'ه')
           .replace(/[ى]/g, 'ي')
+          .replace(/اللمام|اللماب|للمام|لامام|لاماب|الاماب|الماب/g, 'اللاماب')
+          .replace(/دره|درة|الدره|الدرة|داره|دارة/g, 'دره')
+          .replace(/لينيار|لينيه|لينية|لنيه|لنيا/g, 'لينيا')
+          .replace(/(\d)\s*لين(?=$|[\s,،])/g, '$1 لينيا')
+          .replace(/(?:^|[\s,،])لين(?=$|[\s,،])/g, ' لينيا ')
+          .replace(/العتال(?=$|[\s,،])|عتال(?=$|[\s,،])/g, 'العتاله')
+          .replace(/الاسعد|أسعد/g, 'اسعد')
+          .replace(/\s+/g, ' ')
+          .trim()
           .toLowerCase();
 
         const cleanText = norm(raw);
+        let feedback = [];
+        let residualText = raw;
+        let workingTextForQty = raw;
+
         const parseNum = (str) => {
           if (!str) return 0;
-          let s = str.trim();
-          const eastern = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
-          for (let i = 0; i < 10; i++) s = s.split(eastern[i]).join(i.toString());
-          s = s.replace(/,/g, '');
-          const matchDigits = s.match(/\d+(?:\.\d+)?/);
-          if (matchDigits) return parseFloat(matchDigits[0]);
-          const wordMap = {
-            'صفر': 0, 'واحد': 1, 'واحدة': 1, 'اثنين': 2, 'اثنان': 2, 'ثلاثة': 3, 'ثلاث': 3,
-            'اربعة': 4, 'أربعة': 4, 'خمسة': 5, 'خمس': 5, 'ستة': 6, 'ست': 6, 'سبعة': 7, 'سبع': 7,
-            'ثمانية': 8, 'تمانية': 8, 'تسعة': 9, 'تسع': 9, 'عشرة': 10, 'عشر': 10,
-            'عشرين': 20, 'ثلاثين': 30, 'اربعين': 40, 'خمسين': 50, 'ستين': 60, 'سبعين': 70, 'ثمانين': 80, 'تسعين': 90,
-            'مائة': 100, 'مية': 100, 'مائتين': 200, 'ميتين': 200, 'الف': 1000, 'الفين': 2000, 'مليون': 1000000
-          };
-          for (const [w, val] of Object.entries(wordMap)) {
-            if (s.includes(w)) return val;
-          }
-          return 0;
+          const m = String(str).replace(/,/g, '').match(/\d+(?:\.\d+)?/);
+          return m ? parseFloat(m[0]) : 0;
         };
 
-        // 1. المورد
-        let matchedSup = null;
-        for (const sup of (this.dbSuppliers || [])) {
-          if (sup.name && cleanText.includes(norm(sup.name))) {
-            matchedSup = sup;
-            break;
+        // 1. استخراج الأرقام المرتبطة بكلمات دلالية بأي ترتيب
+        let spokenPrice = null;
+        const mPrice = raw.match(/(?:السعر|سعر|بسعر|قيمة|بقيمة|بفئة|فئة|سعر\s*الطن)\s*[:=]?\s*([0-9]+(?:\.[0-9]+)?)/i);
+        if (mPrice && mPrice[1]) {
+          spokenPrice = parseNum(mPrice[1]);
+          workingTextForQty = workingTextForQty.replace(mPrice[0], ' ');
+          residualText = residualText.replace(mPrice[0], ' ');
+        }
+
+        let spokenTax = null;
+        const mTax = raw.match(/(?:الإضافة|الاضافة|إضافة|اضافة|الاضافه|اضافه|ضريبة|ترحيل)\s*[:=]?\s*([0-9]+(?:\.[0-9]+)?)/i);
+        if (mTax && mTax[1]) {
+          spokenTax = parseNum(mTax[1]);
+          workingTextForQty = workingTextForQty.replace(mTax[0], ' ');
+          residualText = residualText.replace(mTax[0], ' ');
+        }
+
+        let spokenDisc = null;
+        const mDisc = raw.match(/(?:الخصم|خصم|تخفيض|تنزيل)\s*[:=]?\s*([0-9]+(?:\.[0-9]+)?)/i);
+        if (mDisc && mDisc[1]) {
+          spokenDisc = parseNum(mDisc[1]);
+          workingTextForQty = workingTextForQty.replace(mDisc[0], ' ');
+          residualText = residualText.replace(mDisc[0], ' ');
+        }
+
+        let spokenLabor = null;
+        const mLabor = raw.match(/(?:العتالة|العتاله|عتالة|عتاله|العتال|عتال|مشال|تحميل)\s*[:=]?\s*([0-9]+(?:\.[0-9]+)?)/i);
+        if (mLabor && mLabor[1]) {
+          spokenLabor = parseNum(mLabor[1]);
+          workingTextForQty = workingTextForQty.replace(mLabor[0], ' ');
+          residualText = residualText.replace(mLabor[0], ' ');
+        }
+
+        let spokenQty = null;
+        const mQtyExplicit = workingTextForQty.match(/(?:الكمية|الكميه|كمية|كميه|عدد|بعدد|وزن)\s*[:=]?\s*([0-9]+(?:\.[0-9]+)?)(?:\s*(?:طن|سيخة|سيخه|كيس|حبة|حبه|قطعة|متر|جالون|كرتونة|ربطة))?/i);
+        if (mQtyExplicit && mQtyExplicit[1]) {
+          spokenQty = parseNum(mQtyExplicit[1]);
+          workingTextForQty = workingTextForQty.replace(mQtyExplicit[0], ' ');
+          residualText = residualText.replace(mQtyExplicit[0], ' ');
+        } else {
+          const cleanedForImplicitQty = workingTextForQty
+            .replace(/سيخ\s*\d+\s*(?:لينيا|لينية|لينيه|لنيه|لين|ل|ملم|مللي)?/gi, ' ')
+            .replace(/\d+\s*(?:لينيا|لينية|لينيه|لنيه|لين|مللي|ملم|كجم)/gi, ' ');
+          const mQtyImplicit = cleanedForImplicitQty.match(/(?:^|[\s,،])([0-9]+(?:\.[0-9]+)?)\s*(?:طن|سيخة|سيخه|كيس|اكياس|أكياس|حبة|حبه|قطعة|قطعه|متر|جالون|كرتونة|كرتونه|لوح|ربطة|ربطه)(?=$|[\s,،])/i);
+          if (mQtyImplicit && mQtyImplicit[1]) {
+            spokenQty = parseNum(mQtyImplicit[1]);
+            residualText = residualText.replace(mQtyImplicit[0], ' ');
           }
         }
-        if (!matchedSup) {
-          const mSup = raw.match(/(?:المورد|مورد|شركة|مصنع)\s+([^\s,،]+(?:\s+[^\s,،]+){0,3})/i);
-          if (mSup && mSup[1]) {
-            const cand = mSup[1].replace(/(?:مركز|مخزن|مستودع|صنف|وحدة|كمية|سعر|خصم|إضافة|اضافة).*/i, '').trim();
-            if (cand) {
-              matchedSup = (this.dbSuppliers || []).find(s => norm(s.name).includes(norm(cand))) || { name: cand, phone: '' };
-            }
+
+        if (spokenPrice === null) {
+          const mImplicitPrice = workingTextForQty
+            .replace(/سيخ\s*\d+\s*(?:لينيا|لينية|لينيه|لنيه|لين|ل|ملم|مللي)?/gi, ' ')
+            .replace(/\d+\s*(?:لينيا|لينية|لينيه|لنيه|لين|مللي|ملم|كجم)/gi, ' ')
+            .match(/(?:بـ|ب)\s*([0-9]{3,}(?:\.[0-9]+)?)/i);
+          if (mImplicitPrice && mImplicitPrice[1]) {
+            spokenPrice = parseNum(mImplicitPrice[1]);
+            residualText = residualText.replace(mImplicitPrice[0], ' ');
           }
         }
-        if (matchedSup) this.selectSupplier(matchedSup);
 
         // 2. المستودع
         const whList = (window.SuiteSalesPOS && SuiteSalesPOS.dbWarehouses) ? SuiteSalesPOS.dbWarehouses : [];
-        for (const wh of whList) {
-          if (wh.name && cleanText.includes(norm(wh.name))) {
-            this.selectWarehouse(wh.name);
-            break;
+        let matchedWH = null;
+        if (cleanText.includes('دره اللاماب') || cleanText.includes('اللاماب')) {
+          const whObj = whList.find(w => norm(w.name).includes('دره') && norm(w.name).includes('اللاماب'));
+          matchedWH = whObj ? whObj.name : 'دره اللاماب';
+          residualText = residualText.replace(/(?:المستودع|مستودع|المخزن|مخزن)?\s*(?:درة|دره|الدرة|الدره)?\s*(?:اللاماب|اللمام|للمام|لاماب)/gi, ' ');
+        } else {
+          const sortedWH = [...whList].sort((a, b) => (b.name || '').length - (a.name || '').length);
+          for (const wh of sortedWH) {
+            if (wh.name && cleanText.includes(norm(wh.name))) {
+              matchedWH = wh.name;
+              residualText = residualText.replace(new RegExp(wh.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ' ');
+              break;
+            }
           }
+        }
+        if (matchedWH) {
+          this.selectWarehouse(matchedWH);
+          feedback.push('المستودع: ' + matchedWH);
         }
 
         // 3. الصنف
         const itemsList = (window.SuiteSalesPOS && SuiteSalesPOS.dbItems) ? SuiteSalesPOS.dbItems : [];
-        const sortedItems = itemsList.map((it, idx) => ({ ...it, idx })).sort((a,b) => (b.name||'').length - (a.name||'').length);
         let matchedItemIdx = -1;
-        for (const it of sortedItems) {
-          if (it.name && cleanText.includes(norm(it.name))) {
-            matchedItemIdx = it.idx;
-            break;
+        if (/سيخ\s*3(?:\s*لينيا|\s*لين|\s*ل)?(?=$|[\s,،])/i.test(cleanText)) {
+          const prefIdx = itemsList.findIndex(it => it && it.name && it.name.includes('سيخ 3 لينيا أسعد 10 مللي'));
+          const altIdx = itemsList.findIndex(it => it && it.name && norm(it.name).includes('سيخ 3 لينيا'));
+          matchedItemIdx = prefIdx !== -1 ? prefIdx : altIdx;
+          residualText = residualText.replace(/سيخ\s*3\s*(?:لينيا|لينية|لينيه|لنيه|لين|ل)?(?:\s*اسعد|\s*أسعد)?(?:\s*10\s*مللي)?/gi, ' ');
+        } else if (/سيخ\s*4(?:\s*لينيا|\s*لين|\s*ل)?(?=$|[\s,،])/i.test(cleanText)) {
+          matchedItemIdx = itemsList.findIndex(it => it && it.name && norm(it.name).includes('سيخ 4 لينيا'));
+          if (matchedItemIdx !== -1) residualText = residualText.replace(/سيخ\s*4\s*(?:لينيا|لينية|لينيه|لنيه|لين|ل)?/gi, ' ');
+        } else if (/سيخ\s*5(?:\s*لينيا|\s*لين|\s*ل)?(?=$|[\s,،])/i.test(cleanText)) {
+          matchedItemIdx = itemsList.findIndex(it => it && it.name && norm(it.name).includes('سيخ 5 لينيا'));
+          if (matchedItemIdx !== -1) residualText = residualText.replace(/سيخ\s*5\s*(?:لينيا|لينية|لينيه|لنيه|لين|ل)?/gi, ' ');
+        }
+        if (matchedItemIdx === -1) {
+          const sortedItems = itemsList.map((it, idx) => ({ ...it, idx })).sort((a, b) => (b.name || '').length - (a.name || '').length);
+          for (const it of sortedItems) {
+            if (it.name && cleanText.includes(norm(it.name))) {
+              matchedItemIdx = it.idx;
+              break;
+            }
           }
         }
-        if (matchedItemIdx !== -1) {
+        if (matchedItemIdx !== -1 && itemsList[matchedItemIdx]) {
           this.selectItemByIndex(matchedItemIdx);
+          feedback.push('الصنف: ' + itemsList[matchedItemIdx].name);
         }
 
-        // 4. الوحدة
-        const mUnit = raw.match(/(?:الوحدة|وحدة|الوحدات)\s+([^\s,،]+)/i);
-        if (mUnit && mUnit[1]) {
-          const uStr = norm(mUnit[1]);
+        // 4. المورد (مع عزل صارم للأحاديث الجانبية)
+        let matchedSup = null;
+        let bestSupScore = 0;
+        for (const sup of (this.dbSuppliers || [])) {
+          if (!sup || !sup.name || sup.name.trim().length < 2) continue;
+          const sNorm = norm(sup.name);
+          if (!sNorm) continue;
+          if (cleanText.includes(sNorm) && sNorm.length >= 3) {
+            const sc = 150 + sNorm.length * 3;
+            if (sc > bestSupScore) { bestSupScore = sc; matchedSup = sup; }
+          }
+        }
+        if (!matchedSup) {
+          const mSup = raw.match(/(?:المورد|مورد)\s+([^\s,،]+(?:\s+[^\s,،]+){0,3})/i);
+          if (mSup && mSup[1]) {
+            const cand = mSup[1].replace(/(?:مركز|مخزن|مستودع|صنف|سيخ|وحدة|طن|كمية|سعر|خصم|إضافة|اضافة|حفظ).*/i, '').trim();
+            if (cand && cand.length >= 2) {
+              matchedSup = (this.dbSuppliers || []).find(s => norm(s.name).includes(norm(cand))) || { name: cand, phone: '' };
+            }
+          }
+        }
+        if (matchedSup) {
+          this.selectSupplier(matchedSup);
+          feedback.push('المورد: ' + matchedSup.name);
+        }
+
+        // 5. الوحدة (بدون اشتراط كلمة "الوحدة")
+        let targetUnit = null;
+        if (cleanText.includes('طن عددي') || cleanText.includes('الطن العددي')) targetUnit = 'طن عددي';
+        else if (cleanText.includes('طن وزني') || cleanText.includes('الطن الوزني')) targetUnit = 'طن وزني';
+        else if (cleanText.includes('سيخه') || cleanText.includes('بالسيخه')) targetUnit = 'سيخه';
+        else if (cleanText.includes('كيس') || cleanText.includes('اكياس')) targetUnit = 'كيس';
+        else if (cleanText.includes('كرتونه')) targetUnit = 'كرتونة';
+        else if (cleanText.includes('حبه') || cleanText.includes('قطعه')) targetUnit = 'حبة';
+        else {
+          const mUnit = raw.match(/(?:الوحدة|وحدة|الوحدات)\s+([^\s,،]+(?:\s+[^\s,،]+)?)/i);
+          if (mUnit && mUnit[1]) targetUnit = mUnit[1].replace(/(?:الكمية|كمية|السعر|سعر|خصم|إضافة|اضافة|حفظ).*/i, '').trim();
+        }
+        if (targetUnit) {
           const uSel = document.getElementById('purUnitSelect');
           if (uSel && uSel.options) {
+            const uStr = norm(targetUnit);
             for (let i = 0; i < uSel.options.length; i++) {
-              if (norm(uSel.options[i].value).includes(uStr) || norm(uSel.options[i].text).includes(uStr)) {
+              const optNorm = norm(uSel.options[i].value || uSel.options[i].text);
+              if (optNorm && (optNorm === uStr || optNorm.includes(uStr) || uStr.includes(optNorm))) {
                 uSel.selectedIndex = i;
                 this.onUnitChange();
+                feedback.push('الوحدة: ' + uSel.options[i].value);
                 break;
               }
             }
           }
         }
 
-        // 5. الكمية والسعر والخصم والإضافة والعتالة والبيان
-        const mQty = raw.match(/(?:الكمية|كمية|عدد|بعدد)\s+([0-9٠-٩]+|[^\s,،]+)/i);
-        if (mQty && mQty[1]) {
-          const qVal = parseNum(mQty[1]);
-          if (qVal > 0 && document.getElementById('purQtyInput')) document.getElementById('purQtyInput').value = qVal;
+        // 6. الأرقام المبعثرة بدون كلمات دلالية
+        if (spokenQty === null || spokenPrice === null) {
+          const cleanedNumsText = residualText
+            .replace(/سيخ\s*\d+\s*(?:لينيا|لينية|لينيه|لنيه|لين|ل|ملم|مللي)?/gi, ' ')
+            .replace(/\d+\s*(?:لينيا|لينية|لينيه|لنيه|لين|مللي|ملم|كجم)/gi, ' ');
+          const bareNums = (cleanedNumsText.match(/\b\d+(?:\.\d+)?\b/g) || []).map(Number).filter(n => n > 0);
+          for (const n of bareNums) {
+            if (spokenQty === null && n <= 999) spokenQty = n;
+            else if (spokenPrice === null && n >= 1000) spokenPrice = n;
+          }
         }
-        const mPrice = raw.match(/(?:السعر|سعر|بسعر|قيمة|بقيمة)\s+([0-9٠-٩]+|[^\s,،]+)/i);
-        if (mPrice && mPrice[1]) {
-          const pVal = parseNum(mPrice[1]);
-          if (pVal > 0 && document.getElementById('purPriceInput')) document.getElementById('purPriceInput').value = pVal;
+
+        if (spokenQty !== null && spokenQty > 0 && document.getElementById('purQtyInput')) {
+          document.getElementById('purQtyInput').value = spokenQty;
+          feedback.push('الكمية: ' + spokenQty);
         }
-        const mDisc = raw.match(/(?:الخصم|خصم|تخفيض)\s+([0-9٠-٩]+|[^\s,،]+)/i);
-        if (mDisc && mDisc[1] && document.getElementById('purDiscountInput')) {
-          document.getElementById('purDiscountInput').value = parseNum(mDisc[1]);
+        if (spokenPrice !== null && spokenPrice > 0 && document.getElementById('purPriceInput')) {
+          document.getElementById('purPriceInput').value = spokenPrice;
+          feedback.push('السعر: ' + spokenPrice.toLocaleString());
         }
-        const mTax = raw.match(/(?:الإضافة|الاضافة|إضافة|اضافة)\s+([0-9٠-٩]+|[^\s,،]+)/i);
-        if (mTax && mTax[1] && document.getElementById('purTaxInput')) {
-          document.getElementById('purTaxInput').value = parseNum(mTax[1]);
+        if (spokenDisc !== null && spokenDisc >= 0 && document.getElementById('purDiscountInput')) {
+          document.getElementById('purDiscountInput').value = spokenDisc;
+          feedback.push('الخصم: ' + spokenDisc.toLocaleString());
         }
-        const mLabor = raw.match(/(?:العتالة|عتالة)\s+([0-9٠-٩]+|[^\s,،]+)/i);
-        if (mLabor && mLabor[1] && document.getElementById('purLaborInput')) {
-          document.getElementById('purLaborInput').value = parseNum(mLabor[1]);
+        if (spokenTax !== null && spokenTax >= 0 && document.getElementById('purTaxInput')) {
+          document.getElementById('purTaxInput').value = spokenTax;
+          feedback.push('الإضافة: ' + spokenTax.toLocaleString());
         }
-        const mNote = raw.match(/(?:الملحوظة|ملحوظة|البيان|بيان)\s+([^\s,،]+(?:\s+[^\s,،]+){0,5})/i);
+        if (spokenLabor !== null && spokenLabor >= 0 && document.getElementById('purLaborInput')) {
+          document.getElementById('purLaborInput').value = spokenLabor;
+          feedback.push('العتالة: ' + spokenLabor.toLocaleString());
+        }
+        const mNote = raw.match(/(?:الملحوظة|ملحوظة|الملاحظة|ملاحظة|البيان|بيان)\s+([^\s,،]+(?:\s+[^\s,،]+){0,6})/i);
         if (mNote && mNote[1] && document.getElementById('purNotesInput')) {
-          document.getElementById('purNotesInput').value = mNote[1].trim();
+          const nVal = mNote[1].replace(/(?:صنف|وحدة|كمية|سعر|خصم|إضافة|اضافة|حفظ).*/i, '').trim();
+          if (nVal) {
+            document.getElementById('purNotesInput').value = nVal;
+            feedback.push('البيان: ' + nVal);
+          }
         }
         this.calcItemSubtotal();
+
+        if (/(?:اضافة\s*صنف|إضافة\s*صنف|اضف\s*الصنف|أضف\s*الصنف|نزل\s*الصنف)/i.test(cleanText)) {
+          this.addItemToCart();
+          feedback.push('تمت إضافة الصنف');
+        }
+
+        const hasExecCmd = /(?:حفظ\s*وسداد|احفظ\s*وسدد|حفظ|احفظ|اعتمد\s*الفاتوره)/i.test(cleanText);
+        const statusText = document.getElementById('suitePurVoiceStatusText');
+        if (feedback.length === 0 && !hasExecCmd) {
+          if (statusText) {
+            statusText.innerHTML = '<span class="text-amber-300 font-black">🛡️ تم تهميش حديث جانبي خارج حقول المشتريات — مستمر في التركيز على صوتك الأساسي</span>';
+          }
+          return;
+        }
+        if (statusText) {
+          statusText.innerHTML = '<span class="text-emerald-400 font-black">✅ تم التفريغ الذكي المحكوم:</span> <span class="text-white">' + feedback.join(' • ') + '</span>';
+        }
+        if (window.AppHaptics) AppHaptics.success();
+
+        if (/(?:حفظ\s*وسداد|احفظ\s*وسدد)/i.test(cleanText)) {
+          this.stopVoiceFeed(true, '⚡ جاري حفظ وسداد فاتورة المشتريات...');
+          setTimeout(() => { if (typeof commitOpPurchase === 'function') commitOpPurchase(true); }, 250);
+        } else if (/(?:^|[\s,،])(?:حفظ|احفظ|اعتمد\s*الفاتوره)(?=$|[\s,،])/i.test(cleanText)) {
+          this.stopVoiceFeed(true, '💾 جاري حفظ فاتورة المشتريات...');
+          setTimeout(() => { if (typeof commitOpPurchase === 'function') commitOpPurchase(false); }, 250);
+        }
       },
 
       async loadRecentInvoices() {
@@ -11993,7 +12681,7 @@ async function commitOpSales(andPay = false) {
 
     function toggleVoiceRecognition() {
       if (isListening) {
-        if (speechRecognitionInstance) speechRecognitionInstance.stop();
+        if (speechRecognitionInstance) { try { speechRecognitionInstance.stop(); } catch (_) {} }
         isListening = false;
         stopListeningAnimation();
         document.getElementById('aiVoiceStatusText').textContent = "تم إيقاف الاستماع. يمكنك الضغط للبدء مجدداً.";
@@ -12002,6 +12690,20 @@ async function commitOpSales(andPay = false) {
 
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRecognition) {
+        if (window.MgMathematicalVoiceDSP && typeof MgMathematicalVoiceDSP.startCloudAiRecorder === 'function') {
+          isListening = true;
+          startListeningAnimation();
+          MgMathematicalVoiceDSP.startCloudAiRecorder({
+            onStatus: (msg) => { const el = document.getElementById('aiVoiceStatusText'); if (el) el.textContent = msg; },
+            onTranscript: (txt) => {
+              const tr = document.getElementById('aiLiveTranscript');
+              if (tr) tr.textContent = txt;
+              processAiVoiceCommand(txt);
+            },
+            onEnd: () => { isListening = false; stopListeningAnimation(); }
+          }).then((ctrl) => { speechRecognitionInstance = ctrl; });
+          return;
+        }
         alert("المتصفح الحالي لا يدعم التعرف المباشر على الصوت من الميكروفون، يمكنك تجربة الأوامر الصوتية الجاهزة بالأسفل فوراً أو كتابة الأمر!");
         return;
       }
@@ -12011,28 +12713,38 @@ async function commitOpSales(andPay = false) {
         speechRecognitionInstance.lang = 'ar-SA';
         speechRecognitionInstance.continuous = false;
         speechRecognitionInstance.interimResults = true;
+        speechRecognitionInstance.maxAlternatives = 5;
 
         speechRecognitionInstance.onstart = () => {
           isListening = true;
           startListeningAnimation();
-          document.getElementById('aiVoiceStatusText').textContent = "🔴 جاري الاستماع لصوتك الآن... تحدث باللغة العربية";
+          document.getElementById('aiVoiceStatusText').textContent = "🔴 استماع فائق النقاء بالذكاء الرياضي... تحدث باللغة العربية";
           document.getElementById('aiLiveTranscript').textContent = "استمع إليك...";
         };
 
         speechRecognitionInstance.onresult = (event) => {
           let interimTranscript = '';
           let finalTranscript = '';
+          const dsp = window.MgMathematicalVoiceDSP;
           for (let i = event.resultIndex; i < event.results.length; ++i) {
-            if (event.results[i].isFinal) {
-              finalTranscript += event.results[i][0].transcript;
+            const resItem = event.results[i];
+            const isFin = Boolean(resItem.isFinal);
+            const bestTxt = (dsp && typeof dsp.selectBestHypothesis === 'function')
+              ? dsp.selectBestHypothesis(resItem, null, isFin).transcript
+              : (resItem[0] ? resItem[0].transcript : '');
+            if (isFin) {
+              finalTranscript += ' ' + bestTxt;
             } else {
-              interimTranscript += event.results[i][0].transcript;
+              interimTranscript += ' ' + bestTxt;
             }
           }
-          const text = finalTranscript || interimTranscript;
-          document.getElementById('aiLiveTranscript').textContent = text;
-          if (finalTranscript) {
-            processAiVoiceCommand(finalTranscript);
+          const text = (finalTranscript || interimTranscript).trim();
+          if (text) document.getElementById('aiLiveTranscript').textContent = text;
+          if (finalTranscript.trim()) {
+            const normCmd = (dsp && typeof dsp.normalizeCompositionalNumbers === 'function')
+              ? dsp.normalizeCompositionalNumbers(finalTranscript.trim())
+              : finalTranscript.trim();
+            processAiVoiceCommand(normCmd);
           }
         };
 

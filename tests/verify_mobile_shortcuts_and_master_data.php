@@ -135,6 +135,9 @@ $deskPos = strpos($msHtml, 'id="row2DesktopSwitchBtn"');
 ok($boursePos !== false && $fxPos !== false && $deskPos !== false && $boursePos < $fxPos && $fxPos < $deskPos && strpos($mlb, '#row2OperationalBar > #quickFxRateHeaderBtn.row2-dollar-distinct') !== false, 'v213 Row 2 exact sequence: الكاميرا → الإيميل → الجرس → الحاسبة → البورصة → الدولار → التبديل with الدولار == السيطرة');
 ok(strpos($mlb, 'body:has(.mobile-app-wrapper)') !== false && strpos($mlb, 'border-bottom: 4.2px solid var(--pos-key-btm) !important') !== false && strpos($mlb, '.pos-added-item-card:nth-child(odd)') !== false && strpos($mlb, '.pos-added-item-card:nth-child(even)') !== false, 'v213 Slim balanced outer side frame + complete 4-sided square .op-btn borders + alternating light/dark added-item cards');
 ok(strpos($msJs, '_startAcousticFocusShield') !== false && strpos($msJs, 'تم تهميش حديث جانبي خارج حقول الفاتورة') !== false, 'v213 Acoustic side-talk noise suppression & strict domain-governed field capture active');
+ok(strpos($msJs, 'window.MgMathematicalVoiceDSP') !== false && strpos($msJs, 'selectBestHypothesis') !== false && strpos($msJs, 'createStudioMicGraph') !== false && strpos($msJs, 'normalizeCompositionalNumbers') !== false && strpos($msJs, 'maxAlternatives = 5') !== false, 'v214 Mathematical AI Voice Clarity DSP (Bayesian 5-Hypothesis Rescorer + 7-Stage WebAudio Studio Graph + Compositional Arabic Numbers) active');
+$mvcJs = (string)file_get_contents($root . '/js/mobile-voice-command-2027.js');
+ok(strpos($mvcJs, 'makeup.gain.value = 1.50') !== false && strpos($mvcJs, 'buildInlineHighGainMicGraph') !== false && strpos($mvcJs, 'recognition.maxAlternatives = 5') !== false, 'v214 Maximum-loudness studio broadcast mastering chain (+3.5dB makeup gain) & 7-stage high-gain mic active in Voice CFO 365');
 
 // 5. Verify Back-Swipe & Cache-Busting Integration
 $chrome = (string)file_get_contents($root . '/js/mobile-top-chrome-2027.js');
@@ -161,6 +164,9 @@ $jsFiles = [
     'js/mobile-gov-bourse-2027.js',
     'js/mobile-visual-bi-2027.js',
     'js/voice-field-filter.js',
+    'js/mobile-voice-command-2027.js',
+    'js/mobile-voucher-core.js',
+    'js/purchase-ai-voice-pilot-2027.js',
     'js/magaiees-royal-buttons.js',
     'js/pwa-manager.js',
     'js/saytara-auto-install-2027.js',
