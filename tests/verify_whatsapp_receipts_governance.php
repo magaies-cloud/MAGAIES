@@ -623,12 +623,12 @@ assertCheck(
 );
 assertCheck(
     strpos($resetCacheSrcV225, 'saytara-ocean-stage') !== false
-    && strpos($resetCacheSrcV225, 'alsaytara-glow-512.png') !== false
+    && strpos($resetCacheSrcV225, 'logo_obsidian_24k') !== false
     && strpos($resetCacheSrcV225, 'emblemOceanRise') !== false
     && strpos($resetCacheSrcV225, 'moonAscend') !== false
     && strpos($resetCacheSrcV225, 'جاري تنظيف الذاكرة المؤقتة') === false
     && strpos($resetCacheSrcV225, 'يتم الآن تفريغ الملفات القديمة') === false,
-    'v225 reset-cache.php runs cache/SW cleaning silently in background behind dramatic luminous Al-Saytara Ocean Moonrise splash with ZERO visible technical text'
+    'v227 reset-cache.php runs cache/SW cleaning silently in background behind dramatic luminous 24K Golden Al-Saytara Ocean Moonrise splash with ZERO visible technical text'
 );
 
 echo "\n=======================================================\n";

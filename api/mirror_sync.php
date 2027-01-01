@@ -105,6 +105,20 @@ function __msGovGate(PDO $pdo, int $tenantId, string $table, ?array $old, ?array
     echo json_encode(['success' => false, 'governance_blocked' => true, 'kind' => $g['kind'], 'table' => $table, 'id' => $id, 'error' => $g['reason'], 'linked_docs' => $g['linked_docs'] ?? []], JSON_UNESCAPED_UNICODE);
     exit;
 }
+function __msDispatchTransactionWhatsApp(PDO $pdo, int $tenantId, string $resource, string $docId, array $record, ?array $oldRecord = null): void {
+    if (!empty($_SERVER['HTTP_X_FORWARDED_FROM_LOCAL'])) return;
+    if (!empty($record['deleted']) || !empty($record['isDeleted'])) return;
+    $notifierPath = __DIR__ . '/inbound/transaction_notifier.php';
+    if (!is_file($notifierPath)) return;
+    try {
+        require_once $notifierPath;
+        if (function_exists('dispatchSovereignTransactionWhatsApp')) {
+            $opts = ['async_shutdown' => true];
+            if (is_array($oldRecord)) $opts['old_record'] = $oldRecord;
+            dispatchSovereignTransactionWhatsApp($pdo, $tenantId, $resource, $docId, $record, $opts);
+        }
+    } catch (Throwable $eWaMs) {}
+}
 if (is_string($action) && preg_match('/^(save_|delete_|update_|post_|reverse_)/', $action)) {
     try {
         $__gPayload = is_array($rawInput) ? $rawInput : $_POST;
@@ -2608,6 +2622,9 @@ try {
             }
 
             __msTouchStockLedger($pdo, (int)$tenantId);
+            if (!$isPureDelete) {
+                __msDispatchTransactionWhatsApp($pdo, (int)$tenantId, 'sales_invoices', (string)$invNo, $data, is_array($oldData ?? null) ? $oldData : null);
+            }
             $updatedSeq = getSalesSequence($pdo, $tenantId);
             echo json_encode([
                 'success' => true,
@@ -2688,6 +2705,7 @@ try {
             }
 
             __msTouchStockLedger($pdo, (int)$tenantId);
+            __msDispatchTransactionWhatsApp($pdo, (int)$tenantId, 'sales_invoices', (string)$invNo, $data, is_array($oldData ?? null) ? $oldData : null);
             $updatedSeq = getSalesSequence($pdo, $tenantId);
             echo json_encode([
                 'success' => true,
@@ -2861,6 +2879,9 @@ try {
                 if (function_exists('syncAtomicDocSeq')) syncAtomicDocSeq($pdo, (int)$tenantId, 'purchase', (string)$purNo);
             }
             __msTouchStockLedger($pdo, (int)$tenantId);
+            if (!$isPureDelete) {
+                __msDispatchTransactionWhatsApp($pdo, (int)$tenantId, 'purchase_invoices', (string)$purNo, $data, is_array($oldData ?? null) ? $oldData : null);
+            }
             $updatedSeq = getPurchaseSequence($pdo, $tenantId);
             echo json_encode([
                 'success' => true,
@@ -2942,6 +2963,7 @@ try {
 
             if (function_exists('syncAtomicDocSeq')) syncAtomicDocSeq($pdo, (int)$tenantId, 'purchase', (string)$purNo);
             __msTouchStockLedger($pdo, (int)$tenantId);
+            __msDispatchTransactionWhatsApp($pdo, (int)$tenantId, 'purchase_invoices', (string)$purNo, $data, is_array($oldData ?? null) ? $oldData : null);
             $updatedSeq = getPurchaseSequence($pdo, $tenantId);
             echo json_encode([
                 'success' => true,
@@ -3134,6 +3156,7 @@ try {
 
             if (function_exists('syncAtomicDocSeq')) syncAtomicDocSeq($pdo, (int)$tenantId, 'delivery', (string)$delNo);
             __msTouchStockLedger($pdo, (int)$tenantId);
+            __msDispatchTransactionWhatsApp($pdo, (int)$tenantId, 'delivery_notes', (string)$delNo, $data, is_array($oldDelData ?? null) ? $oldDelData : null);
             $updatedDelSeq = getDeliverySequence($pdo, $tenantId);
             echo json_encode([
                 'success' => true,
@@ -3587,6 +3610,9 @@ try {
                 } catch(Exception $e) {}
             }
 
+            if (!$isPureDeleteV) {
+                __msDispatchTransactionWhatsApp($pdo, (int)$tenantId, (string)$foundTable, (string)$vNo, $data, is_array($oldData ?? null) ? $oldData : null);
+            }
             $updatedFinSeq = getFinanceSequence($pdo, $tenantId);
             echo json_encode([
                 'success' => true,

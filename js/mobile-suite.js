@@ -2183,6 +2183,13 @@
     function calcOpPurchaseSplit() {
       const tot = parseFloat(document.getElementById('purchaseSplitTotalInput')?.value || 0);
       const paid = parseFloat(document.getElementById('purchaseSplitPaidInput')?.value || 0);
+      if (paid > tot && tot > 0 && window.MgMobileAlerts && typeof window.MgMobileAlerts.overpaymentConfirm === 'function') {
+        const overPurOk = await window.MgMobileAlerts.overpaymentConfirm({ paid, total: tot, currency: 'SDG' });
+        if (!overPurOk) {
+          window.MgMobileAlerts.highlightField(document.getElementById('purchaseSplitPaidInput'));
+          return;
+        }
+      }
       const rem = Math.max(0, tot - paid);
       const remEl = document.getElementById('purchaseSplitRemainingText');
       if (remEl) remEl.innerText = `المتبقي الآجل للمورد: $${rem.toFixed(2)}`;
@@ -10641,23 +10648,48 @@ async function commitOpSales(andPay = false) {
         }
       }
 
-      // Desktop-Parity Credit Limit Warning for Credit Sales
-      if (payM === 'credit' && window.SuiteSalesPOS && Array.isArray(SuiteSalesPOS.dbCustomers) && window.MgMobileAlerts) {
-        const cObjChk = SuiteSalesPOS.dbCustomers.find(c => c && c.name === cust);
-        const cLim = parseFloat(cObjChk?.creditLimit || cObjChk?.credit_limit || 0) || 0;
-        const cCurBal = parseFloat(cObjChk?.currentBalance ?? cObjChk?.balanceNum ?? 0) || 0;
-        if (cLim > 0 && (cCurBal + grandTotal) > cLim) {
-          const excess = Math.round((cCurBal + grandTotal) - cLim);
-          const contCredit = await window.MgMobileAlerts.confirm({
-            tone: 'warning',
-            icon: '🚫',
-            title: '⚠️ تنبيه ائتماني — تجاوز السقف الائتماني',
-            value: `تجاوز بمقدار +${excess.toLocaleString('en-US')}`,
-            message: `العميل (${cust}) سقفه الائتماني (${cLim.toLocaleString('en-US')}) ورصيده الحالي (${cCurBal.toLocaleString('en-US')}). هل تريد المتابعة وحفظ الفاتورة؟`,
-            confirmText: '⚠️ استمرار وحفظ الفاتورة',
-            cancelText: '✕ مراجعة المبلغ'
-          });
-          if (!contCredit) return;
+      // Desktop-Parity 3-Layer Credit Governance (Bounced Cheques + 2 Unpaid Invoices + Credit Limit)
+      if (payM === 'credit' && window.MgMobileAlerts && typeof window.MgMobileAlerts.checkCustomerCreditGovernance === 'function') {
+        const cObjChk = (window.SuiteSalesPOS && Array.isArray(SuiteSalesPOS.dbCustomers))
+          ? SuiteSalesPOS.dbCustomers.find(c => c && c.name === cust)
+          : null;
+        const creditOk = await window.MgMobileAlerts.checkCustomerCreditGovernance({
+          customerName: cust,
+          customerObj: cObjChk,
+          invoiceTotal: grandTotal,
+          recentInvoices: (window.SuiteSalesPOS && SuiteSalesPOS.recentInvoices) ? SuiteSalesPOS.recentInvoices : null
+        });
+        if (!creditOk) return;
+      }
+
+      // Desktop-Parity Negative-Stock Manager Padlock
+      if (window.SuiteSalesPOS && Array.isArray(SuiteSalesPOS.dbItems) && window.MgMobileAlerts && typeof window.MgMobileAlerts.negStockPadlock === 'function') {
+        for (let si = 0; si < items.length; si++) {
+          const line = items[si];
+          const itObj = SuiteSalesPOS.dbItems.find(x => x && x.name === line.name);
+          if (!itObj) continue;
+          let availStock = null;
+          if (typeof itObj.stock === 'number') availStock = itObj.stock;
+          else if (itObj.stock && typeof itObj.stock === 'object' && !Array.isArray(itObj.stock)) {
+            if (itObj.stock[wh] !== undefined) availStock = parseFloat(itObj.stock[wh]);
+            else {
+              const vals = Object.values(itObj.stock).map(v => parseFloat(v) || 0);
+              if (vals.length) availStock = vals.reduce((a, b) => a + b, 0);
+            }
+          }
+          const reqQ = parseFloat(line.qty || 0) || 0;
+          if (availStock !== null && !isNaN(availStock) && reqQ > availStock) {
+            const negOk = await window.MgMobileAlerts.negStockPadlock({
+              qty: reqQ,
+              stock: availStock,
+              item: line.name,
+              warehouse: wh
+            });
+            if (!negOk) {
+              window.MgMobileAlerts.highlightField(document.getElementById('salesQtyInput'));
+              return;
+            }
+          }
         }
       }
 
@@ -10852,6 +10884,13 @@ async function commitOpSales(andPay = false) {
           });
         }
         return;
+      }
+      if (paid > tot && window.MgMobileAlerts && typeof window.MgMobileAlerts.overpaymentConfirm === 'function') {
+        const overOk = await window.MgMobileAlerts.overpaymentConfirm({ paid, total: tot, currency: 'SDG' });
+        if (!overOk) {
+          window.MgMobileAlerts.highlightField(document.getElementById('salesSplitPaidInput'));
+          return;
+        }
       }
 
       const payload = {
@@ -11336,6 +11375,13 @@ async function commitOpSales(andPay = false) {
       const itemTxt = document.getElementById('purchaseSplitSelectedItemName')?.innerText || 'بضاعة مشتريات';
       const tot = parseFloat(document.getElementById('purchaseSplitTotalInput')?.value || 0);
       const paid = parseFloat(document.getElementById('purchaseSplitPaidInput')?.value || 0);
+      if (paid > tot && tot > 0 && window.MgMobileAlerts && typeof window.MgMobileAlerts.overpaymentConfirm === 'function') {
+        const overPurOk = await window.MgMobileAlerts.overpaymentConfirm({ paid, total: tot, currency: 'SDG' });
+        if (!overPurOk) {
+          window.MgMobileAlerts.highlightField(document.getElementById('purchaseSplitPaidInput'));
+          return;
+        }
+      }
       const rem = Math.max(0, tot - paid);
 
       const payload = {
@@ -12126,17 +12172,15 @@ async function commitOpSales(andPay = false) {
       if (action === 'تعديل') {
         showFloatingToast("✏️ جاري فتح شاشة تعديل المعاملة " + txId + " بكافة بنودها.", 'info');
       } else if (action === 'حذف') {
-        const conf = window.MgMobileAlerts
-          ? await window.MgMobileAlerts.confirm({
-              tone: 'danger',
-              title: '🚨 تأكيد حذف المعاملة',
-              value: txId,
-              message: 'هل أنت متأكد من إلغاء وحذف المعاملة (' + txId + ') وعكس قيودها من الحسابات؟\nلا يمكن التراجع بعد التنفيذ.',
-              confirmText: '🗑️ نعم، حذف المعاملة',
-              cancelText: '✕ إلغاء'
+        const conf = (window.MgMobileAlerts && typeof window.MgMobileAlerts.docDeleteFirewall === 'function')
+          ? await window.MgMobileAlerts.docDeleteFirewall({
+              docNo: txId,
+              docMode: 'invoice',
+              hasFinancialLinks: true,
+              hasInventoryLinks: true
             })
           : confirm("⚠️ هل أنت متأكد من إلغاء وحذف المعاملة " + txId + " وعكس قيودها من الحسابات؟");
-        if (conf) showFloatingToast("🗑️ تم إلغاء المعاملة " + txId + " بنجاح.", 'success');
+        if (conf) showFloatingToast("🗑️ تم إلغاء المعاملة " + txId + " وعكس قيودها المالية والمخزنية بنجاح.", 'success');
       } else if (action === 'طباعة') {
         showFloatingToast("🖨️ جاري تصدير وطباعة الفاتورة " + txId + " كملف PDF رسمي.", 'info');
       } else if (action === 'إرسال') {

@@ -965,6 +965,6 @@ async function saveConfig() {
 bootstrapStore();
 </script>
 <script src="js/mobile-14-constitution.js?v=2027_12_27_v182"></script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_01_01_v226" defer></script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_01_01_v227" defer></script>
 </body>
 </html>

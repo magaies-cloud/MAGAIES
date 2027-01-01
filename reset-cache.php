@@ -1,6 +1,6 @@
 <?php
 /**
- * AL-SAYTARA ERP 2027 — Silent Background Cache & Service Worker Cleaner (v226)
+ * AL-SAYTARA ERP 2027 — Silent Background Cache & Service Worker Cleaner (v227)
  * Visual: Dramatic Al-Jazeera-inspired Ocean Plunge -> Ripples -> Underwater Moonlight -> Moonrise -> Sparkling Al-Saytara Shield.
  * Zero technical text displayed on screen; embeds shield emblem inline (0ms render during Clear-Site-Data);
  * preserves authentication cookies/tokens and IndexedDB offline outbox 100% intact across Mobile & Desktop.
@@ -12,12 +12,12 @@ if (!headers_sent()) {
     header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
     header('Pragma: no-cache');
     header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
-    @setcookie('mg_csd_v226', '1', time() + 31536000, '/');
+    @setcookie('mg_csd_v227', '1', time() + 31536000, '/');
 }
 
-// Inline Base64 emblem so Frame 1 renders in 0ms even while Clear-Site-Data wipes browser cache!
-$inlineLogoUri = './assets/alsaytara-glow-512.png';
-foreach ([__DIR__ . '/assets/alsaytara-glow-192.png', __DIR__ . '/assets/alsaytara-glow-256.png', __DIR__ . '/assets/alsaytara-glow-512.png'] as $candLogo) {
+// Inline Base64 of the EXACT Golden 24K Al-Saytara Icon (assets/logo_obsidian_24k.png) so Frame 1 renders in 0ms with true transparency!
+$inlineLogoUri = './assets/logo_obsidian_24k.png?v=24k_v6';
+foreach ([__DIR__ . '/assets/logo_obsidian_24k_192.png', __DIR__ . '/assets/logo_obsidian_24k.png', __DIR__ . '/assets/alsaytara-glow-192.png'] as $candLogo) {
     if (is_file($candLogo) && filesize($candLogo) > 500) {
         $rawLogo = @file_get_contents($candLogo);
         if ($rawLogo !== false && strlen($rawLogo) > 500) {
@@ -185,9 +185,9 @@ foreach ([__DIR__ . '/assets/alsaytara-glow-192.png', __DIR__ . '/assets/alsayta
         ctx.fill();
 
         if (imgReady && shieldImg.naturalWidth > 0) {
-          ctx.globalCompositeOperation = 'screen';
-          ctx.shadowColor = 'rgba(254, 240, 138, 0.92)';
-          ctx.shadowBlur = 26;
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.shadowColor = 'rgba(250, 204, 21, 0.90)';
+          ctx.shadowBlur = 24;
           ctx.drawImage(shieldImg, cx - sz / 2, cy - sz / 2, sz, sz);
         } else {
           // Ultra-fast fallback golden hexagon if PNG still decoding
@@ -491,13 +491,13 @@ foreach ([__DIR__ . '/assets/alsaytara-glow-192.png', __DIR__ . '/assets/alsayta
           !/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
         );
         const targetUrl = isDesktopBrowser
-          ? ('magaiees_unified_dashboard.php?_fresh=v226_' + Date.now())
-          : ('mobile-dashboard.php?force_mobile=1&_fresh=v226_' + Date.now());
+          ? ('magaiees_unified_dashboard.php?_fresh=v227_' + Date.now())
+          : ('mobile-dashboard.php?force_mobile=1&_fresh=v227_' + Date.now());
 
         const finish = function () {
           if (redirected) return;
           redirected = true;
-          try { localStorage.setItem('mg_ui_cache_ver', 'v226'); } catch (_) {}
+          try { localStorage.setItem('mg_ui_cache_ver', 'v227'); } catch (_) {}
           const stage = document.getElementById('mgOceanStage');
           if (stage) stage.classList.add('is-fading-out');
           setTimeout(function () {
@@ -516,7 +516,7 @@ foreach ([__DIR__ . '/assets/alsaytara-glow-192.png', __DIR__ . '/assets/alsayta
           if ('serviceWorker' in navigator) {
             const regs = await navigator.serviceWorker.getRegistrations();
             await Promise.allSettled(regs.map((r) => r.unregister()));
-            await navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v226', { scope: './', updateViaCache: 'none' });
+            await navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v227', { scope: './', updateViaCache: 'none' });
           }
         } catch (_) {}
 

@@ -1188,6 +1188,7 @@ try {
 } catch (Throwable $_eSync) {}
 ?>
 <script id="erp-live-whatsapp-receipts-sync">
+window.MG_SOVEREIGN_MESSAGES = <?= (is_file(__DIR__ . '/../config/sovereign-messages-ar.json') ? trim((string)@file_get_contents(__DIR__ . '/../config/sovereign-messages-ar.json')) : '{}') ?>;
 window.__MG_HDR_SYNC_BOOT = {
     tenantId: <?= (int)$_hdrTid ?>,
     syncSig: <?= json_encode($_hdrSyncSig) ?>,

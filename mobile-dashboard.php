@@ -96,9 +96,9 @@ if (file_exists($suiteFile)) {
         header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
         header('Pragma: no-cache');
         header('Expires: 0');
-        if (empty($_COOKIE['mg_csd_v226']) || isset($_GET['purge_cache'])) {
+        if (empty($_COOKIE['mg_csd_v227']) || isset($_GET['purge_cache'])) {
             header('Clear-Site-Data: "cache"');
-            @setcookie('mg_csd_v226', '1', [
+            @setcookie('mg_csd_v227', '1', [
                 'expires' => time() + 31536000,
                 'path' => '/',
                 'samesite' => 'Lax'
