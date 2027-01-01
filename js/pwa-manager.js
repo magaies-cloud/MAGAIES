@@ -183,7 +183,7 @@ window.PWAManager = {
                         document.cookie = 'saas_token=' + encodeURIComponent(savedToken) + '; path=/; max-age=31536000; SameSite=Lax';
                     }
                 } catch (e) {}
-                (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v224', { scope: './', updateViaCache: 'none' })).then((reg) => {
+                (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v225', { scope: './', updateViaCache: 'none' })).then((reg) => {
                     if (reg && reg.waiting) { try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {} }
                     if (reg) reg.update().catch(() => {});
                     if (reg && reg.sync && typeof reg.sync.register === 'function') {

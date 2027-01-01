@@ -651,8 +651,8 @@ class WhatsAppClient {
                                 }).trim();
 
                                 const isStmtBalOrPinMsg = (
-                                    /(?:طلب\s*كشف|كشف\s*حساب|كشف\s*الحساب|كشف|حسابي|استلام\s*رصيد|استلام\s*الرصيد|طلب\s*رصيد|طلب\s*الرصيد|رصيدي|الرصيد|رصيد|معرفة\s*الرصيد|كم\s*رصيدي|الرقم\s*السري|رقم\s*سري|الرمز\s*السري|الباسورد|باسورد|نسيت\s*الباسورد)/i.test(normBrokerTxt) ||
-                                    /^[\s#:\-_.,/()]*(\d{1,10}[\s#:\-_.,/()]*)?(?:ك|كاف|الكاف|حرف\s*ك|ر|راء|الراء|حرف\s*ر)([\s#:\-_.,/()]*\d{1,10})?[\s#:\-_.,/()]*$/i.test(normBrokerTxt) ||
+                                    /(?:طلب\s*كشف|كشف\s*حسابي|كشف\s*حساب|كشف\s*الحساب|كشف\s*الرصيد|كشف\s*رصيد|كشف|حسابي|رصيد\s*الحساب|رصيد\s*حساب|الرصيد\s*الحالي|رصيدي\s*الحالي|استعلام\s*(?:عن\s*)?(?:الرصيد|رصيد|الحساب|حساب)|استلام\s*رصيد|استلام\s*الرصيد|طلب\s*رصيد|طلب\s*الرصيد|رصيدي|الرصيد|رصيد|معرفة\s*الرصيد|كم\s*رصيدي|كم\s*(?:علي|لي)|يومية|اليومية|يوميه|اليوميه|يوميتي|حركة\s*اليوم|حركات\s*اليوم|الرقم\s*السري|رقم\s*سري|الرمز\s*السري|الباسورد|باسورد|نسيت\s*الباسورد)/i.test(normBrokerTxt) ||
+                                    /^[\s#:\-_.,/()؟?]*(\d{1,10}[\s#:\-_.,/()]*)?(?:ك|كاف|الكاف|حرف\s*ك|ر|راء|الراء|حرف\s*ر|ي|ياء|الياء|حرف\s*ي|حرف\s*ياء)([\s#:\-_.,/()]*\d{1,10})?[\s#:\-_.,/()؟?]*$/i.test(normBrokerTxt) ||
                                     /^(?:#|كود|الكود|باسورد|الباسورد|حساب|الرقم\s*السري|سري|الرقم|رقم|pin|code|pass|\s)*\d[\d\s\-]{0,9}$/i.test(normBrokerTxt)
                                 );
                                 if (isStmtBalOrPinMsg) {
@@ -927,7 +927,7 @@ class WhatsAppClient {
                                     normalizedText.split(/\s+/).filter(Boolean).length > 5
                                 );
                                 const hasStmtOrBalanceKw = !isSocialOrCasualText && (
-                                    /^[\s#:\-_.,/()؟?]*(\d{1,10}[\s#:\-_.,/()]*)?(?:طلب\s*كشف(?:\s*حساب|\s*الحساب)?|كشف(?:\s*حساب|\s*الحساب)?|حسابي|استلام\s*(?:رصيد|الرصيد)|طلب\s*(?:رصيد|الرصيد)|رصيدي|الرصيد|رصيد|معرفة\s*الرصيد|كم\s*رصيدي|يومية|اليومية|يوميه|اليوميه|يوميتي|حركة\s*اليوم|حركات\s*اليوم|ك|كاف|الكاف|حرف\s*ك|حرف\s*كاف|حرف\s*الكاف|ر|راء|الراء|حرف\s*ر|حرف\s*راء|حرف\s*الراء|ي|ياء|الياء|حرف\s*ي|حرف\s*ياء)([\s#:\-_.,/()]*\d{1,10})?[\s#:\-_.,/()؟?]*$/iu.test(normalizedText)
+                                    /^[\s#:\-_.,/()؟?]*(\d{1,10}[\s#:\-_.,/()]*)?(?:طلب\s*كشف(?:\s*حسابي|\s*حساب|\s*الحساب|\s*الرصيد|\s*رصيد)?|كشف(?:\s*حسابي|\s*حساب|\s*الحساب|\s*الرصيد|\s*رصيد)?|حسابي|رصيد\s*(?:الحساب|حساب)|الرصيد\s*الحالي|رصيدي\s*الحالي|استعلام\s*(?:عن\s*)?(?:الرصيد|رصيد|الحساب|حساب)|استلام\s*(?:رصيد|الرصيد)|طلب\s*(?:رصيد|الرصيد)|رصيدي|الرصيد|رصيد|معرفة\s*(?:الرصيد|رصيد|حسابي)|كم\s*(?:رصيدي|علي|لي)|يومية|اليومية|يوميه|اليوميه|يوميتي|حركة\s*اليوم|حركات\s*اليوم|ك|كاف|الكاف|حرف\s*ك|حرف\s*كاف|حرف\s*الكاف|ر|راء|الراء|حرف\s*ر|حرف\s*راء|حرف\s*الراء|ي|ياء|الياء|حرف\s*ي|حرف\s*ياء)([\s#:\-_.,/()]*\d{1,10})?[\s#:\-_.,/()؟?]*$/iu.test(normalizedText)
                                 );
                                 const isGuideHelpReq = !isSocialOrCasualText && /^[\s#:\-_.,/()؟?]*(?:الرموز|رموز|الاختصارات|اختصارات|أوامر|اوامر|دليل|مساعدة|مساعده|تعليمات)[\s#:\-_.,/()؟?]*$/i.test(normalizedText);
                                 const hasPinInquiryKw = !isSocialOrCasualText && /^[\s#:\-_.,/()؟?]*(?:س|سين|حرف\s*س|ر\s*س|الرقم\s*السري|رقم\s*سري|الرمز\s*السري|رمز\s*سري|السري|سري|الباسورد|باسورد|الباسوورد|باسوورد|الباص|باص|رمزي|نسيت\s*الباسورد|نسيت\s*الرقم\s*السري|كم\s*الباسورد|كم\s*الرقم\s*السري|طلب\s*الباسورد|طلب\s*الرقم\s*السري|ما\s*هو\s*الرقم\s*السري|ما\s*هو\s*الباسورد|password|pin|pass)[\s#:\-_.,/()؟?]*$/i.test(normalizedText);
@@ -1539,7 +1539,7 @@ class WhatsAppClient {
                             const gRes = await fetch(gep, {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json', 'X-Local-Sync-Secret': process.env.SAAS_ADMIN_TOKEN || 'SUPER_ADMIN_SECRET_2026' },
-                                body: JSON.stringify({ phone: senderPhone, caption: isOutboundToClient ? '' : pinHintForGate, purpose: 'receipt' }),
+                                body: JSON.stringify({ phone: senderPhone, caption: isOutboundToClient ? '' : pinHintForGate, purpose: 'receipt', direction: isOutboundToClient ? 'outbound' : 'inbound' }),
                                 signal: AbortSignal.timeout(4500)
                             });
                             if (gRes.ok) {
@@ -2124,7 +2124,7 @@ class WhatsAppClient {
                             const scanUrl = ep.replace('action=upload', `action=scan_receipt&id=${data.id}`);
                             const scanRes = await fetch(scanUrl, {
                                 method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
+                                headers: { 'Content-Type': 'application/json', 'X-Local-Sync-Secret': process.env.SAAS_ADMIN_TOKEN || 'SUPER_ADMIN_SECRET_2026' },
                                 body: JSON.stringify({
                                     id: data.id,
                                     tenant_id: item.tenantId,
@@ -2349,7 +2349,8 @@ class WhatsAppClient {
                         replyParts.push(`━━━━━━━━━━━━━━\n🙏 *إشعاراتكم الآن تحت التدقيق والمراجعة ولا تنزل في الحساب نهائياً إلا بعد اعتمادها وترحيلها من الإدارة المالية؛ نرجو التكرم بالانتظار وسيصلكم إشعار رقيق ومفصّل فور الاعتماد برصيدكم المحدّث.*`);
                     }
                     if (replyParts.length > 0) {
-                        const govBatchFooter = await this._fetchGovernanceFooter(this.tenantId || tenantId || 1, firstItem.senderPhone || '', 'detailed');
+                        const effectiveBatchAccessMode = String(sampleRec.statement_access_mode || sampleRec.posting?.statement_access_mode || 'detailed').toLowerCase();
+                        const govBatchFooter = await this._fetchGovernanceFooter(this.tenantId || tenantId || 1, firstItem.senderPhone || '', effectiveBatchAccessMode);
                         replyParts.push(`━━━━━━━━━━━━━━\n${govBatchFooter}`);
                         const fullTextFallback = replyParts.join('\n');
                         let sentAsRoyalCard = false;
@@ -2415,18 +2416,24 @@ class WhatsAppClient {
                 ).join('\n');
 
                 const adminMsg =
-                    `🔔 *إشعار لمدير النظام المالي*\n` +
-                    (isReviewHold
-                        ? `تم استلام وفحص عدد (*${validAdminReceipts.length}*) إشعار بنكي لحساب: *${resolvedCustomerName}* (بانتظار التمرير في شاشة الترحيل / صينية الاستلام)\n`
-                        : `تم فحص وإضافة عدد (*${validAdminReceipts.length}*) إشعار بنكي تلقائياً في حساب: *${resolvedCustomerName}*\n`) +
-                    `إلى حساب: *${resolvedBankName}*\n` +
+                    (isOutboundBatch ? `📤 *إشعار تحويل صادر (عكسي / خصم) لمدير النظام المالي*\n` : `🔔 *إشعار لمدير النظام المالي*\n`) +
+                    (isOutboundBatch
+                        ? (isReviewHold
+                            ? `تم رصد وفحص عدد (*${validAdminReceipts.length}*) إشعار تحويل صادر (عكسي / خصم) لحساب: *${resolvedCustomerName}* (بانتظار التمرير والاعتماد في شاشة الترحيل)\n`
+                            : `تم فحص واعتماد وخصم عدد (*${validAdminReceipts.length}*) إشعار تحويل صادر (عكسي) تلقائياً من حساب: *${resolvedCustomerName}*\n`)
+                        : (isReviewHold
+                            ? `تم استلام وفحص عدد (*${validAdminReceipts.length}*) إشعار بنكي لحساب: *${resolvedCustomerName}* (بانتظار التمرير في شاشة الترحيل / صينية الاستلام)\n`
+                            : `تم فحص وإضافة عدد (*${validAdminReceipts.length}*) إشعار بنكي تلقائياً في حساب: *${resolvedCustomerName}*\n`)) +
+                    (isOutboundBatch ? `من حساب البنك الدافع: *${resolvedBankName}*\n` : `إلى حساب: *${resolvedBankName}*\n`) +
                     `━━━━━━━━━━━━━━\n` +
                     `${detailsLines}\n` +
                     `━━━━━━━━━━━━━━\n` +
                     `💰 *إجمالي المبلغ:* ${totalAmt.toLocaleString()} SDG\n` +
                     (isReviewHold
                         ? `👁️ الإشعارات جاهزة للمراجعة والتمرير في شاشة الترحيل وصينية الإشعارات.`
-                        : `📒 تم الحفظ والترحيل أوتوماتيكياً في كشف حساب (${resolvedCustomerName}).`);
+                        : (isOutboundBatch
+                            ? `📒 تم الخصم والترحيل أوتوماتيكياً بسند صرف في كشف حساب (${resolvedCustomerName}).`
+                            : `📒 تم الحفظ والترحيل أوتوماتيكياً في كشف حساب (${resolvedCustomerName}).`));
 
                 const adminPhoneClean = String(this.phoneNumber || '').replace(/\D/g, '');
                 if (adminPhoneClean) {
@@ -2624,9 +2631,12 @@ class WhatsAppClient {
                     try {
                         const stmtImg = await this._renderRoyalStatementCard({ ...data.voucher_data, tenant_id: data.voucher_data.tenant_id || Number(tenantId) || 1 });
                         if (stmtImg && stmtImg.length > 1000) {
+                            const fallbackFooterSafe = String(data.access_mode || '').toLowerCase() === 'balance_only'
+                                ? '📌 الخدمة الذاتية: ر (الرصيد)\n🌐 https://elsajana.com'
+                                : '📌 الخدمة الذاتية: ر (الرصيد) | ك (كشف الحساب) | ي (اليومية)\n🌐 https://elsajana.com';
                             const sCapFooter = (data.footer_text && String(data.footer_text).trim())
                                 ? String(data.footer_text).trim()
-                                : '📌 الخدمة الذاتية: ر (الرصيد) | ك (كشف الحساب) | ي (اليومية)\n🌐 https://elsajana.com';
+                                : fallbackFooterSafe;
                             const sCap = `📊 *منظومة السيطرة المحاسبية — بطاقة كشف الحساب المعتمد (${data.entity_name})*\n${sCapFooter}`;
                             const preStmtMsgId = 'MGSY' + Date.now().toString(16).toUpperCase() + Math.random().toString(16).slice(2, 8).toUpperCase();
                             this.processedWaMsgIds.add(preStmtMsgId);

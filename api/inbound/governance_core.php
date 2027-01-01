@@ -60,7 +60,10 @@ function getWhatsAppGovernanceContractSpec(): array {
         'official_portal_url' => 'https://elsajana.com',
         'server_side_tx_auto_notify' => true,
         'posting_gate_enforced' => true,
-        'self_healing_outbox_drain' => true
+        'self_healing_outbox_drain' => true,
+        'baileys_delivery_timeout_sec' => 15,
+        'anti_duplicate_timeout_guard' => true,
+        'all_7_pipelines_hardened_v225' => true
     ];
 }
 
@@ -854,9 +857,94 @@ function recordWhatsAppOutboxResult(?PDO $pdo, int $outboxId, bool $ok, int $use
 }
 
 /**
+ * Sovereign Local Baileys Slot Dispatcher (v225):
+ * Aligns PHP cURL timeout (15s text / 18s media) with Node's onWhatsApp + assertSessions + sendMessage
+ * lifecycle so first-time welcome & posted notices NEVER abort prematurely at 3-4s.
+ * Also flags `timed_out` (CURLE_OPERATION_TIMEDOUT) and `permanent_error` ("غير مسجل على واتساب")
+ * so callers NEVER spam duplicate messages across failover slots 2..4 or retry invalid numbers.
+ */
+function mgDispatchViaLocalBaileys(string $uid, string $phone, string $message, string $mediaPath = '', string $mime = 'image/jpeg', int $textTimeoutSec = 15, int $mediaTimeoutSec = 18): array {
+    if (!function_exists('curl_init')) {
+        return ['ok' => false, 'http_code' => 0, 'timed_out' => false, 'permanent_error' => false, 'error' => 'curl_unavailable'];
+    }
+    $isPermanentErr = static function (int $httpCode, string $errMsg): bool {
+        $low = mb_strtolower($errMsg, 'UTF-8');
+        return (strpos($low, 'غير مسجل على واتساب') !== false
+            || strpos($low, 'not registered') !== false
+            || strpos($low, 'not on whatsapp') !== false
+            || strpos($low, 'phone number is required') !== false
+            || strpos($low, 'invalid jid') !== false);
+    };
+
+    $hasMedia = ($mediaPath !== '' && is_file($mediaPath) && class_exists('CURLFile'));
+    if ($hasMedia) {
+        $ch = @curl_init('http://127.0.0.1:3001/wa/send');
+        if ($ch) {
+            $pf = ['userId' => $uid, 'phone' => $phone, 'message' => $message, 'file' => new CURLFile($mediaPath, $mime, basename($mediaPath))];
+            curl_setopt_array($ch, [
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => $pf,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_CONNECTTIMEOUT => 2,
+                CURLOPT_TIMEOUT => max(8, $mediaTimeoutSec),
+            ]);
+            $r1 = @curl_exec($ch);
+            $errno1 = curl_errno($ch);
+            $c1 = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            @curl_close($ch);
+            $d1 = is_string($r1) ? json_decode($r1, true) : null;
+            if ($c1 === 200 && (!empty($d1['success']) || !empty($d1['ok']))) {
+                return ['ok' => true, 'http_code' => 200, 'timed_out' => false, 'permanent_error' => false, 'error' => ''];
+            }
+            $errText1 = (string)($d1['details'] ?? $d1['error'] ?? '');
+            if ($errno1 === 28) {
+                return ['ok' => false, 'http_code' => 0, 'timed_out' => true, 'permanent_error' => false, 'error' => 'img_curl_timeout_18s'];
+            }
+            if ($isPermanentErr($c1, $errText1)) {
+                return ['ok' => false, 'http_code' => $c1, 'timed_out' => false, 'permanent_error' => true, 'error' => 'img HTTP ' . $c1 . ' ' . mb_substr($errText1, 0, 100)];
+            }
+        }
+    }
+
+    $payload = json_encode(['userId' => $uid, 'phone' => $phone, 'message' => $message], JSON_UNESCAPED_UNICODE);
+    $ch2 = @curl_init('http://127.0.0.1:3001/wa/send');
+    if (!$ch2) {
+        return ['ok' => false, 'http_code' => 0, 'timed_out' => false, 'permanent_error' => false, 'error' => 'curl_init_failed'];
+    }
+    curl_setopt_array($ch2, [
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => $payload,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Content-Length: ' . strlen($payload)],
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 2,
+        CURLOPT_TIMEOUT => max(6, $textTimeoutSec),
+    ]);
+    $r2 = @curl_exec($ch2);
+    $errno2 = curl_errno($ch2);
+    $c2 = (int)curl_getinfo($ch2, CURLINFO_HTTP_CODE);
+    @curl_close($ch2);
+    $d2 = is_string($r2) ? json_decode($r2, true) : null;
+    if ($c2 === 200 && (!empty($d2['success']) || !empty($d2['ok']))) {
+        return ['ok' => true, 'http_code' => 200, 'timed_out' => false, 'permanent_error' => false, 'error' => ''];
+    }
+    if ($errno2 === 28) {
+        return ['ok' => false, 'http_code' => 0, 'timed_out' => true, 'permanent_error' => false, 'error' => 'txt_curl_timeout_15s'];
+    }
+    $errText2 = (string)($d2['details'] ?? $d2['error'] ?? 'service_unavailable');
+    return [
+        'ok' => false,
+        'http_code' => $c2,
+        'timed_out' => false,
+        'permanent_error' => $isPermanentErr($c2, $errText2),
+        'error' => 'txt HTTP ' . $c2 . ' ' . mb_substr($errText2, 0, 100),
+    ];
+}
+
+/**
  * Drain due `retry_pending` WhatsApp messages from `whatsapp_message_outbox` across slots 1..4.
  */
 function processDueWhatsAppOutboxMessages(PDO $pdo, $tenantId = null, int $limit = 15): array {
+    @set_time_limit(90);
     ensureInboundGovernanceTables($pdo);
     $lim = max(1, min(50, $limit));
     $params = [];
@@ -889,35 +977,35 @@ function processDueWhatsAppOutboxMessages(PDO $pdo, $tenantId = null, int $limit
         $delivered = false;
         $usedSlot = 0;
         $lastErr = 'no_connected_slot';
+        $isPermanent = false;
         foreach ($slotOrder as $sl) {
             $uid = 'wa_tenant_' . $tid . ($sl > 1 ? ('_' . $sl) : '');
-            if ($hasMedia) {
-                $ch = curl_init('http://127.0.0.1:3001/wa/send');
-                $pf = ['userId' => $uid, 'phone' => $phone, 'message' => $msg, 'file' => new CURLFile($mediaPath, $mime, basename($mediaPath))];
-                curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $pf, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 6]);
-                $r1 = @curl_exec($ch); $c1 = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); @curl_close($ch);
-                $d1 = is_string($r1) ? json_decode($r1, true) : null;
-                if ($c1 === 200 && (!empty($d1['success']) || !empty($d1['ok']))) {
-                    $delivered = true; $usedSlot = $sl; $lastErr = ''; break;
-                }
-                $lastErr = 'img HTTP ' . $c1 . ' ' . mb_substr((string)($d1['error'] ?? ''), 0, 80);
+            $resSend = mgDispatchViaLocalBaileys($uid, $phone, $msg, $hasMedia ? $mediaPath : '', $mime, 15, 18);
+            if (!empty($resSend['ok'])) {
+                $delivered = true;
+                $usedSlot = $sl;
+                $lastErr = '';
+                break;
             }
-            $payload = json_encode(['userId' => $uid, 'phone' => $phone, 'message' => $msg], JSON_UNESCAPED_UNICODE);
-            $ch2 = curl_init('http://127.0.0.1:3001/wa/send');
-            curl_setopt_array($ch2, [
-                CURLOPT_POST => true, CURLOPT_POSTFIELDS => $payload,
-                CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Content-Length: ' . strlen($payload)],
-                CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 4
-            ]);
-            $r2 = @curl_exec($ch2); $c2 = (int)curl_getinfo($ch2, CURLINFO_HTTP_CODE); @curl_close($ch2);
-            $d2 = is_string($r2) ? json_decode($r2, true) : null;
-            if ($c2 === 200 && (!empty($d2['success']) || !empty($d2['ok']))) {
-                $delivered = true; $usedSlot = $sl; $lastErr = ''; break;
+            $lastErr = (string)($resSend['error'] ?? 'service_unavailable');
+            if (!empty($resSend['permanent_error'])) {
+                $isPermanent = true;
+                break;
             }
-            $lastErr = 'txt HTTP ' . $c2 . ' ' . mb_substr((string)($d2['error'] ?? 'service_unavailable'), 0, 80);
+            // Anti-duplicate guard: if slot timed out after 15s (request already handed off to Baileys), stop failover loop
+            if (!empty($resSend['timed_out'])) {
+                break;
+            }
         }
 
-        recordWhatsAppOutboxResult($pdo, $oid, $delivered, $usedSlot, $lastErr);
+        if ($isPermanent) {
+            try {
+                $pdo->prepare("UPDATE whatsapp_message_outbox SET status = 'dead_letter', attempts = max_attempts, last_error = ?, next_retry_at = NULL WHERE id = ?")
+                    ->execute([mb_substr($lastErr, 0, 480), $oid]);
+            } catch (Throwable $ePerm) {}
+        } else {
+            recordWhatsAppOutboxResult($pdo, $oid, $delivered, $usedSlot, $lastErr);
+        }
         if ($delivered) $sent++;
         else $failed++;
     }
@@ -952,7 +1040,7 @@ function mgMaybeDrainWhatsAppOutboxAsync(?PDO $pdo, int $tenantId, int $cooldown
     $registered[$tenantId] = true;
     register_shutdown_function(function () use ($pdo, $tenantId) {
         @ignore_user_abort(true);
-        @set_time_limit(20);
+        @set_time_limit(60);
         try {
             if (function_exists('finishClientResponseEarly')) {
                 finishClientResponseEarly();
@@ -1108,6 +1196,7 @@ function dispatchRoyalEntityWelcomeServerSide(PDO $pdo, int $tenantId, array $pa
             'preferred_slot' => 1
         ]);
 
+        $dispatchSource = trim((string)($params['source'] ?? 'save_master_data_server')) ?: 'save_master_data_server';
         logGovernanceAuditEvent($pdo, $tenantId, 'entity_registered_welcome', [
             'actor_role' => 'system',
             'actor_phone' => $normDigits,
@@ -1116,7 +1205,7 @@ function dispatchRoyalEntityWelcomeServerSide(PDO $pdo, int $tenantId, array $pa
             'entity_name' => $entName,
             'status' => $outboxId > 0 ? 'dispatched' : 'queued',
             'details' => [
-                'source' => 'save_master_data_server',
+                'source' => $dispatchSource,
                 'statement_mode' => $stmtMode,
                 'outbox_id' => $outboxId
             ]
@@ -1126,7 +1215,7 @@ function dispatchRoyalEntityWelcomeServerSide(PDO $pdo, int $tenantId, array $pa
         if (!$isDryRun && $outboxId > 0 && function_exists('curl_init')) {
             register_shutdown_function(function () use ($pdo, $tenantId, $outboxId, $normDigits, $welcomeMsg) {
                 @ignore_user_abort(true);
-                @set_time_limit(20);
+                @set_time_limit(60);
                 try {
                     if (function_exists('finishClientResponseEarly')) {
                         finishClientResponseEarly();
@@ -1136,34 +1225,35 @@ function dispatchRoyalEntityWelcomeServerSide(PDO $pdo, int $tenantId, array $pa
                     $delivered = false;
                     $usedSlot = 0;
                     $lastErr = 'wa_service_unreachable';
+                    $isPermanent = false;
                     for ($slot = 1; $slot <= 4; $slot++) {
                         $uid = 'wa_tenant_' . $tenantId . ($slot > 1 ? ('_' . $slot) : '');
-                        $payload = json_encode(['userId' => $uid, 'phone' => $normDigits, 'message' => $welcomeMsg], JSON_UNESCAPED_UNICODE);
-                        $ch = @curl_init('http://127.0.0.1:3001/wa/send');
-                        if (!$ch) break;
-                        curl_setopt_array($ch, [
-                            CURLOPT_POST => true,
-                            CURLOPT_POSTFIELDS => $payload,
-                            CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Content-Length: ' . strlen($payload)],
-                            CURLOPT_RETURNTRANSFER => true,
-                            CURLOPT_CONNECTTIMEOUT => 1,
-                            CURLOPT_TIMEOUT => 4,
-                        ]);
-                        $resp = @curl_exec($ch);
-                        $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                        @curl_close($ch);
-                        $dec = is_string($resp) ? json_decode($resp, true) : null;
-                        if ($httpCode === 200 && (!empty($dec['success']) || !empty($dec['ok']))) {
+                        $resSend = mgDispatchViaLocalBaileys($uid, $normDigits, $welcomeMsg, '', 'image/jpeg', 15, 18);
+                        if (!empty($resSend['ok'])) {
                             $delivered = true;
                             $usedSlot = $slot;
                             $lastErr = '';
                             break;
                         }
-                        $lastErr = 'HTTP ' . $httpCode . ' ' . mb_substr((string)($dec['error'] ?? ''), 0, 80);
+                        $lastErr = (string)($resSend['error'] ?? 'wa_service_unreachable');
+                        if (!empty($resSend['permanent_error'])) {
+                            $isPermanent = true;
+                            break;
+                        }
+                        if (!empty($resSend['timed_out'])) {
+                            break;
+                        }
                     }
-                    recordWhatsAppOutboxResult($pdo, $outboxId, $delivered, $usedSlot, $lastErr);
+                    if ($isPermanent) {
+                        try {
+                            $pdo->prepare("UPDATE whatsapp_message_outbox SET status = 'dead_letter', attempts = max_attempts, last_error = ?, next_retry_at = NULL WHERE id = ?")
+                                ->execute([mb_substr($lastErr, 0, 480), $outboxId]);
+                        } catch (Throwable $ePrmW) {}
+                    } else {
+                        recordWhatsAppOutboxResult($pdo, $outboxId, $delivered, $usedSlot, $lastErr);
+                    }
                     if (!$delivered) {
-                        logGovernanceErrorEvent($pdo, $tenantId, 'welcome_wa_send_retry_queued', $lastErr, ['phone' => $normDigits, 'outbox_id' => $outboxId], 'warning');
+                        logGovernanceErrorEvent($pdo, $tenantId, 'welcome_wa_send_retry_queued', $lastErr, ['phone' => $normDigits, 'outbox_id' => $outboxId, 'permanent' => $isPermanent], 'warning');
                     }
                 } catch (Throwable $eSh) {
                     recordWhatsAppOutboxResult($pdo, $outboxId, false, 0, $eSh->getMessage());

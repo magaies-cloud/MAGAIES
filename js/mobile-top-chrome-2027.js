@@ -30,12 +30,12 @@
   // ── Sovereign Universal 13-Theme Sales/Purchase 2027 Design DNA + Razor-Sharp Typography + v224 Self-Healer for ALL 25+ Inner Mobile Screens ──
   (function bootUnifiedInnerScreenDesignV224() {
     try {
-      if (localStorage.getItem('mg_ui_cache_ver') !== 'v224') {
-        localStorage.setItem('mg_ui_cache_ver', 'v224');
+      if (localStorage.getItem('mg_ui_cache_ver') !== 'v225') {
+        localStorage.setItem('mg_ui_cache_ver', 'v225');
         try { sessionStorage.removeItem('mg_sw_reloaded_ts'); } catch (_) {}
         if ('caches' in window) {
           caches.keys().then((ks) => {
-            ks.forEach((k) => { if (k.indexOf('v224') === -1) caches.delete(k); });
+            ks.forEach((k) => { if (k.indexOf('v225') === -1) caches.delete(k); });
           }).catch(() => {});
         }
         if ('serviceWorker' in navigator) {
@@ -50,7 +50,7 @@
         }
       }
       if ('serviceWorker' in navigator) {
-        (window.__mgSwRegPromise = navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v224', { scope: './', updateViaCache: 'none' }))
+        (window.__mgSwRegPromise = navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v225', { scope: './', updateViaCache: 'none' }))
           .then((r) => {
             if (r && r.waiting) { try { r.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {} }
             if (r) r.update().catch(() => {});
@@ -2317,7 +2317,7 @@
     // Bootstrap Action Bridge, Wave 1 (UX/Auto-Draft), Wave 2 (Biometric), Wave 3 (Voice) & 7-Pillar Guardian HUD
     const waveMods = [
       ['sovereign-mobile-core-2027.js', 'js/sovereign-mobile-core-2027.js?v=2027_01_01_v218'],
-      ['mobile-master-data-2027.js', 'js/mobile-master-data-2027.js?v=2027_01_01_v224'],
+      ['mobile-master-data-2027.js', 'js/mobile-master-data-2027.js?v=2027_01_01_v225'],
       ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_01_01_v218'],
       ['mobile-worldclass-suite-2027.js', 'js/mobile-worldclass-suite-2027.js?v=2027_01_01_v218'],
       ['sovereign-biometric-guard-2027.js', 'js/sovereign-biometric-guard-2027.js?v=2027_12_27_gl21'],

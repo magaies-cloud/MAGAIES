@@ -988,6 +988,7 @@ switch ($action) {
         $chkPhone = trim((string)($jsonData['phone'] ?? $jsonData['sender_phone'] ?? $_REQUEST['phone'] ?? $_REQUEST['sender_phone'] ?? ''));
         $chkCaption = trim((string)($jsonData['caption'] ?? $_REQUEST['caption'] ?? ''));
         $chkPurpose = strtolower(trim((string)($jsonData['purpose'] ?? $_REQUEST['purpose'] ?? 'receipt')));
+        $chkDirection = strtolower(trim((string)($jsonData['direction'] ?? $_REQUEST['direction'] ?? 'inbound'))) === 'outbound' ? 'outbound' : 'inbound';
         if (!in_array($chkPurpose, ['receipt', 'statement', 'any'], true)) {
             $chkPurpose = 'receipt';
         }
@@ -996,16 +997,17 @@ switch ($action) {
         $matchedName = '';
         $matchedId = '';
         $matchedEntityType = '';
+        $matchedStmtAccessMode = 'detailed';
         $isDelegateMatch = false;
         $delegateLabelMatch = '';
         $delegatePermsMatch = ['canSendReceipts' => true, 'canCheckBalance' => true, 'canViewStatement' => true];
         $aiPatternEnabled = false;
         $cleanChkP = preg_replace('/\D+/', '', normalizeInboundDigits($chkPhone));
         $last9Chk = strlen($cleanChkP) >= 9 ? substr($cleanChkP, -9) : $cleanChkP;
-        // 1a. Check active desktop QR session bound phone (strict zero-stranger governance)
+        // 1a. Check active desktop QR session bound phone (inbound only; outbound reverse receipts MUST resolve directly to customer/supplier!)
         $bridgeDirChk = dirname(__DIR__) . '/uploads/qr_bridge/';
         $actSessChk = $bridgeDirChk . 'active_tenant_session_' . intval($activeTenantId) . '.json';
-        if (strlen($last9Chk) >= 8 && is_file($actSessChk)) {
+        if ($chkDirection !== 'outbound' && strlen($last9Chk) >= 8 && is_file($actSessChk)) {
             $asObj = json_decode(@file_get_contents($actSessChk), true) ?: [];
             if (!empty($asObj['channel'])) {
                 $bfChk = $bridgeDirChk . 'bridge_' . preg_replace('/[^a-zA-Z0-9_-]/', '', $asObj['channel']) . '.json';
@@ -1022,8 +1024,8 @@ switch ($action) {
                 }
             }
         }
-        // 1b. Check active QR sender map (`wa_sender_map_<tid>.json`) within 2 hours while not disconnected
-        if (!$allowed && strlen($last9Chk) >= 8) {
+        // 1b. Check active QR sender map (`wa_sender_map_<tid>.json`) within 2 hours while not disconnected (inbound only)
+        if ($chkDirection !== 'outbound' && !$allowed && strlen($last9Chk) >= 8) {
             $mapFileReg = $bridgeDirChk . 'wa_sender_map_' . intval($activeTenantId) . '.json';
             if (is_file($mapFileReg)) {
                 $sMapReg = json_decode((string)@file_get_contents($mapFileReg), true) ?: [];
@@ -1039,8 +1041,8 @@ switch ($action) {
                 }
             }
         }
-        // 2. Check owner VIP phones & registered Managers/Employees (slots 1..28) so staff forwarding receipts are never dropped
-        if (!$allowed && strlen($last9Chk) >= 8) {
+        // 2. Check owner VIP phones & registered Managers/Employees (slots 1..28) so staff forwarding inbound receipts are never dropped (skip for outbound reverse transfers so customer/supplier always resolves!)
+        if ($chkDirection !== 'outbound' && !$allowed && strlen($last9Chk) >= 8) {
             $mgrChkFile = $uploadDir . 'manager_alerts_' . intval($activeTenantId) . '.json';
             if (is_file($mgrChkFile)) {
                 $mChk = json_decode((string)@file_get_contents($mgrChkFile), true) ?: [];
@@ -1066,8 +1068,8 @@ switch ($action) {
                 }
             }
         }
-        // 2b. Check owner VIP phones in WhatsApp policy (so owner can forward receipts from own phone)
-        if (!$allowed && $last9Chk !== '') {
+        // 2b. Check owner VIP phones in WhatsApp policy (inbound only; outbound must match a registered customer/supplier)
+        if ($chkDirection !== 'outbound' && !$allowed && $last9Chk !== '') {
             try {
                 $polChk = loadWhatsAppStatementPolicy($pdo, $activeTenantId);
                 $vipPhones = [];
@@ -1106,6 +1108,10 @@ switch ($action) {
                         ? ('supp-' . preg_replace('/^(cust|supp)-/', '', (string)$resSender['id']))
                         : (string)$resSender['id'];
                     $matchedName = (string)($resSender['name'] ?? '');
+                    $candStmtM = strtolower(trim((string)($rParsed['statementAccessMode'] ?? 'detailed')));
+                    if (in_array($candStmtM, ['disabled', 'balance_only', 'detailed'], true)) {
+                        $matchedStmtAccessMode = $candStmtM;
+                    }
                     $aiPatternEnabled = !empty($rParsed['aiAutoPatternEnabled']);
                     if (!$aiPatternEnabled) {
                         $mgrCfgPath = $uploadDir . 'manager_alerts_' . intval($activeTenantId) . '.json';
@@ -1123,9 +1129,11 @@ switch ($action) {
             'registered' => $allowed,
             'via' => $matchVia,
             'purpose' => $chkPurpose,
+            'direction' => $chkDirection,
             'entity_type' => $matchedEntityType,
             'customer_id' => $matchedId,
             'customer_name' => $matchedName,
+            'statement_access_mode' => $matchedStmtAccessMode,
             'is_delegate' => $isDelegateMatch,
             'delegate_label' => $delegateLabelMatch,
             'delegate_perms' => $delegatePermsMatch,
@@ -1671,12 +1679,22 @@ switch ($action) {
                 } catch (Throwable $mErr) {}
             }
 
+            $finalStmtAccessMode = trim((string)($postingResult['statement_access_mode'] ?? ''));
+            if ($finalStmtAccessMode === '' && !empty($resolvedCust['row']['data'])) {
+                $rcParsedMode = json_decode((string)$resolvedCust['row']['data'], true) ?: [];
+                $finalStmtAccessMode = strtolower(trim((string)($rcParsedMode['statementAccessMode'] ?? 'detailed')));
+            }
+            if (!in_array($finalStmtAccessMode, ['disabled', 'balance_only', 'detailed'], true)) {
+                $finalStmtAccessMode = 'detailed';
+            }
+
             echo json_encode([
                 'success' => true,
                 'id' => $newId,
                 'status' => $finalRow['status'] ?? $initialStatus,
                 'issue_reason' => $finalIssueReason,
                 'approval_mode' => $finalApprovalMode,
+                'statement_access_mode' => $finalStmtAccessMode,
                 'direction' => $finalDirection,
                 'wa_slot' => $inWaSlot,
                 'requires_pin' => $finalRequiresPin,
@@ -1846,12 +1864,15 @@ switch ($action) {
                 'suppress_whatsapp_notify' => $suppressNotify
             ]);
             if (!$suppressNotify && !empty($postRes['success']) && empty($postRes['already_posted']) && !empty($postRes['voucher_no'])) {
-                $rMetaStmt = $pdo->prepare("SELECT amount, currency, transfer_no, receipt_image, customer_phone FROM inbound_bank_receipts WHERE id = ? AND tenant_id = ? LIMIT 1");
+                $rMetaStmt = $pdo->prepare("SELECT amount, currency, transfer_no, receipt_image, customer_phone, sender_phone, direction, wa_slot, delegate_label FROM inbound_bank_receipts WHERE id = ? AND tenant_id = ? LIMIT 1");
                 $rMetaStmt->execute([$id, $activeTenantId]);
                 $rMeta = $rMetaStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+                $postDirMeta = strtolower(trim((string)($postRes['direction'] ?? $rMeta['direction'] ?? 'inbound'))) === 'outbound' ? 'outbound' : 'inbound';
                 notifyRegisteredManagersForReceipt($pdo, $activeTenantId, [
+                    'receipt_id' => $id,
                     'customer_name' => $postRes['customer_name'] ?? $passedCustName,
-                    'sender_phone' => $postRes['customer_phone'] ?? ($rMeta['customer_phone'] ?? ''),
+                    'sender_phone' => $rMeta['sender_phone'] ?? ($postRes['customer_phone'] ?? ($rMeta['customer_phone'] ?? '')),
+                    'delegate_label' => $rMeta['delegate_label'] ?? '',
                     'amount' => (float)($rMeta['amount'] ?? $passedAmount),
                     'currency' => $rMeta['currency'] ?? 'SDG',
                     'transfer_no' => $rMeta['transfer_no'] ?? $passedTransferNo,
@@ -1859,6 +1880,8 @@ switch ($action) {
                     'voucher_no' => $postRes['voucher_no'] ?? '',
                     'approval_mode' => $postRes['approval_mode'] ?? 'auto_post',
                     'receipt_image' => $rMeta['receipt_image'] ?? '',
+                    'wa_slot' => max(1, min(4, intval($rMeta['wa_slot'] ?? 1))),
+                    'direction' => $postDirMeta,
                     'event' => 'post_to_accounts'
                 ]);
             }
@@ -2843,7 +2866,8 @@ switch ($action) {
             $entName = trim((string)($_POST['name'] ?? $jsonData['name'] ?? ''));
             $entPhone = trim((string)($_POST['phone'] ?? $jsonData['phone'] ?? ''));
             $entPin = trim((string)($_POST['statement_pin'] ?? $jsonData['statement_pin'] ?? ''));
-            $stmtMode = strtolower(trim((string)($_POST['statement_access_mode'] ?? $jsonData['statement_access_mode'] ?? 'detailed')));
+            $stmtModeInput = strtolower(trim((string)($_POST['statement_access_mode'] ?? $jsonData['statement_access_mode'] ?? '')));
+            $stmtMode = $stmtModeInput;
             $rcptMode = strtolower(trim((string)($_POST['receipt_approval_mode'] ?? $jsonData['receipt_approval_mode'] ?? 'review_first')));
             $portalUrl = trim((string)($_POST['portal_url'] ?? $jsonData['portal_url'] ?? ''));
             $forceResend = !empty($_POST['force_resend']) || !empty($jsonData['force_resend']);
@@ -2857,7 +2881,8 @@ switch ($action) {
             $entCurrency = trim((string)($_POST['currency'] ?? $jsonData['currency'] ?? 'SDG')) ?: 'SDG';
             $entExRate = (float)($_POST['exchange_rate'] ?? $jsonData['exchange_rate'] ?? 0);
 
-            // Hydrate authoritative opening balance & disabled status from DB record if present
+            // Hydrate authoritative opening balance & disabled status from DB record if present (prevents R1 bypass when caller omits statement_access_mode!)
+            $dbEnt = [];
             if ($entId !== '') {
                 try {
                     $entTbl = ($entType === 'supplier') ? 'suppliers' : 'customers';
@@ -2867,7 +2892,12 @@ switch ($action) {
                     $dbEntRaw = $stEnt->fetchColumn();
                     if ($dbEntRaw) {
                         $dbEnt = json_decode((string)$dbEntRaw, true) ?: [];
-                        if ($stmtMode === '' && !empty($dbEnt['statementAccessMode'])) $stmtMode = strtolower((string)$dbEnt['statementAccessMode']);
+                        $dbMode = strtolower(trim((string)($dbEnt['statementAccessMode'] ?? '')));
+                        if ($dbMode === 'disabled') {
+                            $stmtMode = 'disabled';
+                        } elseif ($stmtMode === '' && $dbMode !== '') {
+                            $stmtMode = $dbMode;
+                        }
                         if (abs($openingDebit) < 0.01 && abs($openingCredit) < 0.01 && abs($openingBalance) < 0.01) {
                             $openingDebit = (float)($dbEnt['openingDebit'] ?? 0);
                             $openingCredit = (float)($dbEnt['openingCredit'] ?? 0);
@@ -2882,10 +2912,14 @@ switch ($action) {
                     }
                 } catch (Throwable $eHyd) {}
             }
+            if (!in_array($stmtMode, ['disabled', 'balance_only', 'detailed'], true)) {
+                $stmtMode = 'detailed';
+            }
 
-            // R1: If account is set to "موقوف" (disabled), do NOT send WhatsApp welcome messages
+            // R1: If account is set to "موقوف" (disabled) in request OR DB, do NOT send WhatsApp welcome messages
             $polW = loadWhatsAppStatementPolicy($pdo, $activeTenantId);
-            if ($stmtMode === 'disabled' || isAccountFullyStoppedForWhatsApp(['statementAccessMode' => $stmtMode], $polW)) {
+            $effectiveEntCheck = !empty($dbEnt) ? array_merge($dbEnt, ['statementAccessMode' => $stmtMode]) : ['statementAccessMode' => $stmtMode];
+            if ($stmtMode === 'disabled' || isAccountFullyStoppedForWhatsApp($effectiveEntCheck, $polW)) {
                 echo json_encode(['success' => true, 'dispatched' => false, 'skipped_disabled' => true, 'message' => 'الحساب موقوف على الواتساب — لم يتم إرسال الترحيب'], JSON_UNESCAPED_UNICODE);
                 exit;
             }
@@ -3259,8 +3293,9 @@ function resolveInboundCustomer($pdo, $tenantId, $custId = '', $custName = '', $
             }
         }
 
-        // Also normalize space-separated 6-digit PINs like "892 417" -> "892417"
-        if (preg_match_all('/(?<!\d)([0-9]{3})\s+([0-9]{3})(?!\d)/', $rawTextHint, $mSpaced6)) {
+        // Also normalize space-separated 6-digit PINs like "892 417" -> "892417" (v225 normalized source pool)
+        $spacedPinSource = trim((string)($userHintOnly ?? '') . ' ' . (string)($combinedCodePool ?? ''));
+        if ($spacedPinSource !== '' && preg_match_all('/(?<!\d)([0-9]{3})\s+([0-9]{3})(?!\d)/', $spacedPinSource, $mSpaced6)) {
             foreach ($mSpaced6[1] as $idxSp => $pA) {
                 $candidateTokens[] = $pA . $mSpaced6[2][$idxSp];
             }
@@ -4944,6 +4979,9 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
     } catch (Throwable $ignore) {}
     if ($shouldPostNow && empty($options['_inside_statement_build'])) {
         $curBal = (float)($custObj['currentBalance'] ?? 0);
+        if ($isSupplierParty) {
+            $curBal = -$curBal; // Normalize supplier balance to canonical net-debit sign (+debit / -credit)
+        }
         try {
             if (function_exists('buildDetailedAccountStatementForWhatsApp')) {
                 $balCheck = buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $isSupplierParty ? 'supplier' : 'customer', $custObj, [
@@ -4970,9 +5008,16 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
             : ($curBal < -0.009 ? ('🟢 ' . number_format(abs($curBal), 0) . ' ' . $currency . $usdTag . ' (دائن / له)') : '🟢 0 ' . $currency . ' (خالص / متوازن)');
     }
 
+    // Resolve party access mode & enforce R1 ("موقوف" = ZERO outbound WhatsApp notifications)
+    $partyAccessModeDirect = strtolower(trim((string)($custObj['statementAccessMode'] ?? 'detailed')));
+    if (!in_array($partyAccessModeDirect, ['disabled', 'balance_only', 'detailed'], true)) {
+        $partyAccessModeDirect = 'detailed';
+    }
+    $partyStoppedForWaDirect = !empty($custObj) && isAccountFullyStoppedForWhatsApp($custObj, $policy);
+
     // Send WhatsApp notification directly to customer's registered WhatsApp number when manually assigned/approved OR when routed via Delegate/PIN/Name from a different sender phone (both auto_post and review_first)
     $whatsappNotified = false;
-    $suppressWaNotify = !empty($options['suppress_whatsapp_notify']);
+    $suppressWaNotify = !empty($options['suppress_whatsapp_notify']) || $partyStoppedForWaDirect;
     $custTargetWa = trim((string)($custObj['whatsapp'] ?? ($custObj['phone'] ?? ($custObj['whatsappLid'] ?? ''))));
     if (!$suppressWaNotify && !empty($custTargetWa) && strlen(preg_replace('/\D/', '', $custTargetWa)) >= 7) {
         $cleanTargetDigits = substr(preg_replace('/\D/', '', $custTargetWa), -9);
@@ -4998,6 +5043,7 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
             $amtApproved = $isOutbound
                 ? ("🔴 *المخصوم المعتمد:* *" . number_format($amount, 0) . " {$currency}*")
                 : ("🟢 *المضاف المعتمد:* *" . number_format($amount, 0) . " {$currency}*");
+            $directGovFooter = buildWhatsAppGovernanceFooter($pdo, $tenantId, normalizePhoneNumber($custTargetWa) ?: $custTargetWa, $partyAccessModeDirect, true);
             $waCustomerMsg = "🏛️ *{$hdrOrg}*\n"
                 . "{$titleApproved}\n"
                 . "━━━━━━━━━━━━━━\n"
@@ -5010,16 +5056,17 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
                 . "{$amtApproved}\n"
                 . "⚖️ *الرصيد الحالي المحدّث:* *{$balLabel}*\n"
                 . "━━━━━━━━━━━━━━\n"
-                . "📌 *الخدمة الذاتية:* *ر* (الرصيد) | *ك* (كشف الحساب) | *ي* (اليومية)";
+                . $directGovFooter;
             $whatsappNotified = sendInboundWhatsAppNotification($tenantId, $custTargetWa, $waCustomerMsg, $waSlot, ['pdo' => $pdo, 'category' => 'direct_approval', 'receipt_id' => $receiptId]);
 
             // Also send approval confirmation back to distinct delegate / unregistered-PIN sender (hiding balance if delegate lacks balance permission)
             if ($isFromDelegateOrOther && $cleanSenderDigits !== '' && $cleanSenderDigits !== $cleanTargetDigits) {
                 $dPerms = is_array($resolvedCust['delegate_perms'] ?? null) ? $resolvedCust['delegate_perms'] : ['canCheckBalance' => true];
                 $senderCanSeeBal = !array_key_exists('canCheckBalance', $dPerms) || (bool)$dPerms['canCheckBalance'];
+                $delDirectFooter = buildWhatsAppGovernanceFooter($pdo, $tenantId, normalizePhoneNumber($originalSenderPhone) ?: $originalSenderPhone, $senderCanSeeBal ? $partyAccessModeDirect : 'disabled', $senderCanSeeBal);
                 $senderApprovalMsg = $senderCanSeeBal
                     ? $waCustomerMsg
-                    : ("🏛️ *{$hdrOrg}*\n{$titleApproved}\n━━━━━━━━━━━━━━\n👤 *الحساب:* {$custName}\n🧾 *رقم السند:* #{$vNo} | 🏦 *{$resolvedBankName}*\n🔢 *رقم العملية:* `{$transferNo}`\n{$amtApproved}\n✅ *تم الترحيل والاعتماد بنجاح وتحديث رصيد صاحب الحساب.*");
+                    : ("🏛️ *{$hdrOrg}*\n{$titleApproved}\n━━━━━━━━━━━━━━\n👤 *الحساب:* {$custName}\n🧾 *رقم السند:* #{$vNo} | 🏦 *{$resolvedBankName}*\n🔢 *رقم العملية:* `{$transferNo}`\n{$amtApproved}\n✅ *تم الترحيل والاعتماد بنجاح وتحديث رصيد صاحب الحساب.*\n{$delDirectFooter}");
                 sendInboundWhatsAppNotification($tenantId, $originalSenderPhone, $senderApprovalMsg, $waSlot, ['pdo' => $pdo, 'category' => 'direct_approval_delegate', 'receipt_id' => $receiptId]);
             }
         } elseif (!$shouldPostNow && $isFromDelegateOrOther) {
@@ -5060,6 +5107,7 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
         'success' => true,
         'already_posted' => false,
         'approval_mode' => $effectiveApprovalMode,
+        'statement_access_mode' => $partyAccessModeDirect,
         'direction' => $direction,
         'is_posted' => $shouldPostNow,
         'whatsapp_notified' => $whatsappNotified,
@@ -5318,7 +5366,7 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
     $mirrorReceiptId = intval($info['receipt_id'] ?? $info['id'] ?? 0);
     register_shutdown_function(function () use ($pdo, $tid, $srcSlot, $mirrorReceiptId, $waUid, $failoverSlots, $targetPhones, $resolvedMap, $fwdCaptionExternal, $fwdCaptionSibling, $mirrorImg, $absImg, $privacyRedacted, $isLocalEnv, $logFile, $rateFile, $logDir, $statsFile) {
         @ignore_user_abort(true);
-        @set_time_limit(45);
+        @set_time_limit(90);
         try {
             if (function_exists('finishClientResponseEarly')) {
                 finishClientResponseEarly();
@@ -5346,22 +5394,31 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
                     if ($fMeta['phone9'] !== $destPhone9) $candidateUids[] = $fMeta['uid'];
                 }
                 foreach ($candidateUids as $tryUid) {
-                    if ($sendImgPath !== '') {
-                        $ch = curl_init('http://127.0.0.1:3001/wa/send');
-                        $postFields = ['userId' => $tryUid, 'phone' => $destPhone, 'message' => $destCaption, 'file' => new CURLFile($sendImgPath, $mime, basename($sendImgPath))];
-                        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $postFields, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 6]);
-                        $r1 = @curl_exec($ch); $c1 = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); @curl_close($ch);
-                        $d1 = is_string($r1) ? json_decode($r1, true) : null;
-                        if ($c1 === 200 && (!empty($d1['success']) || !empty($d1['ok']))) { $ok = true; $usedUid = $tryUid; $err = ''; break; }
-                        $err = 'img HTTP ' . $c1 . ' ' . mb_substr((string)($d1['error'] ?? ''), 0, 80);
+                    if (function_exists('mgDispatchViaLocalBaileys')) {
+                        $resMir = mgDispatchViaLocalBaileys($tryUid, (string)$destPhone, $destCaption, $sendImgPath, $mime, 15, 18);
+                        if (!empty($resMir['ok'])) { $ok = true; $usedUid = $tryUid; $err = ''; break; }
+                        $err = (string)($resMir['error'] ?? 'service_unavailable');
+                        if (!empty($resMir['permanent_error']) || !empty($resMir['timed_out'])) break;
+                    } else {
+                        if ($sendImgPath !== '') {
+                            $ch = curl_init('http://127.0.0.1:3001/wa/send');
+                            $postFields = ['userId' => $tryUid, 'phone' => $destPhone, 'message' => $destCaption, 'file' => new CURLFile($sendImgPath, $mime, basename($sendImgPath))];
+                            curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $postFields, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 18]);
+                            $r1 = @curl_exec($ch); $e1 = curl_errno($ch); $c1 = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); @curl_close($ch);
+                            $d1 = is_string($r1) ? json_decode($r1, true) : null;
+                            if ($c1 === 200 && (!empty($d1['success']) || !empty($d1['ok']))) { $ok = true; $usedUid = $tryUid; $err = ''; break; }
+                            if ($e1 === 28) { $err = 'img_curl_timeout_18s'; break; }
+                            $err = 'img HTTP ' . $c1 . ' ' . mb_substr((string)($d1['error'] ?? ''), 0, 80);
+                        }
+                        $ch2 = curl_init('http://127.0.0.1:3001/wa/send');
+                        $pJson = json_encode(['userId' => $tryUid, 'phone' => $destPhone, 'message' => $destCaption], JSON_UNESCAPED_UNICODE);
+                        curl_setopt_array($ch2, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $pJson, CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Content-Length: ' . strlen($pJson)], CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 15]);
+                        $r2 = @curl_exec($ch2); $e2 = curl_errno($ch2); $c2 = (int)curl_getinfo($ch2, CURLINFO_HTTP_CODE); @curl_close($ch2);
+                        $d2 = is_string($r2) ? json_decode($r2, true) : null;
+                        if ($c2 === 200 && (!empty($d2['success']) || !empty($d2['ok']))) { $ok = true; $usedUid = $tryUid; $err = ''; break; }
+                        if ($e2 === 28) { $err = 'txt_curl_timeout_15s'; break; }
+                        $err = 'txt HTTP ' . $c2 . ' ' . mb_substr((string)($d2['error'] ?? 'service_unavailable'), 0, 80);
                     }
-                    $ch2 = curl_init('http://127.0.0.1:3001/wa/send');
-                    $pJson = json_encode(['userId' => $tryUid, 'phone' => $destPhone, 'message' => $destCaption], JSON_UNESCAPED_UNICODE);
-                    curl_setopt_array($ch2, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $pJson, CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Content-Length: ' . strlen($pJson)], CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 4]);
-                    $r2 = @curl_exec($ch2); $c2 = (int)curl_getinfo($ch2, CURLINFO_HTTP_CODE); @curl_close($ch2);
-                    $d2 = is_string($r2) ? json_decode($r2, true) : null;
-                    if ($c2 === 200 && (!empty($d2['success']) || !empty($d2['ok']))) { $ok = true; $usedUid = $tryUid; $err = ''; break; }
-                    $err = 'txt HTTP ' . $c2 . ' ' . mb_substr((string)($d2['error'] ?? 'service_unavailable'), 0, 80);
                 }
                 if (!$ok && $isLocalEnv && getenv('MAGAIEES_ALLOW_LOCAL_CLOUD_MIRROR') === '1') {
                     $cloudUrl = 'https://elsajana.com/api_index.php?r=wa-tenant&endpoint=send&userId=' . urlencode($waUid) . '&local_only=1';
@@ -5443,8 +5500,9 @@ function sendInboundWhatsAppNotification($tenantId, $phone, $message, $preferred
     // Dispatch WhatsApp HTTP calls asynchronously after flushing HTTP response to the browser/caller
     register_shutdown_function(function () use ($obPdo, $tid, $outboxId, $candidateSlots, $candidateUserIds, $phone, $message) {
         @ignore_user_abort(true);
-        @set_time_limit(25);
+        @set_time_limit(60);
         $lastErr = 'service_unavailable';
+        $isPermanent = false;
         try {
             if (function_exists('finishClientResponseEarly')) {
                 finishClientResponseEarly();
@@ -5452,35 +5510,55 @@ function sendInboundWhatsAppNotification($tenantId, $phone, $message, $preferred
             $isLocalEnv = function_exists('isLocalInboundLaptopEnv') && isLocalInboundLaptopEnv();
             $syncSecW = defined('SAAS_ADMIN_TOKEN') ? SAAS_ADMIN_TOKEN : (getenv('SAAS_ADMIN_TOKEN') ?: 'SUPER_ADMIN_SECRET_2026');
 
-            // 1. Try local Baileys service across preferred slot first, then failover slots 1..4
+            // 1. Try local Baileys service across preferred slot first, then failover slots 1..4 (v225: 15s aligned timeout + anti-duplicate guard)
             foreach ($candidateSlots as $cSlot) {
                 $tryUid = $cSlot['uid'];
-                $payload = json_encode([
-                    'userId' => $tryUid,
-                    'phone' => $phone,
-                    'message' => $message
-                ], JSON_UNESCAPED_UNICODE);
-                $ch = curl_init('http://127.0.0.1:3001/wa/send');
-                curl_setopt_array($ch, [
-                    CURLOPT_RETURNTRANSFER => true,
-                    CURLOPT_POST => true,
-                    CURLOPT_POSTFIELDS => $payload,
-                    CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Content-Length: ' . strlen($payload)],
-                    CURLOPT_CONNECTTIMEOUT => 1,
-                    CURLOPT_TIMEOUT => 4
-                ]);
-                $resp = @curl_exec($ch);
-                $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                @curl_close($ch);
-                if ($code === 200 && is_string($resp)) {
-                    $dec = json_decode($resp, true);
-                    if (!empty($dec['success']) || !empty($dec['ok'])) {
+                if (function_exists('mgDispatchViaLocalBaileys')) {
+                    $resLoc = mgDispatchViaLocalBaileys($tryUid, $phone, $message, '', 'image/jpeg', 15, 18);
+                    if (!empty($resLoc['ok'])) {
                         recordWhatsAppOutboxResult($obPdo, $outboxId, true, (int)$cSlot['slot'], '');
                         return;
                     }
-                    $lastErr = 'HTTP 200 ' . mb_substr((string)($dec['error'] ?? 'send_false'), 0, 120);
+                    $lastErr = (string)($resLoc['error'] ?? 'service_unavailable');
+                    if (!empty($resLoc['permanent_error'])) {
+                        $isPermanent = true;
+                        break;
+                    }
+                    if (!empty($resLoc['timed_out'])) {
+                        break;
+                    }
                 } else {
-                    $lastErr = 'HTTP ' . $code;
+                    $payload = json_encode([
+                        'userId' => $tryUid,
+                        'phone' => $phone,
+                        'message' => $message
+                    ], JSON_UNESCAPED_UNICODE);
+                    $ch = curl_init('http://127.0.0.1:3001/wa/send');
+                    curl_setopt_array($ch, [
+                        CURLOPT_RETURNTRANSFER => true,
+                        CURLOPT_POST => true,
+                        CURLOPT_POSTFIELDS => $payload,
+                        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Content-Length: ' . strlen($payload)],
+                        CURLOPT_CONNECTTIMEOUT => 2,
+                        CURLOPT_TIMEOUT => 15
+                    ]);
+                    $resp = @curl_exec($ch);
+                    $errno = curl_errno($ch);
+                    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                    @curl_close($ch);
+                    if ($code === 200 && is_string($resp)) {
+                        $dec = json_decode($resp, true);
+                        if (!empty($dec['success']) || !empty($dec['ok'])) {
+                            recordWhatsAppOutboxResult($obPdo, $outboxId, true, (int)$cSlot['slot'], '');
+                            return;
+                        }
+                        $lastErr = 'HTTP 200 ' . mb_substr((string)($dec['error'] ?? 'send_false'), 0, 120);
+                    } elseif ($errno === 28) {
+                        $lastErr = 'txt_curl_timeout_15s';
+                        break;
+                    } else {
+                        $lastErr = 'HTTP ' . $code;
+                    }
                 }
             }
 
@@ -6257,18 +6335,20 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
         return false;
     };
 
-    // Check if the message explicitly contains statement/balance request keywords (including single-letter shortcuts 'ك'/'كاف' and 'ر'/'راء' with or without spaces) or is a direct PIN/Password
-    $isShortKaf = (bool)preg_match('/^[\s#:\-_.,\/()]*(\d{1,10}[\s#:\-_.,\/()]*)?(?:ك|كاف|الكاف|حرف\s*ك|حرف\s*كاف|حرف\s*الكاف)([\s#:\-_.,\/()]*\d{1,10})?[\s#:\-_.,\/()]*$/ui', $normMsg);
-    $isShortRaa = (bool)preg_match('/^[\s#:\-_.,\/()]*(\d{1,10}[\s#:\-_.,\/()]*)?(?:ر|راء|الراء|حرف\s*ر|حرف\s*راء|حرف\s*الراء)([\s#:\-_.,\/()]*\d{1,10})?[\s#:\-_.,\/()]*$/ui', $normMsg);
-    $isDailyYawmiya = (bool)preg_match('/^[\s#:\-_.,\/()]*(\d{1,10}[\s#:\-_.,\/()]*)?(?:ي|ياء|الياء|حرف\s*ي|حرف\s*ياء|يومية|اليومية|يوميه|اليوميه|يوميتي|حركة\s*اليوم|حركات\s*اليوم)([\s#:\-_.,\/()]*\d{1,10})?[\s#:\-_.,\/()]*$/ui', $normMsg);
+    // Check if the message explicitly contains statement/balance request keywords (including natural phrases like "كشف الرصيد" & "رصيد الحساب" and single-letter shortcuts 'ك'/'ر'/'ي')
+    $isShortKaf = (bool)preg_match('/^[\s#:\-_.,\/()؟?]*(\d{1,10}[\s#:\-_.,\/()]*)?(?:ك|كاف|الكاف|حرف\s*ك|حرف\s*كاف|حرف\s*الكاف)([\s#:\-_.,\/()]*\d{1,10})?[\s#:\-_.,\/()؟?]*$/ui', $normMsg);
+    $isShortRaa = (bool)preg_match('/^[\s#:\-_.,\/()؟?]*(\d{1,10}[\s#:\-_.,\/()]*)?(?:ر|راء|الراء|حرف\s*ر|حرف\s*راء|حرف\s*الراء)([\s#:\-_.,\/()]*\d{1,10})?[\s#:\-_.,\/()؟?]*$/ui', $normMsg);
+    $isDailyYawmiya = (bool)preg_match('/^[\s#:\-_.,\/()؟?]*(\d{1,10}[\s#:\-_.,\/()]*)?(?:ي|ياء|الياء|حرف\s*ي|حرف\s*ياء|يومية|اليومية|يوميه|اليوميه|يوميتي|حركة\s*اليوم|حركات\s*اليوم)([\s#:\-_.,\/()]*\d{1,10})?[\s#:\-_.,\/()؟?]*$/ui', $normMsg);
     $isPinInquiryRequest = (bool)preg_match('/^[\s#:\-_.,\/()؟?]*(?:س|سين|حرف\s*س|ر\s*س|الرقم\s*السري|رقم\s*سري|الرمز\s*السري|رمز\s*سري|السري|سري|الباسورد|باسورد|الباسوورد|باسوورد|الباص|باص|الرقم|رقم|الرمز|رمز|رمزي|نسيت\s*الباسورد|نسيت\s*الرقم\s*السري|كم\s*الباسورد|كم\s*الرقم\s*السري|طلب\s*الباسورد|طلب\s*الرقم\s*السري|ما\s*هو\s*الرقم\s*السري|ما\s*هو\s*الباسورد|عايز\s*الباسورد|اريد\s*الباسورد|password|pin|pass)[\s#:\-_.,\/()؟?]*$/ui', $normMsg);
 
-    $hasStatementKeyword = $isShortKaf || $isShortRaa || $isDailyYawmiya || (bool)preg_match('/(?:طلب\s*كشف|كشف\s*حساب|كشف\s*الحساب|كشف|حسابي|استلام\s*رصيد|استلام\s*الرصيد|طلب\s*رصيد|طلب\s*الرصيد|رصيدي|الرصيد|رصيد|معرفة\s*الرصيد|كم\s*رصيدي|يومية|اليومية|يوميتي)/ui', $normMsg);
-    $explicitDetailedRequest = $isShortKaf || $isDailyYawmiya || (bool)preg_match('/(?:طلب\s*كشف|كشف\s*حساب|كشف\s*الحساب|كشف|حسابي|يومية|اليومية|يوميتي)/ui', $normMsg);
-    $explicitBalanceOnlyRequest = $isShortRaa || ((bool)preg_match('/(?:استلام\s*رصيد|استلام\s*الرصيد|طلب\s*رصيد|طلب\s*الرصيد|رصيدي\s*فقط|معرفة\s*الرصيد\s*فقط|رصيدي|الرصيد|رصيد|كم\s*رصيدي)/ui', $normMsg) && !$explicitDetailedRequest);
+    $isBalancePhraseExplicit = (bool)preg_match('/(?:كشف\s*الرصيد|كشف\s*رصيد|رصيد\s*الحساب|رصيد\s*حساب|الرصيد\s*الحالي|رصيدي\s*الحالي|استعلام\s*(?:عن\s*)?(?:الرصيد|رصيد)|استلام\s*رصيد|استلام\s*الرصيد|طلب\s*رصيد|طلب\s*الرصيد|رصيدي\s*فقط|معرفة\s*(?:الرصيد|رصيد)(?:\s*فقط)?|كم\s*(?:رصيدي|علي|لي)|رصيدي|الرصيد|رصيد)/ui', $normMsg);
+    $hasStatementKeyword = $isShortKaf || $isShortRaa || $isDailyYawmiya || $isBalancePhraseExplicit || (bool)preg_match('/(?:طلب\s*كشف|كشف\s*حسابي|كشف\s*حساب|كشف\s*الحساب|كشف|حسابي|استعلام\s*(?:عن\s*)?(?:الحساب|حساب)|يومية|اليومية|يوميتي)/ui', $normMsg);
+    // CRITICAL (v225): "كشف الرصيد" / "كشف رصيد" MUST route to balance_only (NEVER misclassified as detailed statement because of the word "كشف"!)
+    $explicitDetailedRequest = $isShortKaf || $isDailyYawmiya || (bool)preg_match('/(?:طلب\s*كشف(?!\s*(?:ال)?رصيد)|كشف\s*حسابي|كشف\s*حساب|كشف\s*الحساب|كشف(?!\s*(?:ال)?رصيد)|حسابي|استعلام\s*(?:عن\s*)?(?:الحساب|حساب)|يومية|اليومية|يوميتي)/ui', $normMsg);
+    $explicitBalanceOnlyRequest = $isShortRaa || ($isBalancePhraseExplicit && !$explicitDetailedRequest);
 
-    // Strip common prefixes AND suffixes (so "رصيد 532", "532 رصيد", "532رصيد", "532 ر", "532ر", "ر 532", "ر532", "532 كشف", "532كشف", "كشف 532", "532 ك", "532ك", "ك 532", "ك532", "ي 532", "يومية 532", "باسورد 532" all isolate "532")
-    $kwPattern = '(?:طلب\s*كشف\s*الحساب|طلب\s*كشف\s*حساب|كشف\s*الحساب|كشف\s*حساب|طلب\s*كشف|استلام\s*الرصيد|استلام\s*رصيد|طلب\s*الرصيد|طلب\s*رصيد|معرفة\s*الرصيد\s*فقط|معرفة\s*الرصيد|كم\s*رصيدي|رصيدي\s*فقط|حركات\s*اليوم|حركة\s*اليوم|اليومية|يومية|اليوميه|يوميه|يوميتي|حرف\s*ياء|حرف\s*ي|الياء|ياء|ي|كشف|حسابي|حساب|رصيدي|الرصيد|رصيد|حرف\s*الكاف|حرف\s*كاف|حرف\s*ك|الكاف|كاف|ك|حرف\s*الراء|حرف\s*راء|حرف\s*ر|الراء|راء|ر|الرقم\s*السري|رقم\s*سري|الرمز\s*السري|رمز\s*سري|باسورد|الباسورد|باسوورد|الباسوورد|باص|الباص|سري|السري|الرقم|رقم|كود|الكود|رقم\s*الكود|رمز|الرمز|رمزي|عميل|العميل|مورد|المورد|password|pin|code|pass|#|:|\-|\s)';
+    // Strip common prefixes AND suffixes (so "كشف الرصيد 892417", "رصيد الحساب 892417", "رصيد 532", "532 ر", "532 ك", "ي 532", "يومية 532" all isolate the token)
+    $kwPattern = '(?:طلب\s*كشف\s*الحساب|طلب\s*كشف\s*حسابي|طلب\s*كشف\s*حساب|طلب\s*كشف\s*الرصيد|طلب\s*كشف\s*رصيد|كشف\s*الحساب|كشف\s*حسابي|كشف\s*حساب|كشف\s*الرصيد|كشف\s*رصيد|طلب\s*كشف|رصيد\s*الحساب|رصيد\s*حساب|الرصيد\s*الحالي|رصيدي\s*الحالي|استعلام\s*عن\s*الرصيد|استعلام\s*الرصيد|استعلام\s*رصيد|استعلام\s*عن\s*الحساب|استعلام\s*الحساب|استعلام\s*حساب|استلام\s*الرصيد|استلام\s*رصيد|طلب\s*الرصيد|طلب\s*رصيد|معرفة\s*الرصيد\s*فقط|معرفة\s*الرصيد|معرفة\s*حسابي|كم\s*رصيدي|كم\s*علي|كم\s*لي|رصيدي\s*فقط|حركات\s*اليوم|حركة\s*اليوم|اليومية|يومية|اليوميه|يوميه|يوميتي|حرف\s*ياء|حرف\s*ي|الياء|ياء|ي|كشف|حسابي|حساب|رصيدي|الرصيد|رصيد|حرف\s*الكاف|حرف\s*كاف|حرف\s*ك|الكاف|كاف|ك|حرف\s*الراء|حرف\s*راء|حرف\s*ر|الراء|راء|ر|الرقم\s*السري|رقم\s*سري|الرمز\s*السري|رمز\s*سري|باسورد|الباسورد|باسوورد|الباسوورد|باص|الباص|سري|السري|الرقم|رقم|كود|الكود|رقم\s*الكود|رمز|الرمز|رمزي|عميل|العميل|مورد|المورد|password|pin|code|pass|#|:|\-|\s)';
     $cleanedToken = preg_replace('/^' . $kwPattern . '+|' . $kwPattern . '+$/ui', '', $normMsg);
     $cleanedToken = trim($cleanedToken, " \t\n\r\0\x0B#:-_.,/()");
     $compactDigitsToken = preg_replace('/[\s\-_.*#\/]+/', '', $cleanedToken);
@@ -8330,8 +8410,9 @@ function _buildDetailedAccountStatementForWhatsAppImpl($pdo, $tenantId, $entityT
         $rows[$lastIdx]['running_net_debit_usd'] = $runningNetDebitUsd;
     }
 
-    // Keep customer/supplier `currentBalance` in MySQL 100% aligned with the true ledger statement ending balance
-    if ($cleanId !== '' && abs((float)($entityObj['currentBalance'] ?? 0) - $runningNetDebit) > 0.01) {
+    // Keep customer/supplier `currentBalance` in MySQL 100% aligned with the true ledger statement ending balance (comparing exact stored convention for both customers & suppliers!)
+    $expectedStoredBal = $isCustomer ? $runningNetDebit : -$runningNetDebit;
+    if ($cleanId !== '' && abs((float)($entityObj['currentBalance'] ?? 0) - $expectedStoredBal) > 0.01) {
         try {
             $partyTable = $isCustomer ? 'customers' : 'suppliers';
             $pStmt = $pdo->prepare("SELECT id, data FROM `$partyTable` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");

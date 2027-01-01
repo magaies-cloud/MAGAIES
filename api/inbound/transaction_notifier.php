@@ -434,37 +434,65 @@ if (!function_exists('mgWaTxSupportedTables')) {
             $deliverFn = function () use ($pdo, $tenantId, $outboxId, $cleanPhone, $msgText, &$sentNow) {
                 $usedSlot = 0;
                 $lastErr = 'wa_service_unreachable';
+                $isPermanent = false;
                 for ($slot = 1; $slot <= 4; $slot++) {
                     $uid = 'wa_tenant_' . $tenantId . ($slot > 1 ? ('_' . $slot) : '');
-                    $payload = json_encode(['userId' => $uid, 'phone' => $cleanPhone, 'message' => $msgText], JSON_UNESCAPED_UNICODE);
-                    $ch = @curl_init('http://127.0.0.1:3001/wa/send');
-                    if (!$ch) break;
-                    curl_setopt_array($ch, [
-                        CURLOPT_POST => true,
-                        CURLOPT_POSTFIELDS => $payload,
-                        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Content-Length: ' . strlen($payload)],
-                        CURLOPT_RETURNTRANSFER => true,
-                        CURLOPT_CONNECTTIMEOUT => 1,
-                        CURLOPT_TIMEOUT => 3,
-                    ]);
-                    $resp = @curl_exec($ch);
-                    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                    @curl_close($ch);
-                    $dec = is_string($resp) ? json_decode($resp, true) : null;
-                    if ($httpCode === 200 && (!empty($dec['success']) || !empty($dec['ok']))) {
-                        $sentNow = true;
-                        $usedSlot = $slot;
-                        $lastErr = '';
-                        break;
+                    if (function_exists('mgDispatchViaLocalBaileys')) {
+                        $resSend = mgDispatchViaLocalBaileys($uid, $cleanPhone, $msgText, '', 'image/jpeg', 15, 18);
+                        if (!empty($resSend['ok'])) {
+                            $sentNow = true;
+                            $usedSlot = $slot;
+                            $lastErr = '';
+                            break;
+                        }
+                        $lastErr = (string)($resSend['error'] ?? 'wa_service_unreachable');
+                        if (!empty($resSend['permanent_error'])) {
+                            $isPermanent = true;
+                            break;
+                        }
+                        if (!empty($resSend['timed_out'])) {
+                            break;
+                        }
+                    } else {
+                        $payload = json_encode(['userId' => $uid, 'phone' => $cleanPhone, 'message' => $msgText], JSON_UNESCAPED_UNICODE);
+                        $ch = @curl_init('http://127.0.0.1:3001/wa/send');
+                        if (!$ch) break;
+                        curl_setopt_array($ch, [
+                            CURLOPT_POST => true,
+                            CURLOPT_POSTFIELDS => $payload,
+                            CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Content-Length: ' . strlen($payload)],
+                            CURLOPT_RETURNTRANSFER => true,
+                            CURLOPT_CONNECTTIMEOUT => 2,
+                            CURLOPT_TIMEOUT => 15,
+                        ]);
+                        $resp = @curl_exec($ch);
+                        $errno = curl_errno($ch);
+                        $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                        @curl_close($ch);
+                        $dec = is_string($resp) ? json_decode($resp, true) : null;
+                        if ($httpCode === 200 && (!empty($dec['success']) || !empty($dec['ok']))) {
+                            $sentNow = true;
+                            $usedSlot = $slot;
+                            $lastErr = '';
+                            break;
+                        }
+                        $lastErr = $errno === 28 ? 'txt_curl_timeout_15s' : ('HTTP ' . $httpCode);
+                        if ($errno === 28) break;
                     }
-                    $lastErr = 'HTTP ' . $httpCode;
                 }
-                recordWhatsAppOutboxResult($pdo, $outboxId, $sentNow, $usedSlot, $lastErr);
+                if ($isPermanent) {
+                    try {
+                        $pdo->prepare("UPDATE whatsapp_message_outbox SET status = 'dead_letter', attempts = max_attempts, last_error = ?, next_retry_at = NULL WHERE id = ?")
+                            ->execute([mb_substr($lastErr, 0, 480), $outboxId]);
+                    } catch (Throwable $ePrmTx) {}
+                } else {
+                    recordWhatsAppOutboxResult($pdo, $outboxId, $sentNow, $usedSlot, $lastErr);
+                }
             };
             if ($useAsyncShutdown) {
                 register_shutdown_function(function () use ($deliverFn) {
                     @ignore_user_abort(true);
-                    @set_time_limit(20);
+                    @set_time_limit(60);
                     try {
                         if (function_exists('finishClientResponseEarly')) {
                             finishClientResponseEarly();

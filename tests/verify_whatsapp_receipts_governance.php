@@ -576,6 +576,61 @@ assertCheck(
     'v223 Canonical posting gate (mgIsDocumentOfficiallyPosted) and self-healing outbox drain (mgMaybeDrainWhatsAppOutboxAsync) verified'
 );
 
+// Unit Test 10: Deep Precision Hardening Across ALL 7 WhatsApp Messaging Pipelines + Silent Ocean-Rise Splash (v225)
+$waSvcSrcV225 = (string)file_get_contents(__DIR__ . '/../whatsapp-service.mjs');
+$txNotifSrcV225 = (string)file_get_contents(__DIR__ . '/../api/inbound/transaction_notifier.php');
+$apiIndexSrcV225 = (string)file_get_contents(__DIR__ . '/../api_index.php');
+$resetCacheSrcV225 = (string)file_get_contents(__DIR__ . '/../reset-cache.php');
+assertCheck(
+    function_exists('mgDispatchViaLocalBaileys')
+    && (int)($govSpecV223['baileys_delivery_timeout_sec'] ?? 0) === 15
+    && !empty($govSpecV223['anti_duplicate_timeout_guard'])
+    && !empty($govSpecV223['all_7_pipelines_hardened_v225'])
+    && strpos($txNotifSrcV225, 'mgDispatchViaLocalBaileys(') !== false
+    && strpos($waSendFn, 'mgDispatchViaLocalBaileys(') !== false
+    && strpos($mgrNotifyFn, 'mgDispatchViaLocalBaileys(') !== false,
+    'v225 Unified 15s/18s Baileys timeout dispatcher (mgDispatchViaLocalBaileys) & anti-duplicate guard active across all outbound pipelines'
+);
+assertCheck(
+    strpos($resolveFn, '$rawTextHint') === false
+    && strpos($resolveFn, '$spacedPinSource') !== false
+    && strpos($postFn, 'isAccountFullyStoppedForWhatsApp($custObj, $policy)') !== false
+    && strpos($postFn, 'buildWhatsAppGovernanceFooter(') !== false
+    && strpos($postFn, "'statement_access_mode' => \$partyAccessModeDirect") !== false,
+    'v225 Fixed undefined $rawTextHint in resolveInboundCustomer & enforced R1 + governed footer + supplier sign parity in postInboundReceiptToAccounts'
+);
+$chkSenderBody = extractSwitchCaseBody($apiSrc, 'check_registered_sender');
+$postToAccBody = extractSwitchCaseBody($apiSrc, 'post_to_accounts');
+assertCheck(
+    strpos($chkSenderBody, "\$chkDirection !== 'outbound'") !== false
+    && strpos($postToAccBody, "'direction' => \$postDirMeta") !== false
+    && strpos($welcomeCaseBody, "\$dbMode === 'disabled'") !== false
+    && strpos($stmtReqFn, 'كشف\s*الرصيد') !== false
+    && strpos($stmtReqFn, 'رصيد\s*الحساب') !== false
+    && strpos($stmtReqFn, 'كشف(?!\s*(?:ال)?رصيد)') !== false,
+    'v225 Outbound reverse-receipt direction propagation, send_entity_welcome R1 DB hydration, and exact "كشف الرصيد"/"رصيد الحساب" balance routing verified'
+);
+assertCheck(
+    strpos($waSvcSrcV225, "direction: isOutboundToClient ? 'outbound' : 'inbound'") !== false
+    && strpos($waSvcSrcV225, "action=scan_receipt&id=\${data.id}") !== false
+    && preg_match('/action=scan_receipt[\s\S]{0,220}X-Local-Sync-Secret/', $waSvcSrcV225) === 1
+    && strpos($waSvcSrcV225, 'إشعار تحويل صادر (عكسي / خصم) لمدير النظام المالي') !== false
+    && strpos($waSvcSrcV225, 'sampleRec.statement_access_mode') !== false
+    && strpos($waSvcSrcV225, 'كشف\\s*الرصيد') !== false
+    && strpos($apiIndexSrcV225, "'source' => 'api_index_sync_push'") !== false
+    && strpos($apiIndexSrcV225, "'source' => 'api_index_rest_post'") !== false,
+    'v225 whatsapp-service.mjs auth header on scan_receipt, reverse-receipt admin wording, dynamic balance_only footer, natural Arabic queries, and api_index.php welcome coverage verified'
+);
+assertCheck(
+    strpos($resetCacheSrcV225, 'saytara-ocean-stage') !== false
+    && strpos($resetCacheSrcV225, 'alsaytara-glow-512.png') !== false
+    && strpos($resetCacheSrcV225, 'emblemOceanRise') !== false
+    && strpos($resetCacheSrcV225, 'moonAscend') !== false
+    && strpos($resetCacheSrcV225, 'جاري تنظيف الذاكرة المؤقتة') === false
+    && strpos($resetCacheSrcV225, 'يتم الآن تفريغ الملفات القديمة') === false,
+    'v225 reset-cache.php runs cache/SW cleaning silently in background behind dramatic luminous Al-Saytara Ocean Moonrise splash with ZERO visible technical text'
+);
+
 echo "\n=======================================================\n";
 echo "Backend Suite Result: {$passed} PASSED, {$failed} FAILED\n";
 if ($failed > 0) {

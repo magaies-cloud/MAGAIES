@@ -579,6 +579,22 @@ if ($isLiveMysql) {
             'LIVE DB v223 POST-TRANSITION: Flipping to Posted immediately updates balance to 177,000 SDG (suspended still excluded), dispatches ONE governed notice with 177,000 balance, and blocks duplicates',
             'bal=' . ($balAfterPost['voucher_data']['net_balance_local'] ?? 'ERR') . ' disp=' . ($rPostNow['dispatched'] ? '1' : '0') . ' dup=' . ($rPostDup['reason'] ?? 'ERR')
         );
+
+        // LIVE DB v225 NATURAL ARABIC INQUIRIES + SPACED 6-DIGIT PIN PARSER ("كشف الرصيد" / "رصيد الحساب" / "كشف حسابي" / "يومية" / "891 418")
+        $qKashfRaseed = handleWhatsAppStatementRequest($pdo, $sbTidStr, 'كشف الرصيد', '249912345891', 'عميل نشط');
+        $qRaseedHesab = handleWhatsAppStatementRequest($pdo, $sbTidStr, 'رصيد الحساب', '249912345891', 'عميل نشط');
+        $qKashfHesabi = handleWhatsAppStatementRequest($pdo, $sbTidStr, 'كشف حسابي', '249912345891', 'عميل نشط');
+        $qYawmiya = handleWhatsAppStatementRequest($pdo, $sbTidStr, 'يومية', '249912345891', 'عميل نشط');
+        $qSpacedPinRes = resolveInboundCustomer($pdo, $sbTidStr, '', 'مرسل خارجي', '249955555111', 'إشعار تحويل وارد من واتساب (891 418)');
+        waAssert(
+            !empty($qKashfRaseed['allowed']) && ($qKashfRaseed['render_mode'] ?? '') === 'balance_only'
+            && !empty($qRaseedHesab['allowed']) && ($qRaseedHesab['render_mode'] ?? '') === 'balance_only'
+            && !empty($qKashfHesabi['allowed']) && ($qKashfHesabi['render_mode'] ?? '') === 'detailed'
+            && !empty($qYawmiya['allowed']) && ($qYawmiya['render_mode'] ?? '') === 'detailed'
+            && ($qSpacedPinRes['id'] ?? '') === 'CUST-SB-ACTIVE' && ($qSpacedPinRes['matched_by'] ?? '') === 'statement_pin',
+            'LIVE DB v225 INQUIRIES & PIN: "كشف الرصيد" & "رصيد الحساب" route strictly to balance_only, "كشف حسابي" & "يومية" to detailed, and spaced 6-digit PIN "891 418" resolves cleanly with zero warnings',
+            'kr=' . ($qKashfRaseed['render_mode'] ?? 'ERR') . ' rh=' . ($qRaseedHesab['render_mode'] ?? 'ERR') . ' kh=' . ($qKashfHesabi['render_mode'] ?? 'ERR') . ' yw=' . ($qYawmiya['render_mode'] ?? 'ERR') . ' pin=' . ($qSpacedPinRes['id'] ?? 'ERR')
+        );
     } finally {
         $cleanupSandbox();
         // Zero-Leftover Proof

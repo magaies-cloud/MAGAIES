@@ -3219,6 +3219,14 @@ if ($resource === 'sync') {
                                             $insertValues[] = "($tenant_id, " . $pdo->quote($jsonData) . ")";
                                             if ($isWaTxTbl && !$isExplicitDelete) {
                                                 $waNewTxToNotify[] = ['table' => $table, 'doc_id' => $strRecordId, 'record' => $record];
+                                            } elseif ($isPartyTable && !$isExplicitDelete) {
+                                                if (!isset($waNewPartiesToWelcome)) $waNewPartiesToWelcome = [];
+                                                $waNewPartiesToWelcome[] = [
+                                                    'entity_type' => ($table === 'suppliers' ? 'supplier' : 'customer'),
+                                                    'entity' => $record,
+                                                    'is_new' => true,
+                                                    'source' => 'api_index_sync_push'
+                                                ];
                                             }
                                         }
                                     }
@@ -3273,6 +3281,18 @@ if ($resource === 'sync') {
                         $rtSyncSeq = mgRtPublishBatch($pdo, (int)$tenant_id, array_keys($rtChangedTables), '', (string)($userId ?? ''));
                     }
                 } catch (Throwable $rtErr) {}
+            }
+
+            // 🏛️ v225 UNIVERSAL ROYAL WELCOME COVERAGE (Offline Sync /sync/push -> Customers & Suppliers, 24h idempotent)
+            if (!empty($waNewPartiesToWelcome) && empty($_SERVER['HTTP_X_FORWARDED_FROM_LOCAL']) && file_exists(__DIR__ . '/api/inbound/governance_core.php')) {
+                try {
+                    require_once __DIR__ . '/api/inbound/governance_core.php';
+                    if (function_exists('dispatchRoyalEntityWelcomeServerSide')) {
+                        foreach (array_slice($waNewPartiesToWelcome, 0, 10) as $pwEv) {
+                            dispatchRoyalEntityWelcomeServerSide($pdo, (int)$tenant_id, $pwEv);
+                        }
+                    }
+                } catch (Throwable $waWelErr) {}
             }
 
             // 📣 R10 SOVEREIGN SERVER-SIDE TRANSACTIONAL WHATSAPP NOTIFIER (Sales/Purchases/Delivery/Receipts/Payments — Posted-Only Gate v223)
@@ -3464,9 +3484,21 @@ try {
                 try {
                     require_once __DIR__ . '/api/inbound/transaction_notifier.php';
                     if (function_exists('dispatchSovereignTransactionWhatsApp')) {
-                        dispatchSovereignTransactionWhatsApp($pdo, (int)$tenant_id, $resource, (string)($input['id'] ?? $newCrudId), is_array($input) ? $input : []);
+                        dispatchSovereignTransactionWhatsApp($pdo, (int)$tenant_id, $resource, (string)($input['id'] ?? $newCrudId), is_array($input) ? $input : [], ['async_shutdown' => true]);
                     }
                 } catch (Throwable $waTxCrudErr) {}
+            } elseif (in_array($resource, ['customers', 'suppliers'], true) && is_array($input) && empty($input['deleted']) && file_exists(__DIR__ . '/api/inbound/governance_core.php')) {
+                try {
+                    require_once __DIR__ . '/api/inbound/governance_core.php';
+                    if (function_exists('dispatchRoyalEntityWelcomeServerSide')) {
+                        dispatchRoyalEntityWelcomeServerSide($pdo, (int)$tenant_id, [
+                            'entity_type' => ($resource === 'suppliers' ? 'supplier' : 'customer'),
+                            'entity' => $input,
+                            'is_new' => true,
+                            'source' => 'api_index_rest_post'
+                        ]);
+                    }
+                } catch (Throwable $waCrudWelErr) {}
             }
             jsonResponse(["success" => true, "id" => $newCrudId, "sync_seq" => $crudRtSeq, "data" => $input]);
             break;
