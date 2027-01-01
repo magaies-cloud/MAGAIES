@@ -106,7 +106,7 @@
     if ('serviceWorker' in navigator) {
         const regSw = function () {
             try {
-                (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v218', { scope: './', updateViaCache: 'none' })).catch(function () {});
+                (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v219', { scope: './', updateViaCache: 'none' })).catch(function () {});
             } catch (_) {}
         };
         if (document.readyState === 'complete' || document.readyState === 'interactive') regSw();

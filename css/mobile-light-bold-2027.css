@@ -272,7 +272,9 @@ html[data-theme-mode="light"] textarea:not([id^="sales"]):not([id^="pur"]) {
 }
 html[data-theme-mode="light"] input::placeholder,
 html[data-theme-mode="light"] textarea::placeholder {
-  color: #475569 !important;
+  color: rgba(15, 23, 42, 0.58) !important;
+  -webkit-text-fill-color: rgba(15, 23, 42, 0.58) !important;
+  opacity: 1 !important;
   font-weight: 700 !important;
 }
 
@@ -2471,16 +2473,16 @@ html[data-invoice-layout="bento"] #modalOpSales .pos-zone-4 .pos-item-unit-grid 
   display: none !important;
 }
 
-/* Single-line light centered guidance placeholders (vanish automatically on typing!) */
+/* Single-line gentle high-clarity centered guidance placeholders (vanish automatically on typing!) */
 html[data-theme] #modalOpSales input::placeholder,
 html[data-theme] #modalOpPurchase input::placeholder {
-  opacity: 0.46 !important;
-  font-weight: 800 !important;
+  opacity: 1 !important;
+  font-weight: 700 !important;
   font-size: 13.5px !important;
 }
 html[data-theme] .pos-placeholder-tone {
-  opacity: 0.48 !important;
-  font-weight: 800 !important;
+  opacity: 1 !important;
+  font-weight: 700 !important;
 }
 
 /* 4. Distinct Contrasting Net Total Card (White / Theme-Contrasted Surface Separating Clearly from Backdrop!) */
@@ -3444,10 +3446,10 @@ html[data-theme] body #modalOpPurchase .pos-ghost-default,
 html[data-theme] body #modalOpPurchase .pos-ghost-default span,
 html[data-theme] body #modalOpSales input::placeholder,
 html[data-theme] body #modalOpPurchase input::placeholder {
-  color: var(--pos-key-txt) !important;
-  -webkit-text-fill-color: var(--pos-key-txt) !important;
-  opacity: 0.54 !important;
-  font-weight: 800 !important;
+  color: rgba(226, 232, 240, 0.72) !important;
+  -webkit-text-fill-color: rgba(226, 232, 240, 0.72) !important;
+  opacity: 1 !important;
+  font-weight: 700 !important;
 }
 /* Sculpted 3D Save & Approve Keycap Across All 13 Themes */
 html[data-theme] body #modalOpSales #btnSaveOpSales,
@@ -4753,6 +4755,138 @@ html[data-theme-mode="light"] #modalCompactCustomizer .mg-cc-item.is-checked .mg
 }
 html[data-theme-mode="light"] #modalCompactCustomizer .mg-cc-close {
   color: #b91c1c !important;
+}
+
+/* 16.10 v219 GENTLE HIGH-CLARITY PLACEHOLDER CONTRAST LOCK (Subtle Muted Hint — Clearly Readable Yet Soft & Distinct From Typed Values Across All 13 Themes) */
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales input::placeholder,
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales textarea::placeholder,
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales input.pos-ghost-default,
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales .pos-placeholder-tone,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase input::placeholder,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase textarea::placeholder,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase input.pos-ghost-default,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-ghost-default,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-ghost-default span,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-placeholder-tone,
+#modalOpFinance#modalOpFinance#modalOpFinance#modalOpFinance input::placeholder,
+#modalOpFinance#modalOpFinance#modalOpFinance#modalOpFinance textarea::placeholder,
+#modalOpReturns#modalOpReturns input::placeholder,
+#modalOpReturns#modalOpReturns textarea::placeholder,
+#modalOpStockLocation#modalOpStockLocation input::placeholder,
+#modalOpWarehouseTransfer#modalOpWarehouseTransfer input::placeholder,
+#modalOpBalanceInquiry#modalOpBalanceInquiry input::placeholder,
+#modalOpStatement#modalOpStatement input::placeholder,
+#modalOpJournal#modalOpJournal input::placeholder,
+#modalOpAddItemMaster#modalOpAddItemMaster input::placeholder,
+#modalCompactCustomizer#modalCompactCustomizer input::placeholder {
+  color: rgba(226, 232, 240, 0.72) !important;
+  -webkit-text-fill-color: rgba(226, 232, 240, 0.72) !important;
+  opacity: 1 !important;
+  font-weight: 700 !important;
+}
+html[data-theme="emerald-exec"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales input::placeholder,
+html[data-theme="emerald-exec"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales textarea::placeholder,
+html[data-theme="emerald-exec"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales input.pos-ghost-default,
+html[data-theme="emerald-exec"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales .pos-placeholder-tone,
+html[data-theme="emerald-exec"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase input::placeholder,
+html[data-theme="emerald-exec"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase textarea::placeholder,
+html[data-theme="emerald-exec"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase input.pos-ghost-default,
+html[data-theme="emerald-exec"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-ghost-default,
+html[data-theme="emerald-exec"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-ghost-default span,
+html[data-theme="emerald-exec"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-placeholder-tone,
+html[data-theme="emerald-exec"] #modalOpFinance#modalOpFinance#modalOpFinance#modalOpFinance input::placeholder {
+  color: rgba(209, 250, 229, 0.72) !important;
+  -webkit-text-fill-color: rgba(209, 250, 229, 0.72) !important;
+  opacity: 1 !important;
+  font-weight: 700 !important;
+}
+html[data-theme="obsidian-gold"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales input::placeholder,
+html[data-theme="obsidian-gold"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales textarea::placeholder,
+html[data-theme="obsidian-gold"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales input.pos-ghost-default,
+html[data-theme="obsidian-gold"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales .pos-placeholder-tone,
+html[data-theme="obsidian-gold"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase input::placeholder,
+html[data-theme="obsidian-gold"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase textarea::placeholder,
+html[data-theme="obsidian-gold"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase input.pos-ghost-default,
+html[data-theme="obsidian-gold"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-ghost-default,
+html[data-theme="obsidian-gold"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-ghost-default span,
+html[data-theme="obsidian-gold"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-placeholder-tone,
+html[data-theme="sepia-brown"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales input::placeholder,
+html[data-theme="sepia-brown"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales textarea::placeholder,
+html[data-theme="sepia-brown"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales input.pos-ghost-default,
+html[data-theme="sepia-brown"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales .pos-placeholder-tone,
+html[data-theme="sepia-brown"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase input::placeholder,
+html[data-theme="sepia-brown"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase textarea::placeholder,
+html[data-theme="sepia-brown"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase input.pos-ghost-default,
+html[data-theme="sepia-brown"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-placeholder-tone,
+html[data-theme="desert-mocha"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales input::placeholder,
+html[data-theme="desert-mocha"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales textarea::placeholder,
+html[data-theme="desert-mocha"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales input.pos-ghost-default,
+html[data-theme="desert-mocha"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales .pos-placeholder-tone,
+html[data-theme="desert-mocha"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase input::placeholder,
+html[data-theme="desert-mocha"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase textarea::placeholder,
+html[data-theme="desert-mocha"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase input.pos-ghost-default,
+html[data-theme="desert-mocha"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-placeholder-tone {
+  color: rgba(254, 243, 199, 0.74) !important;
+  -webkit-text-fill-color: rgba(254, 243, 199, 0.74) !important;
+  opacity: 1 !important;
+  font-weight: 700 !important;
+}
+html[data-theme-mode="light"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales input::placeholder,
+html[data-theme-mode="light"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales textarea::placeholder,
+html[data-theme-mode="light"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales input.pos-ghost-default,
+html[data-theme-mode="light"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales .pos-placeholder-tone,
+html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase input::placeholder,
+html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase textarea::placeholder,
+html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase input.pos-ghost-default,
+html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-ghost-default,
+html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-ghost-default span,
+html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-placeholder-tone,
+html[data-theme-mode="light"] #modalOpFinance#modalOpFinance#modalOpFinance#modalOpFinance input::placeholder,
+html[data-theme-mode="light"] #modalOpFinance#modalOpFinance#modalOpFinance#modalOpFinance textarea::placeholder,
+html[data-theme-mode="light"] #modalOpReturns#modalOpReturns input::placeholder,
+html[data-theme-mode="light"] #modalOpStockLocation#modalOpStockLocation input::placeholder,
+html[data-theme-mode="light"] #modalOpWarehouseTransfer#modalOpWarehouseTransfer input::placeholder,
+html[data-theme-mode="light"] #modalOpBalanceInquiry#modalOpBalanceInquiry input::placeholder,
+html[data-theme-mode="light"] #modalOpStatement#modalOpStatement input::placeholder,
+html[data-theme-mode="light"] #modalOpJournal#modalOpJournal input::placeholder,
+html[data-theme-mode="light"] #modalOpAddItemMaster#modalOpAddItemMaster input::placeholder,
+html[data-theme-mode="light"] #modalCompactCustomizer#modalCompactCustomizer input::placeholder {
+  color: rgba(15, 23, 42, 0.58) !important;
+  -webkit-text-fill-color: rgba(15, 23, 42, 0.58) !important;
+  opacity: 1 !important;
+  font-weight: 700 !important;
+}
+html[data-theme="warm-alabaster"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales input::placeholder,
+html[data-theme="warm-alabaster"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales input.pos-ghost-default,
+html[data-theme="warm-alabaster"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales .pos-placeholder-tone,
+html[data-theme="warm-alabaster"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase input::placeholder,
+html[data-theme="warm-alabaster"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-placeholder-tone {
+  color: rgba(74, 40, 10, 0.58) !important;
+  -webkit-text-fill-color: rgba(74, 40, 10, 0.58) !important;
+}
+html[data-theme="royal-rose"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales input::placeholder,
+html[data-theme="royal-rose"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales input.pos-ghost-default,
+html[data-theme="royal-rose"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales .pos-placeholder-tone,
+html[data-theme="royal-rose"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase input::placeholder,
+html[data-theme="royal-rose"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-placeholder-tone {
+  color: rgba(107, 18, 53, 0.56) !important;
+  -webkit-text-fill-color: rgba(107, 18, 53, 0.56) !important;
+}
+html[data-theme="sky-oasis"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales input::placeholder,
+html[data-theme="sky-oasis"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales input.pos-ghost-default,
+html[data-theme="sky-oasis"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales .pos-placeholder-tone,
+html[data-theme="sky-oasis"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase input::placeholder,
+html[data-theme="sky-oasis"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-placeholder-tone {
+  color: rgba(12, 74, 110, 0.58) !important;
+  -webkit-text-fill-color: rgba(12, 74, 110, 0.58) !important;
+}
+html[data-theme="emerald-pearl"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales input::placeholder,
+html[data-theme="emerald-pearl"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales input.pos-ghost-default,
+html[data-theme="emerald-pearl"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales .pos-placeholder-tone,
+html[data-theme="emerald-pearl"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase input::placeholder,
+html[data-theme="emerald-pearl"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-placeholder-tone {
+  color: rgba(6, 78, 59, 0.58) !important;
+  -webkit-text-fill-color: rgba(6, 78, 59, 0.58) !important;
 }
 
 

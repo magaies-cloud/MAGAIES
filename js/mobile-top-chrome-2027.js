@@ -27,15 +27,15 @@
   'use strict';
   if (window.MgMobileTopChrome) return;
 
-  // ── Sovereign Universal 13-Theme + Razor-Sharp Typography + v218 Memory & Cache Self-Healer for ALL 25+ Inner Mobile Screens ──
-  (function bootUnifiedInnerScreenDesignV218() {
+  // ── Sovereign Universal 13-Theme + Razor-Sharp Typography + v219 Memory & Cache Self-Healer for ALL 25+ Inner Mobile Screens ──
+  (function bootUnifiedInnerScreenDesignV219() {
     try {
-      if (localStorage.getItem('mg_ui_cache_ver') !== 'v218') {
-        localStorage.setItem('mg_ui_cache_ver', 'v218');
+      if (localStorage.getItem('mg_ui_cache_ver') !== 'v219') {
+        localStorage.setItem('mg_ui_cache_ver', 'v219');
         try { sessionStorage.removeItem('mg_sw_reloaded_ts'); } catch (_) {}
         if ('caches' in window) {
           caches.keys().then((ks) => {
-            ks.forEach((k) => { if (k.indexOf('v218') === -1) caches.delete(k); });
+            ks.forEach((k) => { if (k.indexOf('v219') === -1) caches.delete(k); });
           }).catch(() => {});
         }
         if ('serviceWorker' in navigator) {
@@ -50,7 +50,7 @@
         }
       }
       if ('serviceWorker' in navigator) {
-        (window.__mgSwRegPromise = navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v218', { scope: './', updateViaCache: 'none' }))
+        (window.__mgSwRegPromise = navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v219', { scope: './', updateViaCache: 'none' }))
           .then((r) => {
             if (r && r.waiting) { try { r.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {} }
             if (r) r.update().catch(() => {});
@@ -77,7 +77,7 @@
         const lk = document.createElement('link');
         lk.id = 'magaies-ophthalmic-ergo-css';
         lk.rel = 'stylesheet';
-        lk.href = 'css/ophthalmic-ergonomics-2027.css?v=2027_gold_v218';
+        lk.href = 'css/ophthalmic-ergonomics-2027.css?v=2027_gold_v219';
         head.appendChild(lk);
       }
       if (head && !document.getElementById('mgInnerScreensUnifiedV213Css') && !document.querySelector('link[href*="mobile-light-bold-2027.css"]')) {
@@ -107,6 +107,7 @@
           main.wrap, main.canvas, .app-shell, .container { padding-left:max(env(safe-area-inset-left,0px),10px) !important; padding-right:max(env(safe-area-inset-right,0px),10px) !important; }
           .card, .panel, .box, .kpi, .stat-card, section.card { background:${pal[1]} !important; border:2px solid ${pal[3]} !important; border-radius:16px !important; }
           input:not([type="checkbox"]):not([type="radio"]), select, textarea { background:${pal[2]} !important; border:2px solid ${pal[3]} !important; color:${pal[4]} !important; border-radius:12px !important; font-weight:800 !important; }
+          input::placeholder, textarea::placeholder { color:${isLight ? 'rgba(15,23,42,0.58)' : 'rgba(226,232,240,0.72)'} !important; -webkit-text-fill-color:${isLight ? 'rgba(15,23,42,0.58)' : 'rgba(226,232,240,0.72)'} !important; opacity:1 !important; font-weight:700 !important; }
           button, .btn, .ibtn { border-width:2px !important; border-radius:12px !important; font-weight:900 !important; }
         `;
         head.appendChild(st);
