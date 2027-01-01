@@ -19,7 +19,7 @@ function ok(bool $cond, string $label): void {
 // 1. Verify exact top-9 button sequence in mobile-suite.html
 $html = file_get_contents($root . '/mobile-suite.html');
 ok($html !== false, 'mobile-suite.html readable');
-$gridFound = preg_match('#id="operationsGrid">(.*?)</div>\s*<!-- شريط الاختصار والتوسيع#s', (string)$html, $m) === 1;
+$gridFound = preg_match('#id="operationsGrid">(.*?)</div>\s*(?:<script>.*?</script>\s*)?<!-- شريط الاختصار والتوسيع#s', (string)$html, $m) === 1;
 ok($gridFound, '#operationsGrid block located');
 
 if ($gridFound) {
@@ -85,7 +85,7 @@ ok(strpos($msHtml, 'id="salesBentoLiveStrip"') !== false && strpos($msHtml, 'id=
 ok(strpos($msHtml, 'data-vtheme="obsidian-gold"') !== false && strpos($msHtml, 'data-vtheme="emerald-exec"') !== false && strpos($mlb, 'html[data-theme="obsidian-gold"]') !== false && strpos($mlb, 'html[data-theme="emerald-exec"]') !== false, 'All 6 approved themes including obsidian-gold (ملكي 24K) & emerald-exec (زمردي فاخر) registered globally');
 ok(strpos($msHtml, 'pos-3d-btn') !== false && strpos($mlb, 'border-bottom-width: 4.5px !important') !== false && strpos($mlb, 'COMPACT BENTO MODE') !== false, 'Sculpted 3D tactile action buttons & Compact Bento inner-label rules active in CSS/HTML');
 $mvPhp = (string)file_get_contents($root . '/mobile-voucher.php');
-ok(strpos($mvPhp, 'obsidian-gold') !== false && strpos($mvPhp, 'emerald-exec') !== false && strpos($mvPhp, 'toggleVoucherLayout') !== false && strpos($mvPhp, 'v225') !== false, 'Standalone Financial Movement screen (mobile-voucher.php) unified with all 13 themes & v225 cache bust');
+ok(strpos($mvPhp, 'obsidian-gold') !== false && strpos($mvPhp, 'emerald-exec') !== false && strpos($mvPhp, 'toggleVoucherLayout') !== false && strpos($mvPhp, 'v226') !== false, 'Standalone Financial Movement screen (mobile-voucher.php) unified with all 13 themes & v226 cache bust');
 ok(strpos($msHtml, 'id="btnSalesWhMic"') !== false && strpos($msHtml, 'id="btnSalesItemMic"') !== false && strpos($msHtml, 'id="btnSalesCustMic"') !== false, 'Per-field compact Mic buttons positioned ONLY in label rows above Customer, Warehouse & Item');
 ok(strpos($msHtml, 'id="btnSalesUnitDropdownTrigger"') !== false && strpos($msHtml, 'id="salesUnitCustomDropdown"') !== false && strpos($msHtml, 'id="btnToggleSalesExtras"') !== false && strpos($msHtml, 'id="salesExtrasCollapsible"') !== false, 'Sleek custom 2027 Units Dropdown popover & on-demand collapsible Extras/Margin drawer present in Mobile Sales');
 $msJs = (string)file_get_contents($root . '/js/mobile-suite.js');
@@ -141,9 +141,9 @@ $chrome = (string)file_get_contents($root . '/js/mobile-top-chrome-2027.js');
 ok(strpos($chrome, "'mgMobileMasterDataModal'") !== false, 'mobile-top-chrome-2027.js wires Edge-Swipe Back for #mgMobileMasterDataModal');
 ok(strpos($chrome, 'mobile-master-data-2027.js') !== false && strpos($chrome, 'bootUnifiedInnerScreenDesignV224') !== false && strpos($chrome, 'sw-live.php') !== false && strpos($chrome, 'MgUniversalCalc') !== false, 'mobile-top-chrome-2027.js bootstraps unified 13-theme, top-left Back + zero-scroll Universal Calc & sw-live.php v224 self-healer across all inner screens');
 $sw = (string)file_get_contents($root . '/sw.js');
-ok(strpos($sw, 'v225') !== false, 'sw.js cache version bumped to v225');
+ok(strpos($sw, 'v226') !== false, 'sw.js cache version bumped to v226');
 $cashierPhp = (string)file_get_contents($root . '/mobile-cashier.php');
-ok(strpos($cashierPhp, 'mobile-top-chrome-2027.js?v=2027_01_01_v225') !== false, 'Inner mobile-*.php screens upgraded to v225 cache bust');
+ok(strpos($cashierPhp, 'mobile-top-chrome-2027.js?v=2027_01_01_v226') !== false, 'Inner mobile-*.php screens upgraded to v226 cache bust');
 $mobDashPhp = (string)file_get_contents($root . '/mobile-dashboard.php');
 ok(is_file($root . '/sw-live.php') && is_file($root . '/reset-cache.php') && strpos($mobDashPhp, 'Clear-Site-Data') !== false && strpos($mlb, '.pos-zone-6.is-cart-empty') !== false, 'v224 Browser Clear-Site-Data cache cleaner, zero-cache sw-live.php endpoint & 1:1 Laptop-to-Phone Sales UI parity verified');
 ok(strpos($mlb, 'v216 4-ID ATOMIC SPECIFICITY LOCK') !== false && strpos($mlb, '#modalOpSales#modalOpSales#modalOpSales#modalOpSales .sales-input-box input') !== false && strpos($mlb, '#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer') !== false && strpos($msJs, "openAccountingNumpad(null, 'الآلة الحاسبة المحاسبية')") !== false && strpos($govBourse, 'repeat(10,minmax(0,1fr))') !== false, 'v216 4-ID Atomic Lock eliminates inner squares, enables full-screen mobile modals, tiny voucher arrows, top-left Back & zero-scroll universal Calculator');
@@ -156,9 +156,15 @@ $manJson = (string)file_get_contents($root . '/manifest.json');
 $autoInstJs = (string)file_get_contents($root . '/js/saytara-auto-install-2027.js');
 ok(strpos($mlb, 'v221 ONE-DEGREE BUTTONS & CARD EDGES THICKNESS UPGRADE') !== false && strpos($chrome, 'border:2.5px solid') !== false && strpos($deskDash, 'saytara-auto-install-2027.js?v=2027_01_01_v221') !== false && strpos($deskDash, 'beforeinstallprompt') !== false && strpos($manJson, '2027_glow11') !== false && strpos($autoInstJs, 'saytara-guide-live-native-slot') !== false, 'v221 One-degree thicker buttons & card edges + instant Desktop PWA auto-install with 92% large sparkling icon verified');
 ok(strpos($mlb, '16.13 v224 GLOBAL MOBILE SALES/PURCHASE 2027 DESIGN LANGUAGE UNIFICATION') !== false && strpos($mlb, '#mgMobileMasterDataModal') !== false && strpos($mlb, '#mgMobLedgerModal') !== false && strpos($chrome, 'SALES_DNA_13') !== false && strpos($chrome, 'mgInnerScreensSalesDnaV224Css') !== false, 'v224 Sales/Purchase 2027 3-tier monochromatic Design DNA unified across ALL mobile modals, Master Data, Ledger & 24+ standalone screens across all 13 themes');
+$sovAlertsJs = (string)file_get_contents($root . '/js/mobile-sovereign-alerts-2027.js');
+$resetPhp = (string)file_get_contents($root . '/reset-cache.php');
+ok(strpos($mlb, '16.14 v226') !== false && strpos($mlb, '::-webkit-datetime-edit') !== false && strpos($mlb, 'border-width: 2.7px !important') !== false && strpos($msHtml, "localStorage.setItem('mg_ui_cache_ver','v226')") !== false && strpos($msHtml, 'mg_compact_ops_custom_v1') !== false, 'v226 Standard-mode unclipped header, zero double date, sharper bold 2.7px borders, 0ms compact-icon pre-paint lock & zero cache-wipe loop verified');
+ok(strpos($sovAlertsJs, 'window.MgMobileAlerts = API') !== false && strpos($sovAlertsJs, 'checkTransferRefFull') !== false && strpos($sovAlertsJs, 'isServerRejection') !== false && strpos($msJs, 'MgMobileAlerts.successCard') !== false && strpos($md, 'check_entity_usage') !== false && strpos($chrome, 'mobile-sovereign-alerts-2027.js?v=2027_01_01_v226') !== false, 'v226 Unified Desktop-Parity Mobile Sovereign Alerts (Save/Edit Success Card, 7-digit Duplicate Guard, 2-State Protected Delete, Server Rejection Guard, Zero Raw Alerts) verified');
+ok(strpos($resetPhp, 'mgOceanCanvas') !== false && strpos($resetPhp, 'data:image/png;base64,') !== false && strpos($resetPhp, 'const MIN_SHOW_MS = 1350;') !== false && strpos($resetPhp, 'v226') !== false, 'v226 Al-Jazeera Ocean Plunge & Moonrise 0ms Base64 splash synchronized to 1.35s one-time clean verified');
 
 // 6. JS Balanced Braces/Parens/Brackets Sanity Check (handles nested template ${...}, strings, comments & regex literals)
 $jsFiles = [
+    'js/mobile-sovereign-alerts-2027.js',
     'js/mobile-master-data-2027.js',
     'js/mobile-actions-bridge-2027.js',
     'js/mobile-ledger-pro-2027.js',

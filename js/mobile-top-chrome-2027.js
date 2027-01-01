@@ -30,12 +30,12 @@
   // ── Sovereign Universal 13-Theme Sales/Purchase 2027 Design DNA + Razor-Sharp Typography + v224 Self-Healer for ALL 25+ Inner Mobile Screens ──
   (function bootUnifiedInnerScreenDesignV224() {
     try {
-      if (localStorage.getItem('mg_ui_cache_ver') !== 'v225') {
-        localStorage.setItem('mg_ui_cache_ver', 'v225');
+      if (localStorage.getItem('mg_ui_cache_ver') !== 'v226') {
+        localStorage.setItem('mg_ui_cache_ver', 'v226');
         try { sessionStorage.removeItem('mg_sw_reloaded_ts'); } catch (_) {}
         if ('caches' in window) {
           caches.keys().then((ks) => {
-            ks.forEach((k) => { if (k.indexOf('v225') === -1) caches.delete(k); });
+            ks.forEach((k) => { if (k.indexOf('v226') === -1) caches.delete(k); });
           }).catch(() => {});
         }
         if ('serviceWorker' in navigator) {
@@ -50,7 +50,7 @@
         }
       }
       if ('serviceWorker' in navigator) {
-        (window.__mgSwRegPromise = navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v225', { scope: './', updateViaCache: 'none' }))
+        (window.__mgSwRegPromise = navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v226', { scope: './', updateViaCache: 'none' }))
           .then((r) => {
             if (r && r.waiting) { try { r.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {} }
             if (r) r.update().catch(() => {});
@@ -133,39 +133,41 @@
               padding-left:max(env(safe-area-inset-left,0px),7px) !important;
               padding-right:max(env(safe-area-inset-right,0px),7px) !important;
             }
-            .card, .panel, .box, section.card, .mbox, .itile {
+            .card, .panel, section.card, .mbox {
               background:${pal.cardBg} !important;
               border:2.5px solid ${pal.bdr} !important;
-              border-radius:18px !important;
-              box-shadow:0 5px 14px rgba(0,0,0,0.20), inset 0 1px 0 rgba(255,255,255,0.18) !important;
+              border-radius:16px !important;
+              box-shadow:0 4px 12px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.16) !important;
               color:${pal.txt} !important;
             }
             .kpi, .stat-card, .total-box, .summary-card {
               background:${pal.netBg} !important;
-              border:2.6px solid ${pal.netBdr} !important;
-              border-radius:16px !important;
+              border:2.5px solid ${pal.netBdr} !important;
+              border-radius:15px !important;
               color:${pal.netTxt} !important;
-              box-shadow:0 5px 14px rgba(0,0,0,0.22), inset 0 1.5px 0 rgba(255,255,255,0.22) !important;
+              box-shadow:0 4px 12px rgba(0,0,0,0.20), inset 0 1px 0 rgba(255,255,255,0.20) !important;
             }
             .cline:nth-child(odd), .list-item:nth-child(odd), .row-card:nth-child(odd) {
               background:${pal.oddBg} !important;
-              border:2.2px solid ${pal.bdr} !important;
-              border-right:5.5px solid ${pal.bdr} !important;
-              border-radius:15px !important;
+              border:2px solid ${pal.bdr} !important;
+              border-right:5px solid ${pal.bdr} !important;
+              border-radius:14px !important;
             }
             .cline:nth-child(even), .list-item:nth-child(even), .row-card:nth-child(even) {
               background:${pal.evenBg} !important;
-              border:2.2px solid ${pal.bdr} !important;
-              border-right:5.5px solid ${pal.netBdr} !important;
-              border-radius:15px !important;
+              border:2px solid ${pal.bdr} !important;
+              border-right:5px solid ${pal.netBdr} !important;
+              border-radius:14px !important;
             }
             input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea {
+              box-sizing:border-box !important;
+              min-width:0 !important;
               background:${pal.fieldBg} !important;
-              border:2.3px solid ${pal.bdr} !important;
+              border:2.6px solid ${pal.bdr} !important;
               color:${pal.txt} !important;
               -webkit-text-fill-color:${pal.txt} !important;
-              border-radius:13px !important;
-              font-weight:800 !important;
+              border-radius:12px !important;
+              font-weight:900 !important;
             }
             .sales-input-box input, .sales-input-box select, .input-wrap input, .field-box input {
               border:0 !important; background:transparent !important; box-shadow:none !important;
@@ -173,12 +175,12 @@
             input::placeholder, textarea::placeholder {
               color:${pal.ph} !important; -webkit-text-fill-color:${pal.ph} !important; opacity:1 !important; font-weight:700 !important;
             }
-            button:not(.qbtn):not(.mg-univ-tl-btn):not(.pbtn), .btn, .ibtn, .ntab {
-              border-width:2.3px !important;
-              border-bottom-width:4.4px !important;
-              border-radius:13px !important;
+            .btn, .ibtn, .ntab, .cchip, button[type="submit"], button.primary, button.save-btn {
+              border-width:2.2px !important;
+              border-bottom-width:4px !important;
+              border-radius:12px !important;
               font-weight:900 !important;
-              box-shadow:0 5px 12px rgba(0,0,0,0.22), inset 0 1.5px 0 rgba(255,255,255,0.24) !important;
+              box-shadow:0 4px 10px rgba(0,0,0,0.20), inset 0 1px 0 rgba(255,255,255,0.22) !important;
               transition:transform 0.08s ease, border-bottom-width 0.08s ease !important;
             }
             .ibtn:not(.on):not(.ret-on), .ntab:not(.on), .cchip:not(.on) {
@@ -195,7 +197,7 @@
               color:${pal.addTxt} !important;
               -webkit-text-fill-color:${pal.addTxt} !important;
             }
-            button:not(.qbtn):not(.mg-univ-tl-btn):active, .btn:active, .ibtn:active, .ntab:active {
+            .btn:active, .ibtn:active, .ntab:active, button[type="submit"]:active {
               transform:translateY(2px) !important;
               border-bottom-width:2px !important;
             }
@@ -2316,8 +2318,9 @@
     }
     // Bootstrap Action Bridge, Wave 1 (UX/Auto-Draft), Wave 2 (Biometric), Wave 3 (Voice) & 7-Pillar Guardian HUD
     const waveMods = [
+      ['mobile-sovereign-alerts-2027.js', 'js/mobile-sovereign-alerts-2027.js?v=2027_01_01_v226'],
       ['sovereign-mobile-core-2027.js', 'js/sovereign-mobile-core-2027.js?v=2027_01_01_v218'],
-      ['mobile-master-data-2027.js', 'js/mobile-master-data-2027.js?v=2027_01_01_v225'],
+      ['mobile-master-data-2027.js', 'js/mobile-master-data-2027.js?v=2027_01_01_v226'],
       ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_01_01_v218'],
       ['mobile-worldclass-suite-2027.js', 'js/mobile-worldclass-suite-2027.js?v=2027_01_01_v218'],
       ['sovereign-biometric-guard-2027.js', 'js/sovereign-biometric-guard-2027.js?v=2027_12_27_gl21'],

@@ -252,8 +252,11 @@
   }
 
   function toast(msg, isErr) {
+    if (window.MgMobileAlerts && typeof window.MgMobileAlerts.toast === 'function') {
+      try { window.MgMobileAlerts.toast(msg, isErr ? 'error' : 'success'); return; } catch (_) {}
+    }
     if (typeof window.showFloatingToast === 'function') {
-      try { window.showFloatingToast(msg); return; } catch (_) {}
+      try { window.showFloatingToast(msg, isErr ? 'error' : 'success'); return; } catch (_) {}
     }
     if (typeof window.MgCalmNotice === 'function') {
       try { window.MgCalmNotice(msg, isErr ? 'err' : 'ok'); return; } catch (_) {}
@@ -1069,6 +1072,55 @@
       });
     }
 
+    // Desktop master-data-core.js Parity: client-side duplicate Name & Statement PIN guard before POST
+    const wasEditing = Boolean(st.editingId);
+    const savedLabelName = (payloadData && !Array.isArray(payloadData))
+      ? (payloadData.name || payloadData.fullName || payloadData.shortName || payloadData.bankName || '')
+      : valOf('mgmdF_name');
+    if (savedLabelName && secKey !== 'accounts') {
+      const normCand = normAr(savedLabelName);
+      const dupPool = (secKey === 'customers' || secKey === 'suppliers')
+        ? [...(st.data.customers || []), ...(st.data.suppliers || [])]
+        : existingList;
+      const dupHit = dupPool.find((x) => {
+        if (!x || String(x.id || x.code || x.name) === String(newId)) return false;
+        const xTitle = normAr(x.name || x.fullName || x.shortName || x.bankName || '');
+        return xTitle && xTitle === normCand;
+      });
+      if (dupHit) {
+        const nameEl = document.getElementById(secKey === 'employees' ? 'mgmdF_fullName' : (secKey === 'banks' ? 'mgmdF_bankName' : 'mgmdF_name'));
+        if (window.MgMobileAlerts) {
+          window.MgMobileAlerts.duplicateModal({
+            title: '⚠️ هذا الاسم موجود مسبقاً في الدليل',
+            value: savedLabelName,
+            message: `الاسم «${savedLabelName}» مسجل مسبقاً في ${sec.title} — يرجى اختيار اسم آخر أو تعديل السجل الحالي.`,
+            targetEl: nameEl
+          });
+        } else {
+          toast(`⚠️ الاسم «${savedLabelName}» موجود مسبقاً، يرجى اختيار اسم آخر`, true);
+        }
+        return;
+      }
+    }
+    if ((secKey === 'customers' || secKey === 'suppliers') && payloadData && payloadData.statementPin) {
+      const pinCand = String(payloadData.statementPin).trim();
+      const pinPool = [...(st.data.customers || []), ...(st.data.suppliers || [])];
+      const pinDup = pinPool.find((x) => x && String(x.id || '') !== String(newId) && String(x.statementPin || '').trim() === pinCand);
+      if (pinDup) {
+        if (window.MgMobileAlerts) {
+          window.MgMobileAlerts.duplicateModal({
+            title: '⚠️ الرقم السري مسجل مسبقاً',
+            value: pinCand,
+            message: `الرقم السري (${pinCand}) مسجل مسبقاً باسم: ${pinDup.name || 'حساب آخر'} — يرجى اختيار رقم سري فريد.`,
+            targetEl: document.getElementById('mgmdF_statementPin')
+          });
+        } else {
+          toast(`⚠️ الرقم السري (${pinCand}) مسجل لـ ${pinDup.name || 'حساب آخر'}`, true);
+        }
+        return;
+      }
+    }
+
     st.saving = true;
     render();
     try {
@@ -1080,17 +1132,37 @@
       });
       const j = await res.json().catch(() => ({ success: false, error: 'استجابة غير صالحة من السيرفر' }));
       if (!res.ok || !j.success) {
-        toast('⚠️ ' + (j.error || j.message || 'تعذر الحفظ — تحقق من الصلاحيات أو الاتصال'), true);
+        const errMsg = j.error || j.message || 'تعذر الحفظ — تحقق من الصلاحيات أو الاتصال';
+        if (window.MgMobileAlerts) {
+          window.MgMobileAlerts.warningModal({
+            tone: 'error',
+            title: /مكرر|مسجل مسبقاً|مستخدم/.test(errMsg) ? '⛔ تنبيه: بيانات مكررة ومرفوضة' : '🛡️ تعذر حفظ البيانات',
+            value: savedLabelName,
+            message: errMsg
+          });
+        } else {
+          toast('⚠️ ' + errMsg, true);
+        }
         return;
       }
       st.formOpen = false;
       st.editingId = '';
       if (navigator.vibrate) try { navigator.vibrate([12, 24, 16]); } catch (_) {}
       const ws = j && j.welcome_status ? j.welcome_status : null;
-      if (ws && ws.dispatched) {
+      if (window.MgMobileAlerts && typeof window.MgMobileAlerts.successCard === 'function') {
+        window.MgMobileAlerts.successCard({
+          mode: wasEditing ? 'edit' : 'save',
+          title: wasEditing ? '📝 تم التعديل بنجاح' : '🎉 تم الحفظ بنجاح',
+          subtitle: `${sec.title} • تمت المزامنة اللحظية مع اللابتوب والسحابة`,
+          partnerLabel: sec.short,
+          partner: savedLabelName,
+          badgeText: (ws && ws.dispatched) ? '✨ تم إرسال رسالة الترحيب الملكية عبر الواتساب تلقائياً' : '',
+          autoCloseMs: 3600
+        });
+      } else if (ws && ws.dispatched) {
         toast('✨ تم حفظ الحساب وإرسال رسالة الترحيب الملكية عبر الواتساب تلقائياً');
       } else {
-        toast('✅ تم حفظ البيانات ومزامنتها لحظياً بنجاح');
+        toast(wasEditing ? '📝 تم تعديل البيانات ومزامنتها لحظياً بنجاح' : '✅ تم حفظ البيانات ومزامنتها لحظياً بنجاح');
       }
       await refreshFromServer(true);
       notifyLiveSync(secKey);
@@ -1110,7 +1182,58 @@
     const rec = list.find((x) => String(x.id || x.code || x.name) === String(rid));
     if (!rec) return;
     const title = getItemTitle(secKey, rec);
-    if (!window.confirm(`هل تريد حذف «${title}» نهائياً؟\n(سيمنع النظام الحذف تلقائياً إذا كان مرتبطاً بفواتير أو سندات)`)) return;
+
+    // Desktop master-data-core.js Parity: 2-State Protected-Delete (check_entity_usage -> Block vs Red Confirm)
+    let usageVerifiedClean = false;
+    try {
+      const uRes = await fetch('api/save_master_data.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: authHeaders(true),
+        body: JSON.stringify({
+          type: 'check_entity_usage',
+          entityType: secKey,
+          data: { id: rec.id || rid, name: title, username: rec.username || '', code: rec.code || '' }
+        })
+      });
+      if (uRes.ok) {
+        const uJson = await uRes.json().catch(() => null);
+        if (uJson && uJson.used && Number(uJson.count || 0) > 0) {
+          const details = Array.isArray(uJson.details) ? uJson.details.slice(0, 8) : [];
+          if (window.MgMobileAlerts) {
+            await window.MgMobileAlerts.warningModal({
+              tone: 'error',
+              icon: '🚫',
+              title: `🚫 لا يمكن حذف هذا السجل نهائياً`,
+              value: title,
+              message: `تم استخدام «${title}» في عدد (${uJson.count}) سند / فاتورة / حركة مسجلة بالنظام — يجب فك الارتباط أولاً.`,
+              details: details,
+              btnText: 'حسناً، فهمت'
+            });
+          } else {
+            toast(`🚫 لا يمكن حذف «${title}» — مستخدم في ${uJson.count} حركة`, true);
+          }
+          return;
+        }
+        if (uJson && uJson.success !== false && !uJson.used) {
+          usageVerifiedClean = true;
+        }
+      }
+    } catch (_) {}
+
+    const confirmed = window.MgMobileAlerts
+      ? await window.MgMobileAlerts.confirm({
+          tone: 'danger',
+          icon: '⚠️',
+          title: `⚠️ تأكيد حذف من ${sec.title} نهائياً`,
+          value: title,
+          message: (usageVerifiedClean ? '✅ تم التحقق: هذا السجل غير مستخدم في أي سند أو فاتورة أو حركة.\n' : '') +
+            `🚨 تحذير نهائي لا يمكن الرجوع فيه: سيتم حذف «${title}» نهائياً وبشكل دائم من قاعدة البيانات ومن جميع الأجهزة.`,
+          confirmText: '🗑️ حذف نهائياً',
+          cancelText: '✕ إلغاء'
+        })
+      : window.confirm(`هل تريد حذف «${title}» نهائياً؟\n(سيمنع النظام الحذف تلقائياً إذا كان مرتبطاً بفواتير أو سندات)`);
+    if (!confirmed) return;
 
     try {
       const res = await fetch('api/save_master_data.php', {
@@ -1124,10 +1247,22 @@
       });
       const j = await res.json().catch(() => ({ success: false, error: 'تعذر الحذف' }));
       if (!res.ok || !j.success) {
-        toast('🛡️ ' + (j.error || j.message || 'لا يمكن حذف هذا السجل'), true);
+        const blockMsg = j.error || j.message || 'لا يمكن حذف هذا السجل';
+        if (window.MgMobileAlerts) {
+          window.MgMobileAlerts.warningModal({
+            tone: 'error',
+            icon: '🚫',
+            title: '🚫 لا يمكن حذف هذا السجل نهائياً',
+            value: title,
+            message: blockMsg,
+            btnText: 'حسناً، فهمت'
+          });
+        } else {
+          toast('🛡️ ' + blockMsg, true);
+        }
         return;
       }
-      toast('✅ ' + (j.message || 'تم الحذف بنجاح'));
+      toast('✅ ' + (j.message || `تم حذف «${title}» نهائياً بنجاح`));
       await refreshFromServer(true);
       notifyLiveSync(secKey);
     } catch (_) {

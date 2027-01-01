@@ -347,24 +347,35 @@
       }
 
       // Rule 1: Min 6 digits/characters
-      const cleanRef = refVal.replace(/[^a-zA-Z0-9]/g, '');
-      if (cleanRef.length < 6 && refVal.length < 6) {
-        errorBox.innerHTML = `⚠️ تنبيه نظامي: رقم التحويلة / الشيك [<strong>${refVal}</strong>] غير مكتمل! يجب ألا يقل عن 6 أرقام/خانات لضمان التوثيق المحاسبي والربط مع قاعدة البيانات.`;
+      const cleanRef = (typeof window.MgMobileAlerts !== 'undefined' && window.MgMobileAlerts.checkTransferRefLocal)
+        ? String(refVal).replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/\D/g, '')
+        : refVal.replace(/[^a-zA-Z0-9]/g, '');
+      const minLen = (currentFinTransferMethod === 'bank') ? 7 : 6;
+      if (cleanRef.length < minLen && refVal.length < minLen) {
+        errorBox.innerHTML = `⚠️ تنبيه نظامي: رقم التحويلة / الشيك [<strong>${refVal}</strong>] أقل من ${minLen} خانات! يجب ألا يقل عن ${minLen} أرقام لضمان التوثيق المحاسبي ومنع تداخل الإشعارات.`;
         errorBox.className = "p-2.5 rounded-xl bg-amber-950/80 border border-amber-500/60 text-amber-300 text-xs font-bold animate-pulse";
         errorBox.classList.remove('hidden');
         AudioEngine.play('error');
         return false;
       }
 
-      // Rule 2: Anti-Duplicate Detection against Registered DB References
+      // Rule 2: Anti-Duplicate Detection against Registered DB References + Local Voucher Stores (Desktop Last-7-Digits Parity)
       const normalizedInput = refVal.toUpperCase().replace(/[\s-]/g, '');
-      const isDuplicate = Array.from(registeredTransferReferences).some(existing => {
+      let isDuplicate = Array.from(registeredTransferReferences).some(existing => {
         const normExist = existing.toUpperCase().replace(/[\s-]/g, '');
         return normExist === normalizedInput || (normExist.length >= 6 && normalizedInput.endsWith(normExist));
       });
+      let dupDetailMsg = '';
+      if (!isDuplicate && currentFinTransferMethod === 'bank' && window.MgMobileAlerts && typeof window.MgMobileAlerts.checkTransferRefLocal === 'function') {
+        const chk = window.MgMobileAlerts.checkTransferRefLocal(refVal);
+        if (chk && !chk.ok && chk.reason === 'duplicate') {
+          isDuplicate = true;
+          dupDetailMsg = chk.message || '';
+        }
+      }
 
       if (isDuplicate) {
-        errorBox.innerHTML = `🚫 <strong>تحذير أمني:</strong> رقم التحويلة / المرجع <strong>[${refVal}]</strong> مكرر ومسجل مسبقاً في النظام!<br><span class="text-[11px] font-normal">لا يمكن تكرار قيد نفس الإشعار أو الشيك منعاً للازدواج المالي وحفاظاً على دقة الأرصدة.</span>`;
+        errorBox.innerHTML = `⛔ <strong>تحذير أمني:</strong> رقم التحويلة / المرجع <strong>[${refVal}]</strong> مكرر ومسجل مسبقاً في النظام!<br><span class="text-[11px] font-normal">${dupDetailMsg || 'لا يمكن تكرار قيد نفس الإشعار أو الشيك منعاً للازدواج المالي وحفاظاً على دقة الأرصدة.'}</span>`;
         errorBox.className = "p-2.5 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-xs font-bold shadow-lg shadow-rose-950/50";
         errorBox.classList.remove('hidden');
         AudioEngine.play('error');
@@ -485,7 +496,16 @@
 
       if (fromVal === toVal) {
         AudioEngine.play('error');
-        alert("⚠️ خطأ في طرفي المعاملة: لا يمكن إجراء تحويل بين نفس الحساب ونفسه! يرجى اختيار حسابين مختلفين.");
+        if (window.MgMobileAlerts) {
+          window.MgMobileAlerts.warningModal({
+            tone: 'error',
+            title: '⛔ خطأ في طرفي المعاملة',
+            message: 'لا يمكن إجراء تحويل بين نفس الحساب ونفسه! يرجى اختيار حسابين مختلفين.',
+            targetEl: toSelect
+          });
+        } else {
+          showFloatingToast('⛔ لا يمكن إجراء تحويل بين نفس الحساب ونفسه!', 'error');
+        }
         return;
       }
 
@@ -496,13 +516,39 @@
       const rawAmt = parseFloat(amtInput.value) || 0;
       if (rawAmt <= 0) {
         AudioEngine.play('error');
-        alert("⚠️ يرجى إدخال مبلغ صحيح أكبر من الصفر لإجراء الحركة المالية.");
+        if (window.MgMobileAlerts) {
+          window.MgMobileAlerts.warningModal({
+            tone: 'warning',
+            title: '⚠️ المبلغ مطلوب',
+            message: 'المبلغ يجب أن يكون أكبر من الصفر لإجراء واعتماد الحركة المالية.',
+            targetEl: amtInput
+          });
+        } else {
+          showFloatingToast('⚠️ المبلغ يجب أن يكون أكبر من الصفر.', 'warning');
+        }
         return;
       }
 
-      // Check reference rules
+      // Check reference rules (Desktop 7-digit + local/server duplicate parity)
+      const activeRefEl = currentFinTransferMethod === 'bank'
+        ? document.getElementById('finTransferBankRef')
+        : (currentFinTransferMethod === 'bank_check' ? document.getElementById('finTransferBankCheckNo') : document.getElementById('finTransferCheckNo'));
       if (!validateFinTransferReference()) {
-        alert("⚠️ لا يمكن إتمام التحويل: يرجى التحقق من الرقم المرجعي للتحويلة أو الشيك والتأكد من عدم تكراره واكتمال خاناته.");
+        const badRefVal = activeRefEl ? activeRefEl.value.trim() : '';
+        if (window.MgMobileAlerts) {
+          const chk = (currentFinTransferMethod === 'bank') ? window.MgMobileAlerts.checkTransferRefLocal(badRefVal) : null;
+          if (chk && !chk.ok && chk.reason === 'duplicate') {
+            window.MgMobileAlerts.duplicateModal({ title: chk.title, value: chk.value, message: chk.message, targetEl: activeRefEl });
+          } else {
+            window.MgMobileAlerts.warningModal({
+              tone: 'warning',
+              title: (chk && chk.title) || '⚠️ تنبيه: تحقق من الرقم المرجعي',
+              value: badRefVal,
+              message: (chk && chk.message) || 'يرجى التحقق من الرقم المرجعي للتحويلة أو الشيك والتأكد من عدم تكراره واكتمال خاناته.',
+              targetEl: activeRefEl
+            });
+          }
+        }
         return;
       }
 
@@ -510,6 +556,14 @@
       let refStr = '';
       if (currentFinTransferMethod === 'bank') {
         refStr = (document.getElementById('finTransferBankRef')?.value || 'BOK-000000').trim();
+        if (window.MgMobileAlerts && typeof window.MgMobileAlerts.checkTransferRefFull === 'function') {
+          const srvDup = await window.MgMobileAlerts.checkTransferRefFull(refStr);
+          if (srvDup && !srvDup.ok) {
+            AudioEngine.play('error');
+            window.MgMobileAlerts.duplicateModal({ title: srvDup.title, value: srvDup.value || refStr, message: srvDup.message, targetEl: activeRefEl });
+            return;
+          }
+        }
       } else if (currentFinTransferMethod === 'bank_check') {
         refStr = (document.getElementById('finTransferBankCheckNo')?.value || 'CHK-000000').trim();
       } else if (currentFinTransferMethod === 'check') {
@@ -518,10 +572,25 @@
         refStr = document.getElementById('finTransferCashReceiptNo')?.value || (window.MagaiesOffline && MagaiesOffline.peekNextSequentialNumber ? MagaiesOffline.peekNextSequentialNumber('finance') : ('E26100001'));
       }
 
+      if (window.MgMobileAlerts && typeof window.MgMobileAlerts.confirmZeroGuardIfNeeded === 'function') {
+        const zeroOk = await window.MgMobileAlerts.confirmZeroGuardIfNeeded(rawAmt, currentFinTransferCurrency || 'SDG');
+        if (!zeroOk) {
+          window.MgMobileAlerts.highlightField(amtInput);
+          return;
+        }
+      }
+
       const finSig = `${fromVal}|${toVal}|${rawAmt}|${currentFinTransferCurrency}|${currentFinTransferMethod}|${refStr}|${notesInput ? notesInput.value.trim() : ''}`;
       if (window._lastFinTransferSig === finSig) {
-        if (typeof showFloatingToast === 'function') {
-          showFloatingToast('✓ تم حفظ هذه الحركة المالية بالفعل ولا حاجة لتكرار الحفظ.');
+        if (window.MgMobileAlerts) {
+          window.MgMobileAlerts.duplicateModal({
+            soft: true,
+            title: '⚠️ تنبيه: الحركة المالية محفوظة مسبقاً',
+            value: '#' + refStr,
+            message: 'تم حفظ هذه الحركة المالية بالفعل بنفس الحسابات والمبلغ — لن يتم تكرار الحفظ.'
+          });
+        } else if (typeof showFloatingToast === 'function') {
+          showFloatingToast('⚠️ تم حفظ هذه الحركة المالية بالفعل ولا حاجة لتكرار الحفظ.', 'warning');
         }
         return;
       }
@@ -617,6 +686,7 @@
         });
       } catch (e) {}
 
+      let finSavedOffline = !navigator.onLine;
       if (!navigator.onLine) {
         if (window.MagaiesOffline) {
           refStr = MagaiesOffline.enqueue('finance', voucherPayload, refStr);
@@ -626,18 +696,36 @@
           const authTok = localStorage.getItem('authToken') || localStorage.getItem('saas_token') || '';
           const syncHeaders = { 'Content-Type': 'application/json' };
           if (authTok) syncHeaders['Authorization'] = 'Bearer ' + authTok;
-          fetch('api/mirror_sync.php?action=save_voucher', {
+          const r = await fetch('api/mirror_sync.php?action=save_voucher', {
             method: 'POST',
             credentials: 'same-origin',
             headers: syncHeaders,
             body: JSON.stringify(voucherPayload)
-          }).then(r => {
-            if (!r.ok) throw new Error('HTTP ' + r.status);
-            return r.json();
-          }).catch(() => {
-            if (window.MagaiesOffline) MagaiesOffline.enqueue('finance', voucherPayload, refStr);
           });
+          const out = await r.json().catch(() => null);
+          if (window.MgMobileAlerts && window.MgMobileAlerts.isServerRejection(out, r.status)) {
+            // Roll back optimistic local balance & refuse to mask server governance rejection as success!
+            if (sender) { sender.balanceNum += amtUsd; sender.balanceFormatted = `$${sender.balanceNum.toLocaleString('en-US')}`; }
+            if (receiver) { receiver.balanceNum -= amtUsd; receiver.balanceFormatted = `$${receiver.balanceNum.toLocaleString('en-US')}`; }
+            window._isSavingFinTransfer = false;
+            window._lastFinTransferSig = '';
+            AudioEngine.play('error');
+            window.MgMobileAlerts.warningModal({
+              tone: 'error',
+              title: '🛡️ حظر حوكمة — لم يتم حفظ الحركة المالية',
+              value: '#' + refStr,
+              message: (out && (out.error || out.message)) || 'رفض الخادم اعتماد هذه الحركة المالية (راجع الأرصدة أو تكرار الإشعار أو الفترة المالية).'
+            });
+            return;
+          }
+          if (!r.ok || !(out && out.success)) {
+            finSavedOffline = true;
+            if (window.MagaiesOffline) MagaiesOffline.enqueue('finance', voucherPayload, refStr);
+          } else if (out.voucherNo) {
+            refStr = out.voucherNo;
+          }
         } catch (e) {
+          finSavedOffline = true;
           if (window.MagaiesOffline) MagaiesOffline.enqueue('finance', voucherPayload, refStr);
         }
       }
@@ -653,13 +741,27 @@
       };
       addNewTxToFeed(tx);
 
-      // Audio & notification
+      // Audio & Desktop-Parity Success Card
       AudioEngine.play('success');
       triggerHapticPulse([80, 50, 80]);
 
-      showFloatingToast(navigator.onLine
-        ? `✓ تم حفظ الحركة المالية برقم [${refStr}] بنجاح — البيانات باقية للمشاركة أو الطباعة (اضغط جديد/مسح للتفريغ)`
-        : `⚡ تم حفظ الحركة المالية أوفلاين برقم [${refStr}] — البيانات باقية على الشاشة`);
+      if (window.MgMobileAlerts && typeof window.MgMobileAlerts.successCard === 'function') {
+        window.MgMobileAlerts.successCard({
+          offline: finSavedOffline,
+          title: finSavedOffline ? '⚡ تم حفظ الحركة المالية أوفلاين' : '🎉 تم الحفظ والاعتماد بنجاح',
+          subtitle: currentFinTransferMethod === 'bank' ? 'تحويلة بنكية' : (currentFinTransferMethod === 'cash' ? 'سند نقدي' : 'شيك'),
+          docNo: refStr,
+          fromName: fromNameStr,
+          toName: toNameStr,
+          amountText: normCurrency === 'USD' ? (`$${amtUsd.toLocaleString('en-US')} (${amtSdg.toLocaleString('en-US')} ج.س)`) : (`${amtSdg.toLocaleString('en-US')} ج.س`),
+          onPrint: () => printFinancialTransferVoucher(),
+          closeLabel: '✓ متابعة'
+        });
+      } else {
+        showFloatingToast(finSavedOffline
+          ? `⚡ تم حفظ الحركة المالية أوفلاين برقم [${refStr}]`
+          : `✅ تم حفظ الحركة المالية برقم [${refStr}] بنجاح`);
+      }
       if (window.SafeInvoiceGuard) SafeInvoiceGuard.setUnsavedChanges(false, 'modalOpFinance');
       setTimeout(() => { window._isSavingFinTransfer = false; }, 600);
     }
@@ -4977,14 +5079,23 @@ window.SuiteSalesPOS = {
         }
       },
 
-      clearCart() {
+      async clearCart() {
         if (this.cart.length === 0) return;
-        if (confirm('هل أنت متأكد من تفريغ كافة أسطر الفاتورة؟')) {
+        const ok = window.MgMobileAlerts
+          ? await window.MgMobileAlerts.confirm({
+              tone: 'danger',
+              title: '🗑️ تفريغ أسطر الفاتورة',
+              message: 'هل تريد بالتأكيد إلغاء وتفريغ كافة أسطر الفاتورة الحالية؟',
+              confirmText: '🗑️ نعم، تفريغ الكل',
+              cancelText: '✕ تراجع'
+            })
+          : confirm('هل أنت متأكد من تفريغ كافة أسطر الفاتورة؟');
+        if (ok) {
           this.cart = [];
           this.renderCart();
           if (window.SafeInvoiceGuard) SafeInvoiceGuard.setUnsavedChanges(true, 'modalOpSales');
           if (typeof showFloatingToast === 'function') {
-            showFloatingToast('🗑️ تم تفريغ كافة أسطر الفاتورة');
+            showFloatingToast('🗑️ تم تفريغ كافة أسطر الفاتورة', 'info');
           }
         }
       },
@@ -8093,7 +8204,17 @@ window.SuiteSalesPOS = {
         }
 
         if (!name || !name.trim()) {
-          alert('⚠️ يرجى اختيار صنف أولاً عبر الضغط على خانة الصنف للبحث.');
+          const inp = document.getElementById('purItemSearchInput');
+          if (window.MgMobileAlerts) {
+            window.MgMobileAlerts.warningModal({
+              tone: 'warning',
+              title: '⚠️ لم يتم تحديد الصنف',
+              message: 'يرجى اختيار صنف أولاً عبر الضغط على خانة الصنف للبحث.',
+              targetEl: inp
+            });
+          } else {
+            showFloatingToast('⚠️ يرجى اختيار صنف أولاً', 'warning');
+          }
           return;
         }
 
@@ -8131,11 +8252,21 @@ window.SuiteSalesPOS = {
         this.renderCart();
       },
 
-      clearCart() {
+      async clearCart() {
         if (this.cart.length === 0) return;
-        if (confirm('هل أنت متأكد من تفريغ كافة بنود فاتورة الشراء؟')) {
+        const ok = window.MgMobileAlerts
+          ? await window.MgMobileAlerts.confirm({
+              tone: 'danger',
+              title: '🗑️ تفريغ بنود الشراء',
+              message: 'هل أنت متأكد من تفريغ كافة بنود فاتورة الشراء الحالية؟',
+              confirmText: '🗑️ نعم، تفريغ الكل',
+              cancelText: '✕ تراجع'
+            })
+          : confirm('هل أنت متأكد من تفريغ كافة بنود فاتورة الشراء؟');
+        if (ok) {
           this.cart = [];
           this.renderCart();
+          if (typeof showFloatingToast === 'function') showFloatingToast('🗑️ تم تفريغ بنود فاتورة الشراء', 'info');
         }
       },
 
@@ -10459,10 +10590,95 @@ async function commitOpSales(andPay = false) {
         };
       });
 
+      const salesHasCart = Boolean(SuiteSalesPOS.cart && SuiteSalesPOS.cart.length > 0);
+      if (!salesHasCart) {
+        const rawItemText = (document.getElementById('salesItemSearchInput')?.value || '').trim();
+        const hasChosenItem = Boolean(rawItemText && rawItemText !== 'اختر الصنف...' && rawItemText !== 'اختيار الصنف') || (SuiteSalesPOS.selectedItemIndex !== -1);
+        const firstQ = items[0] ? (parseFloat(items[0].qty) || 0) : 0;
+        if (!hasChosenItem && grandTotal <= 0) {
+          if (window.MgMobileAlerts) {
+            window.MgMobileAlerts.warningModal({
+              tone: 'error',
+              title: '❌ لا يمكن تأكيد فاتورة فارغة',
+              message: 'يرجى اختيار صنف وإدخال الكمية والسعر قبل حفظ الفاتورة.',
+              targetEl: document.getElementById('salesItemSearchInput')
+            });
+          } else {
+            showFloatingToast('❌ لا يمكن تأكيد فاتورة فارغة، يرجى اختيار صنف', 'error');
+          }
+          return;
+        }
+        if (firstQ <= 0) {
+          if (window.MgMobileAlerts) {
+            window.MgMobileAlerts.warningModal({
+              tone: 'warning',
+              title: '⚠️ الكمية غير صالحة',
+              message: 'الكمية يجب أن تكون أكبر من صفر لإتمام الحفظ.',
+              targetEl: document.getElementById('salesQtyInput')
+            });
+          }
+          return;
+        }
+      }
+      if (grandTotal <= 0) {
+        if (window.MgMobileAlerts) {
+          window.MgMobileAlerts.warningModal({
+            tone: 'warning',
+            title: '⚠️ إجمالي الفاتورة يساوي صفر',
+            message: 'يرجى إدخال السعر أو قيمة الفاتورة قبل الحفظ والاعتماد.',
+            targetEl: document.getElementById('salesPriceInput')
+          });
+        }
+        return;
+      }
+
+      const salesCurCode = (window.SuiteSalesPOS && SuiteSalesPOS.currencyMode === 'USD') ? 'USD' : 'SDG';
+      if (window.MgMobileAlerts && typeof window.MgMobileAlerts.confirmZeroGuardIfNeeded === 'function') {
+        const zeroOk = await window.MgMobileAlerts.confirmZeroGuardIfNeeded(grandTotal, salesCurCode);
+        if (!zeroOk) {
+          window.MgMobileAlerts.highlightField(document.getElementById('salesPriceInput'));
+          return;
+        }
+      }
+
+      // Desktop-Parity Credit Limit Warning for Credit Sales
+      if (payM === 'credit' && window.SuiteSalesPOS && Array.isArray(SuiteSalesPOS.dbCustomers) && window.MgMobileAlerts) {
+        const cObjChk = SuiteSalesPOS.dbCustomers.find(c => c && c.name === cust);
+        const cLim = parseFloat(cObjChk?.creditLimit || cObjChk?.credit_limit || 0) || 0;
+        const cCurBal = parseFloat(cObjChk?.currentBalance ?? cObjChk?.balanceNum ?? 0) || 0;
+        if (cLim > 0 && (cCurBal + grandTotal) > cLim) {
+          const excess = Math.round((cCurBal + grandTotal) - cLim);
+          const contCredit = await window.MgMobileAlerts.confirm({
+            tone: 'warning',
+            icon: '🚫',
+            title: '⚠️ تنبيه ائتماني — تجاوز السقف الائتماني',
+            value: `تجاوز بمقدار +${excess.toLocaleString('en-US')}`,
+            message: `العميل (${cust}) سقفه الائتماني (${cLim.toLocaleString('en-US')}) ورصيده الحالي (${cCurBal.toLocaleString('en-US')}). هل تريد المتابعة وحفظ الفاتورة؟`,
+            confirmText: '⚠️ استمرار وحفظ الفاتورة',
+            cancelText: '✕ مراجعة المبلغ'
+          });
+          if (!contCredit) return;
+        }
+      }
+
+      const isEditSales = Boolean(
+        window.SuiteSalesPOS && (
+          SuiteSalesPOS.currentInvoiceIndex >= 0 ||
+          (Array.isArray(SuiteSalesPOS.recentInvoices) && SuiteSalesPOS.recentInvoices.some(x => String(x.invoiceNo || x.id) === String(invNo)))
+        )
+      );
+
       const salesSig = `${invNo}|${cust}|${wh}|${grandTotal}|${invDate}|${items.map(i => `${i.name}:${i.qty}:${i.price}`).join(',')}`;
       if (window._lastSavedSalesSig === salesSig) {
-        if (typeof showFloatingToast === 'function') {
-          showFloatingToast('✓ تم حفظ هذه الفاتورة بالفعل ولا حاجة لتكرار الحفظ.');
+        if (window.MgMobileAlerts) {
+          window.MgMobileAlerts.duplicateModal({
+            soft: true,
+            title: '⚠️ تنبيه: الفاتورة محفوظة مسبقاً',
+            value: '#' + invNo,
+            message: `تم حفظ هذه الفاتورة مسبقاً برقم (${invNo}) بنفس البيانات — لن يتم تكرار الحفظ.`
+          });
+        } else if (typeof showFloatingToast === 'function') {
+          showFloatingToast(`✅ تم حفظ هذه الفاتورة مسبقاً برقم (${invNo}) — لن يتم تكرار الحفظ`, 'warning');
         }
         return;
       }
@@ -10475,6 +10691,7 @@ async function commitOpSales(andPay = false) {
         idempotencyKey: 'SALES-' + salesSig,
         invoiceNo: invNo,
         id: invNo,
+        isEdit: isEditSales,
         customerName: cust,
         customer: cust,
         warehouse: wh,
@@ -10498,48 +10715,52 @@ async function commitOpSales(andPay = false) {
         savedAt: new Date().toISOString()
       };
 
-      // حفظ فوري في أرشيف الفواتير المحلي + ذاكرة التسعير الذكية + تحديث الرصيد والمخزون الحي في الذاكرة فوراً
-      try {
-        if (window.SuiteSalesPOS) {
-          if (typeof SuiteSalesPOS.saveToLastPriceMemory === 'function') {
-            SuiteSalesPOS.saveToLastPriceMemory(cust, items, invDate);
-          }
-          if (payM === 'credit' && Array.isArray(SuiteSalesPOS.dbCustomers)) {
-            const cObj = SuiteSalesPOS.dbCustomers.find(c => c && c.name === cust);
-            if (cObj) {
-              cObj.currentBalance = (parseFloat(cObj.currentBalance || cObj.balanceNum || 0) || 0) + grandTotal;
-              cObj.balanceNum = cObj.currentBalance;
+      const persistSalesLocalArchive = (finalInvNo) => {
+        try {
+          payload.invoiceNo = finalInvNo || invNo;
+          payload.id = payload.invoiceNo;
+          if (window.SuiteSalesPOS) {
+            if (typeof SuiteSalesPOS.saveToLastPriceMemory === 'function') {
+              SuiteSalesPOS.saveToLastPriceMemory(cust, items, invDate);
             }
-          }
-          if (Array.isArray(SuiteSalesPOS.dbItems)) {
-            items.forEach(line => {
-              const itObj = SuiteSalesPOS.dbItems.find(x => x && x.name === line.name);
-              if (itObj) {
-                const qDelta = parseFloat(line.qty || 1) || 1;
-                if (typeof itObj.stock === 'number') {
-                  itObj.stock = Math.max(0, itObj.stock - qDelta);
-                } else if (itObj.stock && typeof itObj.stock === 'object' && !Array.isArray(itObj.stock)) {
-                  itObj.stock[wh] = Math.max(0, (parseFloat(itObj.stock[wh]) || 0) - qDelta);
-                }
+            if (payM === 'credit' && Array.isArray(SuiteSalesPOS.dbCustomers)) {
+              const cObj = SuiteSalesPOS.dbCustomers.find(c => c && c.name === cust);
+              if (cObj) {
+                cObj.currentBalance = (parseFloat(cObj.currentBalance || cObj.balanceNum || 0) || 0) + grandTotal;
+                cObj.balanceNum = cObj.currentBalance;
               }
-            });
+            }
+            if (Array.isArray(SuiteSalesPOS.dbItems)) {
+              items.forEach(line => {
+                const itObj = SuiteSalesPOS.dbItems.find(x => x && x.name === line.name);
+                if (itObj) {
+                  const qDelta = parseFloat(line.qty || 1) || 1;
+                  if (typeof itObj.stock === 'number') {
+                    itObj.stock = Math.max(0, itObj.stock - qDelta);
+                  } else if (itObj.stock && typeof itObj.stock === 'object' && !Array.isArray(itObj.stock)) {
+                    itObj.stock[wh] = Math.max(0, (parseFloat(itObj.stock[wh]) || 0) - qDelta);
+                  }
+                }
+              });
+            }
+            if (!Array.isArray(SuiteSalesPOS.recentInvoices)) SuiteSalesPOS.recentInvoices = [];
+            const existIdx = SuiteSalesPOS.recentInvoices.findIndex(x => (x.invoiceNo || x.id) === payload.invoiceNo);
+            if (existIdx !== -1) SuiteSalesPOS.recentInvoices[existIdx] = payload;
+            else SuiteSalesPOS.recentInvoices.unshift(payload);
+            SuiteSalesPOS.currentInvoiceIndex = -1;
           }
-          if (!Array.isArray(SuiteSalesPOS.recentInvoices)) SuiteSalesPOS.recentInvoices = [];
-          const existIdx = SuiteSalesPOS.recentInvoices.findIndex(x => (x.invoiceNo || x.id) === invNo);
-          if (existIdx !== -1) SuiteSalesPOS.recentInvoices[existIdx] = payload;
-          else SuiteSalesPOS.recentInvoices.unshift(payload);
-          SuiteSalesPOS.currentInvoiceIndex = -1;
-        }
-        ['magaies_local_sales_invoices_v1', 'erp_sales_invoices_v1'].forEach(k => {
-          const savedList = JSON.parse(localStorage.getItem(k) || '[]');
-          const filtered = Array.isArray(savedList) ? savedList.filter(x => (x.invoiceNo || x.id) !== invNo) : [];
-          filtered.unshift(payload);
-          localStorage.setItem(k, JSON.stringify(filtered.slice(0, 150)));
-        });
-        localStorage.setItem('erp_inv_' + invNo, JSON.stringify(payload));
-      } catch (e) {}
+          ['magaies_local_sales_invoices_v1', 'erp_sales_invoices_v1'].forEach(k => {
+            const savedList = JSON.parse(localStorage.getItem(k) || '[]');
+            const filtered = Array.isArray(savedList) ? savedList.filter(x => (x.invoiceNo || x.id) !== payload.invoiceNo) : [];
+            filtered.unshift(payload);
+            localStorage.setItem(k, JSON.stringify(filtered.slice(0, 150)));
+          });
+          localStorage.setItem('erp_inv_' + payload.invoiceNo, JSON.stringify(payload));
+        } catch (e) {}
+      };
 
-      const handleSuccess = (invoiceNumber, serverNextNo = '') => {
+      const handleSuccess = (invoiceNumber, serverNextNo = '', wasOffline = false) => {
+        persistSalesLocalArchive(invoiceNumber);
         setTimeout(() => { window._isSavingOpSales = false; }, 450);
         if (window.SafeInvoiceGuard) SafeInvoiceGuard.setUnsavedChanges(false, 'modalOpSales');
         if (serverNextNo && window._mirrorCache && window._mirrorCache.sales) {
@@ -10549,8 +10770,29 @@ async function commitOpSales(andPay = false) {
         if (window.AudioEngine && AudioEngine.play) AudioEngine.play('success');
         const invInputEl = document.getElementById('opSalesInvNo');
         if (invInputEl && invoiceNumber) invInputEl.value = invoiceNumber;
-        if (typeof showFloatingToast === 'function') {
-          showFloatingToast(`✅ تم حفظ فاتورة المبيعات #${invoiceNumber} [${cust}] — الشاشة باقية للمشاركة أو التعديل (اضغط جديد/مسح للتفريغ)`);
+        const curLbl = salesCurCode === 'USD' ? '$' : 'ج.س';
+        if (window.MgMobileAlerts && typeof window.MgMobileAlerts.successCard === 'function') {
+          window.MgMobileAlerts.successCard({
+            mode: isEditSales ? 'edit' : 'save',
+            offline: wasOffline,
+            title: wasOffline ? '⚡ تم حفظ الفاتورة أوفلاين بنجاح' : (isEditSales ? '📝 تم التعديل بنجاح' : '🎉 تم الحفظ بنجاح'),
+            subtitle: 'فاتورة مبيعات' + (wasOffline ? ' • ستُزامن تلقائياً فور توفر الشبكة' : ''),
+            docNo: invoiceNumber,
+            partnerLabel: 'العميل',
+            partner: cust,
+            warehouse: wh,
+            itemsCount: items.length,
+            amountText: `${Number(grandTotal || 0).toLocaleString('en-US')} ${curLbl}`,
+            onPrint: (window.SuiteSalesPOS && typeof SuiteSalesPOS.printDetailedInvoiceStatement === 'function') ? () => SuiteSalesPOS.printDetailedInvoiceStatement() : undefined,
+            onShare: (window.SuiteSalesPOS && typeof SuiteSalesPOS.openShareInvoiceModal === 'function') ? () => SuiteSalesPOS.openShareInvoiceModal('sales') : undefined,
+            onNew: (window.SuiteSalesPOS && typeof SuiteSalesPOS.newInvoice === 'function') ? () => SuiteSalesPOS.newInvoice() : undefined,
+            newLabel: '✨ فاتورة جديدة',
+            closeLabel: '✓ متابعة'
+          });
+        } else if (typeof showFloatingToast === 'function') {
+          showFloatingToast(isEditSales
+            ? `📝 تم تعديل فاتورة المبيعات #${invoiceNumber} [${cust}] بنجاح`
+            : `✅ تم حفظ فاتورة المبيعات #${invoiceNumber} [${cust}] بنجاح`);
         }
         // Keep saved invoice on screen until user clicks جديد or مسح
         if (typeof fetchMirrorNumbers === 'function') fetchMirrorNumbers();
@@ -10558,7 +10800,7 @@ async function commitOpSales(andPay = false) {
 
       if (!navigator.onLine) {
         const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('sales', payload, invNo) : invNo;
-        handleSuccess(offId);
+        handleSuccess(offId, '', true);
         return;
       }
 
@@ -10568,17 +10810,27 @@ async function commitOpSales(andPay = false) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
-        const out = await res.json();
+        const out = await res.json().catch(() => null);
         if (out && out.success) {
-          handleSuccess(out.invoiceNo || invNo, out.nextInvoiceNo || '');
+          handleSuccess(out.invoiceNo || invNo, out.nextInvoiceNo || '', false);
+        } else if (window.MgMobileAlerts && window.MgMobileAlerts.isServerRejection(out, res.status)) {
+          window._isSavingOpSales = false;
+          window._lastSavedSalesSig = '';
+          if (window.AudioEngine && AudioEngine.play) AudioEngine.play('error');
+          window.MgMobileAlerts.warningModal({
+            tone: 'error',
+            title: '🛡️ حظر حوكمة — لم يتم اعتماد الفاتورة',
+            value: '#' + invNo,
+            message: (out && (out.error || out.message)) || 'رفض الخادم حفظ هذه الفاتورة (راجع القيود الائتمانية أو الفترة المالية أو صلاحياتك).'
+          });
         } else {
           const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('sales', payload) : invNo;
-          handleSuccess(offId);
+          handleSuccess(offId, '', true);
         }
       } catch (err) {
         console.warn('API sync fallback:', err);
         const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('sales', payload) : invNo;
-        handleSuccess(offId);
+        handleSuccess(offId, '', true);
       }
     }
 
@@ -10589,6 +10841,18 @@ async function commitOpSales(andPay = false) {
       const item = document.getElementById('salesSplitSelectedItemName')?.innerText || 'صنف';
       const tot = parseFloat(document.getElementById('salesSplitTotalInput')?.value || 0);
       const paid = parseFloat(document.getElementById('salesSplitPaidInput')?.value || 0);
+
+      if (!tot || tot <= 0) {
+        if (window.MgMobileAlerts) {
+          window.MgMobileAlerts.warningModal({
+            tone: 'warning',
+            title: '⚠️ مبلغ التقسيم مطلوب',
+            message: 'يرجى إدخال قيمة إجمالي التقسيم أكبر من الصفر قبل الحفظ.',
+            targetEl: document.getElementById('salesSplitTotalInput')
+          });
+        }
+        return;
+      }
 
       const payload = {
         invoiceNo: invNo,
@@ -10605,18 +10869,33 @@ async function commitOpSales(andPay = false) {
         items: [{ name: item, itemName: item, qty: 1, quantity: 1, price: tot, subtotal: tot, total: tot }]
       };
 
-      try {
-        const savedSales = JSON.parse(localStorage.getItem('magaies_local_sales_invoices_v1') || '[]');
-        const filtered = savedSales.filter(x => (x.invoiceNo || x.id) !== invNo);
-        filtered.unshift(payload);
-        localStorage.setItem('magaies_local_sales_invoices_v1', JSON.stringify(filtered.slice(0, 100)));
-      } catch (e) {}
+      const finishSplitUi = (docNo, isOff) => {
+        try {
+          const savedSales = JSON.parse(localStorage.getItem('magaies_local_sales_invoices_v1') || '[]');
+          const filtered = savedSales.filter(x => (x.invoiceNo || x.id) !== docNo);
+          filtered.unshift(Object.assign({}, payload, { invoiceNo: docNo, id: docNo }));
+          localStorage.setItem('magaies_local_sales_invoices_v1', JSON.stringify(filtered.slice(0, 100)));
+        } catch (e) {}
+        if (window.SafeInvoiceGuard) SafeInvoiceGuard.setUnsavedChanges(false);
+        if (window.MgMobileAlerts) {
+          window.MgMobileAlerts.successCard({
+            offline: isOff,
+            title: isOff ? '⚡ تم حفظ تقسيم المبيعات أوفلاين' : '🎉 تم حفظ وتقسيم المبيعات بنجاح',
+            subtitle: 'تقسيم فاتورة مبيعات',
+            docNo: docNo,
+            partnerLabel: 'العميل',
+            partner: cust,
+            amountText: `${Number(tot).toLocaleString('en-US')} ج.س`
+          });
+        } else {
+          showFloatingToast(isOff ? `⚡ تم حفظ تقسيم المبيعات أوفلاين [${docNo}]` : `✅ تم حفظ وتقسيم المبيعات [${docNo}]`);
+        }
+        if (!isOff && typeof fetchMirrorNumbers === 'function') fetchMirrorNumbers();
+      };
 
       if (!navigator.onLine) {
-        const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('sales_split', payload) : 'أوفلاين';
-        if (window.SafeInvoiceGuard) SafeInvoiceGuard.setUnsavedChanges(false);
-        showFloatingToast(`⚡ تم حفظ تقسيم المبيعات أوفلاين [${offId}]`);
-        // Keep screen open after save until user clicks مسح or جديد
+        const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('sales_split', payload) : (invNo || 'أوفلاين');
+        finishSplitUi(offId, true);
         return;
       }
       try {
@@ -10625,21 +10904,22 @@ async function commitOpSales(andPay = false) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
-        const out = await res.json();
+        const out = await res.json().catch(() => null);
         if (out && out.success) {
-          if (window.SafeInvoiceGuard) SafeInvoiceGuard.setUnsavedChanges(false);
-          showFloatingToast(`✓ تم بنجاح حفظ وتقسيم المبيعات [${out.invoiceNo}]`);
-        // Keep screen open after save until user clicks مسح or جديد
-          fetchMirrorNumbers();
+          finishSplitUi(out.invoiceNo || invNo, false);
+        } else if (window.MgMobileAlerts && window.MgMobileAlerts.isServerRejection(out, res.status)) {
+          window.MgMobileAlerts.warningModal({
+            tone: 'error',
+            title: '🛡️ تعذر اعتماد تقسيم المبيعات',
+            message: (out && (out.error || out.message)) || 'رفض الخادم حفظ تقسيم الفاتورة.'
+          });
         } else {
-          const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('sales_split', payload) : 'أوفلاين';
-          alert(`⚡ تم حفظ التقسيم أوفلاين برقم: [${offId}]\nستُرفع تلقائياً فور توفر الشبكة.`);
-        // Keep screen open after save until user clicks مسح or جديد
+          const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('sales_split', payload) : (invNo || 'أوفلاين');
+          finishSplitUi(offId, true);
         }
       } catch (err) {
-        const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('sales_split', payload) : 'أوفلاين';
-        alert(`⚡ شبكة النت منقطعة! تم حفظ التقسيم في الجوال أوفلاين.\nالرقم: [${offId}]\nستُرفع تلقائياً فور عودة الاتصال.`);
-        // Keep screen open after save until user clicks مسح or جديد
+        const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('sales_split', payload) : (invNo || 'أوفلاين');
+        finishSplitUi(offId, true);
       }
     }
 
@@ -10662,17 +10942,32 @@ async function commitOpSales(andPay = false) {
         savedAt: new Date().toISOString()
       };
 
-      try {
-        const savedDel = JSON.parse(localStorage.getItem('magaies_local_deliveries_v1') || '[]');
-        const filtered = savedDel.filter(x => (x.deliveryNo || x.id) !== delNo);
-        filtered.unshift(payload);
-        localStorage.setItem('magaies_local_deliveries_v1', JSON.stringify(filtered.slice(0, 100)));
-      } catch (e) {}
+      const finishDelUi = (docNo, isOff) => {
+        try {
+          const savedDel = JSON.parse(localStorage.getItem('magaies_local_deliveries_v1') || '[]');
+          const filtered = savedDel.filter(x => (x.deliveryNo || x.id) !== docNo);
+          filtered.unshift(Object.assign({}, payload, { deliveryNo: docNo, id: docNo }));
+          localStorage.setItem('magaies_local_deliveries_v1', JSON.stringify(filtered.slice(0, 100)));
+        } catch (e) {}
+        if (window.MgMobileAlerts) {
+          window.MgMobileAlerts.successCard({
+            offline: isOff,
+            title: isOff ? '⚡ تم حفظ إذن التسليم أوفلاين' : '🚚 تم اعتماد إذن الصرف والتسليم بنجاح',
+            subtitle: 'إذن تسليم مبيعات وخصم المخزون',
+            docNo: docNo,
+            partnerLabel: 'المستلم / السائق',
+            partner: driver,
+            warehouse: wh
+          });
+        } else {
+          showFloatingToast(isOff ? `⚡ تم حفظ إذن التسليم أوفلاين [${docNo}]` : `✅ تم اعتماد إذن التسليم [${docNo}]`);
+        }
+        if (!isOff && typeof fetchMirrorNumbers === 'function') fetchMirrorNumbers();
+      };
 
       if (!navigator.onLine) {
-        const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('delivery', payload) : 'أوفلاين';
-        showFloatingToast(`⚡ تم حفظ إذن تسليم المبيعات أوفلاين [${offId}]`);
-        // Keep screen open after save until user clicks مسح or جديد
+        const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('delivery', payload) : (delNo || 'أوفلاين');
+        finishDelUi(offId, true);
         return;
       }
       try {
@@ -10681,20 +10976,22 @@ async function commitOpSales(andPay = false) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
-        const out = await res.json();
+        const out = await res.json().catch(() => null);
         if (out && out.success) {
-          showFloatingToast(`✓ تم بنجاح اعتماد إذن التسليم: [${out.deliveryNo}]`);
-        // Keep screen open after save until user clicks مسح or جديد
-          fetchMirrorNumbers();
+          finishDelUi(out.deliveryNo || delNo, false);
+        } else if (window.MgMobileAlerts && window.MgMobileAlerts.isServerRejection(out, res.status)) {
+          window.MgMobileAlerts.warningModal({
+            tone: 'error',
+            title: '🛡️ تعذر اعتماد إذن التسليم',
+            message: (out && (out.error || out.message)) || 'رفض الخادم اعتماد إذن التسليم (قد يكون مصروفاً مسبقاً أو يوجد عجز مخزني).'
+          });
         } else {
-          const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('delivery', payload) : 'أوفلاين';
-          alert(`⚡ تم حفظ إذن التسليم أوفلاين برقم: [${offId}]\nستُرفع تلقائياً فور توفر الشبكة.`);
-        // Keep screen open after save until user clicks مسح or جديد
+          const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('delivery', payload) : (delNo || 'أوفلاين');
+          finishDelUi(offId, true);
         }
       } catch (err) {
-        const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('delivery', payload) : 'أوفلاين';
-        alert(`⚡ شبكة النت منقطعة! تم حفظ إذن التسليم أوفلاين في الجوال.\nالرقم: [${offId}]\nستُرفع تلقائياً فور عودة الاتصال.`);
-        // Keep screen open after save until user clicks مسح or جديد
+        const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('delivery', payload) : (delNo || 'أوفلاين');
+        finishDelUi(offId, true);
       }
     }
 
@@ -10802,10 +11099,73 @@ async function commitOpSales(andPay = false) {
         };
       });
 
+      const purHasCart = Boolean(window.SuitePurchasePOS && SuitePurchasePOS.cart && SuitePurchasePOS.cart.length > 0);
+      if (!purHasCart) {
+        const rawPurIt = (document.getElementById('purItemSearchInput')?.value || '').trim();
+        const hasChosenPurIt = Boolean(rawPurIt && rawPurIt !== 'اختر الصنف...' && rawPurIt !== 'اختيار الصنف') || (window.SuitePurchasePOS && SuitePurchasePOS.selectedItemIndex !== -1);
+        const firstPQ = items[0] ? (parseFloat(items[0].qty) || 0) : 0;
+        if (!hasChosenPurIt && grandTotal <= 0) {
+          if (window.MgMobileAlerts) {
+            window.MgMobileAlerts.warningModal({
+              tone: 'error',
+              title: '❌ لا يمكن تأكيد فاتورة مشتريات فارغة',
+              message: 'يرجى اختيار صنف وإدخال الكمية وسعر الشراء قبل الحفظ.',
+              targetEl: document.getElementById('purItemSearchInput')
+            });
+          }
+          return;
+        }
+        if (firstPQ <= 0) {
+          if (window.MgMobileAlerts) {
+            window.MgMobileAlerts.warningModal({
+              tone: 'warning',
+              title: '⚠️ الكمية غير صالحة',
+              message: 'الكمية يجب أن تكون أكبر من صفر.',
+              targetEl: document.getElementById('purQtyInput')
+            });
+          }
+          return;
+        }
+      }
+      if (grandTotal <= 0) {
+        if (window.MgMobileAlerts) {
+          window.MgMobileAlerts.warningModal({
+            tone: 'warning',
+            title: '⚠️ إجمالي الفاتورة يساوي صفر',
+            message: 'يرجى إدخال سعر الشراء أو صافي الفاتورة قبل الحفظ.',
+            targetEl: document.getElementById('purPriceInput')
+          });
+        }
+        return;
+      }
+
+      const purCurCode = (window.SuitePurchasePOS && SuitePurchasePOS.currencyMode === 'USD') ? 'USD' : 'SDG';
+      if (window.MgMobileAlerts && typeof window.MgMobileAlerts.confirmZeroGuardIfNeeded === 'function') {
+        const zeroOkP = await window.MgMobileAlerts.confirmZeroGuardIfNeeded(grandTotal, purCurCode);
+        if (!zeroOkP) {
+          window.MgMobileAlerts.highlightField(document.getElementById('purPriceInput'));
+          return;
+        }
+      }
+
+      const isEditPurchase = Boolean(
+        window.SuitePurchasePOS && (
+          SuitePurchasePOS.currentInvoiceIndex >= 0 ||
+          (Array.isArray(SuitePurchasePOS.recentInvoices) && SuitePurchasePOS.recentInvoices.some(x => String(x.invoiceNo || x.id) === String(purNo)))
+        )
+      );
+
       const purSig = `${purNo}|${supp}|${wh}|${grandTotal}|${purDate}|${items.map(i => `${i.name}:${i.qty}:${i.price}`).join(',')}`;
       if (window._lastSavedPurchaseSig === purSig) {
-        if (typeof showFloatingToast === 'function') {
-          showFloatingToast('✓ تم حفظ فاتورة المشتريات هذه بالفعل ولا حاجة لتكرار الحفظ.');
+        if (window.MgMobileAlerts) {
+          window.MgMobileAlerts.duplicateModal({
+            soft: true,
+            title: '⚠️ تنبيه: فاتورة المشتريات محفوظة مسبقاً',
+            value: '#' + purNo,
+            message: `تم حفظ فاتورة المشتريات رقم (${purNo}) مسبقاً بنفس البيانات — لن يتم تكرار الحفظ.`
+          });
+        } else if (typeof showFloatingToast === 'function') {
+          showFloatingToast(`✅ تم حفظ فاتورة المشتريات مسبقاً برقم (${purNo}) — لن يتم تكرار الحفظ`, 'warning');
         }
         return;
       }
@@ -10818,6 +11178,7 @@ async function commitOpSales(andPay = false) {
         idempotencyKey: 'PUR-' + purSig,
         invoiceNo: purNo,
         id: purNo,
+        isEdit: isEditPurchase,
         supplierName: supp,
         vendorName: supp,
         customerName: supp,
@@ -10842,52 +11203,56 @@ async function commitOpSales(andPay = false) {
         savedAt: new Date().toISOString()
       };
 
-      // حفظ فوري في أرشيف المشتريات المحلي + ذاكرة آخر سعر شراء + تحديث رصيد المورد والمخزون الحي فوراً
-      try {
-        if (window.SuitePurchasePOS) {
-          if (typeof SuitePurchasePOS.saveToLastPriceMemory === 'function') {
-            SuitePurchasePOS.saveToLastPriceMemory(supp, items, purDate);
-          }
-          if (payM === 'credit' && Array.isArray(SuitePurchasePOS.dbSuppliers)) {
-            const sObj = SuitePurchasePOS.dbSuppliers.find(s => s && s.name === supp);
-            if (sObj) {
-              sObj.currentBalance = (parseFloat(sObj.currentBalance || sObj.balanceNum || 0) || 0) + grandTotal;
-              sObj.balanceNum = sObj.currentBalance;
+      const persistPurchaseLocalArchive = (finalPurNo) => {
+        try {
+          payload.invoiceNo = finalPurNo || purNo;
+          payload.id = payload.invoiceNo;
+          if (window.SuitePurchasePOS) {
+            if (typeof SuitePurchasePOS.saveToLastPriceMemory === 'function') {
+              SuitePurchasePOS.saveToLastPriceMemory(supp, items, purDate);
             }
-          }
-          if (window.SuiteSalesPOS && Array.isArray(SuiteSalesPOS.dbItems)) {
-            items.forEach(line => {
-              const itObj = SuiteSalesPOS.dbItems.find(x => x && x.name === line.name);
-              if (itObj) {
-                const qDelta = parseFloat(line.qty || 1) || 1;
-                if (typeof itObj.stock === 'number') {
-                  itObj.stock = itObj.stock + qDelta;
-                } else if (itObj.stock && typeof itObj.stock === 'object' && !Array.isArray(itObj.stock)) {
-                  itObj.stock[wh] = (parseFloat(itObj.stock[wh]) || 0) + qDelta;
-                }
-                if (parseFloat(line.price || 0) > 0) {
-                  itObj.lastPurchaseCost = parseFloat(line.price);
-                  itObj.costPrice = parseFloat(line.price);
-                }
+            if (payM === 'credit' && Array.isArray(SuitePurchasePOS.dbSuppliers)) {
+              const sObj = SuitePurchasePOS.dbSuppliers.find(s => s && s.name === supp);
+              if (sObj) {
+                sObj.currentBalance = (parseFloat(sObj.currentBalance || sObj.balanceNum || 0) || 0) + grandTotal;
+                sObj.balanceNum = sObj.currentBalance;
               }
-            });
+            }
+            if (window.SuiteSalesPOS && Array.isArray(SuiteSalesPOS.dbItems)) {
+              items.forEach(line => {
+                const itObj = SuiteSalesPOS.dbItems.find(x => x && x.name === line.name);
+                if (itObj) {
+                  const qDelta = parseFloat(line.qty || 1) || 1;
+                  if (typeof itObj.stock === 'number') {
+                    itObj.stock = itObj.stock + qDelta;
+                  } else if (itObj.stock && typeof itObj.stock === 'object' && !Array.isArray(itObj.stock)) {
+                    itObj.stock[wh] = (parseFloat(itObj.stock[wh]) || 0) + qDelta;
+                  }
+                  if (parseFloat(line.price || 0) > 0) {
+                    itObj.lastPurchaseCost = parseFloat(line.price);
+                    itObj.costPrice = parseFloat(line.price);
+                  }
+                }
+              });
+            }
+            if (!Array.isArray(SuitePurchasePOS.recentInvoices)) SuitePurchasePOS.recentInvoices = [];
+            const existIdx = SuitePurchasePOS.recentInvoices.findIndex(x => (x.invoiceNo || x.id) === payload.invoiceNo);
+            if (existIdx !== -1) SuitePurchasePOS.recentInvoices[existIdx] = payload;
+            else SuitePurchasePOS.recentInvoices.unshift(payload);
+            SuitePurchasePOS.currentInvoiceIndex = -1;
           }
-          if (!Array.isArray(SuitePurchasePOS.recentInvoices)) SuitePurchasePOS.recentInvoices = [];
-          const existIdx = SuitePurchasePOS.recentInvoices.findIndex(x => (x.invoiceNo || x.id) === purNo);
-          if (existIdx !== -1) SuitePurchasePOS.recentInvoices[existIdx] = payload;
-          else SuitePurchasePOS.recentInvoices.unshift(payload);
-          SuitePurchasePOS.currentInvoiceIndex = -1;
-        }
-        ['magaies_local_purchase_invoices_v1', 'erp_purchase_invoices_v1', 'erp_purchases_v5'].forEach(k => {
-          const savedPur = JSON.parse(localStorage.getItem(k) || '[]');
-          const filteredPur = Array.isArray(savedPur) ? savedPur.filter(x => (x.invoiceNo || x.id) !== purNo) : [];
-          filteredPur.unshift(payload);
-          localStorage.setItem(k, JSON.stringify(filteredPur.slice(0, 150)));
-        });
-        localStorage.setItem('erp_pur_' + purNo, JSON.stringify(payload));
-      } catch (e) {}
+          ['magaies_local_purchase_invoices_v1', 'erp_purchase_invoices_v1', 'erp_purchases_v5'].forEach(k => {
+            const savedPur = JSON.parse(localStorage.getItem(k) || '[]');
+            const filteredPur = Array.isArray(savedPur) ? savedPur.filter(x => (x.invoiceNo || x.id) !== payload.invoiceNo) : [];
+            filteredPur.unshift(payload);
+            localStorage.setItem(k, JSON.stringify(filteredPur.slice(0, 150)));
+          });
+          localStorage.setItem('erp_pur_' + payload.invoiceNo, JSON.stringify(payload));
+        } catch (e) {}
+      };
 
-      const handleSuccess = (invoiceNumber, serverNextNo = '') => {
+      const handleSuccess = (invoiceNumber, serverNextNo = '', wasOffline = false) => {
+        persistPurchaseLocalArchive(invoiceNumber);
         setTimeout(() => { window._isSavingOpPurchase = false; }, 450);
         if (window.SafeInvoiceGuard) SafeInvoiceGuard.setUnsavedChanges(false, 'modalOpPurchase');
         if (serverNextNo && window._mirrorCache && window._mirrorCache.purchase) {
@@ -10897,8 +11262,29 @@ async function commitOpSales(andPay = false) {
         if (window.AudioEngine && AudioEngine.play) AudioEngine.play('success');
         const purInputEl = document.getElementById('opPurchaseInvNo');
         if (purInputEl && invoiceNumber) purInputEl.value = invoiceNumber;
-        if (typeof showFloatingToast === 'function') {
-          showFloatingToast(`✅ تم حفظ فاتورة المشتريات #${invoiceNumber} [${supp}] — الشاشة باقية للمشاركة أو الطباعة (اضغط جديد/مسح للتفريغ)`);
+        const curLblP = purCurCode === 'USD' ? '$' : 'ج.س';
+        if (window.MgMobileAlerts && typeof window.MgMobileAlerts.successCard === 'function') {
+          window.MgMobileAlerts.successCard({
+            mode: isEditPurchase ? 'edit' : 'save',
+            offline: wasOffline,
+            title: wasOffline ? '⚡ تم حفظ فاتورة المشتريات أوفلاين' : (isEditPurchase ? '📝 تم التعديل بنجاح' : '🎉 تم الحفظ بنجاح'),
+            subtitle: 'فاتورة مشتريات' + (wasOffline ? ' • ستُزامن تلقائياً فور توفر الشبكة' : ''),
+            docNo: invoiceNumber,
+            partnerLabel: 'المورد',
+            partner: supp,
+            warehouse: wh,
+            itemsCount: items.length,
+            amountText: `${Number(grandTotal || 0).toLocaleString('en-US')} ${curLblP}`,
+            onPrint: (window.SuitePurchasePOS && typeof SuitePurchasePOS.printDetailedInvoiceStatement === 'function') ? () => SuitePurchasePOS.printDetailedInvoiceStatement() : undefined,
+            onShare: (window.SuiteSalesPOS && typeof SuiteSalesPOS.openShareInvoiceModal === 'function') ? () => SuiteSalesPOS.openShareInvoiceModal('purchase') : undefined,
+            onNew: (window.SuitePurchasePOS && typeof SuitePurchasePOS.newInvoice === 'function') ? () => SuitePurchasePOS.newInvoice() : undefined,
+            newLabel: '✨ مشتريات جديدة',
+            closeLabel: '✓ متابعة'
+          });
+        } else if (typeof showFloatingToast === 'function') {
+          showFloatingToast(isEditPurchase
+            ? `📝 تم تعديل فاتورة المشتريات #${invoiceNumber} [${supp}] بنجاح`
+            : `✅ تم حفظ فاتورة المشتريات #${invoiceNumber} [${supp}] بنجاح`);
         }
         // Keep saved purchase invoice on screen until user clicks جديد or مسح
         if (typeof fetchMirrorNumbers === 'function') fetchMirrorNumbers();
@@ -10906,7 +11292,7 @@ async function commitOpSales(andPay = false) {
 
       if (!navigator.onLine) {
         const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('purchase', payload, purNo) : purNo;
-        handleSuccess(offId);
+        handleSuccess(offId, '', true);
         return;
       }
       try {
@@ -10915,16 +11301,26 @@ async function commitOpSales(andPay = false) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
-        const out = await res.json();
+        const out = await res.json().catch(() => null);
         if (out && out.success) {
-          handleSuccess(out.invoiceNo || purNo, out.nextPurchaseNo || '');
+          handleSuccess(out.invoiceNo || purNo, out.nextPurchaseNo || '', false);
+        } else if (window.MgMobileAlerts && window.MgMobileAlerts.isServerRejection(out, res.status)) {
+          window._isSavingOpPurchase = false;
+          window._lastSavedPurchaseSig = '';
+          if (window.AudioEngine && AudioEngine.play) AudioEngine.play('error');
+          window.MgMobileAlerts.warningModal({
+            tone: 'error',
+            title: '🛡️ حظر حوكمة — لم يتم اعتماد فاتورة المشتريات',
+            value: '#' + purNo,
+            message: (out && (out.error || out.message)) || 'رفض الخادم حفظ فاتورة المشتريات (راجع الفترة المالية أو صلاحياتك).'
+          });
         } else {
           const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('purchase', payload) : purNo;
-          handleSuccess(offId);
+          handleSuccess(offId, '', true);
         }
       } catch(err) {
         const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('purchase', payload) : purNo;
-        handleSuccess(offId);
+        handleSuccess(offId, '', true);
       }
     }
 
@@ -11021,17 +11417,32 @@ async function commitOpSales(andPay = false) {
         savedAt: new Date().toISOString()
       };
 
-      try {
-        const savedRec = JSON.parse(localStorage.getItem('magaies_local_receipts_v1') || '[]');
-        const filtered = savedRec.filter(x => (x.receiptNo || x.id) !== recNo);
-        filtered.unshift(payload);
-        localStorage.setItem('magaies_local_receipts_v1', JSON.stringify(filtered.slice(0, 100)));
-      } catch (e) {}
+      const finishRecUi = (docNo, isOff) => {
+        try {
+          const savedRec = JSON.parse(localStorage.getItem('magaies_local_receipts_v1') || '[]');
+          const filtered = savedRec.filter(x => (x.receiptNo || x.id) !== docNo);
+          filtered.unshift(Object.assign({}, payload, { receiptNo: docNo, id: docNo }));
+          localStorage.setItem('magaies_local_receipts_v1', JSON.stringify(filtered.slice(0, 100)));
+        } catch (e) {}
+        if (window.MgMobileAlerts) {
+          window.MgMobileAlerts.successCard({
+            offline: isOff,
+            title: isOff ? '⚡ تم حفظ استلام المشتريات أوفلاين' : '📥 تم إصدار مذكرة استلام المشتريات بنجاح',
+            subtitle: 'إضافة الكميات المستلمة للمخزون',
+            docNo: docNo,
+            partnerLabel: 'المورد',
+            partner: supp || 'مورد',
+            warehouse: wh
+          });
+        } else {
+          showFloatingToast(isOff ? `⚡ تم حفظ استلام المشتريات أوفلاين [${docNo}]` : `✅ تم استلام بضاعة المشتريات [${docNo}]`);
+        }
+        if (!isOff && typeof fetchMirrorNumbers === 'function') fetchMirrorNumbers();
+      };
 
       if (!navigator.onLine) {
-        const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('purchase_receipt', payload) : 'أوفلاين';
-        showFloatingToast(`⚡ تم حفظ استلام المشتريات أوفلاين [${offId}]`);
-        // Keep screen open after save until user clicks مسح or جديد
+        const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('purchase_receipt', payload) : (recNo || 'أوفلاين');
+        finishRecUi(offId, true);
         return;
       }
       try {
@@ -11040,20 +11451,22 @@ async function commitOpSales(andPay = false) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
-        const out = await res.json();
+        const out = await res.json().catch(() => null);
         if (out && out.success) {
-          showFloatingToast(`✓ تم بنجاح فحص واستلام بضاعة المشتريات [${out.receiptNo}]`);
-        // Keep screen open after save until user clicks مسح or جديد
-          fetchMirrorNumbers();
+          finishRecUi(out.receiptNo || recNo, false);
+        } else if (window.MgMobileAlerts && window.MgMobileAlerts.isServerRejection(out, res.status)) {
+          window.MgMobileAlerts.warningModal({
+            tone: 'error',
+            title: '🛡️ تعذر اعتماد إذن الاستلام',
+            message: (out && (out.error || out.message)) || 'رفض الخادم اعتماد استلام المشتريات (قد تكون الفاتورة مكتملة الاستلام مسبقاً).'
+          });
         } else {
-          const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('purchase_receipt', payload) : 'أوفلاين';
-          alert(`⚡ تم حفظ استلام المشتريات أوفلاين برقم مؤقت: [${offId}]\nستُرفع وتعتمد في السيرفر فور توفر الشبكة.`);
-        // Keep screen open after save until user clicks مسح or جديد
+          const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('purchase_receipt', payload) : (recNo || 'أوفلاين');
+          finishRecUi(offId, true);
         }
       } catch (err) {
-        const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('purchase_receipt', payload) : 'أوفلاين';
-        alert(`⚡ شبكة النت منقطعة! تم حفظ استلام المشتريات أوفلاين في الجوال.\nالرقم المؤقت: [${offId}]\nستُرفع تلقائياً فور عودة الاتصال.`);
-        // Keep screen open after save until user clicks مسح or جديد
+        const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('purchase_receipt', payload) : (recNo || 'أوفلاين');
+        finishRecUi(offId, true);
       }
     }
 
@@ -11708,19 +12121,28 @@ async function commitOpSales(andPay = false) {
       });
     };
 
-    // Transactions 5 Actions
-    function txAction(action, txId) {
+    // Transactions 5 Actions (Desktop-Parity Sovereign Mobile Alerts)
+    async function txAction(action, txId) {
       if (action === 'تعديل') {
-        alert("✏️ جاري فتح شاشة تعديل المعاملة " + txId + " بكافة بنودها.");
+        showFloatingToast("✏️ جاري فتح شاشة تعديل المعاملة " + txId + " بكافة بنودها.", 'info');
       } else if (action === 'حذف') {
-        const conf = confirm("⚠️ هل أنت متأكد من إلغاء وحذف المعاملة " + txId + " وعكس قيودها من الحسابات؟");
-        if (conf) alert("✓ تم إلغاء المعاملة " + txId + " بنجاح.");
+        const conf = window.MgMobileAlerts
+          ? await window.MgMobileAlerts.confirm({
+              tone: 'danger',
+              title: '🚨 تأكيد حذف المعاملة',
+              value: txId,
+              message: 'هل أنت متأكد من إلغاء وحذف المعاملة (' + txId + ') وعكس قيودها من الحسابات؟\nلا يمكن التراجع بعد التنفيذ.',
+              confirmText: '🗑️ نعم، حذف المعاملة',
+              cancelText: '✕ إلغاء'
+            })
+          : confirm("⚠️ هل أنت متأكد من إلغاء وحذف المعاملة " + txId + " وعكس قيودها من الحسابات؟");
+        if (conf) showFloatingToast("🗑️ تم إلغاء المعاملة " + txId + " بنجاح.", 'success');
       } else if (action === 'طباعة') {
-        alert("🖨️ جاري تصدير وطباعة الفاتورة " + txId + " كملف PDF رسمي.");
+        showFloatingToast("🖨️ جاري تصدير وطباعة الفاتورة " + txId + " كملف PDF رسمي.", 'info');
       } else if (action === 'إرسال') {
-        alert("📤 جاري إرسال إشعار وسند المعاملة " + txId + " عبر الواتساب للعميل مباشرة.");
+        showFloatingToast("📤 جاري إرسال إشعار وسند المعاملة " + txId + " عبر الواتساب للعميل مباشرة.", 'success');
       } else if (action === 'ضبط') {
-        alert("⚙️ فتح إعدادات التدقيق والربط الضريبي والترحيل للمعاملة " + txId + ".");
+        showFloatingToast("⚙️ فتح إعدادات التدقيق والربط الضريبي والترحيل للمعاملة " + txId + ".", 'info');
       }
     }
 
@@ -12972,7 +13394,11 @@ async function commitOpSales(andPay = false) {
       } catch (e) {}
     }
 
-    function showFloatingToast(msg) {
+    function showFloatingToast(msg, type, duration) {
+      if (window.MgMobileAlerts && typeof window.MgMobileAlerts.toast === 'function') {
+        window.MgMobileAlerts.toast(msg, type, duration ? { duration } : undefined);
+        return;
+      }
       const toastBar = document.getElementById('privacyToastBar');
       const toastMsg = document.getElementById('privacyToastMsg');
       if (toastBar && toastMsg) {
@@ -12981,7 +13407,7 @@ async function commitOpSales(andPay = false) {
         clearTimeout(window.__toastTimer);
         window.__toastTimer = setTimeout(() => {
           toastBar.classList.add('hidden');
-        }, 2800);
+        }, duration || 2800);
       }
     }
 
@@ -15459,25 +15885,40 @@ async function commitOpSales(andPay = false) {
           }
         }
 
+        const isEditItem = Boolean(this.editingItemId || existingIdx >= 0);
         // 3. Persist to Laptop & Live Server API (api/save_master_data.php)
         const syncBadge = document.getElementById('mobItemLiveSyncBadge');
         if (syncBadge) syncBadge.innerText = '⏳ جاري المزامنة مع السيرفر واللابتوب...';
 
         let syncedServer = false;
+        let serverRejectedErr = '';
         try {
           const resp = await fetch('api/save_master_data.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ type: 'save_item', data: itemData })
           });
-          if (resp.ok) {
-            const resJson = await resp.json();
-            if (resJson && (resJson.status === 'success' || resJson.success)) {
-              syncedServer = true;
-            }
+          const resJson = await resp.json().catch(() => null);
+          if (resp.ok && resJson && (resJson.status === 'success' || resJson.success)) {
+            syncedServer = true;
+          } else if (window.MgMobileAlerts && window.MgMobileAlerts.isServerRejection(resJson, resp.status)) {
+            serverRejectedErr = (resJson && (resJson.error || resJson.message)) || 'رفض الخادم حفظ بطاقة الصنف (قد يكون الاسم أو الباركود مكرراً).';
           }
         } catch(err) {
           console.warn('[SuiteItemMaster] Offline queue fallback:', err);
+        }
+
+        if (serverRejectedErr) {
+          if (syncBadge) syncBadge.innerText = '⛔ تعذر الاعتماد: ' + serverRejectedErr;
+          if (window.MgMobileAlerts) {
+            window.MgMobileAlerts.warningModal({
+              tone: 'error',
+              title: '⛔ تعذر حفظ بطاقة الصنف',
+              value: name,
+              message: serverRejectedErr
+            });
+          }
+          return;
         }
 
         if (!syncedServer && window.MagaiesOffline && typeof window.MagaiesOffline.enqueue === 'function') {
@@ -15491,8 +15932,19 @@ async function commitOpSales(andPay = false) {
         }
 
         if (typeof triggerHapticPulse === 'function') triggerHapticPulse(40);
-        if (typeof showFloatingToast === 'function') {
-          showFloatingToast(`✅ تم حفظ الصنف (${name}) بكامل وحداته ومزامنته مع الفواتير واللابتوب`);
+        if (window.MgMobileAlerts && typeof window.MgMobileAlerts.successCard === 'function') {
+          window.MgMobileAlerts.successCard({
+            mode: isEditItem ? 'edit' : 'save',
+            offline: !syncedServer,
+            title: isEditItem ? '📝 تم تعديل الصنف بنجاح' : '🎉 تم حفظ الصنف بنجاح',
+            subtitle: 'بطاقة الصنف والوحدات • متزامن مع الفواتير واللابتوب',
+            docNo: sku,
+            partnerLabel: 'اسم الصنف',
+            partner: name,
+            amountText: sellingPrice > 0 ? `${Number(sellingPrice).toLocaleString('en-US')} ج.س` : ''
+          });
+        } else if (typeof showFloatingToast === 'function') {
+          showFloatingToast(isEditItem ? `📝 تم تعديل الصنف (${name}) بنجاح` : `✅ تم حفظ الصنف (${name}) بكامل وحداته ومزامنته مع الفواتير واللابتوب`);
         }
 
         this.updateDirectoryCount();
@@ -15558,19 +16010,39 @@ async function commitOpSales(andPay = false) {
       },
 
       async deleteItem(itemId) {
-        if (!confirm('هل أنت متأكد من حذف هذا الصنف من دليل الأصناف؟')) return;
-        const items = this.getStoredItems().filter(i => String(i.id) !== String(itemId));
-        localStorage.setItem('erp_items_v1', JSON.stringify(items));
+        const ok = window.MgMobileAlerts
+          ? await window.MgMobileAlerts.confirm({
+              tone: 'danger',
+              title: '⚠️ تأكيد حذف الصنف نهائياً',
+              value: String(itemId),
+              message: 'هل أنت متأكد من حذف هذا الصنف من دليل الأصناف؟\nسيمنع النظام الحذف تلقائياً إذا كان الصنف مرتبطاً بفواتير أو حركات مخزنية.',
+              confirmText: '🗑️ حذف الصنف نهائياً',
+              cancelText: '✕ إلغاء'
+            })
+          : confirm('هل أنت متأكد من حذف هذا الصنف من دليل الأصناف؟');
+        if (!ok) return;
         try {
-          await fetch('api/save_master_data.php', {
+          const res = await fetch('api/save_master_data.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ type: 'delete_item', id: itemId })
+            body: JSON.stringify({ type: 'delete_item', id: itemId, data: { id: itemId } })
           });
+          const j = await res.json().catch(() => null);
+          if (window.MgMobileAlerts && window.MgMobileAlerts.isServerRejection(j, res.status)) {
+            window.MgMobileAlerts.warningModal({
+              tone: 'error',
+              title: '🚫 لا يمكن حذف هذا الصنف نهائياً',
+              value: String(itemId),
+              message: (j && (j.error || j.message)) || 'هذا الصنف مرتبط بحركات أو فواتير مسجلة في النظام.'
+            });
+            return;
+          }
         } catch(e) {}
+        const items = this.getStoredItems().filter(i => String(i.id) !== String(itemId));
+        localStorage.setItem('erp_items_v1', JSON.stringify(items));
         this.renderDirectory();
         this.updateDirectoryCount();
-        if (typeof showFloatingToast === 'function') showFloatingToast('🗑️ تم حذف الصنف وتحديث الدليل');
+        if (typeof showFloatingToast === 'function') showFloatingToast('🗑️ تم حذف الصنف وتحديث الدليل بنجاح', 'success');
       },
 
       updateDirectoryCount() {
@@ -16268,8 +16740,17 @@ async function commitOpSales(andPay = false) {
         }
       },
 
-      promptTarget() {
-        const val = prompt('🎯 أدخل نقطة التعادل اليومية المستهدفة (المصاريف الثابتة والتشغيلية اليومية بالدولار $):', String(this.dailyTargetUsd));
+      async promptTarget() {
+        const val = window.MgMobileAlerts
+          ? await window.MgMobileAlerts.prompt({
+              icon: '🎯',
+              title: 'نقطة التعادل اليومية المستهدفة',
+              message: 'أدخل قيمة المصاريف الثابتة والتشغيلية اليومية بالدولار ($):',
+              inputType: 'number',
+              defaultValue: String(this.dailyTargetUsd),
+              confirmText: '✓ حفظ الهدف'
+            })
+          : prompt('🎯 أدخل نقطة التعادل اليومية المستهدفة (المصاريف الثابتة والتشغيلية اليومية بالدولار $):', String(this.dailyTargetUsd));
         if (val === null) return;
         const n = parseFloat(val);
         if (!isNaN(n) && n > 0) {
@@ -16277,7 +16758,7 @@ async function commitOpSales(andPay = false) {
           localStorage.setItem('magaies_breakeven_target_usd', String(n));
           this.refresh();
           if (typeof showFloatingToast === 'function') {
-            showFloatingToast(`🎯 تم تحديث نقطة التعادل اليومية إلى $${n.toLocaleString('en-US')} (${Math.round(n * this.getRate()).toLocaleString('en-US')} ج.س)`);
+            showFloatingToast(`🎯 تم تحديث نقطة التعادل اليومية إلى $${n.toLocaleString('en-US')} (${Math.round(n * this.getRate()).toLocaleString('en-US')} ج.س)`, 'success');
           }
         }
       }

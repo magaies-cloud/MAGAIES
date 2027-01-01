@@ -4965,16 +4965,16 @@ html[data-theme="emerald-pearl"] #modalOpPurchase#modalOpPurchase#modalOpPurchas
    with 100% Automatic Adaptation to ALL 13 Themes!
    ═══════════════════════════════════════════════════════════════════════════ */
 
-/* 1. Full-Screen Edge-to-Edge Mobile Shells for ALL Operational & Hub Modals */
+/* 1. Full-Screen Edge-to-Edge Mobile Shells for Main Hub & Operational Sheets (zero clipping / safe scroll) */
 @media (max-width: 767px) {
-  html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase),
+  html[data-theme] #modalOpFinance,
   html[data-theme] #mgMobileMasterDataModal,
   html[data-theme] #mgMobLedgerModal,
   html[data-theme] #mgLedgerProModal {
     padding: 0 !important;
     align-items: stretch !important;
   }
-  html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) > div:first-child,
+  html[data-theme] #modalOpFinance > div:first-child,
   html[data-theme] #mgMobileMasterDataModal > .mgmd-sheet,
   html[data-theme] #mgMobLedgerModal > .mgl-sheet,
   html[data-theme] #mgLedgerProModal > .mgl-sheet {
@@ -4982,6 +4982,8 @@ html[data-theme="emerald-pearl"] #modalOpPurchase#modalOpPurchase#modalOpPurchas
     max-width: 100vw !important;
     min-height: 100dvh !important;
     max-height: 100dvh !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
     border-radius: 0 !important;
     margin: 0 !important;
     padding-top: max(env(safe-area-inset-top, 0px), 6px) !important;
@@ -4990,8 +4992,8 @@ html[data-theme="emerald-pearl"] #modalOpPurchase#modalOpPurchase#modalOpPurchas
   }
 }
 
-/* 2. Tier-1 Canvas Background + Distinct Royal Header Crown Across ALL Mobile Screens & Modals */
-html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) > div:first-child,
+/* 2. Tier-1 Canvas Background + Distinct Royal Header Crown (Targeted strictly to real header bars — zero collateral layout break!) */
+html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) > .glass-base,
 html[data-theme] #mgMobileMasterDataModal > .mgmd-sheet,
 html[data-theme] #mgMobLedgerModal > .mgl-sheet,
 html[data-theme] #mgLedgerProModal > .mgl-sheet,
@@ -5000,32 +5002,32 @@ html[data-theme] #mobileContainer {
   border-color: var(--bento-card-bdr) !important;
   color: var(--pos-key-txt) !important;
 }
-html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) > div:first-child > div:first-child,
 html[data-theme] #modalOpFinance .sales-header-bar,
+html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) .modal-header,
 html[data-theme] #mgMobileMasterDataModal .mgmd-hdr,
 html[data-theme] #mgMobLedgerModal .mgl-hdr,
 html[data-theme] #mgLedgerProModal .mgl-hdr,
 html[data-theme] #mobileContainer header,
 html[data-theme] #mobileContainer .voucher-header-card {
   background: var(--bento-hdr-bg) !important;
-  border: 2.5px solid var(--bento-hdr-bdr, var(--bento-card-bdr)) !important;
+  border: 2.3px solid var(--bento-hdr-bdr, var(--bento-card-bdr)) !important;
   border-radius: 16px !important;
-  box-shadow: 0 7px 18px rgba(0, 0, 0, 0.26), inset 0 2px 0 rgba(255, 255, 255, 0.42), inset 0 -1px 0 rgba(0, 0, 0, 0.18) !important;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.22), inset 0 1.5px 0 rgba(255, 255, 255, 0.34) !important;
 }
 
-/* 3. Tier-2 Domain Cards & Panels (2.5px Crisp Border + 18px Soft Royal Oval Curves) */
-html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) :is(.glass-base, .fin-panel-card, .pos-bento-group, .card, .panel),
+/* 3. Tier-2 Domain Cards & Panels (2.3px Crisp Border + 16px Soft Royal Curves, Zero Layout Distortion) */
+html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) :is(.fin-panel-card, .pos-bento-group),
 html[data-theme] #mgMobileMasterDataModal :is(.mgmd-hub-card, .mgmd-form-card, .mgmd-item-card, .mgmd-sec-card),
 html[data-theme] #mgMobLedgerModal :is(.mgl-card, .mgl-acc-card, .mgl-row-card, .mgl-filter-bar),
 html[data-theme] #mgLedgerProModal :is(.mgl-card, .mgl-acc-card, .mgl-row-card, .mgl-filter-bar),
-html[data-theme] #mobileContainer :is(.v-card, .card, .fin-card, #fromAccountCard, #toAccountCard, #amountContainerCard, #transferContainer) {
+html[data-theme] #mobileContainer :is(.v-card, .fin-card, #fromAccountCard, #toAccountCard, #amountContainerCard, #transferContainer) {
   background: var(--bento-card-bg) !important;
-  border: 2.5px solid var(--bento-card-bdr) !important;
-  border-radius: 18px !important;
-  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.20) !important;
+  border: 2.3px solid var(--bento-card-bdr) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
 }
 
-/* 4. Tier-3 Input Fields (2.3px Crisp Oval Frame + Zero Inner Double-Squares + Theme Contrast) */
+/* 4. Tier-3 Input Fields (2.2px Crisp Oval Frame + Zero Inner Double-Squares + Safe Box-Sizing) */
 html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) .sales-input-box,
 html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
 html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) select,
@@ -5034,13 +5036,14 @@ html[data-theme] #mgMobileMasterDataModal :is(.mgmd-inp, .mgmd-sel, input:not([t
 html[data-theme] #mgMobLedgerModal :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
 html[data-theme] #mgLedgerProModal :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
 html[data-theme] #mobileContainer :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea) {
+  box-sizing: border-box !important;
+  min-width: 0 !important;
   background: var(--bento-field-bg) !important;
-  border: 2.3px solid var(--bento-card-bdr) !important;
-  border-radius: 13px !important;
+  border: 2.2px solid var(--bento-card-bdr) !important;
+  border-radius: 12px !important;
   color: var(--pos-key-txt) !important;
   -webkit-text-fill-color: var(--pos-key-txt) !important;
   font-weight: 800 !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
 }
 html[data-theme][data-theme-mode="light"] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
 html[data-theme][data-theme-mode="light"] #mgMobileMasterDataModal :is(.mgmd-inp, .mgmd-sel, input, select, textarea),
@@ -5067,24 +5070,24 @@ html[data-theme] #mgMobLedgerModal :is(.mgl-kpi, .mgl-summary-box, .mgl-net-card
 html[data-theme] #mgLedgerProModal :is(.mgl-kpi, .mgl-summary-box, .mgl-net-card),
 html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) .pos-field-total {
   background: var(--pos-net-distinct-bg) !important;
-  border: 2.8px solid var(--pos-net-distinct-bdr) !important;
-  border-radius: 16px !important;
+  border: 2.6px solid var(--pos-net-distinct-bdr) !important;
+  border-radius: 15px !important;
   color: var(--pos-net-distinct-txt) !important;
 }
 
-/* 6. 3D Tactile Sculpted Action Buttons Harmonized with Active Theme */
-html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) button:not(.mg-univ-tl-btn):not(.sales-micro-btn):not(.sales-mic-unified),
+/* 6. 3D Tactile Sculpted Action Buttons — STRICTLY Scoped to Primary/Action Buttons (NEVER inflating icon/close/micro buttons!) */
+html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) :is(.royal-btn, .sales-act-btn, .fin-act-btn, button[type="submit"]),
 html[data-theme] #mgMobileMasterDataModal :is(.mgmd-btn, .mgmd-save-btn, .mgmd-add-btn),
 html[data-theme] #mgMobLedgerModal :is(.mgl-btn, .mgl-tab-btn, .mgl-act-btn),
 html[data-theme] #mgLedgerProModal :is(.mgl-btn, .mgl-tab-btn, .mgl-act-btn) {
-  border-radius: 13px !important;
+  border-radius: 12px !important;
   border-width: 2.2px !important;
-  border-bottom-width: 4.2px !important;
+  border-bottom-width: 4px !important;
   font-weight: 900 !important;
-  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.24), inset 0 1.5px 0 rgba(255, 255, 255, 0.26) !important;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.20), inset 0 1.5px 0 rgba(255, 255, 255, 0.24) !important;
   transition: transform 0.08s ease, border-bottom-width 0.08s ease !important;
 }
-html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) button:active,
+html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) :is(.royal-btn, .sales-act-btn, .fin-act-btn, button[type="submit"]):active,
 html[data-theme] #mgMobileMasterDataModal :is(.mgmd-btn, .mgmd-save-btn, .mgmd-add-btn):active,
 html[data-theme] #mgMobLedgerModal :is(.mgl-btn, .mgl-tab-btn, .mgl-act-btn):active,
 html[data-theme] #mgLedgerProModal :is(.mgl-btn, .mgl-tab-btn, .mgl-act-btn):active {
@@ -5132,6 +5135,179 @@ html[data-theme][data-theme-mode="light"] #mobileContainer :is(input, textarea):
   opacity: 1 !important;
   font-weight: 700 !important;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   16.14 v226 ATOMIC STANDARD-MODE HEADER UNCLIP + ZERO DOUBLE DATE SHADOW +
+         SHARPER BOLD FIELD BORDERS & PROMINENT TYPOGRAPHY (عكس التنحيف)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* A. Lock Flex-Shrink:0 on ALL Sales/Purchase Shell Direct Children so Standard Mode NEVER Squashes or Clips Top Header / Date / Voucher No! */
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales > .sales-shell-card > *,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase > .sales-shell-card > * {
+  flex-shrink: 0 !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales .pos-zone-1.sales-header-bar,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-zone-1.sales-header-bar {
+  flex: 0 0 auto !important;
+  flex-shrink: 0 !important;
+  height: auto !important;
+  min-height: fit-content !important;
+  max-height: none !important;
+  overflow: visible !important;
+  padding: 8px 8px !important;
+  border-width: 2.7px !important;
+  border-radius: 16px !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales .pos-zone-1.sales-header-bar > div:first-child,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-zone-1.sales-header-bar > div:first-child {
+  min-height: 36px !important;
+  gap: 5px !important;
+  align-items: center !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales .pos-zone-1.sales-header-bar > div:nth-child(2),
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-zone-1.sales-header-bar > div:nth-child(2) {
+  margin-top: 7px !important;
+  min-height: 34px !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  gap: 6px !important;
+  align-items: center !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #salesHeaderTitlePill,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #purHeaderTitlePill,
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #btnSalesVoiceMic,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #btnPurVoiceMic,
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #salesRateContainer,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #purRateContainer,
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #btnSalesCalcToggle,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-zone-1 button[onclick*="toggleCalculator"],
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales .pos-zone-1 .royal-modal-close-x,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-zone-1 .royal-modal-close-x {
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  border-width: 2.6px !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #btnSalesVoiceMic,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #btnPurVoiceMic {
+  width: 36px !important;
+  min-width: 36px !important;
+  max-width: 36px !important;
+  flex: 0 0 36px !important;
+}
+
+/* B. Complete Unclipped Date & Voucher Pills + Nuclear Elimination of Native Input Date Shadow Text (ZERO Double/Overlapping Date!) */
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #opSalesDateBox,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #opPurDateBox,
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #opSalesInvoiceSwipeBox,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #opPurInvoiceSwipeBox {
+  height: 35px !important;
+  min-height: 35px !important;
+  max-height: 35px !important;
+  border-width: 2.6px !important;
+  border-radius: 11px !important;
+  overflow: hidden !important;
+  flex-shrink: 0 !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #opSalesHeaderDatePill,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #opPurHeaderDatePill {
+  font-size: 14px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #opSalesInvoiceNoPill,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #opPurchaseNoPill {
+  font-size: 13.8px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #salesInvoiceDate,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #purInvoiceDate {
+  font-size: 0 !important;
+  line-height: 0 !important;
+  opacity: 0 !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  caret-color: transparent !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #salesInvoiceDate::-webkit-datetime-edit,
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #salesInvoiceDate::-webkit-datetime-edit-fields-wrapper,
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #salesInvoiceDate::-webkit-datetime-edit-text,
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #salesInvoiceDate::-webkit-datetime-edit-month-field,
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #salesInvoiceDate::-webkit-datetime-edit-day-field,
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #salesInvoiceDate::-webkit-datetime-edit-year-field,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #purInvoiceDate::-webkit-datetime-edit,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #purInvoiceDate::-webkit-datetime-edit-fields-wrapper,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #purInvoiceDate::-webkit-datetime-edit-text,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #purInvoiceDate::-webkit-datetime-edit-month-field,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #purInvoiceDate::-webkit-datetime-edit-day-field,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #purInvoiceDate::-webkit-datetime-edit-year-field {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  font-size: 0 !important;
+}
+
+/* C. Sharper Bold Field Lines, Crisp Contrast Borders & Prominent Typography (عكس التنحيف — الخطوط حادة أكثر وبروز أقوى للألوان) */
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales .sales-input-box:not(.pos-field-total):not(.sales-unit-trigger),
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .sales-input-box:not(.pos-field-total):not(.sales-unit-trigger),
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #btnSalesUnitDropdownTrigger,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #btnPurUnitDropdownTrigger {
+  border-width: 2.7px !important;
+  border-right-width: 2.7px !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales .sales-input-box.pos-field-total,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .sales-input-box.pos-field-total {
+  border-width: 3.3px !important;
+  border-right-width: 3.3px !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales :is(.pos-bento-group, .pos-bento-note-card, .pos-bento-actions-card),
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase :is(.pos-bento-group, .pos-bento-note-card, .pos-bento-actions-card) {
+  border-width: 2.7px !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales .pos-ext-lbl,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-ext-lbl {
+  font-size: 12px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0 !important;
+  opacity: 1 !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales .sales-input-box :is(input, select, textarea),
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .sales-input-box :is(input, select, textarea),
+html[data-theme] [id^="modalOp"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea),
+html[data-theme] #mgMobileMasterDataModal :is(.mgmd-inp, .mgmd-sel, input, select, textarea),
+html[data-theme] #mgMobLedgerModal :is(input, select, textarea),
+html[data-theme] #mgLedgerProModal :is(input, select, textarea) {
+  font-weight: 900 !important;
+}
+html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) :is(.sales-input-box, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea),
+html[data-theme] #mgMobileMasterDataModal :is(.mgmd-inp, .mgmd-sel, input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+html[data-theme] #mgMobLedgerModal :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+html[data-theme] #mgLedgerProModal :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+html[data-theme] #mobileContainer :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea) {
+  border-width: 2.6px !important;
+}
+/* Re-guarantee zero inner squares inside composite wrappers after sharper border upgrade */
+html[data-theme] [id^="modalOp"] .sales-input-box :is(input, select, textarea),
+html[data-theme] #mobileContainer .sales-input-box :is(input, select, textarea) {
+  border: 0 !important;
+  border-width: 0 !important;
+}
+/* Also ensure #operationsGrid operation tiles stay crisp bold with razor-sharp contrast */
+#operationsGrid#operationsGrid#operationsGrid#operationsGrid .op-btn {
+  border-width: 2.7px !important;
+  border-bottom-width: 5px !important;
+}
+#operationsGrid#operationsGrid#operationsGrid#operationsGrid .op-btn > span {
+  font-weight: 900 !important;
+}
+
 
 
 
