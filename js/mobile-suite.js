@@ -14155,7 +14155,7 @@ async function commitOpSales(andPay = false) {
 
     window.MgInvoiceLayout = {
       STORAGE_KEY: 'mg_mobile_invoice_layout',
-      MANUAL_FLAG_KEY: 'mg_invoice_layout_manual_v223',
+      MANUAL_FLAG_KEY: 'mg_invoice_layout_manual_v224',
       get() {
         try {
           if (localStorage.getItem(this.MANUAL_FLAG_KEY) === '1' || localStorage.getItem('mg_invoice_layout_manual_v221') === '1' || localStorage.getItem('mg_invoice_layout_manual_v220') === '1' || localStorage.getItem('mg_invoice_layout_manual_v219') === '1' || localStorage.getItem('mg_invoice_layout_manual_v218') === '1' || localStorage.getItem('mg_invoice_layout_manual_v217') === '1') {

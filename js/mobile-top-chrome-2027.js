@@ -27,15 +27,15 @@
   'use strict';
   if (window.MgMobileTopChrome) return;
 
-  // ── Sovereign Universal 13-Theme + Razor-Sharp Typography + v223 Memory & Cache Self-Healer for ALL 25+ Inner Mobile Screens ──
-  (function bootUnifiedInnerScreenDesignV223() {
+  // ── Sovereign Universal 13-Theme Sales/Purchase 2027 Design DNA + Razor-Sharp Typography + v224 Self-Healer for ALL 25+ Inner Mobile Screens ──
+  (function bootUnifiedInnerScreenDesignV224() {
     try {
-      if (localStorage.getItem('mg_ui_cache_ver') !== 'v223') {
-        localStorage.setItem('mg_ui_cache_ver', 'v223');
+      if (localStorage.getItem('mg_ui_cache_ver') !== 'v224') {
+        localStorage.setItem('mg_ui_cache_ver', 'v224');
         try { sessionStorage.removeItem('mg_sw_reloaded_ts'); } catch (_) {}
         if ('caches' in window) {
           caches.keys().then((ks) => {
-            ks.forEach((k) => { if (k.indexOf('v223') === -1) caches.delete(k); });
+            ks.forEach((k) => { if (k.indexOf('v224') === -1) caches.delete(k); });
           }).catch(() => {});
         }
         if ('serviceWorker' in navigator) {
@@ -50,14 +50,12 @@
         }
       }
       if ('serviceWorker' in navigator) {
-        (window.__mgSwRegPromise = navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v223', { scope: './', updateViaCache: 'none' }))
+        (window.__mgSwRegPromise = navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v224', { scope: './', updateViaCache: 'none' }))
           .then((r) => {
             if (r && r.waiting) { try { r.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {} }
             if (r) r.update().catch(() => {});
           }).catch(() => {});
       }
-      const ck = (document.cookie.match(/(?:^|;\s*)magaiees_mobile_theme=([^;]+)/) || [])[1];
-      let t = localStorage.getItem('magaiees_mobile_theme') || (ck ? decodeURIComponent(ck) : '') || localStorage.getItem('magaiees_global_theme') || 'midnight-executive';
       const aliases = {
         'warm_cream': 'warm-alabaster', 'ivory': 'warm-alabaster', 'paper-ivory': 'warm-alabaster',
         'ultra_white': 'pure-platinum', 'light': 'pure-platinum', 'exec_gray': 'pearl-platinum',
@@ -66,52 +64,150 @@
         'emerald_exec': 'emerald-exec', 'emerald-vault': 'emerald-exec',
         'mocha_brown': 'sepia-brown', 'pure_oled': 'obsidian-charcoal', 'slate_twilight': 'twilight-indigo'
       };
-      if (aliases[t]) t = aliases[t];
-      const isLight = ['warm-alabaster', 'pure-platinum', 'pearl-platinum', 'royal-rose', 'sky-oasis', 'emerald-pearl'].indexOf(t) !== -1;
-      const root = document.documentElement;
-      if (!root.getAttribute('data-theme')) root.setAttribute('data-theme', t);
-      root.setAttribute('data-theme-mode', isLight ? 'light' : 'dark');
-      if (!root.getAttribute('data-mode')) root.setAttribute('data-mode', isLight ? 'light' : 'dark');
-      const head = document.head || root;
-      if (head && !document.getElementById('magaies-ophthalmic-ergo-css') && !document.querySelector('link[href*="ophthalmic-ergonomics-2027.css"]')) {
-        const lk = document.createElement('link');
-        lk.id = 'magaies-ophthalmic-ergo-css';
-        lk.rel = 'stylesheet';
-        lk.href = 'css/ophthalmic-ergonomics-2027.css?v=2027_gold_v223';
-        head.appendChild(lk);
-      }
-      if (head && !document.getElementById('mgInnerScreensUnifiedV213Css') && !document.querySelector('link[href*="mobile-light-bold-2027.css"]')) {
-        const P = {
-          'midnight-executive': ['#01030a', '#091428', '#122548', '#38bdf8', '#ffffff'],
-          'obsidian-gold':      ['#040301', '#221908', '#3d2e10', '#facc15', '#fef9c3'],
-          'emerald-exec':       ['#020806', '#0a201a', '#13382d', '#52b79a', '#ecfdf5'],
-          'twilight-indigo':    ['#070a10', '#1e293b', '#354764', '#cbd5e1', '#f8fafc'],
-          'sepia-brown':        ['#080402', '#2b180c', '#4a2b17', '#f59e0b', '#fef3c7'],
-          'desert-mocha':       ['#0c0806', '#32231a', '#523b2c', '#fdba74', '#ffedd5'],
-          'obsidian-charcoal':  ['#000000', '#1d1d24', '#32323e', '#e4e4e7', '#fafafa'],
-          'pure-platinum':      ['#9fb8d8', '#edf4fc', '#ffffff', '#0f172a', '#020617'],
-          'pearl-platinum':     ['#8fa1b8', '#e5ecf4', '#ffffff', '#020617', '#020617'],
-          'warm-alabaster':     ['#cca974', '#f7ebd4', '#ffffff', '#4a280a', '#1a0b00'],
-          'royal-rose':         ['#dfaec0', '#fff5f8', '#ffffff', '#6b1235', '#2e0214'],
-          'sky-oasis':          ['#a5d4f0', '#f2faff', '#ffffff', '#0c4a6e', '#041a2b'],
-          'emerald-pearl':      ['#a4d6bc', '#f2fcf7', '#ffffff', '#064e3b', '#011b14']
-        };
-        const pal = P[t] || P['midnight-executive'];
-        const st = document.createElement('style');
-        st.id = 'mgInnerScreensUnifiedV213Css';
-        st.textContent = `
-          :root { --bg:${pal[0]}; --card:${pal[1]}; --surf:${pal[1]}; --inp:${pal[2]}; --bdr:${pal[3]}; --txt:${pal[4]}; }
-          html body, html body * { text-shadow:none !important; -webkit-text-stroke:0 transparent !important; -webkit-font-smoothing:antialiased !important; text-rendering:geometricPrecision !important; }
-          html body { background:${pal[0]} !important; color:${pal[4]} !important; }
-          header.hdr, header.topbar { border-bottom:2px solid ${pal[3]} !important; }
-          main.wrap, main.canvas, .app-shell, .container { padding-left:max(env(safe-area-inset-left,0px),10px) !important; padding-right:max(env(safe-area-inset-right,0px),10px) !important; }
-          .card, .panel, .box, .kpi, .stat-card, section.card { background:${pal[1]} !important; border:2.6px solid ${pal[3]} !important; border-radius:16px !important; }
-          input:not([type="checkbox"]):not([type="radio"]), select, textarea { background:${pal[2]} !important; border:2.5px solid ${pal[3]} !important; color:${pal[4]} !important; border-radius:12px !important; font-weight:800 !important; }
-          input::placeholder, textarea::placeholder { color:${isLight ? 'rgba(15,23,42,0.58)' : 'rgba(226,232,240,0.72)'} !important; -webkit-text-fill-color:${isLight ? 'rgba(15,23,42,0.58)' : 'rgba(226,232,240,0.72)'} !important; opacity:1 !important; font-weight:700 !important; }
-          button, .btn, .ibtn { border-width:2.6px !important; border-radius:12px !important; font-weight:900 !important; }
-        `;
-        head.appendChild(st);
-      }
+      const LIGHT_THEMES = ['warm-alabaster', 'pure-platinum', 'pearl-platinum', 'royal-rose', 'sky-oasis', 'emerald-pearl'];
+      // Exact 13-Theme Sales/Purchase 2027 Monochromatic 3-Tier Design DNA (Canvas → Header Crown → Domain Card → Input Field → Net KPI → 3D Keys)
+      const SALES_DNA_13 = {
+        'midnight-executive': { canvas: '#01030a', hdrBg: 'linear-gradient(135deg,#1d3975 0%,#11234a 58%,#0b1733 100%)', hdrBdr: '#facc15', cardBg: 'linear-gradient(180deg,#091428 0%,#060d1c 100%)', fieldBg: '#122548', bdr: '#38bdf8', txt: '#ffffff', netBg: 'linear-gradient(180deg,#173161 0%,#0e1f40 100%)', netBdr: '#facc15', netTxt: '#fef08a', addBg: 'linear-gradient(180deg,#1d4ed8 0%,#172554 100%)', addBdr: '#93c5fd', addBtm: '#0284c7', addTxt: '#ffffff', keyBg: 'linear-gradient(180deg,#162d57 0%,#0c1a36 100%)', keyBdr: '#7dd3fc', keyBtm: '#0284c7', keyTxt: '#ffffff', oddBg: '#122548', evenBg: '#0b1830', ph: 'rgba(226,232,240,0.72)' },
+        'obsidian-gold':      { canvas: '#040301', hdrBg: 'linear-gradient(135deg,#6b4e12 0%,#4a350a 55%,#302205 100%)', hdrBdr: '#fef08a', cardBg: 'linear-gradient(180deg,#241b09 0%,#191306 100%)', fieldBg: '#3d2e10', bdr: '#facc15', txt: '#fef9c3', netBg: 'linear-gradient(180deg,#473611 0%,#2e230a 100%)', netBdr: '#fef08a', netTxt: '#fef9c3', addBg: 'linear-gradient(180deg,#eab308 0%,#a16207 100%)', addBdr: '#fef08a', addBtm: '#ca8a04', addTxt: '#090702', keyBg: 'linear-gradient(180deg,#3b2d12 0%,#221909 100%)', keyBdr: '#facc15', keyBtm: '#ca8a04', keyTxt: '#fef9c3', oddBg: '#3d2e10', evenBg: '#241b09', ph: 'rgba(254,243,199,0.74)' },
+        'emerald-exec':       { canvas: '#020806', hdrBg: 'linear-gradient(135deg,#1d5745 0%,#123b2e 58%,#0c271f 100%)', hdrBdr: '#fde68a', cardBg: 'linear-gradient(180deg,#0a201a 0%,#071612 100%)', fieldBg: '#13382d', bdr: '#52b79a', txt: '#ecfdf5', netBg: 'linear-gradient(180deg,#194d3d 0%,#0f3328 100%)', netBdr: '#fde68a', netTxt: '#fef3c7', addBg: 'linear-gradient(180deg,#0d9488 0%,#065f46 100%)', addBdr: '#a7f3d0', addBtm: '#34d399', addTxt: '#ffffff', keyBg: 'linear-gradient(180deg,#164235 0%,#0c261e 100%)', keyBdr: '#6ee7b7', keyBtm: '#0d9488', keyTxt: '#ecfdf5', oddBg: '#13382d', evenBg: '#0a201a', ph: 'rgba(209,250,229,0.72)' },
+        'twilight-indigo':    { canvas: '#070a10', hdrBg: 'linear-gradient(135deg,#3b4d6b 0%,#27354c 58%,#1a2436 100%)', hdrBdr: '#fde047', cardBg: 'linear-gradient(180deg,#202c3f 0%,#172130 100%)', fieldBg: '#354764', bdr: '#cbd5e1', txt: '#f8fafc', netBg: 'linear-gradient(180deg,#334155 0%,#1e293b 100%)', netBdr: '#fde047', netTxt: '#fef08a', addBg: 'linear-gradient(180deg,#475569 0%,#334155 100%)', addBdr: '#e2e8f0', addBtm: '#94a3b8', addTxt: '#ffffff', keyBg: 'linear-gradient(180deg,#334155 0%,#1e293b 100%)', keyBdr: '#cbd5e1', keyBtm: '#64748b', keyTxt: '#f8fafc', oddBg: '#384b6a', evenBg: '#243247', ph: 'rgba(226,232,240,0.72)' },
+        'sepia-brown':        { canvas: '#080402', hdrBg: 'linear-gradient(135deg,#5e371e 0%,#3f2413 58%,#29160b 100%)', hdrBdr: '#fde68a', cardBg: 'linear-gradient(180deg,#2d190d 0%,#211209 100%)', fieldBg: '#4a2b17', bdr: '#f59e0b', txt: '#fef3c7', netBg: 'linear-gradient(180deg,#422716 0%,#2b180d 100%)', netBdr: '#fde68a', netTxt: '#fef3c7', addBg: 'linear-gradient(180deg,#d97706 0%,#92400e 100%)', addBdr: '#fde68a', addBtm: '#f59e0b', addTxt: '#fffbeb', keyBg: 'linear-gradient(180deg,#3b2314 0%,#24140b 100%)', keyBdr: '#fbbf24', keyBtm: '#b45309', keyTxt: '#fef3c7', oddBg: '#4f2e19', evenBg: '#331d0f', ph: 'rgba(254,243,199,0.74)' },
+        'desert-mocha':       { canvas: '#0c0806', hdrBg: 'linear-gradient(135deg,#694b38 0%,#483326 58%,#2f2118 100%)', hdrBdr: '#fed7aa', cardBg: 'linear-gradient(180deg,#33241a 0%,#261a13 100%)', fieldBg: '#523b2c', bdr: '#fdba74', txt: '#ffedd5', netBg: 'linear-gradient(180deg,#4a3528 0%,#33241b 100%)', netBdr: '#fed7aa', netTxt: '#ffedd5', addBg: 'linear-gradient(180deg,#c2410c 0%,#7c2d12 100%)', addBdr: '#fdba74', addBtm: '#ea580c', addTxt: '#fff7ed', keyBg: 'linear-gradient(180deg,#443227 0%,#291e17 100%)', keyBdr: '#fdba74', keyBtm: '#c2410c', keyTxt: '#ffedd5', oddBg: '#573f30', evenBg: '#3a291f', ph: 'rgba(254,243,199,0.74)' },
+        'obsidian-charcoal':  { canvas: '#000000', hdrBg: 'linear-gradient(135deg,#3a3a48 0%,#262630 58%,#181820 100%)', hdrBdr: '#fde047', cardBg: 'linear-gradient(180deg,#1e1e26 0%,#16161c 100%)', fieldBg: '#32323e', bdr: '#e4e4e7', txt: '#fafafa', netBg: 'linear-gradient(180deg,#27272a 0%,#18181b 100%)', netBdr: '#fde047', netTxt: '#fef08a', addBg: 'linear-gradient(180deg,#3f3f46 0%,#27272a 100%)', addBdr: '#f4f4f5', addBtm: '#a1a1aa', addTxt: '#ffffff', keyBg: 'linear-gradient(180deg,#27272a 0%,#161618 100%)', keyBdr: '#d4d4d8', keyBtm: '#71717a', keyTxt: '#fafafa', oddBg: '#363644', evenBg: '#22222b', ph: 'rgba(226,232,240,0.72)' },
+        'pure-platinum':      { canvas: '#9fb8d8', hdrBg: 'linear-gradient(135deg,#bfd6f2 0%,#a5c3e8 100%)', hdrBdr: '#0c4a6e', cardBg: 'linear-gradient(180deg,#edf4fc 0%,#dfeaf8 100%)', fieldBg: '#ffffff', bdr: '#0f172a', txt: '#020617', netBg: '#ffffff', netBdr: '#047857', netTxt: '#022c22', addBg: 'linear-gradient(180deg,#1e3a8a 0%,#0f172a 100%)', addBdr: '#020617', addBtm: '#020617', addTxt: '#ffffff', keyBg: 'linear-gradient(180deg,#ffffff 0%,#d6e4f5 100%)', keyBdr: '#0f172a', keyBtm: '#020617', keyTxt: '#020617', oddBg: '#ffffff', evenBg: '#e4eef9', ph: 'rgba(15,23,42,0.58)' },
+        'pearl-platinum':     { canvas: '#8fa1b8', hdrBg: 'linear-gradient(135deg,#b6c6d9 0%,#9cb0c9 100%)', hdrBdr: '#020617', cardBg: 'linear-gradient(180deg,#e5ecf4 0%,#d4dee9 100%)', fieldBg: '#ffffff', bdr: '#020617', txt: '#020617', netBg: '#ffffff', netBdr: '#020617', netTxt: '#020617', addBg: 'linear-gradient(180deg,#1e293b 0%,#090d16 100%)', addBdr: '#020617', addBtm: '#000000', addTxt: '#fef08a', keyBg: 'linear-gradient(180deg,#ffffff 0%,#cbd5e1 100%)', keyBdr: '#0f172a', keyBtm: '#020617', keyTxt: '#020617', oddBg: '#ffffff', evenBg: '#dce5f0', ph: 'rgba(15,23,42,0.58)' },
+        'warm-alabaster':     { canvas: '#cca974', hdrBg: 'linear-gradient(135deg,#dfc08e 0%,#caa46c 100%)', hdrBdr: '#3e2007', cardBg: 'linear-gradient(180deg,#f7ebd4 0%,#ead6b3 100%)', fieldBg: '#ffffff', bdr: '#4a280a', txt: '#1a0b00', netBg: '#ffffff', netBdr: '#3e2007', netTxt: '#140700', addBg: 'linear-gradient(180deg,#7c4a1d 0%,#4a280a 100%)', addBdr: '#2b1402', addBtm: '#1c0b00', addTxt: '#fef08a', keyBg: 'linear-gradient(180deg,#ffffff 0%,#e9d2b0 100%)', keyBdr: '#5a3210', keyBtm: '#2b1402', keyTxt: '#1a0b00', oddBg: '#ffffff', evenBg: '#f1e1c4', ph: 'rgba(74,40,10,0.58)' },
+        'royal-rose':         { canvas: '#dfaec0', hdrBg: 'linear-gradient(135deg,#f2c4d6 0%,#e5abc2 100%)', hdrBdr: '#500724', cardBg: 'linear-gradient(180deg,#fff5f8 0%,#fae3ec 100%)', fieldBg: '#ffffff', bdr: '#6b1235', txt: '#2e0214', netBg: '#ffffff', netBdr: '#500724', netTxt: '#2e0214', addBg: 'linear-gradient(180deg,#9d174d 0%,#500724 100%)', addBdr: '#3b0419', addBtm: '#24010e', addTxt: '#fff1f2', keyBg: 'linear-gradient(180deg,#ffffff 0%,#f9d5e4 100%)', keyBdr: '#831843', keyBtm: '#500724', keyTxt: '#2e0214', oddBg: '#ffffff', evenBg: '#fde8f0', ph: 'rgba(107,18,53,0.56)' },
+        'sky-oasis':          { canvas: '#a5d4f0', hdrBg: 'linear-gradient(135deg,#bee2f8 0%,#a2d1f0 100%)', hdrBdr: '#082f49', cardBg: 'linear-gradient(180deg,#f2faff 0%,#dff0fc 100%)', fieldBg: '#ffffff', bdr: '#0c4a6e', txt: '#041a2b', netBg: '#ffffff', netBdr: '#082f49', netTxt: '#041a2b', addBg: 'linear-gradient(180deg,#0284c7 0%,#0c4a6e 100%)', addBdr: '#082f49', addBtm: '#041a2b', addTxt: '#ffffff', keyBg: 'linear-gradient(180deg,#ffffff 0%,#d4ecfc 100%)', keyBdr: '#0369a1', keyBtm: '#082f49', keyTxt: '#041a2b', oddBg: '#ffffff', evenBg: '#e4f4fe', ph: 'rgba(12,74,110,0.58)' },
+        'emerald-pearl':      { canvas: '#a4d6bc', hdrBg: 'linear-gradient(135deg,#bde8d1 0%,#9fd7ba 100%)', hdrBdr: '#022c22', cardBg: 'linear-gradient(180deg,#f2fcf7 0%,#dcf5e8 100%)', fieldBg: '#ffffff', bdr: '#064e3b', txt: '#011b14', netBg: '#ffffff', netBdr: '#022c22', netTxt: '#011b14', addBg: 'linear-gradient(180deg,#059669 0%,#064e3b 100%)', addBdr: '#022c22', addBtm: '#011710', addTxt: '#ffffff', keyBg: 'linear-gradient(180deg,#ffffff 0%,#cef3e0 100%)', keyBdr: '#047857', keyBtm: '#022c22', keyTxt: '#011b14', oddBg: '#ffffff', evenBg: '#e2f8ec', ph: 'rgba(6,78,59,0.58)' }
+      };
+      const applySalesDnaToInnerScreen = (forcedTheme) => {
+        const ck = (document.cookie.match(/(?:^|;\s*)magaiees_mobile_theme=([^;]+)/) || [])[1];
+        let t = forcedTheme || localStorage.getItem('magaiees_mobile_theme') || (ck ? decodeURIComponent(ck) : '') || localStorage.getItem('magaiees_global_theme') || 'midnight-executive';
+        if (aliases[t]) t = aliases[t];
+        const isLight = LIGHT_THEMES.indexOf(t) !== -1;
+        const root = document.documentElement;
+        root.setAttribute('data-theme', t);
+        root.setAttribute('data-theme-mode', isLight ? 'light' : 'dark');
+        root.setAttribute('data-mode', isLight ? 'light' : 'dark');
+        const head = document.head || root;
+        if (head && !document.getElementById('magaies-ophthalmic-ergo-css') && !document.querySelector('link[href*="ophthalmic-ergonomics-2027.css"]')) {
+          const lk = document.createElement('link');
+          lk.id = 'magaies-ophthalmic-ergo-css';
+          lk.rel = 'stylesheet';
+          lk.href = 'css/ophthalmic-ergonomics-2027.css?v=2027_gold_v224';
+          head.appendChild(lk);
+        }
+        if (head && !document.querySelector('link[href*="mobile-light-bold-2027.css"]')) {
+          const pal = SALES_DNA_13[t] || SALES_DNA_13['midnight-executive'];
+          let st = document.getElementById('mgInnerScreensSalesDnaV224Css');
+          if (!st) {
+            st = document.createElement('style');
+            st.id = 'mgInnerScreensSalesDnaV224Css';
+            head.appendChild(st);
+          }
+          st.textContent = `
+            :root {
+              --bg:${pal.canvas}; --card:${pal.fieldBg}; --card2:${pal.evenBg}; --surf:${pal.evenBg};
+              --inp:${pal.fieldBg}; --bdr:${pal.bdr}; --txt:${pal.txt};
+              --bento-canvas-bg:${pal.canvas}; --bento-hdr-bg:${pal.hdrBg}; --bento-hdr-bdr:${pal.hdrBdr};
+              --bento-card-bg:${pal.cardBg}; --bento-field-bg:${pal.fieldBg}; --bento-card-bdr:${pal.bdr};
+              --pos-net-distinct-bg:${pal.netBg}; --pos-net-distinct-bdr:${pal.netBdr}; --pos-net-distinct-txt:${pal.netTxt};
+              --pos-add-btn-bg:${pal.addBg}; --pos-add-btn-bdr:${pal.addBdr}; --pos-add-btn-btm:${pal.addBtm}; --pos-add-btn-txt:${pal.addTxt};
+              --pos-key-bg:${pal.keyBg}; --pos-key-bdr:${pal.keyBdr}; --pos-key-btm:${pal.keyBtm}; --pos-key-txt:${pal.keyTxt};
+            }
+            html body, html body * { text-shadow:none !important; -webkit-text-stroke:0 transparent !important; -webkit-font-smoothing:antialiased !important; text-rendering:geometricPrecision !important; }
+            html body { background:${pal.canvas} !important; color:${pal.txt} !important; }
+            header.hdr, header.topbar, .top-bar {
+              background:${pal.hdrBg} !important;
+              border-bottom:2.6px solid ${pal.hdrBdr} !important;
+              border-radius:0 0 18px 18px !important;
+              box-shadow:0 7px 18px rgba(0,0,0,0.26), inset 0 2px 0 rgba(255,255,255,0.36) !important;
+              color:${pal.txt} !important;
+            }
+            .nav6, .tabs-bar, .sub-bar {
+              background:${pal.cardBg} !important;
+              border-bottom:2.3px solid ${pal.bdr} !important;
+            }
+            main.wrap, main.canvas, .app-shell, .container, .pos-layout {
+              padding-left:max(env(safe-area-inset-left,0px),7px) !important;
+              padding-right:max(env(safe-area-inset-right,0px),7px) !important;
+            }
+            .card, .panel, .box, section.card, .mbox, .itile {
+              background:${pal.cardBg} !important;
+              border:2.5px solid ${pal.bdr} !important;
+              border-radius:18px !important;
+              box-shadow:0 5px 14px rgba(0,0,0,0.20), inset 0 1px 0 rgba(255,255,255,0.18) !important;
+              color:${pal.txt} !important;
+            }
+            .kpi, .stat-card, .total-box, .summary-card {
+              background:${pal.netBg} !important;
+              border:2.6px solid ${pal.netBdr} !important;
+              border-radius:16px !important;
+              color:${pal.netTxt} !important;
+              box-shadow:0 5px 14px rgba(0,0,0,0.22), inset 0 1.5px 0 rgba(255,255,255,0.22) !important;
+            }
+            .cline:nth-child(odd), .list-item:nth-child(odd), .row-card:nth-child(odd) {
+              background:${pal.oddBg} !important;
+              border:2.2px solid ${pal.bdr} !important;
+              border-right:5.5px solid ${pal.bdr} !important;
+              border-radius:15px !important;
+            }
+            .cline:nth-child(even), .list-item:nth-child(even), .row-card:nth-child(even) {
+              background:${pal.evenBg} !important;
+              border:2.2px solid ${pal.bdr} !important;
+              border-right:5.5px solid ${pal.netBdr} !important;
+              border-radius:15px !important;
+            }
+            input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea {
+              background:${pal.fieldBg} !important;
+              border:2.3px solid ${pal.bdr} !important;
+              color:${pal.txt} !important;
+              -webkit-text-fill-color:${pal.txt} !important;
+              border-radius:13px !important;
+              font-weight:800 !important;
+            }
+            .sales-input-box input, .sales-input-box select, .input-wrap input, .field-box input {
+              border:0 !important; background:transparent !important; box-shadow:none !important;
+            }
+            input::placeholder, textarea::placeholder {
+              color:${pal.ph} !important; -webkit-text-fill-color:${pal.ph} !important; opacity:1 !important; font-weight:700 !important;
+            }
+            button:not(.qbtn):not(.mg-univ-tl-btn):not(.pbtn), .btn, .ibtn, .ntab {
+              border-width:2.3px !important;
+              border-bottom-width:4.4px !important;
+              border-radius:13px !important;
+              font-weight:900 !important;
+              box-shadow:0 5px 12px rgba(0,0,0,0.22), inset 0 1.5px 0 rgba(255,255,255,0.24) !important;
+              transition:transform 0.08s ease, border-bottom-width 0.08s ease !important;
+            }
+            .ibtn:not(.on):not(.ret-on), .ntab:not(.on), .cchip:not(.on) {
+              background:${pal.keyBg} !important;
+              border-color:${pal.keyBdr} !important;
+              border-bottom-color:${pal.keyBtm} !important;
+              color:${pal.keyTxt} !important;
+              -webkit-text-fill-color:${pal.keyTxt} !important;
+            }
+            .ntab.on, .cchip.on {
+              background:${pal.addBg} !important;
+              border-color:${pal.addBdr} !important;
+              border-bottom-color:${pal.addBtm} !important;
+              color:${pal.addTxt} !important;
+              -webkit-text-fill-color:${pal.addTxt} !important;
+            }
+            button:not(.qbtn):not(.mg-univ-tl-btn):active, .btn:active, .ibtn:active, .ntab:active {
+              transform:translateY(2px) !important;
+              border-bottom-width:2px !important;
+            }
+          `;
+        }
+      };
+      applySalesDnaToInnerScreen();
+      window.addEventListener('storage', (ev) => {
+        if (ev && (ev.key === 'magaiees_mobile_theme' || ev.key === 'magaiees_global_theme') && ev.newValue) {
+          applySalesDnaToInnerScreen(ev.newValue);
+        }
+      });
     } catch (_) {}
   })();
 
@@ -2221,7 +2317,7 @@
     // Bootstrap Action Bridge, Wave 1 (UX/Auto-Draft), Wave 2 (Biometric), Wave 3 (Voice) & 7-Pillar Guardian HUD
     const waveMods = [
       ['sovereign-mobile-core-2027.js', 'js/sovereign-mobile-core-2027.js?v=2027_01_01_v218'],
-      ['mobile-master-data-2027.js', 'js/mobile-master-data-2027.js?v=2027_01_01_v223'],
+      ['mobile-master-data-2027.js', 'js/mobile-master-data-2027.js?v=2027_01_01_v224'],
       ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_01_01_v218'],
       ['mobile-worldclass-suite-2027.js', 'js/mobile-worldclass-suite-2027.js?v=2027_01_01_v218'],
       ['sovereign-biometric-guard-2027.js', 'js/sovereign-biometric-guard-2027.js?v=2027_12_27_gl21'],

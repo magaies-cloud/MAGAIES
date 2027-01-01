@@ -4955,6 +4955,184 @@ html[data-theme="emerald-pearl"] #modalOpPurchase#modalOpPurchase#modalOpPurchas
   border-width: 2.3px !important;
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   16.13 v224 GLOBAL MOBILE SALES/PURCHASE 2027 DESIGN LANGUAGE UNIFICATION
+   Extends the exact approved Sales/Purchase 3-Tier Monochromatic Palette
+   (Canvas → Domain Card → Input Field), Distinct Royal Header Crown,
+   Zero Inner Double-Squares, 3D Sculpted Buttons, Highlighted KPI/Net Cards,
+   Odd/Even List Cards & Full-Screen Mobile Utilization across ALL Mobile
+   Operational Modals, Master Data Hub, Ledger/Balances/Stock Hub & Voucher
+   with 100% Automatic Adaptation to ALL 13 Themes!
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* 1. Full-Screen Edge-to-Edge Mobile Shells for ALL Operational & Hub Modals */
+@media (max-width: 767px) {
+  html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase),
+  html[data-theme] #mgMobileMasterDataModal,
+  html[data-theme] #mgMobLedgerModal,
+  html[data-theme] #mgLedgerProModal {
+    padding: 0 !important;
+    align-items: stretch !important;
+  }
+  html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) > div:first-child,
+  html[data-theme] #mgMobileMasterDataModal > .mgmd-sheet,
+  html[data-theme] #mgMobLedgerModal > .mgl-sheet,
+  html[data-theme] #mgLedgerProModal > .mgl-sheet {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    min-height: 100dvh !important;
+    max-height: 100dvh !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    padding-top: max(env(safe-area-inset-top, 0px), 6px) !important;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), 10px) !important;
+    background: var(--bento-canvas-bg) !important;
+  }
+}
+
+/* 2. Tier-1 Canvas Background + Distinct Royal Header Crown Across ALL Mobile Screens & Modals */
+html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) > div:first-child,
+html[data-theme] #mgMobileMasterDataModal > .mgmd-sheet,
+html[data-theme] #mgMobLedgerModal > .mgl-sheet,
+html[data-theme] #mgLedgerProModal > .mgl-sheet,
+html[data-theme] #mobileContainer {
+  background: var(--bento-canvas-bg) !important;
+  border-color: var(--bento-card-bdr) !important;
+  color: var(--pos-key-txt) !important;
+}
+html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) > div:first-child > div:first-child,
+html[data-theme] #modalOpFinance .sales-header-bar,
+html[data-theme] #mgMobileMasterDataModal .mgmd-hdr,
+html[data-theme] #mgMobLedgerModal .mgl-hdr,
+html[data-theme] #mgLedgerProModal .mgl-hdr,
+html[data-theme] #mobileContainer header,
+html[data-theme] #mobileContainer .voucher-header-card {
+  background: var(--bento-hdr-bg) !important;
+  border: 2.5px solid var(--bento-hdr-bdr, var(--bento-card-bdr)) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 7px 18px rgba(0, 0, 0, 0.26), inset 0 2px 0 rgba(255, 255, 255, 0.42), inset 0 -1px 0 rgba(0, 0, 0, 0.18) !important;
+}
+
+/* 3. Tier-2 Domain Cards & Panels (2.5px Crisp Border + 18px Soft Royal Oval Curves) */
+html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) :is(.glass-base, .fin-panel-card, .pos-bento-group, .card, .panel),
+html[data-theme] #mgMobileMasterDataModal :is(.mgmd-hub-card, .mgmd-form-card, .mgmd-item-card, .mgmd-sec-card),
+html[data-theme] #mgMobLedgerModal :is(.mgl-card, .mgl-acc-card, .mgl-row-card, .mgl-filter-bar),
+html[data-theme] #mgLedgerProModal :is(.mgl-card, .mgl-acc-card, .mgl-row-card, .mgl-filter-bar),
+html[data-theme] #mobileContainer :is(.v-card, .card, .fin-card, #fromAccountCard, #toAccountCard, #amountContainerCard, #transferContainer) {
+  background: var(--bento-card-bg) !important;
+  border: 2.5px solid var(--bento-card-bdr) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.20) !important;
+}
+
+/* 4. Tier-3 Input Fields (2.3px Crisp Oval Frame + Zero Inner Double-Squares + Theme Contrast) */
+html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) .sales-input-box,
+html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) select,
+html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) textarea,
+html[data-theme] #mgMobileMasterDataModal :is(.mgmd-inp, .mgmd-sel, input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+html[data-theme] #mgMobLedgerModal :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+html[data-theme] #mgLedgerProModal :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+html[data-theme] #mobileContainer :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea) {
+  background: var(--bento-field-bg) !important;
+  border: 2.3px solid var(--bento-card-bdr) !important;
+  border-radius: 13px !important;
+  color: var(--pos-key-txt) !important;
+  -webkit-text-fill-color: var(--pos-key-txt) !important;
+  font-weight: 800 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+html[data-theme][data-theme-mode="light"] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+html[data-theme][data-theme-mode="light"] #mgMobileMasterDataModal :is(.mgmd-inp, .mgmd-sel, input, select, textarea),
+html[data-theme][data-theme-mode="light"] #mgMobLedgerModal :is(input, select, textarea),
+html[data-theme][data-theme-mode="light"] #mgLedgerProModal :is(input, select, textarea),
+html[data-theme][data-theme-mode="light"] #mobileContainer :is(input, select, textarea) {
+  color: #020617 !important;
+  -webkit-text-fill-color: #020617 !important;
+}
+/* Zero Inner Double-Squares inside Composite Field Boxes across ALL Modals */
+html[data-theme] [id^="modalOp"] .sales-input-box :is(input, select, textarea),
+html[data-theme] #mobileContainer .sales-input-box :is(input, select, textarea) {
+  border: 0 !important;
+  border-width: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+/* 5. Highlighted Distinct Net / KPI / Summary Surfaces */
+html[data-theme] #modalOpFinance .fin-panel-amount,
+html[data-theme] #mobileContainer #amountContainerCard,
+html[data-theme] #mgMobLedgerModal :is(.mgl-kpi, .mgl-summary-box, .mgl-net-card),
+html[data-theme] #mgLedgerProModal :is(.mgl-kpi, .mgl-summary-box, .mgl-net-card),
+html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) .pos-field-total {
+  background: var(--pos-net-distinct-bg) !important;
+  border: 2.8px solid var(--pos-net-distinct-bdr) !important;
+  border-radius: 16px !important;
+  color: var(--pos-net-distinct-txt) !important;
+}
+
+/* 6. 3D Tactile Sculpted Action Buttons Harmonized with Active Theme */
+html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) button:not(.mg-univ-tl-btn):not(.sales-micro-btn):not(.sales-mic-unified),
+html[data-theme] #mgMobileMasterDataModal :is(.mgmd-btn, .mgmd-save-btn, .mgmd-add-btn),
+html[data-theme] #mgMobLedgerModal :is(.mgl-btn, .mgl-tab-btn, .mgl-act-btn),
+html[data-theme] #mgLedgerProModal :is(.mgl-btn, .mgl-tab-btn, .mgl-act-btn) {
+  border-radius: 13px !important;
+  border-width: 2.2px !important;
+  border-bottom-width: 4.2px !important;
+  font-weight: 900 !important;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.24), inset 0 1.5px 0 rgba(255, 255, 255, 0.26) !important;
+  transition: transform 0.08s ease, border-bottom-width 0.08s ease !important;
+}
+html[data-theme] [id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase) button:active,
+html[data-theme] #mgMobileMasterDataModal :is(.mgmd-btn, .mgmd-save-btn, .mgmd-add-btn):active,
+html[data-theme] #mgMobLedgerModal :is(.mgl-btn, .mgl-tab-btn, .mgl-act-btn):active,
+html[data-theme] #mgLedgerProModal :is(.mgl-btn, .mgl-tab-btn, .mgl-act-btn):active {
+  transform: translateY(2px) !important;
+  border-bottom-width: 2px !important;
+}
+html[data-theme] #mgMobileMasterDataModal :is(.mgmd-save-btn, .mgmd-add-btn) {
+  background: var(--pos-add-btn-bg) !important;
+  border-color: var(--pos-add-btn-bdr) !important;
+  border-bottom-color: var(--pos-add-btn-btm) !important;
+  color: var(--pos-add-btn-txt) !important;
+  -webkit-text-fill-color: var(--pos-add-btn-txt) !important;
+}
+
+/* 7. Alternating Odd/Even List Item Cards Matching Sales Cart Cards */
+html[data-theme] #mgMobileMasterDataModal .mgmd-item-card:nth-child(odd),
+html[data-theme] #mgMobLedgerModal .mgl-acc-card:nth-child(odd),
+html[data-theme] #mgLedgerProModal .mgl-acc-card:nth-child(odd) {
+  background: var(--bento-item-odd-bg, var(--bento-field-bg)) !important;
+  border-right: 5px solid var(--bento-card-bdr) !important;
+}
+html[data-theme] #mgMobileMasterDataModal .mgmd-item-card:nth-child(even),
+html[data-theme] #mgMobLedgerModal .mgl-acc-card:nth-child(even),
+html[data-theme] #mgLedgerProModal .mgl-acc-card:nth-child(even) {
+  background: var(--bento-item-even-bg, var(--bento-card-bg)) !important;
+  border-right: 5px solid var(--pos-net-distinct-bdr, var(--bento-card-bdr)) !important;
+}
+
+/* 8. Gentle High-Clarity Placeholders Across Master Data, Ledger & Voucher */
+html[data-theme] #mgMobileMasterDataModal :is(input, textarea)::placeholder,
+html[data-theme] #mgMobLedgerModal :is(input, textarea)::placeholder,
+html[data-theme] #mgLedgerProModal :is(input, textarea)::placeholder,
+html[data-theme] #mobileContainer :is(input, textarea)::placeholder {
+  color: rgba(226, 232, 240, 0.72) !important;
+  -webkit-text-fill-color: rgba(226, 232, 240, 0.72) !important;
+  opacity: 1 !important;
+  font-weight: 700 !important;
+}
+html[data-theme][data-theme-mode="light"] #mgMobileMasterDataModal :is(input, textarea)::placeholder,
+html[data-theme][data-theme-mode="light"] #mgMobLedgerModal :is(input, textarea)::placeholder,
+html[data-theme][data-theme-mode="light"] #mgLedgerProModal :is(input, textarea)::placeholder,
+html[data-theme][data-theme-mode="light"] #mobileContainer :is(input, textarea)::placeholder {
+  color: rgba(15, 23, 42, 0.58) !important;
+  -webkit-text-fill-color: rgba(15, 23, 42, 0.58) !important;
+  opacity: 1 !important;
+  font-weight: 700 !important;
+}
+
 
 
 
