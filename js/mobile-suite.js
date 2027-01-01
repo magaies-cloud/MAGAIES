@@ -14155,10 +14155,10 @@ async function commitOpSales(andPay = false) {
 
     window.MgInvoiceLayout = {
       STORAGE_KEY: 'mg_mobile_invoice_layout',
-      MANUAL_FLAG_KEY: 'mg_invoice_layout_manual_v219',
+      MANUAL_FLAG_KEY: 'mg_invoice_layout_manual_v220',
       get() {
         try {
-          if (localStorage.getItem(this.MANUAL_FLAG_KEY) === '1' || localStorage.getItem('mg_invoice_layout_manual_v218') === '1' || localStorage.getItem('mg_invoice_layout_manual_v217') === '1') {
+          if (localStorage.getItem(this.MANUAL_FLAG_KEY) === '1' || localStorage.getItem('mg_invoice_layout_manual_v219') === '1' || localStorage.getItem('mg_invoice_layout_manual_v218') === '1' || localStorage.getItem('mg_invoice_layout_manual_v217') === '1') {
             const saved = localStorage.getItem(this.STORAGE_KEY);
             if (saved === 'bento' || saved === 'standard') return saved;
           }

@@ -3916,8 +3916,8 @@ html[data-theme] body :is(#btnCustStatementDirect, #btnSuppStatementDirect) {
 }
 #modalOpSales#modalOpSales#modalOpSales#modalOpSales .sales-input-box:not(.pos-field-total):not(.sales-unit-trigger),
 #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .sales-input-box:not(.pos-field-total):not(.sales-unit-trigger) {
-  border-width: 1.5px !important;
-  border-right-width: 1.5px !important;
+  border-width: 2.3px !important;
+  border-right-width: 2.3px !important;
   border-radius: 12px !important;
   height: 39px !important;
   min-height: 39px !important;
@@ -3932,8 +3932,8 @@ html[data-theme] body :is(#btnCustStatementDirect, #btnSuppStatementDirect) {
 }
 #modalOpSales#modalOpSales#modalOpSales#modalOpSales .sales-input-box.pos-field-total,
 #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .sales-input-box.pos-field-total {
-  border-width: 2.2px !important;
-  border-right-width: 2.2px !important;
+  border-width: 3px !important;
+  border-right-width: 3px !important;
   border-radius: 14px !important;
   height: 44px !important;
   min-height: 44px !important;
@@ -3944,9 +3944,9 @@ html[data-theme] body :is(#btnCustStatementDirect, #btnSuppStatementDirect) {
   height: 39px !important;
   min-height: 39px !important;
   max-height: 39px !important;
-  border-width: 1.5px !important;
-  border-right-width: 1.5px !important;
-  border-bottom-width: 3px !important;
+  border-width: 2.3px !important;
+  border-right-width: 2.3px !important;
+  border-bottom-width: 3.6px !important;
   border-radius: 12px !important;
 }
 
@@ -3962,15 +3962,15 @@ html[data-theme] body :is(#btnCustStatementDirect, #btnSuppStatementDirect) {
   padding: 0 6px !important;
   gap: 5px !important;
   background: var(--bento-field-bg) !important;
-  border: 1.5px solid var(--bento-card-bdr) !important;
-  border-bottom: 1.5px solid var(--bento-card-bdr) !important;
+  border: 2.3px solid var(--bento-card-bdr) !important;
+  border-bottom: 2.3px solid var(--bento-card-bdr) !important;
   box-shadow: none !important;
 }
 html[data-theme-mode="light"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales #salesRateContainer,
 html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #purRateContainer {
   background: #ffffff !important;
-  border: 1.5px solid var(--bento-card-bdr) !important;
-  border-bottom: 1.5px solid var(--bento-card-bdr) !important;
+  border: 2.3px solid var(--bento-card-bdr) !important;
+  border-bottom: 2.3px solid var(--bento-card-bdr) !important;
 }
 #modalOpSales#modalOpSales#modalOpSales#modalOpSales #salesUsdRateDisplay,
 #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #purUsdRateDisplay {
@@ -4018,8 +4018,8 @@ html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#m
   min-height: 33px !important;
   max-height: 33px !important;
   border-radius: 10px !important;
-  border: 1.5px solid var(--bento-card-bdr) !important;
-  border-bottom: 1.5px solid var(--bento-card-bdr) !important;
+  border: 2.3px solid var(--bento-card-bdr) !important;
+  border-bottom: 2.3px solid var(--bento-card-bdr) !important;
   background: var(--bento-field-bg) !important;
   display: flex !important;
   align-items: center !important;
@@ -4108,8 +4108,8 @@ html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#m
   min-height: 33px !important;
   max-height: 33px !important;
   border-radius: 10px !important;
-  border: 1.5px solid var(--bento-card-bdr) !important;
-  border-bottom: 1.5px solid var(--bento-card-bdr) !important;
+  border: 2.3px solid var(--bento-card-bdr) !important;
+  border-bottom: 2.3px solid var(--bento-card-bdr) !important;
   background: var(--bento-field-bg) !important;
   display: flex !important;
   align-items: center !important;
@@ -4887,6 +4887,44 @@ html[data-theme="emerald-pearl"] #modalOpPurchase#modalOpPurchase#modalOpPurchas
 html[data-theme="emerald-pearl"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-placeholder-tone {
   color: rgba(6, 78, 59, 0.58) !important;
   -webkit-text-fill-color: rgba(6, 78, 59, 0.58) !important;
+}
+
+/* 16.11 v220 ONE-DEGREE FIELD BORDER THICKNESS UPGRADE (+0.8px Crisp Definition Across All Field Wrappers & Operational Modals; Zero Inner Squares) */
+#modalOpFinance#modalOpFinance#modalOpFinance#modalOpFinance .sales-input-box,
+#modalOpReturns#modalOpReturns .sales-input-box,
+#modalOpStockLocation#modalOpStockLocation .sales-input-box,
+#modalOpWarehouseTransfer#modalOpWarehouseTransfer .sales-input-box,
+#modalOpBalanceInquiry#modalOpBalanceInquiry .sales-input-box,
+#modalOpStatement#modalOpStatement .sales-input-box,
+#modalOpJournal#modalOpJournal .sales-input-box,
+#modalOpAddItemMaster#modalOpAddItemMaster .sales-input-box,
+#modalCompactCustomizer#modalCompactCustomizer .mg-cc-search {
+  border-width: 2.3px !important;
+}
+#modalOpFinance#modalOpFinance input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+#modalOpFinance#modalOpFinance select,
+#modalOpFinance#modalOpFinance textarea,
+#modalOpReturns#modalOpReturns input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+#modalOpReturns#modalOpReturns select,
+#modalOpReturns#modalOpReturns textarea,
+#modalOpStockLocation#modalOpStockLocation input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+#modalOpStockLocation#modalOpStockLocation select,
+#modalOpWarehouseTransfer#modalOpWarehouseTransfer input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+#modalOpWarehouseTransfer#modalOpWarehouseTransfer select,
+#modalOpBalanceInquiry#modalOpBalanceInquiry input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+#modalOpBalanceInquiry#modalOpBalanceInquiry select,
+#modalOpStatement#modalOpStatement input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+#modalOpStatement#modalOpStatement select,
+#modalOpJournal#modalOpJournal input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+#modalOpJournal#modalOpJournal select,
+#modalOpAddItemMaster#modalOpAddItemMaster input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+#modalOpAddItemMaster#modalOpAddItemMaster select {
+  border-width: 2.3px !important;
+}
+#modalOpFinance#modalOpFinance#modalOpFinance#modalOpFinance .sales-input-box input,
+#modalOpFinance#modalOpFinance#modalOpFinance#modalOpFinance .sales-input-box select,
+#modalOpFinance#modalOpFinance#modalOpFinance#modalOpFinance .sales-input-box textarea {
+  border-width: 0 !important;
 }
 
 
