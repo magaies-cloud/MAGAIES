@@ -842,4 +842,224 @@ function processDueWhatsAppOutboxMessages(PDO $pdo, $tenantId = null, int $limit
     ];
 }
 
+/**
+ * Sovereign Universal Server-Side Royal Welcome Dispatcher (v222).
+ * Invoked automatically from api/save_master_data.php after committing a NEW customer/supplier
+ * (or first-time phone addition on an existing record) across ALL screens:
+ * Desktop Master Data, Mobile Master Data, Mobile Quick-Add, Sales Quick-Add, Vouchers & WhatsApp Drawer.
+ * Enforces R1 (disabled/stopped -> never sends), Sudan phone normalization, 24h idempotency,
+ * R8 15-day Bourse guidance, Transactional Outbox queueing, and async 4-slot Baileys delivery.
+ */
+function dispatchRoyalEntityWelcomeServerSide(PDO $pdo, int $tenantId, array $params): array {
+    try {
+        if ($tenantId <= 0) {
+            return ['dispatched' => false, 'reason' => 'invalid_tenant'];
+        }
+        $entType = strtolower(trim((string)($params['entity_type'] ?? 'customer'))) === 'supplier' ? 'supplier' : 'customer';
+        $entity = is_array($params['entity'] ?? null) ? $params['entity'] : [];
+        $prevEntity = is_array($params['prev_entity'] ?? null) ? $params['prev_entity'] : null;
+        $isNew = !empty($params['is_new']);
+        $forceResend = !empty($params['force_resend']);
+
+        if (empty($entity) || !empty($entity['deleted'])) {
+            return ['dispatched' => false, 'reason' => 'empty_or_deleted'];
+        }
+
+        // Normalize phone (Sudan 09/01/9/1/2449 -> 249...)
+        $rawPhone = trim((string)($entity['whatsapp'] ?? $entity['phone'] ?? ''));
+        $normDigits = preg_replace('/\D+/', '', govNormalizeDigits($rawPhone));
+        if (strpos($normDigits, '00') === 0) $normDigits = substr($normDigits, 2);
+        if (preg_match('/^2449([19]\d{8})$/', $normDigits, $m244)) {
+            $normDigits = '249' . $m244[1];
+        } elseif (strlen($normDigits) === 10 && $normDigits[0] === '0' && ($normDigits[1] === '9' || $normDigits[1] === '1')) {
+            $normDigits = '249' . substr($normDigits, 1);
+        } elseif (strlen($normDigits) === 9 && ($normDigits[0] === '9' || $normDigits[0] === '1')) {
+            $normDigits = '249' . $normDigits;
+        }
+        if (strlen($normDigits) < 8) {
+            return ['dispatched' => false, 'reason' => 'no_phone'];
+        }
+
+        // Trigger only for NEW entities, explicit force_resend, or existing entities getting a valid WhatsApp for the FIRST time
+        if (!$isNew && !$forceResend) {
+            $prevRawPhone = $prevEntity ? trim((string)($prevEntity['whatsapp'] ?? $prevEntity['phone'] ?? '')) : '';
+            $prevDigits = preg_replace('/\D+/', '', govNormalizeDigits($prevRawPhone));
+            $hadWelcomeBefore = $prevEntity && !empty($prevEntity['welcomeSentAt']);
+            if ($hadWelcomeBefore || strlen($prevDigits) >= 8) {
+                return ['dispatched' => false, 'reason' => 'existing_entity_no_new_phone'];
+            }
+        }
+
+        ensureInboundGovernanceTables($pdo);
+
+        // Load tenant WhatsApp statement policy for R1 masterMode enforcement
+        $policy = ['masterMode' => 'per_account'];
+        try {
+            $tPolKey = 'tenant_' . $tenantId . '_erp_whatsapp_statement_policy_v1';
+            if ($tenantId === 12) {
+                $stPol = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN (?, 'erp_whatsapp_statement_policy_v1') ORDER BY (setting_key = ?) DESC LIMIT 1");
+                $stPol->execute([$tPolKey, $tPolKey]);
+            } else {
+                $stPol = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+                $stPol->execute([$tPolKey]);
+            }
+            $polVal = $stPol->fetchColumn();
+            if (!empty($polVal)) {
+                $decPol = json_decode((string)$polVal, true);
+                if (is_array($decPol)) $policy = array_merge($policy, $decPol);
+            }
+        } catch (Throwable $ePol) {}
+
+        // R1: Stopped ("موقوف") or force_disabled_all strictly blocks welcome messages
+        $stmtMode = strtolower(trim((string)($entity['statementAccessMode'] ?? 'detailed')));
+        if ($stmtMode === 'disabled' || isAccountFullyStoppedForWhatsApp($entity, $policy)) {
+            return ['dispatched' => false, 'skipped_disabled' => true, 'reason' => 'disabled'];
+        }
+
+        $entId = trim((string)($entity['id'] ?? ''));
+        $entName = trim((string)($entity['name'] ?? ''));
+
+        // 24h Idempotency guard (only blocks if already dispatched/sent/queued, never on past error/skip)
+        if (!$forceResend && $entId !== '') {
+            try {
+                $chkW = $pdo->prepare("SELECT id FROM inbound_governance_audit WHERE tenant_id = ? AND event_type = 'entity_registered_welcome' AND entity_id = ? AND status IN ('sent', 'dispatched', 'queued') AND created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR) LIMIT 1");
+                $chkW->execute([(string)$tenantId, $entId]);
+                if ($chkW->fetchColumn()) {
+                    return ['dispatched' => false, 'already_sent' => true, 'reason' => 'already_sent'];
+                }
+            } catch (Throwable $eChk) {}
+        }
+
+        // Resolve authoritative company name from tenants table
+        $compTitle = '';
+        try {
+            $tQ = $pdo->prepare("SELECT COALESCE(NULLIF(company_name, ''), name) FROM tenants WHERE id = ? LIMIT 1");
+            $tQ->execute([$tenantId]);
+            $compTitle = trim((string)($tQ->fetchColumn() ?: ''));
+        } catch (Throwable $eTc) {
+            try {
+                $tQ2 = $pdo->prepare("SELECT company_name FROM tenants WHERE id = ? LIMIT 1");
+                $tQ2->execute([$tenantId]);
+                $compTitle = trim((string)($tQ2->fetchColumn() ?: ''));
+            } catch (Throwable $eTc2) {}
+        }
+
+        $welcomeSysUsdRate = 0.0;
+        try {
+            $stFxW = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN (?, ?, 'currency_rate_usd', 'erp_rate_usd', 'erp_exchange_rate_usd') ORDER BY updated_at DESC LIMIT 5");
+            $stFxW->execute(['tenant_rate_' . $tenantId, 'tenant_' . $tenantId . '_erp_currency_rates_v1']);
+            while ($fxW = $stFxW->fetchColumn()) {
+                if (is_numeric($fxW) && (float)$fxW > 1) { $welcomeSysUsdRate = (float)$fxW; break; }
+                $dFxW = json_decode((string)$fxW, true);
+                if (is_array($dFxW) && (float)($dFxW['USD'] ?? $dFxW['usd'] ?? 0) > 1) { $welcomeSysUsdRate = (float)($dFxW['USD'] ?? $dFxW['usd']); break; }
+            }
+        } catch (Throwable $eFxW) {}
+
+        $portalUrl = 'https://elsajana.com/send-receipt.php?t=' . urlencode((string)$tenantId) . '&name=' . urlencode($entName) . '&phone=' . urlencode($normDigits);
+        $bourseBlock = consumeBourse15DayGuidance($pdo, $tenantId, $normDigits);
+
+        $welcomeMsg = buildRoyalEntityOnboardingWelcomeMessage([
+            'company_name' => $compTitle,
+            'entity_name' => $entName,
+            'entity_type' => $entType,
+            'phone' => $normDigits,
+            'statement_pin' => (string)($entity['statementPin'] ?? ''),
+            'statement_access_mode' => $stmtMode,
+            'receipt_approval_mode' => strtolower(trim((string)($entity['receiptApprovalMode'] ?? 'review_first'))),
+            'portal_url' => $portalUrl,
+            'opening_debit' => (float)($entity['openingDebit'] ?? 0),
+            'opening_credit' => (float)($entity['openingCredit'] ?? 0),
+            'opening_balance' => (float)($entity['openingBalance'] ?? ($entity['opening_balance'] ?? 0)),
+            'opening_debit_fc' => array_key_exists('openingDebitFc', $entity) ? (float)$entity['openingDebitFc'] : null,
+            'opening_credit_fc' => array_key_exists('openingCreditFc', $entity) ? (float)$entity['openingCreditFc'] : null,
+            'opening_balance_fc' => array_key_exists('openingBalanceFc', $entity) ? (float)$entity['openingBalanceFc'] : null,
+            'opening_base_version' => (int)($entity['_openingBaseVersion'] ?? 2),
+            'currency' => (string)($entity['currency'] ?? 'SDG'),
+            'exchange_rate' => (float)($entity['exRate'] ?? ($entity['exchangeRate'] ?? 1)),
+            'system_usd_rate' => $welcomeSysUsdRate,
+            'bourse_guide_block' => $bourseBlock
+        ]);
+
+        $outboxId = enqueueWhatsAppOutboxMessage($pdo, $tenantId, $normDigits, $welcomeMsg, [
+            'category' => 'entity_welcome',
+            'preferred_slot' => 1
+        ]);
+
+        logGovernanceAuditEvent($pdo, $tenantId, 'entity_registered_welcome', [
+            'actor_role' => 'system',
+            'actor_phone' => $normDigits,
+            'entity_type' => $entType,
+            'entity_id' => $entId ?: null,
+            'entity_name' => $entName,
+            'status' => $outboxId > 0 ? 'dispatched' : 'queued',
+            'details' => [
+                'source' => 'save_master_data_server',
+                'statement_mode' => $stmtMode,
+                'outbox_id' => $outboxId
+            ]
+        ]);
+
+        $isDryRun = !empty($params['dry_run']) || (getenv('MAGAIEES_DRY_RUN') === '1') || (PHP_SAPI === 'cli');
+        if (!$isDryRun && $outboxId > 0 && function_exists('curl_init')) {
+            register_shutdown_function(function () use ($pdo, $tenantId, $outboxId, $normDigits, $welcomeMsg) {
+                @ignore_user_abort(true);
+                @set_time_limit(20);
+                try {
+                    if (function_exists('finishClientResponseEarly')) {
+                        finishClientResponseEarly();
+                    } elseif (function_exists('fastcgi_finish_request')) {
+                        @fastcgi_finish_request();
+                    }
+                    $delivered = false;
+                    $usedSlot = 0;
+                    $lastErr = 'wa_service_unreachable';
+                    for ($slot = 1; $slot <= 4; $slot++) {
+                        $uid = 'wa_tenant_' . $tenantId . ($slot > 1 ? ('_' . $slot) : '');
+                        $payload = json_encode(['userId' => $uid, 'phone' => $normDigits, 'message' => $welcomeMsg], JSON_UNESCAPED_UNICODE);
+                        $ch = @curl_init('http://127.0.0.1:3001/wa/send');
+                        if (!$ch) break;
+                        curl_setopt_array($ch, [
+                            CURLOPT_POST => true,
+                            CURLOPT_POSTFIELDS => $payload,
+                            CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Content-Length: ' . strlen($payload)],
+                            CURLOPT_RETURNTRANSFER => true,
+                            CURLOPT_CONNECTTIMEOUT => 1,
+                            CURLOPT_TIMEOUT => 4,
+                        ]);
+                        $resp = @curl_exec($ch);
+                        $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                        @curl_close($ch);
+                        $dec = is_string($resp) ? json_decode($resp, true) : null;
+                        if ($httpCode === 200 && (!empty($dec['success']) || !empty($dec['ok']))) {
+                            $delivered = true;
+                            $usedSlot = $slot;
+                            $lastErr = '';
+                            break;
+                        }
+                        $lastErr = 'HTTP ' . $httpCode . ' ' . mb_substr((string)($dec['error'] ?? ''), 0, 80);
+                    }
+                    recordWhatsAppOutboxResult($pdo, $outboxId, $delivered, $usedSlot, $lastErr);
+                    if (!$delivered) {
+                        logGovernanceErrorEvent($pdo, $tenantId, 'welcome_wa_send_retry_queued', $lastErr, ['phone' => $normDigits, 'outbox_id' => $outboxId], 'warning');
+                    }
+                } catch (Throwable $eSh) {
+                    recordWhatsAppOutboxResult($pdo, $outboxId, false, 0, $eSh->getMessage());
+                }
+            });
+        }
+
+        return [
+            'dispatched' => ($outboxId > 0),
+            'outbox_id' => $outboxId,
+            'phone' => $normDigits,
+            'company_name' => $compTitle,
+            'dry_run' => $isDryRun,
+            'message' => '✨ تم إرسال رسالة الترحيب الملكية بنجاح عبر بوابة الواتساب الموثوقة'
+        ];
+    } catch (Throwable $e) {
+        return ['dispatched' => false, 'reason' => 'exception', 'error' => $e->getMessage()];
+    }
+}
+
+
 

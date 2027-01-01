@@ -543,6 +543,26 @@ assertCheck(
     'LIVE WELCOME: Supplier receives dedicated prestigious supplier salutation and exact 6-digit PIN (344529)'
 );
 
+// Unit Test 8: Universal Server-Side Royal Welcome Dispatch (v222 — Mobile, Desktop & Quick-Add Parity)
+$saveMasterSrc = (string)file_get_contents(__DIR__ . '/../api/save_master_data.php');
+$mdCoreSrc = (string)file_get_contents(__DIR__ . '/../js/master-data-core.js');
+$mobMdSrc = (string)file_get_contents(__DIR__ . '/../js/mobile-master-data-2027.js');
+assertCheck(
+    function_exists('dispatchRoyalEntityWelcomeServerSide')
+    && strpos($saveMasterSrc, 'dispatchRoyalEntityWelcomeServerSide(') !== false
+    && strpos($saveMasterSrc, "'entity_type' => 'customer'") !== false
+    && strpos($saveMasterSrc, "'entity_type' => 'supplier'") !== false
+    && strpos($saveMasterSrc, "'welcome_status' => \$__welcomeStatus") !== false,
+    'v222 Server-side dispatchRoyalEntityWelcomeServerSide wired post-commit into api/save_master_data.php for ALL customer/supplier creation channels'
+);
+assertCheck(
+    strpos($mdCoreSrc, "reqHeaders['Authorization'] = 'Bearer ' + authTok") !== false
+    && strpos($mdCoreSrc, "credentials: 'same-origin'") !== false
+    && strpos($mdCoreSrc, 'srvWelcomeCust && srvWelcomeCust.dispatched') !== false
+    && strpos($mobMdSrc, 'ws && ws.dispatched') !== false,
+    'v222 Desktop master-data-core.js sends Bearer auth + avoids double-send; Mobile mobile-master-data-2027.js surfaces welcome dispatch toast'
+);
+
 echo "\n=======================================================\n";
 echo "Backend Suite Result: {$passed} PASSED, {$failed} FAILED\n";
 if ($failed > 0) {

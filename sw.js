@@ -8,8 +8,8 @@
  * - Zero 5-second IndexedDB / TRIGGER_OFFLINE_SYNC polling storms
  */
 
-const CACHE_NAME = 'saytara-sovereign-v2027-01-01-v221';
-const PREFETCH_CACHE = 'saytara-prefetch-warm-v221';
+const CACHE_NAME = 'saytara-sovereign-v2027-01-01-v222';
+const PREFETCH_CACHE = 'saytara-prefetch-warm-v222';
 const PREFETCH_TTL_MS = 20000;
 const OFFLINE_PAGE_URL = './offline.html';
 

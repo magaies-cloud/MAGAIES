@@ -1086,7 +1086,12 @@
       st.formOpen = false;
       st.editingId = '';
       if (navigator.vibrate) try { navigator.vibrate([12, 24, 16]); } catch (_) {}
-      toast('✅ تم حفظ البيانات ومزامنتها لحظياً بنجاح');
+      const ws = j && j.welcome_status ? j.welcome_status : null;
+      if (ws && ws.dispatched) {
+        toast('✨ تم حفظ الحساب وإرسال رسالة الترحيب الملكية عبر الواتساب تلقائياً');
+      } else {
+        toast('✅ تم حفظ البيانات ومزامنتها لحظياً بنجاح');
+      }
       await refreshFromServer(true);
       notifyLiveSync(secKey);
     } catch (_) {

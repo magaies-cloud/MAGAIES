@@ -849,6 +849,12 @@ try {
                     $stmtIns = $pdo->prepare("INSERT INTO customers (tenant_id, customer_id, data) VALUES (?, ?, ?)");
                     $stmtIns->execute([$tenant_id, $cId, $jsonData]);
                 }
+                $__pendingWelcomeEntity = [
+                    'entity_type' => 'customer',
+                    'entity' => $data,
+                    'prev_entity' => $prevObjC,
+                    'is_new' => !$existingId
+                ];
             }
             break;
 
@@ -1046,6 +1052,12 @@ try {
                     $stmtIns = $pdo->prepare("INSERT INTO suppliers (tenant_id, supplier_id, data) VALUES (?, ?, ?)");
                     $stmtIns->execute([$tenant_id, $sId, $jsonData]);
                 }
+                $__pendingWelcomeEntity = [
+                    'entity_type' => 'supplier',
+                    'entity' => $data,
+                    'prev_entity' => $prevObjS,
+                    'is_new' => !$existingId
+                ];
             }
             break;
 
@@ -1713,7 +1725,14 @@ try {
     if ($pdo instanceof PDO && $pdo->inTransaction()) {
         $pdo->commit();
     }
-    echo json_encode(['success' => true, 'type' => $type, 'data' => $data, 'tenant_id' => $tenant_id, 'atomic_committed' => true, 'governance_blocked' => $__govBlockedMaster], JSON_UNESCAPED_UNICODE);
+    $__welcomeStatus = null;
+    if (!empty($__pendingWelcomeEntity) && is_array($__pendingWelcomeEntity) && file_exists(__DIR__ . '/inbound/governance_core.php')) {
+        require_once __DIR__ . '/inbound/governance_core.php';
+        if (function_exists('dispatchRoyalEntityWelcomeServerSide')) {
+            $__welcomeStatus = dispatchRoyalEntityWelcomeServerSide($pdo, (int)$tenant_id, $__pendingWelcomeEntity);
+        }
+    }
+    echo json_encode(['success' => true, 'type' => $type, 'data' => $data, 'tenant_id' => $tenant_id, 'atomic_committed' => true, 'governance_blocked' => $__govBlockedMaster, 'welcome_status' => $__welcomeStatus], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {
     if ($pdo instanceof PDO && $pdo->inTransaction()) {
         $pdo->rollBack();

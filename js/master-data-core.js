@@ -2727,9 +2727,15 @@
                     : `${location.origin}${location.pathname.replace(/\/[^/]*$/, '')}/send-receipt.php`;
                 const portalUrl = `${portalBase}?t=${encodeURIComponent(tid)}&name=${encodeURIComponent(entityObj.name || '')}&phone=${encodeURIComponent(rawPhone)}`;
 
+                const authTok = (localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '').trim();
+                const reqHeaders = { 'Content-Type': 'application/json' };
+                if (authTok) reqHeaders['Authorization'] = 'Bearer ' + authTok;
+                if (tid) reqHeaders['X-Tenant-Id'] = String(tid);
+
                 const res = await fetch(`api/inbound_receipts.php?action=send_entity_welcome&tenant_id=${encodeURIComponent(tid)}`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    headers: reqHeaders,
                     body: JSON.stringify({
                         entity_type: entityType === 'supplier' ? 'supplier' : 'customer',
                         entity_id: entityObj.id || '',
@@ -2755,6 +2761,9 @@
                 const data = await res.json().catch(() => null);
                 if (data && data.success && data.dispatched && typeof showToast === 'function') {
                     showToast(`✨ تم إرسال رسالة الترحيب الملكية لـ "${entityObj.name || ''}" عبر الواتساب بنجاح`, 'success', 4000);
+                } else if (opts && opts.forceResend && typeof showToast === 'function') {
+                    const errHint = (data && (data.error || data.message)) || `HTTP ${res.status}`;
+                    showToast(`⚠️ لم يتم إرسال الترحيب: ${errHint}`, 'warning', 4500);
                 }
                 return data || { success: false };
             } catch (err) {
@@ -2973,16 +2982,29 @@
                 }
             }
 
+            const srvWelcomeCust = backendRes && backendRes.welcome_status ? backendRes.welcome_status : null;
             const cleanCustWa = String(whatsapp || '').replace(/\D/g, '');
             const shouldSendWelcome = (statementAccessMode !== 'disabled') && (cleanCustWa.length >= 8) && (existingIdx === -1 || (!hadWelcomeBefore && prevCleanWa.length < 8));
-            if (shouldSendWelcome && typeof window.dispatchRoyalEntityWelcome === 'function') {
+            if (srvWelcomeCust && srvWelcomeCust.dispatched) {
                 custData.welcomeSentAt = nowIso;
                 const wIdx = customers.findIndex(c => c.id === id);
                 if (wIdx > -1) {
                     customers[wIdx].welcomeSentAt = nowIso;
                     setMasterLocalData('erp_customers_v1', customers, true);
                 }
-                window.dispatchRoyalEntityWelcome('customer', custData);
+                if (typeof showToast === 'function') {
+                    showToast(`✨ تم إرسال رسالة الترحيب الملكية لـ "${name}" عبر الواتساب بنجاح`, 'success', 4000);
+                }
+            } else if (shouldSendWelcome && !(srvWelcomeCust && (srvWelcomeCust.already_sent || srvWelcomeCust.skipped_disabled)) && typeof window.dispatchRoyalEntityWelcome === 'function') {
+                const wRes = await window.dispatchRoyalEntityWelcome('customer', custData);
+                if (wRes && (wRes.dispatched || wRes.already_sent)) {
+                    custData.welcomeSentAt = nowIso;
+                    const wIdx = customers.findIndex(c => c.id === id);
+                    if (wIdx > -1) {
+                        customers[wIdx].welcomeSentAt = nowIso;
+                        setMasterLocalData('erp_customers_v1', customers, true);
+                    }
+                }
             }
         }
 
@@ -3520,16 +3542,29 @@
                 }
             }
 
+            const srvWelcomeSup = backendRes && backendRes.welcome_status ? backendRes.welcome_status : null;
             const cleanSupWa = String(whatsapp || phone || '').replace(/\D/g, '');
             const shouldSendSupWelcome = (statementAccessMode !== 'disabled') && (cleanSupWa.length >= 8) && (existingIdx === -1 || (!hadWelcomeBefore && prevCleanSupWa.length < 8));
-            if (shouldSendSupWelcome && typeof window.dispatchRoyalEntityWelcome === 'function') {
+            if (srvWelcomeSup && srvWelcomeSup.dispatched) {
                 supData.welcomeSentAt = nowIso;
                 const wIdx = suppliers.findIndex(s => s.id === id);
                 if (wIdx > -1) {
                     suppliers[wIdx].welcomeSentAt = nowIso;
                     setMasterLocalData('erp_suppliers_v1', suppliers, true);
                 }
-                window.dispatchRoyalEntityWelcome('supplier', supData);
+                if (typeof showToast === 'function') {
+                    showToast(`✨ تم إرسال رسالة الترحيب الملكية لـ "${name}" عبر الواتساب بنجاح`, 'success', 4000);
+                }
+            } else if (shouldSendSupWelcome && !(srvWelcomeSup && (srvWelcomeSup.already_sent || srvWelcomeSup.skipped_disabled)) && typeof window.dispatchRoyalEntityWelcome === 'function') {
+                const wRes = await window.dispatchRoyalEntityWelcome('supplier', supData);
+                if (wRes && (wRes.dispatched || wRes.already_sent)) {
+                    supData.welcomeSentAt = nowIso;
+                    const wIdx = suppliers.findIndex(s => s.id === id);
+                    if (wIdx > -1) {
+                        suppliers[wIdx].welcomeSentAt = nowIso;
+                        setMasterLocalData('erp_suppliers_v1', suppliers, true);
+                    }
+                }
             }
         }
 

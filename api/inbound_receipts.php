@@ -2896,7 +2896,7 @@ switch ($action) {
             // Idempotency guard: prevent duplicate welcome messages on repeated saves unless force_resend is explicit
             if (!$forceResend && $entId !== '') {
                 try {
-                    $chkW = $pdo->prepare("SELECT id FROM inbound_governance_audit WHERE tenant_id = ? AND event_type = 'entity_registered_welcome' AND entity_id = ? AND created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR) LIMIT 1");
+                    $chkW = $pdo->prepare("SELECT id FROM inbound_governance_audit WHERE tenant_id = ? AND event_type = 'entity_registered_welcome' AND entity_id = ? AND status IN ('sent', 'dispatched', 'queued') AND created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR) LIMIT 1");
                     $chkW->execute([(string)$activeTenantId, $entId]);
                     if ($chkW->fetchColumn()) {
                         echo json_encode(['success' => true, 'already_sent' => true, 'message' => 'تم إرسال رسالة الترحيب لهذا الحساب مسبقاً'], JSON_UNESCAPED_UNICODE);
