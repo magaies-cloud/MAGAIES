@@ -3292,6 +3292,9 @@ html[data-theme][data-theme-mode] body #modalOpPurchase #purTotalInput {
   color: var(--pos-net-distinct-txt) !important;
   -webkit-text-fill-color: var(--pos-net-distinct-txt) !important;
 }
+/* ═══════════════════════════════════════════════════════════════════════════
+   14. v214 1:1 PIXEL PARITY BETWEEN PHONE SALES/PURCHASES & LAPTOP PREVIEW
+   ═══════════════════════════════════════════════════════════════════════════ */
 html[data-theme] body #modalOpSales #salesBottomActionsGrid .sales-act-btn:not(.act-exit),
 html[data-theme][data-theme-mode="light"] body #modalOpSales #salesBottomActionsGrid .sales-act-btn:not(.act-exit),
 html[data-theme][data-theme-mode="dark"] body #modalOpSales #salesBottomActionsGrid .sales-act-btn:not(.act-exit),
@@ -3306,6 +3309,89 @@ html[data-theme][data-theme-mode="light"] body #modalOpFinance #finBottomActions
   color: var(--pos-key-txt) !important;
   -webkit-text-fill-color: var(--pos-key-txt) !important;
 }
+html[data-theme] body #modalOpSales .pos-zone-1 .royal-modal-close-x,
+html[data-theme] body #modalOpPurchase .pos-zone-1 .royal-modal-close-x,
+html[data-theme] body #salesBentoLiveStrip,
+html[data-theme] body #purBentoLiveStrip,
+html[data-invoice-layout="bento"] body #salesBentoLiveStrip,
+html[data-invoice-layout="bento"] body #purBentoLiveStrip,
+html[data-theme] body #btnSalesCustMic,
+html[data-theme] body #btnSalesWhMic,
+html[data-theme] body #btnSalesCostCenterSearch,
+html[data-theme] body #btnSalesItemMic,
+html[data-theme] body #modalOpPurchase .pos-zone-2 .sales-field-mic-btn,
+html[data-theme] body #modalOpPurchase .pos-zone-3 .sales-field-mic-btn,
+html[data-theme] body #modalOpPurchase .pos-zone-4 .sales-field-mic-btn {
+  display: none !important;
+}
+html[data-theme] body #modalOpSales #salesHeaderTitlePill,
+html[data-theme] body #modalOpPurchase #purHeaderTitlePill {
+  flex: 1 1 auto !important;
+  min-width: 88px !important;
+  max-width: none !important;
+  height: 36px !important;
+  padding: 0 10px !important;
+}
+html[data-theme] body #modalOpSales #salesHeaderTitlePill h2,
+html[data-theme] body #modalOpPurchase #purHeaderTitlePill h2 {
+  font-size: 18.5px !important;
+}
+html[data-theme] body #modalOpSales #salesRateContainer,
+html[data-theme] body #modalOpPurchase #purRateContainer {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 78px !important;
+  max-width: 112px !important;
+  height: 36px !important;
+  padding: 0 5px !important;
+}
+html[data-theme] body #modalOpSales #btnSalesLayoutToggle,
+html[data-theme] body #modalOpPurchase #btnPurLayoutToggle {
+  height: 36px !important;
+  padding: 0 7px !important;
+  font-size: 10.5px !important;
+  flex: 0 0 auto !important;
+}
+html[data-theme] body #modalOpSales #btnSalesCalcToggle {
+  width: 34px !important;
+  height: 36px !important;
+  flex: 0 0 34px !important;
+}
+html[data-theme] body #modalOpSales #salesUnitFlexCol > div:first-child,
+html[data-theme] body #modalOpPurchase #purUnitFlexCol > div:first-child {
+  height: auto !important;
+}
+html[data-invoice-layout="bento"] body #modalOpSales #salesWhCcFlexRow > .pos-twin-elastic-col > div:first-child,
+html[data-invoice-layout="bento"] body #modalOpPurchase #purWhCcFlexRow > .pos-twin-elastic-col > div:first-child,
+html[data-invoice-layout="bento"] body #modalOpSales #salesItemUnitFlexRow > .pos-twin-elastic-col > div:first-child,
+html[data-invoice-layout="bento"] body #modalOpPurchase #purItemUnitFlexRow > .pos-twin-elastic-col > div:first-child {
+  display: none !important;
+}
+html[data-theme] body #modalOpSales .pos-zone-5.sales-zone-card,
+html[data-theme] body #modalOpPurchase .pos-zone-5.sales-zone-card {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+}
+html[data-theme] body #modalOpSales .pos-zone-6.sales-zone-card,
+html[data-theme][data-theme-mode] body #modalOpSales .pos-zone-6.sales-zone-card,
+html[data-theme] body #modalOpPurchase .pos-zone-6.sales-zone-card,
+html[data-theme][data-theme-mode] body #modalOpPurchase .pos-zone-6.sales-zone-card {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+}
+html[data-theme] body #modalOpSales .pos-zone-6.is-cart-empty,
+html[data-theme] body #modalOpPurchase .pos-zone-6.is-cart-empty,
+html[data-theme] body #modalOpSales .pos-zone-6 > div:first-child,
+html[data-theme] body #modalOpPurchase .pos-zone-6 > div:first-child {
+  display: none !important;
+}
+
 
 
 

@@ -4614,13 +4614,13 @@ window.SuiteSalesPOS = {
 
         if (!box) return;
 
+        const zone6 = box.closest('.pos-zone-6');
+        if (zone6) zone6.classList.toggle('is-cart-empty', this.cart.length === 0);
+
         const curr = this.currencyMode === 'USD' ? 'USD' : 'SDG';
 
         if (this.cart.length === 0) {
-          box.innerHTML = `<div class="text-center py-4 text-slate-500 text-xs bg-slate-900/40 rounded-xl border border-slate-800/80">
-            <i class="fa-solid fa-receipt text-base mb-1 block opacity-40"></i>
-            لم يتم إضافة أي أسطر للفاتورة بعد
-          </div>`;
+          box.innerHTML = '';
           const gt = document.getElementById('suiteGrandTotalDisplay');
           if (gt) gt.innerText = `0.00 ${curr}`;
           return;
@@ -8054,12 +8054,11 @@ window.SuiteSalesPOS = {
         const countEl = document.getElementById('suitePurCartCount');
         if (countEl) countEl.innerText = this.cart.length;
         if (!box) return;
+        const zone6Pur = box.closest('.pos-zone-6');
+        if (zone6Pur) zone6Pur.classList.toggle('is-cart-empty', this.cart.length === 0);
 
         if (this.cart.length === 0) {
-          box.innerHTML = `<div class="text-center py-5 text-slate-500 text-xs bg-slate-900/40 rounded-2xl border border-slate-800/80">
-            <i class="fa-solid fa-cart-shopping text-xl mb-1 block opacity-40"></i>
-            لم يتم إضافة أي صنف لفاتورة الشراء بعد
-          </div>`;
+          box.innerHTML = '';
           const gt = document.getElementById('suitePurGrandTotalDisplay');
           if (gt) gt.innerText = '0.00 SDG';
           return;
@@ -13760,17 +13759,21 @@ async function commitOpSales(andPay = false) {
 
     window.MgInvoiceLayout = {
       STORAGE_KEY: 'mg_mobile_invoice_layout',
+      MANUAL_FLAG_KEY: 'mg_invoice_layout_manual_v214',
       get() {
         try {
-          const saved = localStorage.getItem(this.STORAGE_KEY);
-          if (saved === 'bento' || saved === 'standard') return saved;
+          if (localStorage.getItem(this.MANUAL_FLAG_KEY) === '1') {
+            const saved = localStorage.getItem(this.STORAGE_KEY);
+            if (saved === 'bento' || saved === 'standard') return saved;
+          }
         } catch (_) {}
-        return 'standard';
+        return 'bento';
       },
       apply(mode, notify = true) {
-        const m = (mode === 'bento') ? 'bento' : 'standard';
+        const m = (mode === 'standard') ? 'standard' : 'bento';
         try {
           localStorage.setItem(this.STORAGE_KEY, m);
+          if (notify) localStorage.setItem(this.MANUAL_FLAG_KEY, '1');
           document.cookie = 'mg_mobile_invoice_layout=' + m + '; path=/; max-age=315360000; SameSite=Lax';
         } catch (_) {}
         document.documentElement.setAttribute('data-invoice-layout', m);

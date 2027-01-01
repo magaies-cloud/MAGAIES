@@ -245,7 +245,7 @@ jobs:
           }
           NGINX_DENY
           for vf in /etc/nginx/sites-enabled/*; do
-            if [ -f "$vf" ] && grep -q "elsajana\.com" "$vf" && ! grep -q "magaees-api-deny.conf" "$vf"; then
+            if [ -f "$vf" ] && (grep -q "elsajana\.com" "$vf" || grep -q "/var/www/magaees" "$vf") && ! grep -q "magaees-api-deny.conf" "$vf"; then
               cp "$vf" "${vf}.bak_deny"
               sed -i '/location ~ \\\.php/i \    include /etc/nginx/snippets/magaees-api-deny.conf;' "$vf"
               nginx -t 2>/dev/null || mv "${vf}.bak_deny" "$vf"

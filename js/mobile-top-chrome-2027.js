@@ -27,17 +27,30 @@
   'use strict';
   if (window.MgMobileTopChrome) return;
 
-  // ── Sovereign Universal 13-Theme + Razor-Sharp Typography + v213 Cache Self-Healer for ALL 25+ Inner Mobile Screens ──
-  (function bootUnifiedInnerScreenDesignV213() {
+  // ── Sovereign Universal 13-Theme + Razor-Sharp Typography + v214 Memory & Cache Self-Healer for ALL 25+ Inner Mobile Screens ──
+  (function bootUnifiedInnerScreenDesignV214() {
     try {
-      if ('caches' in window && localStorage.getItem('mg_ui_cache_ver') !== 'v213') {
-        localStorage.setItem('mg_ui_cache_ver', 'v213');
-        caches.keys().then((ks) => {
-          ks.forEach((k) => { if (k.indexOf('v213') === -1) caches.delete(k); });
-        }).catch(() => {});
+      if (localStorage.getItem('mg_ui_cache_ver') !== 'v214') {
+        localStorage.setItem('mg_ui_cache_ver', 'v214');
+        try { sessionStorage.removeItem('mg_sw_reloaded_ts'); } catch (_) {}
+        if ('caches' in window) {
+          caches.keys().then((ks) => {
+            ks.forEach((k) => { if (k.indexOf('v214') === -1) caches.delete(k); });
+          }).catch(() => {});
+        }
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.getRegistrations().then((regs) => {
+            regs.forEach((r) => {
+              const sUrl = (r.active && r.active.scriptURL) || (r.waiting && r.waiting.scriptURL) || (r.installing && r.installing.scriptURL) || '';
+              if (sUrl && sUrl.indexOf('sw-live.php') === -1) {
+                try { r.unregister(); } catch (_) {}
+              }
+            });
+          }).catch(() => {});
+        }
       }
       if ('serviceWorker' in navigator) {
-        (window.__mgSwRegPromise = navigator.serviceWorker.register('./sw.js?v=2027_12_31_v213', { scope: './', updateViaCache: 'none' }))
+        (window.__mgSwRegPromise = navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v214', { scope: './', updateViaCache: 'none' }))
           .then((r) => {
             if (r && r.waiting) { try { r.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {} }
             if (r) r.update().catch(() => {});
@@ -64,7 +77,7 @@
         const lk = document.createElement('link');
         lk.id = 'magaies-ophthalmic-ergo-css';
         lk.rel = 'stylesheet';
-        lk.href = 'css/ophthalmic-ergonomics-2027.css?v=2027_gold_v213';
+        lk.href = 'css/ophthalmic-ergonomics-2027.css?v=2027_gold_v214';
         head.appendChild(lk);
       }
       if (head && !document.getElementById('mgInnerScreensUnifiedV213Css') && !document.querySelector('link[href*="mobile-light-bold-2027.css"]')) {
@@ -1266,8 +1279,12 @@
 
     try {
       const updateWork = (async () => {
+        try { sessionStorage.clear(); } catch (_) {}
         if ('caches' in window) {
-          try { await caches.delete('saytara-prefetch-warm-v1'); } catch (_) {}
+          try {
+            const allKeys = await caches.keys();
+            await Promise.allSettled(allKeys.map((k) => caches.delete(k)));
+          } catch (_) {}
         }
         if ('serviceWorker' in navigator) {
           try {
@@ -1276,36 +1293,30 @@
             }
             const regs = await navigator.serviceWorker.getRegistrations();
             await Promise.allSettled(regs.map(async (r) => {
+              const sUrl = (r.active && r.active.scriptURL) || '';
+              if (sUrl && sUrl.indexOf('sw-live.php') === -1) {
+                try { await r.unregister(); } catch (_) {}
+                return;
+              }
               if (r.waiting) {
                 try { r.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
               }
               await r.update();
-              const incoming = r.installing || r.waiting;
-              if (incoming) {
-                await new Promise((resolve) => {
-                  let done = false;
-                  const finish = () => { if (!done) { done = true; resolve(); } };
-                  const t = setTimeout(finish, 650);
-                  incoming.addEventListener('statechange', () => {
-                    if (incoming.state === 'installed' && r.waiting) {
-                      try { r.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
-                    }
-                    if (incoming.state === 'activated' || incoming.state === 'redundant') {
-                      clearTimeout(t);
-                      finish();
-                    }
-                  });
-                });
-              }
             }));
+            await navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v214', { scope: './', updateViaCache: 'none' });
           } catch (_) {}
         }
       })();
-      await Promise.race([updateWork, new Promise((r) => setTimeout(r, fromButton ? 1900 : 1500))]);
+      await Promise.race([updateWork, new Promise((r) => setTimeout(r, fromButton ? 2200 : 1600))]);
     } catch (_) {}
 
     try { sessionStorage.setItem('mg_sw_reloaded_ts', String(Date.now())); } catch (_) {}
-    window.location.reload();
+    if (/mobile-(dashboard|suite)\.(php|html)/i.test(window.location.pathname || '') || document.getElementById('pageDashboard')) {
+      window.location.replace('reset-cache.php?_t=' + Date.now());
+      return;
+    }
+    const cleanBase = window.location.pathname + (window.location.search ? window.location.search.replace(/([?&])_v=[^&]*/g, '') : '');
+    window.location.replace(cleanBase + (cleanBase.indexOf('?') === -1 ? '?' : '&') + '_v=214_' + Date.now());
   }
 
   function showSwUpdateBanner(autoReload) {
@@ -1979,10 +1990,10 @@
     }
     // Bootstrap Action Bridge, Wave 1 (UX/Auto-Draft), Wave 2 (Biometric), Wave 3 (Voice) & 7-Pillar Guardian HUD
     const waveMods = [
-      ['sovereign-mobile-core-2027.js', 'js/sovereign-mobile-core-2027.js?v=2027_12_31_v213'],
-      ['mobile-master-data-2027.js', 'js/mobile-master-data-2027.js?v=2027_12_31_v213'],
-      ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_12_31_v213'],
-      ['mobile-worldclass-suite-2027.js', 'js/mobile-worldclass-suite-2027.js?v=2027_12_31_v213'],
+      ['sovereign-mobile-core-2027.js', 'js/sovereign-mobile-core-2027.js?v=2027_01_01_v214'],
+      ['mobile-master-data-2027.js', 'js/mobile-master-data-2027.js?v=2027_01_01_v214'],
+      ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_01_01_v214'],
+      ['mobile-worldclass-suite-2027.js', 'js/mobile-worldclass-suite-2027.js?v=2027_01_01_v214'],
       ['sovereign-biometric-guard-2027.js', 'js/sovereign-biometric-guard-2027.js?v=2027_12_27_gl21'],
       ['mobile-voice-command-2027.js', 'js/mobile-voice-command-2027.js?v=2027_12_28_v184'],
       ['sovereign-guardian-hud-2027.js', 'js/sovereign-guardian-hud-2027.js?v=2027_12_27_gl21']

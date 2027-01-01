@@ -85,7 +85,7 @@ ok(strpos($msHtml, 'id="salesBentoLiveStrip"') !== false && strpos($msHtml, 'id=
 ok(strpos($msHtml, 'data-vtheme="obsidian-gold"') !== false && strpos($msHtml, 'data-vtheme="emerald-exec"') !== false && strpos($mlb, 'html[data-theme="obsidian-gold"]') !== false && strpos($mlb, 'html[data-theme="emerald-exec"]') !== false, 'All 6 approved themes including obsidian-gold (ملكي 24K) & emerald-exec (زمردي فاخر) registered globally');
 ok(strpos($msHtml, 'pos-3d-btn') !== false && strpos($mlb, 'border-bottom-width: 4.5px !important') !== false && strpos($mlb, 'COMPACT BENTO MODE') !== false, 'Sculpted 3D tactile action buttons & Compact Bento inner-label rules active in CSS/HTML');
 $mvPhp = (string)file_get_contents($root . '/mobile-voucher.php');
-ok(strpos($mvPhp, 'obsidian-gold') !== false && strpos($mvPhp, 'emerald-exec') !== false && strpos($mvPhp, 'toggleVoucherLayout') !== false && strpos($mvPhp, 'v213') !== false, 'Standalone Financial Movement screen (mobile-voucher.php) unified with all 13 themes & v213 cache bust');
+ok(strpos($mvPhp, 'obsidian-gold') !== false && strpos($mvPhp, 'emerald-exec') !== false && strpos($mvPhp, 'toggleVoucherLayout') !== false && strpos($mvPhp, 'v214') !== false, 'Standalone Financial Movement screen (mobile-voucher.php) unified with all 13 themes & v214 cache bust');
 ok(strpos($msHtml, 'id="btnSalesWhMic"') !== false && strpos($msHtml, 'id="btnSalesItemMic"') !== false && strpos($msHtml, 'id="btnSalesCustMic"') !== false, 'Per-field compact Mic buttons positioned ONLY in label rows above Customer, Warehouse & Item');
 ok(strpos($msHtml, 'id="btnSalesUnitDropdownTrigger"') !== false && strpos($msHtml, 'id="salesUnitCustomDropdown"') !== false && strpos($msHtml, 'id="btnToggleSalesExtras"') !== false && strpos($msHtml, 'id="salesExtrasCollapsible"') !== false, 'Sleek custom 2027 Units Dropdown popover & on-demand collapsible Extras/Margin drawer present in Mobile Sales');
 $msJs = (string)file_get_contents($root . '/js/mobile-suite.js');
@@ -139,11 +139,13 @@ ok(strpos($msJs, '_startAcousticFocusShield') !== false && strpos($msJs, 'تم �
 // 5. Verify Back-Swipe & Cache-Busting Integration
 $chrome = (string)file_get_contents($root . '/js/mobile-top-chrome-2027.js');
 ok(strpos($chrome, "'mgMobileMasterDataModal'") !== false, 'mobile-top-chrome-2027.js wires Edge-Swipe Back for #mgMobileMasterDataModal');
-ok(strpos($chrome, 'mobile-master-data-2027.js') !== false && strpos($chrome, 'bootUnifiedInnerScreenDesignV213') !== false, 'mobile-top-chrome-2027.js bootstraps unified 13-theme & sharp typography across all inner screens');
+ok(strpos($chrome, 'mobile-master-data-2027.js') !== false && strpos($chrome, 'bootUnifiedInnerScreenDesignV214') !== false && strpos($chrome, 'sw-live.php') !== false, 'mobile-top-chrome-2027.js bootstraps unified 13-theme, sharp typography & sw-live.php cache self-healer across all inner screens');
 $sw = (string)file_get_contents($root . '/sw.js');
-ok(strpos($sw, 'v213') !== false, 'sw.js cache version bumped to v213');
+ok(strpos($sw, 'v214') !== false, 'sw.js cache version bumped to v214');
 $cashierPhp = (string)file_get_contents($root . '/mobile-cashier.php');
-ok(strpos($cashierPhp, 'mobile-top-chrome-2027.js?v=2027_12_31_v213') !== false, 'Inner mobile-*.php screens upgraded to v213 cache bust');
+ok(strpos($cashierPhp, 'mobile-top-chrome-2027.js?v=2027_01_01_v214') !== false, 'Inner mobile-*.php screens upgraded to v214 cache bust');
+$mobDashPhp = (string)file_get_contents($root . '/mobile-dashboard.php');
+ok(is_file($root . '/sw-live.php') && is_file($root . '/reset-cache.php') && strpos($mobDashPhp, 'Clear-Site-Data') !== false && strpos($mlb, '.pos-zone-6.is-cart-empty') !== false, 'v214 Browser Clear-Site-Data cache cleaner, zero-cache sw-live.php endpoint & 1:1 Laptop-to-Phone Sales UI parity verified');
 
 // 6. JS Balanced Braces/Parens/Brackets Sanity Check (handles nested template ${...}, strings, comments & regex literals)
 $jsFiles = [
