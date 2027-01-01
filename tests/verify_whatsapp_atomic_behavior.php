@@ -227,6 +227,43 @@ foreach ($txSamples as [$tbl, $expectedAr, $dNo, $its]) {
 }
 
 // -----------------------------------------------------------------------------
+// R10-POSTING-GATE (v223): Pure Atomic Posting Gate Proofs (`mgIsDocumentOfficiallyPosted`)
+// -----------------------------------------------------------------------------
+waAssert(
+    mgIsDocumentOfficiallyPosted(['invoiceNo' => 'INV-1', 'isPosted' => false]) === false
+    && mgIsDocumentOfficiallyPosted(['invoiceNo' => 'INV-2', 'isPosted' => 0]) === false
+    && mgIsDocumentOfficiallyPosted(['invoiceNo' => 'INV-3', 'isPosted' => 'false']) === false
+    && mgIsDocumentOfficiallyPosted(['invoiceNo' => 'INV-4', 'is_posted' => false]) === false
+    && mgIsDocumentOfficiallyPosted(['invoiceNo' => 'INV-5', 'status' => 'pending']) === false
+    && mgIsDocumentOfficiallyPosted(['invoiceNo' => 'INV-6', 'status' => 'unposted']) === false
+    && mgIsDocumentOfficiallyPosted(['invoiceNo' => 'INV-7', 'status' => 'suspended']) === false
+    && mgIsDocumentOfficiallyPosted(['invoiceNo' => 'INV-8', 'status' => 'draft']) === false
+    && mgIsDocumentOfficiallyPosted(['invoiceNo' => 'INV-9', 'status' => 'معلق']) === false
+    && mgIsDocumentOfficiallyPosted(['invoiceNo' => 'INV-10', 'isSuspended' => true]) === false
+    && mgIsDocumentOfficiallyPosted(['invoiceNo' => 'PRE-11']) === false
+    && mgIsDocumentOfficiallyPosted(['invoiceNo' => 'INV-12', 'isPosted' => true, 'status' => 'posted']) === true
+    && mgIsDocumentOfficiallyPosted(['invoiceNo' => 'INV-13', 'grandTotal' => 50000]) === true,
+    'R10-POSTING-GATE (v223): mgIsDocumentOfficiallyPosted strictly blocks all unposted/pending/suspended/draft docs and allows posted docs'
+);
+
+$postingPhpSrc = (string)@file_get_contents($root . '/posting-accounts.php');
+$apiIdxSrc = (string)@file_get_contents($root . '/api_index.php');
+$inbRecSrc = (string)@file_get_contents($root . '/api/inbound_receipts.php');
+$txNotifSrc = (string)@file_get_contents($root . '/api/inbound/transaction_notifier.php');
+waAssert(
+    strpos($postingPhpSrc, 'dispatchSovereignTransactionWhatsApp(') !== false
+    && strpos($postingPhpSrc, '$matched && !$wasOfficiallyPosted') !== false
+    && strpos($apiIdxSrc, 'old_is_posted') !== false
+    && strpos($apiIdxSrc, '!$wasPostedPut && mgIsDocumentOfficiallyPosted($input)') !== false
+    && substr_count($inbRecSrc, 'mgIsDocumentOfficiallyPosted(') >= 7
+    && strpos($inbRecSrc, "\$v['isPosted'] !== false") === false
+    && strpos($inbRecSrc, "\$inv['isPosted'] !== false") === false
+    && strpos($txNotifSrc, "INBOUND_RECEIPTS_LIB_ONLY") !== false
+    && strpos($txNotifSrc, "'reason' => 'unposted_awaiting_posting'") !== false,
+    'R10-POSTING-GATE (v223): posting-accounts.php, api_index.php (sync/push + PUT), inbound_receipts.php (all 7 tables), and transaction_notifier.php all enforce canonical posting gate'
+);
+
+// -----------------------------------------------------------------------------
 // LIVE MYSQL SANDBOX END-TO-END TESTS (runs automatically when local MySQL is live!)
 // -----------------------------------------------------------------------------
 $pdo = null;
@@ -474,6 +511,73 @@ if ($isLiveMysql) {
             empty($rDisSkip['dispatched']) && ($rDisSkip['reason'] ?? '') === 'account_disabled'
             && empty($rWaInbSkip['dispatched']) && ($rWaInbSkip['reason'] ?? '') === 'handled_by_inbound_approval',
             'LIVE DB R10+R1: Disabled customer receives 0 transaction notices, and whatsapp_inbound receipts never double-notify'
+        );
+
+        // LIVE DB R10-POSTING-GATE (v223): Unposted invoice & suspended receipt MUST NOT notify OR alter balance until posted, then MUST notify ONCE with exact updated balance!
+        $unpostedInv = [
+            'id' => 'INV-SB-UNPOSTED-1',
+            'invoiceNo' => 'INV-SB-UNPOSTED-1',
+            'date' => $today,
+            'customerId' => 'CUST-SB-ACTIVE',
+            'customerName' => 'عميل نشط سيادي',
+            'paymentMethod' => 'credit',
+            'totalAmount' => 77000,
+            'grandTotal' => 77000,
+            'paidAmount' => 0,
+            'remainingAmount' => 77000,
+            'currency' => 'SDG',
+            'isPosted' => false,
+            'status' => 'pending'
+        ];
+        $suspendedRec = [
+            'id' => 'R-SB-SUSP-1',
+            'voucherNo' => 'R-SB-SUSP-1',
+            'date' => $today,
+            'fromAccount' => 'CUST-SB-ACTIVE',
+            'toAccount' => 'safe-001',
+            'amount' => 25000,
+            'amountLocal' => 25000,
+            'currency' => 'SDG',
+            'status' => 'suspended'
+        ];
+        $pdo->prepare("INSERT INTO sales_invoices (tenant_id, data) VALUES (?, ?)")
+            ->execute([$sbTid, json_encode($unpostedInv, JSON_UNESCAPED_UNICODE)]);
+        $pdo->prepare("INSERT INTO single_receipts (tenant_id, data) VALUES (?, ?)")
+            ->execute([$sbTid, json_encode($suspendedRec, JSON_UNESCAPED_UNICODE)]);
+
+        $rUnpInv = dispatchSovereignTransactionWhatsApp($pdo, $sbTid, 'sales_invoices', 'INV-SB-UNPOSTED-1', $unpostedInv, ['dry_run' => true]);
+        $rSuspRec = dispatchSovereignTransactionWhatsApp($pdo, $sbTid, 'single_receipts', 'R-SB-SUSP-1', $suspendedRec, ['dry_run' => true]);
+        $balWhileUnposted = buildDetailedAccountStatementForWhatsApp($pdo, $sbTidStr, 'customer', $custActive, [
+            'mode' => 'balance_only', 'returnStructured' => true, '_inside_statement_build' => true
+        ]);
+        waAssert(
+            empty($rUnpInv['dispatched']) && ($rUnpInv['reason'] ?? '') === 'unposted_awaiting_posting'
+            && empty($rSuspRec['dispatched']) && ($rSuspRec['reason'] ?? '') === 'unposted_awaiting_posting'
+            && abs((float)($balWhileUnposted['voucher_data']['net_balance_local'] ?? 0) - 100000.0) < 0.01,
+            'LIVE DB v223 PRE-POSTING GATE: Unposted invoice (77k) & suspended receipt (25k) send 0 WhatsApp notices AND leave live balance strictly at 100,000 SDG'
+        );
+
+        // Transition INV-SB-UNPOSTED-1 -> Officially Posted (mirrors posting-accounts.php?api=set_posted_batch)
+        $postedInv = $unpostedInv;
+        $postedInv['isPosted'] = true;
+        $postedInv['postedViaHub'] = true;
+        $postedInv['status'] = 'posted';
+        $pdo->prepare("UPDATE sales_invoices SET data = ? WHERE tenant_id = ?")
+            ->execute([json_encode($postedInv, JSON_UNESCAPED_UNICODE), $sbTid]);
+
+        $balAfterPost = buildDetailedAccountStatementForWhatsApp($pdo, $sbTidStr, 'customer', $custActive, [
+            'mode' => 'balance_only', 'returnStructured' => true, '_inside_statement_build' => true
+        ]);
+        $rPostNow = dispatchSovereignTransactionWhatsApp($pdo, $sbTid, 'sales_invoices', 'INV-SB-UNPOSTED-1', $postedInv, ['dry_run' => true, 'ignore_age' => true]);
+        $rPostDup = dispatchSovereignTransactionWhatsApp($pdo, $sbTid, 'sales_invoices', 'INV-SB-UNPOSTED-1', $postedInv, ['dry_run' => true, 'ignore_age' => true]);
+        waAssert(
+            abs((float)($balAfterPost['voucher_data']['net_balance_local'] ?? 0) - 177000.0) < 0.01
+            && !empty($rPostNow['dispatched']) && ($rPostNow['outbox_id'] ?? 0) > 0
+            && strpos((string)($rPostNow['message'] ?? ''), 'اعتماد وترحيل فاتورة مبيعات') !== false
+            && strpos((string)($rPostNow['message'] ?? ''), '177,000') !== false
+            && empty($rPostDup['dispatched']) && ($rPostDup['reason'] ?? '') === 'already_dispatched',
+            'LIVE DB v223 POST-TRANSITION: Flipping to Posted immediately updates balance to 177,000 SDG (suspended still excluded), dispatches ONE governed notice with 177,000 balance, and blocks duplicates',
+            'bal=' . ($balAfterPost['voucher_data']['net_balance_local'] ?? 'ERR') . ' disp=' . ($rPostNow['dispatched'] ? '1' : '0') . ' dup=' . ($rPostDup['reason'] ?? 'ERR')
         );
     } finally {
         $cleanupSandbox();

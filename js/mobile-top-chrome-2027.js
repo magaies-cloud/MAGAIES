@@ -27,15 +27,15 @@
   'use strict';
   if (window.MgMobileTopChrome) return;
 
-  // ── Sovereign Universal 13-Theme + Razor-Sharp Typography + v222 Memory & Cache Self-Healer for ALL 25+ Inner Mobile Screens ──
-  (function bootUnifiedInnerScreenDesignV222() {
+  // ── Sovereign Universal 13-Theme + Razor-Sharp Typography + v223 Memory & Cache Self-Healer for ALL 25+ Inner Mobile Screens ──
+  (function bootUnifiedInnerScreenDesignV223() {
     try {
-      if (localStorage.getItem('mg_ui_cache_ver') !== 'v222') {
-        localStorage.setItem('mg_ui_cache_ver', 'v222');
+      if (localStorage.getItem('mg_ui_cache_ver') !== 'v223') {
+        localStorage.setItem('mg_ui_cache_ver', 'v223');
         try { sessionStorage.removeItem('mg_sw_reloaded_ts'); } catch (_) {}
         if ('caches' in window) {
           caches.keys().then((ks) => {
-            ks.forEach((k) => { if (k.indexOf('v222') === -1) caches.delete(k); });
+            ks.forEach((k) => { if (k.indexOf('v223') === -1) caches.delete(k); });
           }).catch(() => {});
         }
         if ('serviceWorker' in navigator) {
@@ -50,7 +50,7 @@
         }
       }
       if ('serviceWorker' in navigator) {
-        (window.__mgSwRegPromise = navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v222', { scope: './', updateViaCache: 'none' }))
+        (window.__mgSwRegPromise = navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v223', { scope: './', updateViaCache: 'none' }))
           .then((r) => {
             if (r && r.waiting) { try { r.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {} }
             if (r) r.update().catch(() => {});
@@ -77,7 +77,7 @@
         const lk = document.createElement('link');
         lk.id = 'magaies-ophthalmic-ergo-css';
         lk.rel = 'stylesheet';
-        lk.href = 'css/ophthalmic-ergonomics-2027.css?v=2027_gold_v222';
+        lk.href = 'css/ophthalmic-ergonomics-2027.css?v=2027_gold_v223';
         head.appendChild(lk);
       }
       if (head && !document.getElementById('mgInnerScreensUnifiedV213Css') && !document.querySelector('link[href*="mobile-light-bold-2027.css"]')) {
@@ -2221,7 +2221,7 @@
     // Bootstrap Action Bridge, Wave 1 (UX/Auto-Draft), Wave 2 (Biometric), Wave 3 (Voice) & 7-Pillar Guardian HUD
     const waveMods = [
       ['sovereign-mobile-core-2027.js', 'js/sovereign-mobile-core-2027.js?v=2027_01_01_v218'],
-      ['mobile-master-data-2027.js', 'js/mobile-master-data-2027.js?v=2027_01_01_v222'],
+      ['mobile-master-data-2027.js', 'js/mobile-master-data-2027.js?v=2027_01_01_v223'],
       ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_01_01_v218'],
       ['mobile-worldclass-suite-2027.js', 'js/mobile-worldclass-suite-2027.js?v=2027_01_01_v218'],
       ['sovereign-biometric-guard-2027.js', 'js/sovereign-biometric-guard-2027.js?v=2027_12_27_gl21'],

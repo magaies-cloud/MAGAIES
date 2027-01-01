@@ -2945,14 +2945,18 @@ if ($resource === 'sync') {
                                     }
                                 } else {
                                     $isFin = in_array($table, ['sales_invoices', 'purchase_invoices', 'gl_entries', 'receipts', 'payments', 'journal_vouchers', 'single_receipts', 'single_payments', 'sales_returns', 'purchase_returns']);
+                                    $isWaTxTbl = in_array($table, ['sales_invoices', 'purchase_invoices', 'delivery_notes', 'single_receipts', 'receipts', 'single_payments', 'payments'], true);
                                     $isPartyTable = in_array($table, ['customers', 'suppliers'], true);
+                                    $waPostSelectCols = $isWaTxTbl
+                                        ? ", JSON_EXTRACT(data, '$.isPosted') AS old_is_posted, JSON_EXTRACT(data, '$.is_posted') AS old_is_posted_sn, JSON_UNQUOTE(JSON_EXTRACT(data, '$.status')) AS old_status, JSON_UNQUOTE(JSON_EXTRACT(data, '$.postingStatus')) AS old_posting_status, JSON_EXTRACT(data, '$.isDraft') AS old_is_draft, JSON_EXTRACT(data, '$.isProforma') AS old_is_proforma, JSON_EXTRACT(data, '$.isSuspended') AS old_is_suspended"
+                                        : "";
                                     try {
                                         if ($isFin) {
-                                            $stmtAll = $pdo->prepare("SELECT id, status_val, updated_at, COALESCE(JSON_EXTRACT(data, '$.id'), JSON_EXTRACT(data, '$.voucherNo'), JSON_EXTRACT(data, '$.invoiceNo'), JSON_EXTRACT(data, '$.receiptNo'), JSON_EXTRACT(data, '$.paymentNo'), JSON_EXTRACT(data, '$.jvNo')) as doc_id FROM `$table` WHERE tenant_id = ?");
+                                            $stmtAll = $pdo->prepare("SELECT id, status_val, updated_at{$waPostSelectCols}, COALESCE(JSON_EXTRACT(data, '$.id'), JSON_EXTRACT(data, '$.voucherNo'), JSON_EXTRACT(data, '$.invoiceNo'), JSON_EXTRACT(data, '$.receiptNo'), JSON_EXTRACT(data, '$.paymentNo'), JSON_EXTRACT(data, '$.jvNo')) as doc_id FROM `$table` WHERE tenant_id = ?");
                                         } elseif ($isPartyTable) {
                                             $stmtAll = $pdo->prepare("SELECT id, data, updated_at, COALESCE(JSON_EXTRACT(data, '$.id'), JSON_EXTRACT(data, '$.voucherNo'), JSON_EXTRACT(data, '$.invoiceNo'), JSON_EXTRACT(data, '$.receiptNo'), JSON_EXTRACT(data, '$.paymentNo'), JSON_EXTRACT(data, '$.jvNo')) as doc_id FROM `$table` WHERE tenant_id = ?");
                                         } else {
-                                            $stmtAll = $pdo->prepare("SELECT id, updated_at, COALESCE(JSON_EXTRACT(data, '$.id'), JSON_EXTRACT(data, '$.voucherNo'), JSON_EXTRACT(data, '$.invoiceNo'), JSON_EXTRACT(data, '$.receiptNo'), JSON_EXTRACT(data, '$.paymentNo'), JSON_EXTRACT(data, '$.jvNo')) as doc_id FROM `$table` WHERE tenant_id = ?");
+                                            $stmtAll = $pdo->prepare("SELECT id, updated_at{$waPostSelectCols}, COALESCE(JSON_EXTRACT(data, '$.id'), JSON_EXTRACT(data, '$.voucherNo'), JSON_EXTRACT(data, '$.invoiceNo'), JSON_EXTRACT(data, '$.receiptNo'), JSON_EXTRACT(data, '$.paymentNo'), JSON_EXTRACT(data, '$.jvNo')) as doc_id FROM `$table` WHERE tenant_id = ?");
                                         }
                                         $stmtAll->execute([$tenant_id]);
                                         $allRows = $stmtAll->fetchAll(PDO::FETCH_ASSOC);
@@ -3187,9 +3191,33 @@ if ($resource === 'sync') {
                                             $uId = $existingMap[$strRecordId]['id'];
                                             $updateSql .= "WHEN $uId THEN " . $pdo->quote($jsonData) . " ";
                                             $idsToUpdate[] = $uId;
+                                            // Atomic Posting Transition Hook (v223): If an unposted/pending doc transitions to OFFICIALLY POSTED via sync/push, dispatch official WhatsApp notice!
+                                            if ($isWaTxTbl && !$isExplicitDelete && file_exists(__DIR__ . '/api/inbound/governance_core.php')) {
+                                                require_once __DIR__ . '/api/inbound/governance_core.php';
+                                                if (function_exists('mgIsDocumentOfficiallyPosted') && mgIsDocumentOfficiallyPosted($record)) {
+                                                    $exRowMeta = $existingMap[$strRecordId];
+                                                    $oldSnap = [];
+                                                    $decodeJsonFlag = static function ($v) {
+                                                        if ($v === null || $v === '' || strtolower((string)$v) === 'null') return null;
+                                                        $d = json_decode((string)$v, true);
+                                                        return ($d !== null) ? $d : trim((string)$v, '"');
+                                                    };
+                                                    if (array_key_exists('old_is_posted', $exRowMeta)) $oldSnap['isPosted'] = $decodeJsonFlag($exRowMeta['old_is_posted']);
+                                                    if (array_key_exists('old_is_posted_sn', $exRowMeta)) $oldSnap['is_posted'] = $decodeJsonFlag($exRowMeta['old_is_posted_sn']);
+                                                    if (!empty($exRowMeta['old_status']) && strtolower((string)$exRowMeta['old_status']) !== 'null') $oldSnap['status'] = (string)$exRowMeta['old_status'];
+                                                    if (!empty($exRowMeta['old_posting_status']) && strtolower((string)$exRowMeta['old_posting_status']) !== 'null') $oldSnap['postingStatus'] = (string)$exRowMeta['old_posting_status'];
+                                                    if (!empty($exRowMeta['status_val'])) $oldSnap['status_val'] = (string)$exRowMeta['status_val'];
+                                                    if (array_key_exists('old_is_draft', $exRowMeta)) $oldSnap['isDraft'] = $decodeJsonFlag($exRowMeta['old_is_draft']);
+                                                    if (array_key_exists('old_is_proforma', $exRowMeta)) $oldSnap['isProforma'] = $decodeJsonFlag($exRowMeta['old_is_proforma']);
+                                                    if (array_key_exists('old_is_suspended', $exRowMeta)) $oldSnap['isSuspended'] = $decodeJsonFlag($exRowMeta['old_is_suspended']);
+                                                    if (!mgIsDocumentOfficiallyPosted($oldSnap)) {
+                                                        $waNewTxToNotify[] = ['table' => $table, 'doc_id' => $strRecordId, 'record' => $record, 'ignore_age' => true];
+                                                    }
+                                                }
+                                            }
                                         } else {
                                             $insertValues[] = "($tenant_id, " . $pdo->quote($jsonData) . ")";
-                                            if (in_array($table, ['sales_invoices', 'purchase_invoices', 'delivery_notes', 'single_receipts', 'receipts', 'single_payments', 'payments'], true) && !$isExplicitDelete) {
+                                            if ($isWaTxTbl && !$isExplicitDelete) {
                                                 $waNewTxToNotify[] = ['table' => $table, 'doc_id' => $strRecordId, 'record' => $record];
                                             }
                                         }
@@ -3247,16 +3275,26 @@ if ($resource === 'sync') {
                 } catch (Throwable $rtErr) {}
             }
 
-            // 📣 R10 SOVEREIGN SERVER-SIDE TRANSACTIONAL WHATSAPP NOTIFIER (Sales/Purchases/Delivery/Receipts/Payments)
+            // 📣 R10 SOVEREIGN SERVER-SIDE TRANSACTIONAL WHATSAPP NOTIFIER (Sales/Purchases/Delivery/Receipts/Payments — Posted-Only Gate v223)
             if (!empty($waNewTxToNotify) && empty($_SERVER['HTTP_X_FORWARDED_FROM_LOCAL']) && file_exists(__DIR__ . '/api/inbound/transaction_notifier.php')) {
                 try {
                     require_once __DIR__ . '/api/inbound/transaction_notifier.php';
                     if (function_exists('dispatchSovereignTransactionWhatsApp')) {
                         foreach (array_slice($waNewTxToNotify, 0, 12) as $txEv) {
-                            dispatchSovereignTransactionWhatsApp($pdo, (int)$tenant_id, $txEv['table'], $txEv['doc_id'], $txEv['record']);
+                            dispatchSovereignTransactionWhatsApp($pdo, (int)$tenant_id, $txEv['table'], $txEv['doc_id'], $txEv['record'], [
+                                'ignore_age' => !empty($txEv['ignore_age']),
+                                'async_shutdown' => true
+                            ]);
                         }
                     }
                 } catch (Throwable $waTxErr) {}
+            } elseif (empty($_SERVER['HTTP_X_FORWARDED_FROM_LOCAL']) && file_exists(__DIR__ . '/api/inbound/governance_core.php')) {
+                try {
+                    require_once __DIR__ . '/api/inbound/governance_core.php';
+                    if (function_exists('mgMaybeDrainWhatsAppOutboxAsync')) {
+                        mgMaybeDrainWhatsAppOutboxAsync($pdo, (int)$tenant_id, 60);
+                    }
+                } catch (Throwable $waDrErr) {}
             }
 
             // 🛡️ SOVEREIGN SANDBOX ISOLATION: Local XAMPP data NEVER mirrors to live cloud unless explicitly opted in via env
@@ -3445,14 +3483,26 @@ try {
                 $existingRow = $stmtEx->fetch(PDO::FETCH_ASSOC) ?: null;
             }
             checkFinancialRules($pdo, $tenant_id, $resource, $input, $existingRow);
+            $putOldRecForWa = null;
+            $isWaTxPut = in_array($resource, ['sales_invoices', 'purchase_invoices', 'delivery_notes', 'single_receipts', 'receipts', 'single_payments', 'payments'], true);
             if (function_exists('erpGovernDocWrite') && isset(ERP_GOV_DOC_TABLES[$resource])) {
                 $stGovP = $pdo->prepare("SELECT data FROM `$resource` WHERE tenant_id = :tid AND (id = :id OR JSON_EXTRACT(data, '$.id') = :id_json) LIMIT 1");
                 $stGovP->execute(['tid' => $tenant_id, 'id' => $id, 'id_json' => $id]);
                 $govOldRaw = $stGovP->fetchColumn();
                 if ($govOldRaw !== false) {
-                    $gPut = erpGovernDocWrite($pdo, (int)$tenant_id, $resource, json_decode((string)$govOldRaw, true) ?: null, is_array($input) ? $input : [], (string)$id);
+                    $putOldRecForWa = json_decode((string)$govOldRaw, true) ?: null;
+                    $gPut = erpGovernDocWrite($pdo, (int)$tenant_id, $resource, $putOldRecForWa, is_array($input) ? $input : [], (string)$id);
                     if (empty($gPut['ok'])) jsonResponse(['error' => $gPut['reason'], 'governance_blocked' => true, 'kind' => $gPut['kind']], 403);
                 }
+            } elseif ($isWaTxPut) {
+                try {
+                    $stPutOld = $pdo->prepare("SELECT data FROM `$resource` WHERE tenant_id = :tid AND (id = :id OR JSON_EXTRACT(data, '$.id') = :id_json) LIMIT 1");
+                    $stPutOld->execute(['tid' => $tenant_id, 'id' => $id, 'id_json' => $id]);
+                    $putOldRaw = $stPutOld->fetchColumn();
+                    if ($putOldRaw !== false) {
+                        $putOldRecForWa = json_decode((string)$putOldRaw, true) ?: null;
+                    }
+                } catch (Throwable $ePutOld) {}
             }
 
             if (!isset($input['createdBy']) && !empty($userId)) {
@@ -3469,6 +3519,21 @@ try {
                         $crudRtSeq = mgRtPublishMutation($pdo, (int)$tenant_id, $resource, (string)$id, 'update', '', (string)($userId ?? ''));
                     }
                 } catch (Throwable $rtErr) {}
+            }
+            // Atomic Posting Transition Hook (v223): Dispatch WhatsApp notice if PUT transitions doc from unposted -> officially posted
+            if ($isWaTxPut && is_array($input) && empty($input['deleted']) && empty($input['isDeleted']) && file_exists(__DIR__ . '/api/inbound/transaction_notifier.php')) {
+                try {
+                    require_once __DIR__ . '/api/inbound/transaction_notifier.php';
+                    if (function_exists('mgIsDocumentOfficiallyPosted') && function_exists('dispatchSovereignTransactionWhatsApp')) {
+                        $wasPostedPut = is_array($putOldRecForWa) ? mgIsDocumentOfficiallyPosted($putOldRecForWa) : false;
+                        if (!$wasPostedPut && mgIsDocumentOfficiallyPosted($input)) {
+                            dispatchSovereignTransactionWhatsApp($pdo, (int)$tenant_id, $resource, (string)($input['id'] ?? $id), $input, [
+                                'ignore_age' => true,
+                                'async_shutdown' => true
+                            ]);
+                        }
+                    }
+                } catch (Throwable $waPutErr) {}
             }
             jsonResponse(["success" => true, "id" => $id, "sync_seq" => $crudRtSeq, "data" => $input]);
             break;

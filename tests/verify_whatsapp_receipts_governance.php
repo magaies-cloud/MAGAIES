@@ -563,6 +563,19 @@ assertCheck(
     'v222 Desktop master-data-core.js sends Bearer auth + avoids double-send; Mobile mobile-master-data-2027.js surfaces welcome dispatch toast'
 );
 
+// Unit Test 9: Atomic Posting-Gated WhatsApp Governance & Self-Healing Outbox Drain (v223)
+$govSpecV223 = getWhatsAppGovernanceContractSpec();
+assertCheck(
+    function_exists('mgIsDocumentOfficiallyPosted')
+    && function_exists('mgMaybeDrainWhatsAppOutboxAsync')
+    && !empty($govSpecV223['posting_gate_enforced'])
+    && !empty($govSpecV223['self_healing_outbox_drain'])
+    && mgIsDocumentOfficiallyPosted(['isPosted' => false, 'status' => 'pending']) === false
+    && mgIsDocumentOfficiallyPosted(['status' => 'suspended']) === false
+    && mgIsDocumentOfficiallyPosted(['isPosted' => true, 'status' => 'posted']) === true,
+    'v223 Canonical posting gate (mgIsDocumentOfficiallyPosted) and self-healing outbox drain (mgMaybeDrainWhatsAppOutboxAsync) verified'
+);
+
 echo "\n=======================================================\n";
 echo "Backend Suite Result: {$passed} PASSED, {$failed} FAILED\n";
 if ($failed > 0) {

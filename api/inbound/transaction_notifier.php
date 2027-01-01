@@ -198,13 +198,13 @@ if (!function_exists('mgWaTxSupportedTables')) {
         }
 
         $headerMap = [
-            'sales_invoices'    => ['icon' => '🧾', 'title' => 'إشعار فاتورة مبيعات معتمدة'],
-            'purchase_invoices' => ['icon' => '📦', 'title' => 'إشعار فاتورة مشتريات معتمدة'],
-            'delivery_notes'    => ['icon' => '🚚', 'title' => 'إشعار إذن تسليم بضائع'],
-            'single_receipts'   => ['icon' => '🟢', 'title' => 'إشعار سند استلام مالي (قبض)'],
-            'receipts'          => ['icon' => '🟢', 'title' => 'إشعار سند استلام مالي (قبض)'],
-            'single_payments'   => ['icon' => '🔴', 'title' => 'إشعار سند صرف مالي (دفع)'],
-            'payments'          => ['icon' => '🔴', 'title' => 'إشعار سند صرف مالي (دفع)'],
+            'sales_invoices'    => ['icon' => '🧾', 'title' => 'إشعار اعتماد وترحيل فاتورة مبيعات'],
+            'purchase_invoices' => ['icon' => '📦', 'title' => 'إشعار اعتماد وترحيل فاتورة مشتريات'],
+            'delivery_notes'    => ['icon' => '🚚', 'title' => 'إشعار اعتماد إذن تسليم بضائع'],
+            'single_receipts'   => ['icon' => '🟢', 'title' => 'إشعار اعتماد وترحيل سند استلام مالي (قبض)'],
+            'receipts'          => ['icon' => '🟢', 'title' => 'إشعار اعتماد وترحيل سند استلام مالي (قبض)'],
+            'single_payments'   => ['icon' => '🔴', 'title' => 'إشعار اعتماد وترحيل سند صرف مالي (دفع)'],
+            'payments'          => ['icon' => '🔴', 'title' => 'إشعار اعتماد وترحيل سند صرف مالي (دفع)'],
         ];
         $hdr = $headerMap[$table] ?? ['icon' => '📋', 'title' => 'إشعار حركة حساب مالية'];
 
@@ -282,16 +282,10 @@ if (!function_exists('mgWaTxSupportedTables')) {
             return ['dispatched' => false, 'reason' => 'deleted_record'];
         }
 
-        // Skip non-binding drafts, proformas, quotes, cancelled docs
-        $stLower = strtolower(trim((string)($record['status'] ?? '')));
-        $typeLower = strtolower(trim((string)($record['saleType'] ?? ($record['type'] ?? ''))));
+        // Atomic Posting Gate (v223): STRICTLY block unposted, pending, suspended, draft, proforma, or cancelled docs BEFORE lock acquisition!
         $docNoRaw = trim((string)($record['invoiceNo'] ?? $record['voucherNo'] ?? $record['receiptNo'] ?? $record['paymentNo'] ?? $record['deliveryNo'] ?? $docId));
-        $docNoUp = strtoupper($docNoRaw);
-        if (!empty($record['isProforma']) || !empty($record['isDraft'])
-            || in_array($stLower, ['proforma', 'preliminary', 'draft', 'cancelled', 'canceled', 'voided', 'void'], true)
-            || in_array($typeLower, ['proforma', 'preliminary', 'draft'], true)
-            || strpos($docNoUp, 'PRE-') === 0 || strpos($docNoUp, 'PRO-') === 0) {
-            return ['dispatched' => false, 'reason' => 'non_binding_draft'];
+        if (!mgIsDocumentOfficiallyPosted($record)) {
+            return ['dispatched' => false, 'reason' => 'unposted_awaiting_posting'];
         }
 
         // Prevent double notification for WhatsApp inbound bank receipts (already notified by sendConsolidatedApprovalWhatsAppNotification)
@@ -375,6 +369,12 @@ if (!function_exists('mgWaTxSupportedTables')) {
             $curBal = -$curBal; // Normalize to net-debit convention
         }
         $balUsd = 0.0;
+        if (!function_exists('buildDetailedAccountStatementForWhatsApp') && file_exists(__DIR__ . '/../inbound_receipts.php')) {
+            if (!defined('INBOUND_RECEIPTS_LIB_ONLY')) {
+                define('INBOUND_RECEIPTS_LIB_ONLY', true);
+            }
+            @require_once __DIR__ . '/../inbound_receipts.php';
+        }
         if (function_exists('buildDetailedAccountStatementForWhatsApp')) {
             try {
                 $balRes = buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, $partyObj, [
@@ -429,35 +429,57 @@ if (!function_exists('mgWaTxSupportedTables')) {
 
         $isDryRun = !empty($opts['dry_run']) || (getenv('MAGAIEES_DRY_RUN') === '1');
         $sentNow = false;
+        $useAsyncShutdown = !empty($opts['async_shutdown']) && PHP_SAPI !== 'cli';
         if (!$isDryRun && $outboxId > 0 && function_exists('curl_init')) {
-            $usedSlot = 0;
-            $lastErr = 'wa_service_unreachable';
-            for ($slot = 1; $slot <= 4; $slot++) {
-                $uid = 'wa_tenant_' . $tenantId . ($slot > 1 ? ('_' . $slot) : '');
-                $payload = json_encode(['userId' => $uid, 'phone' => $cleanPhone, 'message' => $msgText], JSON_UNESCAPED_UNICODE);
-                $ch = @curl_init('http://127.0.0.1:3001/wa/send');
-                if (!$ch) break;
-                curl_setopt_array($ch, [
-                    CURLOPT_POST => true,
-                    CURLOPT_POSTFIELDS => $payload,
-                    CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Content-Length: ' . strlen($payload)],
-                    CURLOPT_RETURNTRANSFER => true,
-                    CURLOPT_CONNECTTIMEOUT => 1,
-                    CURLOPT_TIMEOUT => 3,
-                ]);
-                $resp = @curl_exec($ch);
-                $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                @curl_close($ch);
-                $dec = is_string($resp) ? json_decode($resp, true) : null;
-                if ($httpCode === 200 && (!empty($dec['success']) || !empty($dec['ok']))) {
-                    $sentNow = true;
-                    $usedSlot = $slot;
-                    $lastErr = '';
-                    break;
+            $deliverFn = function () use ($pdo, $tenantId, $outboxId, $cleanPhone, $msgText, &$sentNow) {
+                $usedSlot = 0;
+                $lastErr = 'wa_service_unreachable';
+                for ($slot = 1; $slot <= 4; $slot++) {
+                    $uid = 'wa_tenant_' . $tenantId . ($slot > 1 ? ('_' . $slot) : '');
+                    $payload = json_encode(['userId' => $uid, 'phone' => $cleanPhone, 'message' => $msgText], JSON_UNESCAPED_UNICODE);
+                    $ch = @curl_init('http://127.0.0.1:3001/wa/send');
+                    if (!$ch) break;
+                    curl_setopt_array($ch, [
+                        CURLOPT_POST => true,
+                        CURLOPT_POSTFIELDS => $payload,
+                        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Content-Length: ' . strlen($payload)],
+                        CURLOPT_RETURNTRANSFER => true,
+                        CURLOPT_CONNECTTIMEOUT => 1,
+                        CURLOPT_TIMEOUT => 3,
+                    ]);
+                    $resp = @curl_exec($ch);
+                    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                    @curl_close($ch);
+                    $dec = is_string($resp) ? json_decode($resp, true) : null;
+                    if ($httpCode === 200 && (!empty($dec['success']) || !empty($dec['ok']))) {
+                        $sentNow = true;
+                        $usedSlot = $slot;
+                        $lastErr = '';
+                        break;
+                    }
+                    $lastErr = 'HTTP ' . $httpCode;
                 }
-                $lastErr = 'HTTP ' . $httpCode;
+                recordWhatsAppOutboxResult($pdo, $outboxId, $sentNow, $usedSlot, $lastErr);
+            };
+            if ($useAsyncShutdown) {
+                register_shutdown_function(function () use ($deliverFn) {
+                    @ignore_user_abort(true);
+                    @set_time_limit(20);
+                    try {
+                        if (function_exists('finishClientResponseEarly')) {
+                            finishClientResponseEarly();
+                        } elseif (function_exists('fastcgi_finish_request')) {
+                            @fastcgi_finish_request();
+                        }
+                        $deliverFn();
+                    } catch (Throwable $eAs) {}
+                });
+            } else {
+                $deliverFn();
             }
-            recordWhatsAppOutboxResult($pdo, $outboxId, $sentNow, $usedSlot, $lastErr);
+            if (function_exists('mgMaybeDrainWhatsAppOutboxAsync')) {
+                mgMaybeDrainWhatsAppOutboxAsync($pdo, $tenantId, 60);
+            }
         }
 
         logGovernanceAuditEvent($pdo, $tenantId, 'tx_auto_notified', [

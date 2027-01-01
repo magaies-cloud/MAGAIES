@@ -58,7 +58,9 @@ function getWhatsAppGovernanceContractSpec(): array {
         'disabled_stops_all_services' => true,
         'bourse_codes_interval_days' => 15,
         'official_portal_url' => 'https://elsajana.com',
-        'server_side_tx_auto_notify' => true
+        'server_side_tx_auto_notify' => true,
+        'posting_gate_enforced' => true,
+        'self_healing_outbox_drain' => true
     ];
 }
 
@@ -97,6 +99,91 @@ function isAccountReceiptIntakeDisabled(array $entityObj, array $policy = []): b
         return true;
     }
     return false;
+}
+
+/**
+ * R10+R6 Single Source of Truth: Is this financial document OFFICIALLY POSTED (`مرحل ومعتمد`)?
+ * Strictly returns FALSE for any unposted, pending, suspended, held, draft, proforma,
+ * cancelled, void, rejected, or deleted document so that BEFORE posting:
+ *   1. ZERO WhatsApp transaction notifications are sent to the customer/supplier
+ *   2. ZERO unposted movements appear in or affect WhatsApp balance (`ر`), statement (`ك`), or daily (`ي`)
+ * Standard immediately-posted ERP documents that omit `isPosted`/`status` remain TRUE.
+ */
+function mgIsDocumentOfficiallyPosted(array $rec): bool {
+    if (!empty($rec['deleted']) || !empty($rec['isDeleted'])) {
+        return false;
+    }
+
+    $explicitlyPostedTrue = false;
+    foreach (['isPosted', 'is_posted', 'posted'] as $flagKey) {
+        if (array_key_exists($flagKey, $rec) && $rec[$flagKey] !== null && $rec[$flagKey] !== '') {
+            $val = $rec[$flagKey];
+            if ($val === false || $val === 0) {
+                return false;
+            }
+            if ($val === true || $val === 1) {
+                $explicitlyPostedTrue = true;
+                continue;
+            }
+            if (is_string($val)) {
+                $vLow = strtolower(trim($val));
+                if (in_array($vLow, ['0', 'false', 'no', 'off', 'unposted', 'pending', 'draft', 'null'], true)) {
+                    return false;
+                }
+                if (in_array($vLow, ['1', 'true', 'yes', 'posted'], true)) {
+                    $explicitlyPostedTrue = true;
+                }
+            }
+        }
+    }
+
+    foreach (['isDraft', 'is_draft', 'isProforma', 'is_proforma', 'isSuspended', 'is_suspended', 'isHeld', 'is_held', 'isParked', 'is_parked', 'isPending', 'is_pending', 'isCancelled', 'is_cancelled', 'isVoid', 'is_void'] as $nbFlag) {
+        if (!empty($rec[$nbFlag])) {
+            return false;
+        }
+    }
+
+    $hardUnpostedStatuses = [
+        'unposted', 'not_posted', 'pending_posting', 'pending_approval',
+        'awaiting_posting', 'awaiting_approval', 'awaiting_review', 'review', 'review_first',
+        'draft', 'proforma', 'preliminary', 'quote', 'quotation', 'estimate',
+        'suspended', 'held', 'hold', 'parked', 'staged', 'temp', 'temporary',
+        'cancelled', 'canceled', 'void', 'voided', 'rejected', 'deleted',
+        'معلق', 'موقوف', 'غير مرحل', 'غير معتمد', 'قيد المراجعة',
+        'بانتظار الترحيل', 'بانتظار الاعتماد', 'مسودة', 'مؤقت', 'ملغي', 'ملغى', 'مرفوض', 'عرض سعر', 'فاتورة مبدئية'
+    ];
+    foreach (['postingStatus', 'posting_status', 'approvalStatus', 'approval_status'] as $pKey) {
+        if (isset($rec[$pKey]) && is_scalar($rec[$pKey])) {
+            $pVal = mb_strtolower(trim((string)$rec[$pKey]), 'UTF-8');
+            if ($pVal !== '' && ($pVal === 'pending' || $pVal === 'قيد الانتظار' || in_array($pVal, $hardUnpostedStatuses, true))) {
+                return false;
+            }
+        }
+    }
+    foreach (['status', 'status_val'] as $stKey) {
+        if (isset($rec[$stKey]) && is_scalar($rec[$stKey])) {
+            $stVal = mb_strtolower(trim((string)$rec[$stKey]), 'UTF-8');
+            if ($stVal === '') continue;
+            if (in_array($stVal, $hardUnpostedStatuses, true)) {
+                return false;
+            }
+            if (($stVal === 'pending' || $stVal === 'قيد الانتظار') && !$explicitlyPostedTrue) {
+                return false;
+            }
+        }
+    }
+
+    $typeLow = mb_strtolower(trim((string)($rec['saleType'] ?? ($rec['type'] ?? ''))), 'UTF-8');
+    if (in_array($typeLow, ['proforma', 'preliminary', 'draft', 'quote', 'quotation', 'عرض سعر', 'مبدئية'], true)) {
+        return false;
+    }
+
+    $docNoUp = strtoupper(trim((string)($rec['invoiceNo'] ?? $rec['voucherNo'] ?? $rec['receiptNo'] ?? $rec['paymentNo'] ?? $rec['deliveryNo'] ?? $rec['id'] ?? '')));
+    if (strpos($docNoUp, 'PRE-') === 0 || strpos($docNoUp, 'PRO-') === 0 || strpos($docNoUp, 'DRAFT-') === 0) {
+        return false;
+    }
+
+    return true;
 }
 
 /**
@@ -843,6 +930,42 @@ function processDueWhatsAppOutboxMessages(PDO $pdo, $tenantId = null, int $limit
 }
 
 /**
+ * Self-Healing Zero-Cron Outbox Auto-Drain (v223):
+ * Throttled per-tenant (default every 60s) via lock stamp, runs ONLY post-response in
+ * `register_shutdown_function` so welcome & posted-transaction notices NEVER stall in
+ * `retry_pending` even if Baileys briefly reconnects and no external cron job is installed.
+ */
+function mgMaybeDrainWhatsAppOutboxAsync(?PDO $pdo, int $tenantId, int $cooldownSeconds = 60): bool {
+    static $registered = [];
+    if (!$pdo || $tenantId <= 0 || PHP_SAPI === 'cli' || getenv('MAGAIEES_DRY_RUN') === '1' || !function_exists('curl_init')) {
+        return false;
+    }
+    if (!empty($registered[$tenantId])) {
+        return false;
+    }
+    $cool = max(15, $cooldownSeconds);
+    $stampFile = sys_get_temp_dir() . '/mg_wa_outbox_drain_t' . $tenantId . '.stamp';
+    if (is_file($stampFile) && (time() - (int)@filemtime($stampFile)) < $cool) {
+        return false;
+    }
+    @file_put_contents($stampFile, (string)time());
+    $registered[$tenantId] = true;
+    register_shutdown_function(function () use ($pdo, $tenantId) {
+        @ignore_user_abort(true);
+        @set_time_limit(20);
+        try {
+            if (function_exists('finishClientResponseEarly')) {
+                finishClientResponseEarly();
+            } elseif (function_exists('fastcgi_finish_request')) {
+                @fastcgi_finish_request();
+            }
+            processDueWhatsAppOutboxMessages($pdo, (string)$tenantId, 10);
+        } catch (Throwable $eDrain) {}
+    });
+    return true;
+}
+
+/**
  * Sovereign Universal Server-Side Royal Welcome Dispatcher (v222).
  * Invoked automatically from api/save_master_data.php after committing a NEW customer/supplier
  * (or first-time phone addition on an existing record) across ALL screens:
@@ -1046,6 +1169,9 @@ function dispatchRoyalEntityWelcomeServerSide(PDO $pdo, int $tenantId, array $pa
                     recordWhatsAppOutboxResult($pdo, $outboxId, false, 0, $eSh->getMessage());
                 }
             });
+            if (function_exists('mgMaybeDrainWhatsAppOutboxAsync')) {
+                mgMaybeDrainWhatsAppOutboxAsync($pdo, $tenantId, 60);
+            }
         }
 
         return [

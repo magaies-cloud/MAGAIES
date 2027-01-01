@@ -59,7 +59,12 @@ if (isset($_GET['api']) && ($_GET['api'] === 'set_posted_batch' || $_GET['api'] 
     $payload = json_decode(file_get_contents('php://input'), true) ?: [];
     $items = is_array($payload['items'] ?? null) ? $payload['items'] : [];
     $updated = 0;
+    $waNotified = 0;
+    $newlyPostedForWa = [];
     $nowMs = (int)round(microtime(true) * 1000);
+    if (file_exists(__DIR__ . '/api/inbound/transaction_notifier.php')) {
+        @require_once __DIR__ . '/api/inbound/transaction_notifier.php';
+    }
     if ($pdo && $items) {
         $byTbl = [];
         foreach ($items as $it) {
@@ -72,6 +77,7 @@ if (isset($_GET['api']) && ($_GET['api'] === 'set_posted_batch' || $_GET['api'] 
                 if ($rf !== '') $byTbl[$tbl][$rf] = $isP;
             }
         }
+        $waTxTbls = function_exists('mgWaTxSupportedTables') ? mgWaTxSupportedTables() : ['sales_invoices', 'purchase_invoices', 'delivery_notes', 'single_receipts', 'receipts', 'single_payments', 'payments'];
         foreach ($byTbl as $tbl => $refMap) {
             try {
                 $stRows = $pdo->prepare("SELECT id, data FROM `{$tbl}` WHERE tenant_id = ?");
@@ -88,17 +94,40 @@ if (isset($_GET['api']) && ($_GET['api'] === 'set_posted_batch' || $_GET['api'] 
                     $matched = null;
                     foreach ($keys as $k) { if (array_key_exists($k, $refMap)) { $matched = $refMap[$k]; break; } }
                     if ($matched === null) continue;
+                    $wasOfficiallyPosted = function_exists('mgIsDocumentOfficiallyPosted') ? mgIsDocumentOfficiallyPosted($d) : (!isset($d['isPosted']) || $d['isPosted'] !== false);
                     $d['isPosted'] = $matched;
                     $d['postedViaHub'] = $matched;
                     $d['status'] = $matched ? 'posted' : 'pending';
                     $d['updatedAtMs'] = $nowMs;
                     $upd->execute([json_encode($d, JSON_UNESCAPED_UNICODE), $r['id'], $activeTid]);
                     $updated++;
+                    // Atomic Posting Gate (v223): Dispatch WhatsApp ONLY when transitioning Unposted -> Officially Posted (NEVER on unpost!)
+                    if ($matched && !$wasOfficiallyPosted && in_array($tbl, $waTxTbls, true)) {
+                        $docRefId = trim((string)($d['id'] ?? $d['invoiceNo'] ?? $d['voucherNo'] ?? $d['receiptNo'] ?? $d['paymentNo'] ?? $r['id']));
+                        $newlyPostedForWa[] = ['table' => $tbl, 'doc_id' => $docRefId, 'record' => $d];
+                    }
                 }
             } catch (Exception $e) {}
         }
+        // Dispatch post-commit WhatsApp approval/posting notices with live posted-only balance
+        if (!empty($newlyPostedForWa) && function_exists('dispatchSovereignTransactionWhatsApp')) {
+            foreach (array_slice($newlyPostedForWa, 0, 25) as $pEv) {
+                try {
+                    $wRes = dispatchSovereignTransactionWhatsApp($pdo, (int)$activeTid, $pEv['table'], $pEv['doc_id'], $pEv['record'], [
+                        'ignore_age' => true,
+                        'async_shutdown' => true
+                    ]);
+                    if (!empty($wRes['dispatched'])) {
+                        $waNotified++;
+                    }
+                } catch (Throwable $eWaP) {}
+            }
+        }
+        if (function_exists('mgMaybeDrainWhatsAppOutboxAsync')) {
+            mgMaybeDrainWhatsAppOutboxAsync($pdo, (int)$activeTid, 60);
+        }
     }
-    echo json_encode(['success' => true, 'updated' => $updated], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => true, 'updated' => $updated, 'wa_notified' => $waNotified], JSON_UNESCAPED_UNICODE);
     exit;
 }
 if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() === 0 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); } ?>

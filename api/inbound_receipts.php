@@ -134,6 +134,9 @@ $uploadDir = __DIR__ . '/../uploads/receipts_inbox/' . $activeTenantId . '/';
 if (!is_dir($uploadDir)) {
     @mkdir($uploadDir, 0777, true);
 }
+if (function_exists('mgMaybeDrainWhatsAppOutboxAsync')) {
+    mgMaybeDrainWhatsAppOutboxAsync($pdo, (int)$activeTenantId, 60);
+}
 } // end !INBOUND_RECEIPTS_LIB_ONLY bootstrap
 
 function isLocalInboundLaptopEnv() {
@@ -7171,7 +7174,7 @@ function _buildDetailedAccountStatementForWhatsAppImpl($pdo, $tenantId, $entityT
         $costCenter = $jsStrOr($v['costCenter'] ?? null, 'بدون مركز');
         $vCurrency = $jsStrOr($v['currency'] ?? null, 'SDG');
         $time = $jsStrOr($v['time'] ?? null, $timeNow);
-        $isPosted = !isset($v['isPosted']) || $v['isPosted'] !== false;
+        $isPosted = mgIsDocumentOfficiallyPosted($v);
 
         $rate = $parseNum($v['rate'] ?? 1);
         $effRate = $getEffectiveRate($v, $rate);
@@ -7279,7 +7282,7 @@ function _buildDetailedAccountStatementForWhatsAppImpl($pdo, $tenantId, $entityT
         $costCenter = $jsStrOr($v['costCenter'] ?? null, 'بدون مركز');
         $vCurrency = $jsStrOr($v['currency'] ?? null, 'SDG');
         $time = $jsStrOr($v['time'] ?? null, $timeNow);
-        $isPosted = !isset($v['isPosted']) || $v['isPosted'] !== false;
+        $isPosted = mgIsDocumentOfficiallyPosted($v);
 
         $rate = $parseNum($v['rate'] ?? 1);
         $effRate = $getEffectiveRate($v, $rate);
@@ -7400,7 +7403,7 @@ function _buildDetailedAccountStatementForWhatsAppImpl($pdo, $tenantId, $entityT
         $costCenter = $jsStrOr($v['costCenter'] ?? null, 'بدون مركز');
         $vCurrency = $jsStrOr($v['currency'] ?? null, 'SDG');
         $time = $jsStrOr($v['time'] ?? null, $timeNow);
-        $isPosted = !isset($v['isPosted']) || $v['isPosted'] !== false;
+        $isPosted = mgIsDocumentOfficiallyPosted($v);
         $mainAcc = $resolveAccount($jsStrOr($v['toAccount'] ?? null, $v['mainAccount'] ?? null, $v['depositAccount'] ?? null, 'safe-001'), 'safe-001');
         $vNo = (string)($v['voucherNo'] ?? '');
         $vId = (string)($v['id'] ?? '');
@@ -7587,7 +7590,7 @@ function _buildDetailedAccountStatementForWhatsAppImpl($pdo, $tenantId, $entityT
         $costCenter = $jsStrOr($v['costCenter'] ?? null, 'بدون مركز');
         $vCurrency = $jsStrOr($v['currency'] ?? null, 'SDG');
         $time = $jsStrOr($v['time'] ?? null, $timeNow);
-        $isPosted = !isset($v['isPosted']) || $v['isPosted'] !== false;
+        $isPosted = mgIsDocumentOfficiallyPosted($v);
         $mainAcc = $resolveAccount($jsStrOr($v['fromAccount'] ?? null, $v['mainAccount'] ?? null, $v['withdrawalAccount'] ?? null, 'safe-001'), 'safe-001');
         $vNo = (string)($v['voucherNo'] ?? '');
         $vId = (string)($v['id'] ?? '');
@@ -7755,7 +7758,7 @@ function _buildDetailedAccountStatementForWhatsAppImpl($pdo, $tenantId, $entityT
     foreach ($jvs as $v) {
         if (empty($v['lines']) || !is_array($v['lines'])) continue;
         $time = $jsStrOr($v['time'] ?? null, $timeNow);
-        $isPosted = !isset($v['isPosted']) || $v['isPosted'] !== false;
+        $isPosted = mgIsDocumentOfficiallyPosted($v);
         foreach ($v['lines'] as $line) {
             if (!is_array($line)) continue;
             $costCenter = $jsStrOr($line['costCenter'] ?? null, $v['costCenter'] ?? null, 'بدون مركز');
@@ -7814,7 +7817,7 @@ function _buildDetailedAccountStatementForWhatsAppImpl($pdo, $tenantId, $entityT
         $time = $jsStrOr($inv['time'] ?? null, $timeNow);
         $refNo = $jsStrOr($inv['invoiceNo'] ?? null, $inv['id'] ?? null);
         $customerAcct = $jsStrOr($inv['customerId'] ?? null, $inv['customer'] ?? null);
-        $isPosted = !isset($inv['isPosted']) || $inv['isPosted'] !== false;
+        $isPosted = mgIsDocumentOfficiallyPosted($inv);
         $rate = $parseNum($inv['exchangeRate'] ?? 1);
         $effRate = $getEffectiveRate($inv, $rate);
         $isBaseSDG = ($vCurrency === 'SDG');
@@ -8007,7 +8010,7 @@ function _buildDetailedAccountStatementForWhatsAppImpl($pdo, $tenantId, $entityT
         $time = $jsStrOr($inv['time'] ?? null, $timeNow);
         $refNo = $jsStrOr($inv['invoiceNo'] ?? null, $inv['id'] ?? null);
         $supplierAcct = $resolveAccount($jsStrOr($inv['supplierId'] ?? null, $inv['supplier'] ?? null, $inv['customer'] ?? null, 'supp-001'));
-        $isPosted = !isset($inv['isPosted']) || $inv['isPosted'] !== false;
+        $isPosted = mgIsDocumentOfficiallyPosted($inv);
         $rate = $parseNum($inv['exchangeRate'] ?? 1);
         $effRate = $getEffectiveRate($inv, $rate);
         $isBaseSDG = ($vCurrency === 'SDG');
@@ -8122,7 +8125,7 @@ function _buildDetailedAccountStatementForWhatsAppImpl($pdo, $tenantId, $entityT
     $filtered = [];
     $seqIdx = 0;
     foreach ($txns as $t) {
-        if (isset($t['isPosted']) && $t['isPosted'] === false) {
+        if (empty($t['isPosted'])) {
             continue;
         }
         $tAcc = trim((string)($t['account'] ?? ''));
