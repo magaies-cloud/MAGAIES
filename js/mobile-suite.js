@@ -5088,6 +5088,58 @@ window.SuiteSalesPOS = {
         }
       },
 
+      _startAcousticFocusShield() {
+        try {
+          if (this._acousticFocusStream || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') return;
+          navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: { ideal: true },
+              noiseSuppression: { ideal: true },
+              autoGainControl: { ideal: true },
+              channelCount: { ideal: 1 }
+            }
+          }).then((stream) => {
+            if (!this.isVoiceListening) {
+              stream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
+              return;
+            }
+            this._acousticFocusStream = stream;
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              const ctx = new AudioCtx();
+              const src = ctx.createMediaStreamSource(stream);
+              const hp = ctx.createBiquadFilter();
+              hp.type = 'highpass';
+              hp.frequency.value = 95;
+              const lp = ctx.createBiquadFilter();
+              lp.type = 'lowpass';
+              lp.frequency.value = 3400;
+              const analyser = ctx.createAnalyser();
+              analyser.fftSize = 256;
+              src.connect(hp);
+              hp.connect(lp);
+              lp.connect(analyser);
+              this._acousticAudioCtx = ctx;
+              this._acousticAnalyser = analyser;
+            }
+          }).catch(() => {});
+        } catch (_) {}
+      },
+
+      _stopAcousticFocusShield() {
+        try {
+          if (this._acousticFocusStream) {
+            this._acousticFocusStream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
+            this._acousticFocusStream = null;
+          }
+          if (this._acousticAudioCtx) {
+            try { this._acousticAudioCtx.close(); } catch (_) {}
+            this._acousticAudioCtx = null;
+          }
+          this._acousticAnalyser = null;
+        } catch (_) {}
+      },
+
       toggleVoiceFeed() {
         // Close mobile keyboard immediately so user can speak comfortably
         try { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); } catch (_) {}
@@ -5116,10 +5168,12 @@ window.SuiteSalesPOS = {
         try {
           this._manualStopVoice = false;
           this._pendingInterimVoice = '';
+          this._startAcousticFocusShield();
           this.voiceRecognitionInstance = new SpeechRec();
           this.voiceRecognitionInstance.lang = 'ar-SA';
           this.voiceRecognitionInstance.continuous = true;
           this.voiceRecognitionInstance.interimResults = true;
+          this.voiceRecognitionInstance.maxAlternatives = 1;
 
           this.voiceRecognitionInstance.onstart = () => {
             this.isVoiceListening = true;
@@ -5141,8 +5195,15 @@ window.SuiteSalesPOS = {
             let interim = '';
             let finalChunk = '';
             for (let i = evt.resultIndex; i < evt.results.length; ++i) {
-              if (evt.results[i].isFinal) finalChunk += ' ' + evt.results[i][0].transcript;
-              else interim += ' ' + evt.results[i][0].transcript;
+              const alt = evt.results[i][0];
+              if (!alt || !alt.transcript) continue;
+              const conf = typeof alt.confidence === 'number' ? alt.confidence : 0;
+              if (evt.results[i].isFinal) {
+                if (conf > 0 && conf < 0.44) continue;
+                finalChunk += ' ' + alt.transcript;
+              } else {
+                interim += ' ' + alt.transcript;
+              }
             }
             const cleanFinal = finalChunk.trim();
             const cleanInterim = interim.trim();
@@ -5223,6 +5284,7 @@ window.SuiteSalesPOS = {
         if (this.voiceRecognitionInstance) {
           try { this.voiceRecognitionInstance.stop(); } catch(e) {}
         }
+        this._stopAcousticFocusShield();
       },
 
       feedVoiceFromInput() {
@@ -5626,33 +5688,12 @@ window.SuiteSalesPOS = {
           }
         }
 
-        // الذكاء الاصطناعي الاستنتاجي للأسماء: إذا نطق المستخدم أي اسم شخص أو حساب في بداية أو وسط الجملة بدون كلمة "العميل" ولم يكن مسجلاً مسبقاً
-        if (!matchedCustomer) {
-          const segments = residualText
-            .replace(/(?:طن\s*عددي|طن\s*وزني|الطن\s*العددي|الطن\s*الوزني|حفظ\s*وسداد|حفظ|احفظ)/gi, ' ')
-            .split(/[,،.\n]+/)
-            .map(s => s.trim())
-            .filter(Boolean);
-
-          for (const seg of segments) {
-            const words = seg.split(/\s+/).filter(w => {
-              const wn = norm(w);
-              return wn.length >= 2 && !/^\d+$/.test(wn) && !stopWordsCust.has(wn);
-            });
-            if (words.length >= 2 && words.length <= 5) {
-              const candidateName = words.join(' ').trim();
-              if (candidateName.length >= 5) {
-                matchedCustomer = {
-                  id: 'CUST-VOICE-' + Date.now(),
-                  name: candidateName,
-                  phone: '',
-                  currentBalance: 0,
-                  currency: 'SDG'
-                };
-                this.dbCustomers.unshift(matchedCustomer);
-                break;
-              }
-            }
+        // حوكمة صارمة لعزل وتهميش الأصوات الجانبية: لا يتم أبداً تحويل أي كلام جانبي غير مسجل إلى اسم عميل عشوائي!
+        // يُعتمد العميل فقط إذا طابق حساباً مسجلاً في النظام أو سُبق بكلمة مفتاحية صريحة ("العميل / حساب / زبون / باسم")، أو كان المستخدم قد ضغط مايك حقل العميل تحديداً.
+        if (!matchedCustomer && this._voiceTargetField === 'customer') {
+          const cleanDirect = residualText.replace(/[,،.\n]+/g, ' ').trim();
+          if (cleanDirect.length >= 3) {
+            matchedCustomer = (this.dbCustomers || []).find(c => norm(c.name).includes(norm(cleanDirect))) || null;
           }
         }
 
@@ -5838,10 +5879,17 @@ window.SuiteSalesPOS = {
           this.updateErpSmartStatusStrip();
         }
 
-        // إشعار النتيجة في لوحة الصوت
+        // إشعار النتيجة في لوحة الصوت (وعزل الأحاديث الجانبية التي لا تخص حقول الفاتورة تماماً)
+        const hasExecVoiceCmd = /(?:تعليق\s*الفاتوره|علق\s*الفاتوره|تعليق|استرجاع\s*الفاتوره|الفواتير\s*المعلقه|استرجاع|اخر\s*سعر|اعتمد\s*السعر|حفظ\s*وسداد|احفظ\s*وسدد|حفظ|احفظ|اعتمد\s*الفاتوره|اعتماد\s*الفاتوره)/i.test(cleanText);
         const statusText = document.getElementById('suiteSalesVoiceStatusText');
+        if (feedback.length === 0 && !hasExecVoiceCmd) {
+          if (statusText) {
+            statusText.innerHTML = '<span class="text-amber-300 font-black">🛡️ تم تهميش حديث جانبي خارج حقول الفاتورة — مستمر في التركيز على صوتك الأساسي</span>';
+          }
+          return;
+        }
         if (statusText) {
-          statusText.innerHTML = '<span class="text-emerald-400 font-black">✅ تم التفريغ الذكي:</span> <span class="text-white">' + feedback.join(' • ') + '</span>';
+          statusText.innerHTML = '<span class="text-emerald-400 font-black">✅ تم التفريغ الذكي المحكوم:</span> <span class="text-white">' + feedback.join(' • ') + '</span>';
         }
 
         if (window.AppHaptics) AppHaptics.success();
@@ -8345,18 +8393,22 @@ window.SuiteSalesPOS = {
         try {
           this._manualStopVoice = false;
           this._pendingInterimVoice = '';
+          if (window.SuiteSalesPOS && typeof SuiteSalesPOS._startAcousticFocusShield === 'function') {
+            SuiteSalesPOS._startAcousticFocusShield();
+          }
           this.voiceRecognitionInstance = new SpeechRec();
           this.voiceRecognitionInstance.lang = 'ar-SA';
           this.voiceRecognitionInstance.continuous = true;
           this.voiceRecognitionInstance.interimResults = true;
+          this.voiceRecognitionInstance.maxAlternatives = 1;
 
           this.voiceRecognitionInstance.onstart = () => {
             this.isVoiceListening = true;
             this.resetVoiceSilenceTimer();
             if (pulseDot) pulseDot.classList.remove('hidden');
-            if (micBtn) micBtn.style.setProperty('box-shadow', '0 0 18px rgba(244, 63, 94, 0.85)', 'important');
-            if (statusText) statusText.innerHTML = '<span class="text-rose-400 animate-pulse font-black">🔴 التسجيل مستمر... (يتوقف تلقائياً عند السكوت لمدة 3 ثوانٍ)</span>';
-            if (transcriptEl && !this._pendingInterimVoice) transcriptEl.innerText = 'استمع إليك... تحدث الآن (المورد، المستودع، الصنف، الوحدة، الكمية، السعر...)';
+            if (micBtn) micBtn.classList.add('is-listening');
+            if (statusText) statusText.innerHTML = '<span class="text-rose-400 font-black">🔴 استماع محكوم بعزل الأصوات الجانبية... اذكر المورد أو المستودع أو الصنف والكمية والسعر</span>';
+            if (transcriptEl && !this._pendingInterimVoice) transcriptEl.innerText = 'استمع إليك... تحدث الآن (المورد، المستودع، مركز الكلفة، الصنف، الوحدة، الكمية، السعر...)';
             if (window.AppHaptics) AppHaptics.selection();
           };
 
@@ -8368,8 +8420,15 @@ window.SuiteSalesPOS = {
             let interim = '';
             let finalChunk = '';
             for (let i = evt.resultIndex; i < evt.results.length; ++i) {
-              if (evt.results[i].isFinal) finalChunk += ' ' + evt.results[i][0].transcript;
-              else interim += ' ' + evt.results[i][0].transcript;
+              const alt = evt.results[i][0];
+              if (!alt || !alt.transcript) continue;
+              const conf = typeof alt.confidence === 'number' ? alt.confidence : 0;
+              if (evt.results[i].isFinal) {
+                if (conf > 0 && conf < 0.44) continue;
+                finalChunk += ' ' + alt.transcript;
+              } else {
+                interim += ' ' + alt.transcript;
+              }
             }
             const cleanFinal = finalChunk.trim();
             const cleanInterim = interim.trim();
@@ -8426,13 +8485,16 @@ window.SuiteSalesPOS = {
         const pulseDot = document.getElementById('purMicPulseDot');
         if (pulseDot) pulseDot.classList.add('hidden');
         const micBtn = document.getElementById('btnPurVoiceMic');
-        if (micBtn) micBtn.style.setProperty('box-shadow', '0 0 12px rgba(245, 158, 11, 0.35)', 'important');
+        if (micBtn) { micBtn.classList.remove('is-listening'); micBtn.style.removeProperty('box-shadow'); }
         const statusText = document.getElementById('suitePurVoiceStatusText');
         if (statusText && customMsg) {
           statusText.innerHTML = '<span class="text-emerald-400 font-black">' + customMsg + '</span>';
         }
         if (this.voiceRecognitionInstance) {
           try { this.voiceRecognitionInstance.stop(); } catch(e) {}
+        }
+        if (window.SuiteSalesPOS && typeof SuiteSalesPOS._stopAcousticFocusShield === 'function') {
+          SuiteSalesPOS._stopAcousticFocusShield();
         }
       },
 
@@ -14143,7 +14205,7 @@ async function commitOpSales(andPay = false) {
         }
         if (brandText) {
           brandText.style.color = '#34d399';
-          brandText.style.textShadow = '0 0 10px rgba(16,185,129,0.7)';
+          brandText.style.textShadow = 'none';
         }
         brandBadge.title = 'السيطرة ERP - متصل بالإنترنت وقاعدة البيانات (اضغط للرئيسية)';
       } else {
@@ -14154,7 +14216,7 @@ async function commitOpSales(andPay = false) {
         }
         if (brandText) {
           brandText.style.color = '#f87171';
-          brandText.style.textShadow = '0 0 10px rgba(239,68,68,0.8)';
+          brandText.style.textShadow = 'none';
         }
         brandBadge.title = 'السيطرة ERP - تم انقطاع اتصال الإنترنت (وضع العمل دون اتصال)';
       }

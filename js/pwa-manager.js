@@ -183,7 +183,9 @@ window.PWAManager = {
                         document.cookie = 'saas_token=' + encodeURIComponent(savedToken) + '; path=/; max-age=31536000; SameSite=Lax';
                     }
                 } catch (e) {}
-                (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })).then((reg) => {
+                (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw.js?v=2027_12_31_v213', { scope: './', updateViaCache: 'none' })).then((reg) => {
+                    if (reg && reg.waiting) { try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {} }
+                    if (reg) reg.update().catch(() => {});
                     if (reg && reg.sync && typeof reg.sync.register === 'function') {
                         reg.sync.register('sync-offline-outbox').catch(() => {});
                     }
@@ -480,7 +482,7 @@ window.PWAManager = {
                 brandBadge.title = 'السيطرة ERP - متصل بالإنترنت وقاعدة البيانات (Online)';
                 if (brandText) {
                     brandText.style.color = '#6ee7b7';
-                    brandText.style.textShadow = '0 0 8px rgba(16, 185, 129, 0.5)';
+                    brandText.style.textShadow = 'none';
                 }
             } else {
                 brandBadge.style.borderColor = 'rgba(244, 63, 94, 0.85)';
@@ -488,7 +490,7 @@ window.PWAManager = {
                 brandBadge.title = reason ? `السيطرة ERP - غير متصل (${reason})` : 'السيطرة ERP - انقطع الإنترنت (Offline)';
                 if (brandText) {
                     brandText.style.color = '#fda4af';
-                    brandText.style.textShadow = '0 0 8px rgba(244, 63, 94, 0.5)';
+                    brandText.style.textShadow = 'none';
                 }
             }
         }

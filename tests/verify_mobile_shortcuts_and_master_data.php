@@ -85,7 +85,7 @@ ok(strpos($msHtml, 'id="salesBentoLiveStrip"') !== false && strpos($msHtml, 'id=
 ok(strpos($msHtml, 'data-vtheme="obsidian-gold"') !== false && strpos($msHtml, 'data-vtheme="emerald-exec"') !== false && strpos($mlb, 'html[data-theme="obsidian-gold"]') !== false && strpos($mlb, 'html[data-theme="emerald-exec"]') !== false, 'All 6 approved themes including obsidian-gold (ملكي 24K) & emerald-exec (زمردي فاخر) registered globally');
 ok(strpos($msHtml, 'pos-3d-btn') !== false && strpos($mlb, 'border-bottom-width: 4.5px !important') !== false && strpos($mlb, 'COMPACT BENTO MODE') !== false, 'Sculpted 3D tactile action buttons & Compact Bento inner-label rules active in CSS/HTML');
 $mvPhp = (string)file_get_contents($root . '/mobile-voucher.php');
-ok(strpos($mvPhp, 'obsidian-gold') !== false && strpos($mvPhp, 'emerald-exec') !== false && strpos($mvPhp, 'toggleVoucherLayout') !== false && strpos($mvPhp, 'v209') !== false, 'Standalone Financial Movement screen (mobile-voucher.php) unified with all 6 themes & 2-layout switcher');
+ok(strpos($mvPhp, 'obsidian-gold') !== false && strpos($mvPhp, 'emerald-exec') !== false && strpos($mvPhp, 'toggleVoucherLayout') !== false && strpos($mvPhp, 'v213') !== false, 'Standalone Financial Movement screen (mobile-voucher.php) unified with all 13 themes & v213 cache bust');
 ok(strpos($msHtml, 'id="btnSalesWhMic"') !== false && strpos($msHtml, 'id="btnSalesItemMic"') !== false && strpos($msHtml, 'id="btnSalesCustMic"') !== false, 'Per-field compact Mic buttons positioned ONLY in label rows above Customer, Warehouse & Item');
 ok(strpos($msHtml, 'id="btnSalesUnitDropdownTrigger"') !== false && strpos($msHtml, 'id="salesUnitCustomDropdown"') !== false && strpos($msHtml, 'id="btnToggleSalesExtras"') !== false && strpos($msHtml, 'id="salesExtrasCollapsible"') !== false, 'Sleek custom 2027 Units Dropdown popover & on-demand collapsible Extras/Margin drawer present in Mobile Sales');
 $msJs = (string)file_get_contents($root . '/js/mobile-suite.js');
@@ -116,7 +116,7 @@ $wcs = (string)file_get_contents($root . '/js/mobile-worldclass-suite-2027.js');
 ok(strpos($wcs, '#mgAutoDraftBanner.open') !== false && strpos($wcs, 'visibility: hidden !important;') !== false, 'Auto-draft banner silenced permanently in background');
 ok(strpos($msHtml, 'pos-bento-domain-1') !== false && strpos($msHtml, 'pos-bento-domain-2') !== false && strpos($msHtml, 'فك التعليق') !== false && strpos($msHtml, 'id="suiteShareEmailInput"') !== false, 'v210 Multi-Card Bento domains, 9-button bottom dock & Email/WhatsApp PDF share modal present');
 ok(strpos($msJs, 'shareInvoicePdfChannel(') !== false && strpos($msJs, 'printDetailedInvoiceStatement(') !== false && strpos($msJs, 'printCleanDeliveryOrder(') !== false, 'v210 PDF share (WhatsApp/Email), Detailed Itemized Statement & Price-Free Delivery Order implemented');
-ok(strpos($msHtml, 'id="headerLogoOnlyBtn"') !== false && strpos($mlb, 'minmax(0, 1fr) minmax(58px, 1.28fr) repeat(4, minmax(0, 1fr))') !== false && strpos($msHtml, 'row2-dollar-distinct') !== false, 'v211 Uniform equal top header buttons (except slightly wider السيطرة & distinct Dollar) + clean Bourse icon');
+ok(strpos($msHtml, 'id="headerLogoOnlyBtn"') !== false && strpos($mlb, '--hdr-icon-w:') !== false && strpos($mlb, '--hdr-wide-w:') !== false && strpos($msHtml, 'row2-dollar-distinct') !== false, 'v213 Exact sub-pixel equality across all 11 header icons (--hdr-icon-w) AND exact equality between السيطرة & الدولار (--hdr-wide-w)');
 ok(strpos($msHtml, 'data-vtheme="royal-rose"') !== false && strpos($msHtml, 'data-vtheme="desert-mocha"') !== false && strpos($msHtml, 'data-vtheme="emerald-pearl"') !== false && strpos($mlb, 'html[data-theme="desert-mocha"]') !== false, 'v211 All 13 ultra-high-contrast Light & Dark themes registered with unclipped 3D button lips');
 $sTotPos = strpos($msHtml, 'id="salesTotalInput"');
 $sNotePos = strpos($msHtml, 'id="salesNotesInput"');
@@ -132,14 +132,18 @@ ok(strpos($mlb, 'text-shadow: none !important') !== false && strpos($ophth, 'tex
 $boursePos = strpos($msHtml, 'id="row2BourseHeaderBtn"');
 $fxPos = strpos($msHtml, 'id="quickFxRateHeaderBtn"');
 $deskPos = strpos($msHtml, 'id="row2DesktopSwitchBtn"');
-ok($boursePos !== false && $fxPos !== false && $deskPos !== false && $boursePos < $fxPos && $fxPos < $deskPos && strpos($mlb, 'repeat(5, minmax(0, 1fr)) minmax(68px, 1.52fr) minmax(0, 1fr)') !== false, 'v212 Row 2 exact sequence: الكاميرا → الإيميل → الجرس → الحاسبة → البورصة → الدولار → التبديل');
+ok($boursePos !== false && $fxPos !== false && $deskPos !== false && $boursePos < $fxPos && $fxPos < $deskPos && strpos($mlb, '#row2OperationalBar > #quickFxRateHeaderBtn.row2-dollar-distinct') !== false, 'v213 Row 2 exact sequence: الكاميرا → الإيميل → الجرس → الحاسبة → البورصة → الدولار → التبديل with الدولار == السيطرة');
+ok(strpos($mlb, 'body:has(.mobile-app-wrapper)') !== false && strpos($mlb, 'border-bottom: 4.2px solid var(--pos-key-btm) !important') !== false && strpos($mlb, '.pos-added-item-card:nth-child(odd)') !== false && strpos($mlb, '.pos-added-item-card:nth-child(even)') !== false, 'v213 Slim balanced outer side frame + complete 4-sided square .op-btn borders + alternating light/dark added-item cards');
+ok(strpos($msJs, '_startAcousticFocusShield') !== false && strpos($msJs, 'تم تهميش حديث جانبي خارج حقول الفاتورة') !== false, 'v213 Acoustic side-talk noise suppression & strict domain-governed field capture active');
 
 // 5. Verify Back-Swipe & Cache-Busting Integration
 $chrome = (string)file_get_contents($root . '/js/mobile-top-chrome-2027.js');
 ok(strpos($chrome, "'mgMobileMasterDataModal'") !== false, 'mobile-top-chrome-2027.js wires Edge-Swipe Back for #mgMobileMasterDataModal');
-ok(strpos($chrome, 'mobile-master-data-2027.js') !== false, 'mobile-top-chrome-2027.js bootstraps mobile-master-data-2027.js');
+ok(strpos($chrome, 'mobile-master-data-2027.js') !== false && strpos($chrome, 'bootUnifiedInnerScreenDesignV213') !== false, 'mobile-top-chrome-2027.js bootstraps unified 13-theme & sharp typography across all inner screens');
 $sw = (string)file_get_contents($root . '/sw.js');
-ok(strpos($sw, 'v212') !== false, 'sw.js cache version bumped to v212');
+ok(strpos($sw, 'v213') !== false, 'sw.js cache version bumped to v213');
+$cashierPhp = (string)file_get_contents($root . '/mobile-cashier.php');
+ok(strpos($cashierPhp, 'mobile-top-chrome-2027.js?v=2027_12_31_v213') !== false, 'Inner mobile-*.php screens upgraded to v213 cache bust');
 
 // 6. JS Balanced Braces/Parens/Brackets Sanity Check (handles nested template ${...}, strings, comments & regex literals)
 $jsFiles = [
@@ -155,6 +159,8 @@ $jsFiles = [
     'js/mobile-visual-bi-2027.js',
     'js/voice-field-filter.js',
     'js/magaiees-royal-buttons.js',
+    'js/pwa-manager.js',
+    'js/saytara-auto-install-2027.js',
     'sw.js'
 ];
 foreach ($jsFiles as $jf) {

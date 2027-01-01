@@ -226,9 +226,19 @@ jobs:
           # Remove old single-tenant config if exists
           rm -f /etc/nginx/sites-available/www-c-elsajana-redirect /etc/nginx/sites-enabled/www-c-elsajana-redirect 2>/dev/null || true
 
-          # Protect internal PHP helper libraries on Nginx (mirrors api/.htaccess)
+          # Protect internal PHP helper libraries & prevent 30-day HTTP caching of sw.js / manifest.json on Nginx
           mkdir -p /etc/nginx/snippets
           cat > /etc/nginx/snippets/magaees-api-deny.conf << 'NGINX_DENY'
+          location = /sw.js {
+              add_header Cache-Control "no-store, no-cache, must-revalidate, max-age=0" always;
+              expires -1;
+              try_files $uri =404;
+          }
+          location = /manifest.json {
+              add_header Cache-Control "no-store, no-cache, must-revalidate, max-age=0" always;
+              expires -1;
+              try_files $uri =404;
+          }
           location ~* ^/api/(canonical_gl_engine|coa_seed_lib|reconcile_balances_lib|stock_ledger_lib|erp_governance_lib|tenant_db_router|db|cyber_defense_guard|ai-config|sql_perf_indexes_2027)\.php$ {
               deny all;
               return 403;

@@ -273,6 +273,6 @@ document.documentElement.setAttribute('data-mode', localStorage.getItem('magaies
 loadMasroofy();
 </script>
 <script src="js/mobile-14-constitution.js?v=2027_12_27_v182"></script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_12_27_v182" defer></script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_31_v213" defer></script>
 </body>
 </html>

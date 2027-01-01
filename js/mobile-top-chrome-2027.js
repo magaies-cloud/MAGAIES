@@ -27,6 +27,80 @@
   'use strict';
   if (window.MgMobileTopChrome) return;
 
+  // ── Sovereign Universal 13-Theme + Razor-Sharp Typography + v213 Cache Self-Healer for ALL 25+ Inner Mobile Screens ──
+  (function bootUnifiedInnerScreenDesignV213() {
+    try {
+      if ('caches' in window && localStorage.getItem('mg_ui_cache_ver') !== 'v213') {
+        localStorage.setItem('mg_ui_cache_ver', 'v213');
+        caches.keys().then((ks) => {
+          ks.forEach((k) => { if (k.indexOf('v213') === -1) caches.delete(k); });
+        }).catch(() => {});
+      }
+      if ('serviceWorker' in navigator) {
+        (window.__mgSwRegPromise = navigator.serviceWorker.register('./sw.js?v=2027_12_31_v213', { scope: './', updateViaCache: 'none' }))
+          .then((r) => {
+            if (r && r.waiting) { try { r.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {} }
+            if (r) r.update().catch(() => {});
+          }).catch(() => {});
+      }
+      const ck = (document.cookie.match(/(?:^|;\s*)magaiees_mobile_theme=([^;]+)/) || [])[1];
+      let t = localStorage.getItem('magaiees_mobile_theme') || (ck ? decodeURIComponent(ck) : '') || localStorage.getItem('magaiees_global_theme') || 'midnight-executive';
+      const aliases = {
+        'warm_cream': 'warm-alabaster', 'ivory': 'warm-alabaster', 'paper-ivory': 'warm-alabaster',
+        'ultra_white': 'pure-platinum', 'light': 'pure-platinum', 'exec_gray': 'pearl-platinum',
+        'midnight_obsidian': 'midnight-executive', 'dark': 'midnight-executive',
+        'obsidian_gold': 'obsidian-gold', 'royal_24k': 'obsidian-gold',
+        'emerald_exec': 'emerald-exec', 'emerald-vault': 'emerald-exec',
+        'mocha_brown': 'sepia-brown', 'pure_oled': 'obsidian-charcoal', 'slate_twilight': 'twilight-indigo'
+      };
+      if (aliases[t]) t = aliases[t];
+      const isLight = ['warm-alabaster', 'pure-platinum', 'pearl-platinum', 'royal-rose', 'sky-oasis', 'emerald-pearl'].indexOf(t) !== -1;
+      const root = document.documentElement;
+      if (!root.getAttribute('data-theme')) root.setAttribute('data-theme', t);
+      root.setAttribute('data-theme-mode', isLight ? 'light' : 'dark');
+      if (!root.getAttribute('data-mode')) root.setAttribute('data-mode', isLight ? 'light' : 'dark');
+      const head = document.head || root;
+      if (head && !document.getElementById('magaies-ophthalmic-ergo-css') && !document.querySelector('link[href*="ophthalmic-ergonomics-2027.css"]')) {
+        const lk = document.createElement('link');
+        lk.id = 'magaies-ophthalmic-ergo-css';
+        lk.rel = 'stylesheet';
+        lk.href = 'css/ophthalmic-ergonomics-2027.css?v=2027_gold_v213';
+        head.appendChild(lk);
+      }
+      if (head && !document.getElementById('mgInnerScreensUnifiedV213Css') && !document.querySelector('link[href*="mobile-light-bold-2027.css"]')) {
+        const P = {
+          'midnight-executive': ['#01030a', '#091428', '#122548', '#38bdf8', '#ffffff'],
+          'obsidian-gold':      ['#040301', '#221908', '#3d2e10', '#facc15', '#fef9c3'],
+          'emerald-exec':       ['#020806', '#0a201a', '#13382d', '#52b79a', '#ecfdf5'],
+          'twilight-indigo':    ['#070a10', '#1e293b', '#354764', '#cbd5e1', '#f8fafc'],
+          'sepia-brown':        ['#080402', '#2b180c', '#4a2b17', '#f59e0b', '#fef3c7'],
+          'desert-mocha':       ['#0c0806', '#32231a', '#523b2c', '#fdba74', '#ffedd5'],
+          'obsidian-charcoal':  ['#000000', '#1d1d24', '#32323e', '#e4e4e7', '#fafafa'],
+          'pure-platinum':      ['#9fb8d8', '#edf4fc', '#ffffff', '#0f172a', '#020617'],
+          'pearl-platinum':     ['#8fa1b8', '#e5ecf4', '#ffffff', '#020617', '#020617'],
+          'warm-alabaster':     ['#cca974', '#f7ebd4', '#ffffff', '#4a280a', '#1a0b00'],
+          'royal-rose':         ['#dfaec0', '#fff5f8', '#ffffff', '#6b1235', '#2e0214'],
+          'sky-oasis':          ['#a5d4f0', '#f2faff', '#ffffff', '#0c4a6e', '#041a2b'],
+          'emerald-pearl':      ['#a4d6bc', '#f2fcf7', '#ffffff', '#064e3b', '#011b14']
+        };
+        const pal = P[t] || P['midnight-executive'];
+        const st = document.createElement('style');
+        st.id = 'mgInnerScreensUnifiedV213Css';
+        st.textContent = `
+          :root { --bg:${pal[0]}; --card:${pal[1]}; --surf:${pal[1]}; --inp:${pal[2]}; --bdr:${pal[3]}; --txt:${pal[4]}; }
+          html body, html body * { text-shadow:none !important; -webkit-text-stroke:0 transparent !important; -webkit-font-smoothing:antialiased !important; text-rendering:geometricPrecision !important; }
+          html body { background:${pal[0]} !important; color:${pal[4]} !important; }
+          header.hdr, header.topbar { border-bottom:2px solid ${pal[3]} !important; }
+          main.wrap, main.canvas, .app-shell, .container { padding-left:max(env(safe-area-inset-left,0px),10px) !important; padding-right:max(env(safe-area-inset-right,0px),10px) !important; }
+          .card, .panel, .box, .kpi, .stat-card, section.card { background:${pal[1]} !important; border:2px solid ${pal[3]} !important; border-radius:16px !important; }
+          input:not([type="checkbox"]):not([type="radio"]), select, textarea { background:${pal[2]} !important; border:2px solid ${pal[3]} !important; color:${pal[4]} !important; border-radius:12px !important; font-weight:800 !important; }
+          button, .btn, .ibtn { border-width:2px !important; border-radius:12px !important; font-weight:900 !important; }
+        `;
+        head.appendChild(st);
+      }
+    } catch (_) {}
+  })();
+
   // ── Sovereign Universal Multi-Language Boot for ALL 20+ Mobile Sub-Screens & Hubs ──
   (function bootMobileSubScreenLang() {
     try {
@@ -1284,9 +1358,13 @@
       if (ptrRefreshing) return;
       try {
         const lastReload = parseInt(sessionStorage.getItem('mg_sw_reloaded_ts') || '0', 10) || 0;
-        if (Date.now() - lastReload < 60000) return;
+        if (Date.now() - lastReload < 45000) return;
       } catch (_) {}
-      // Show non-blocking update banner instead of abruptly reloading and aborting user clicks/fetches
+      if (!hasUnsavedVisibleInput()) {
+        try { sessionStorage.setItem('mg_sw_reloaded_ts', String(Date.now())); } catch (_) {}
+        window.location.reload();
+        return;
+      }
       showSwUpdateBanner(false);
     });
   }
@@ -1901,10 +1979,10 @@
     }
     // Bootstrap Action Bridge, Wave 1 (UX/Auto-Draft), Wave 2 (Biometric), Wave 3 (Voice) & 7-Pillar Guardian HUD
     const waveMods = [
-      ['sovereign-mobile-core-2027.js', 'js/sovereign-mobile-core-2027.js?v=2027_12_31_v208'],
-      ['mobile-master-data-2027.js', 'js/mobile-master-data-2027.js?v=2027_12_31_v208'],
-      ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_12_31_v212'],
-      ['mobile-worldclass-suite-2027.js', 'js/mobile-worldclass-suite-2027.js?v=2027_12_31_v212'],
+      ['sovereign-mobile-core-2027.js', 'js/sovereign-mobile-core-2027.js?v=2027_12_31_v213'],
+      ['mobile-master-data-2027.js', 'js/mobile-master-data-2027.js?v=2027_12_31_v213'],
+      ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_12_31_v213'],
+      ['mobile-worldclass-suite-2027.js', 'js/mobile-worldclass-suite-2027.js?v=2027_12_31_v213'],
       ['sovereign-biometric-guard-2027.js', 'js/sovereign-biometric-guard-2027.js?v=2027_12_27_gl21'],
       ['mobile-voice-command-2027.js', 'js/mobile-voice-command-2027.js?v=2027_12_28_v184'],
       ['sovereign-guardian-hud-2027.js', 'js/sovereign-guardian-hud-2027.js?v=2027_12_27_gl21']

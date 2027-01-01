@@ -223,11 +223,11 @@
     const offItems = st.bourseItems.filter(it => !reqItems.includes(it));
     const reqCount = reqItems.length;
     const offCount = offItems.length;
-    // Sync Row-2 Bourse Header Button live dual circles (Right Red + Left Green — ALWAYS visible!)
+    // Keep Row-2 Bourse Header Button clean icon-only (no side red/green count circles per v213 spec)
     const r2Req = document.getElementById('row2BourseReqCnt');
     const r2Off = document.getElementById('row2BourseOffCnt');
-    if (r2Req) { r2Req.textContent = String(reqCount); r2Req.style.display = 'inline-flex'; }
-    if (r2Off) { r2Off.textContent = String(offCount); r2Off.style.display = 'inline-flex'; }
+    if (r2Req) { r2Req.textContent = String(reqCount); r2Req.style.display = 'none'; }
+    if (r2Off) { r2Off.textContent = String(offCount); r2Off.style.display = 'none'; }
     const hasRow2Btn = !!document.getElementById('row2BourseHeaderBtn');
     let mini = document.getElementById('mgMobileBourseToggleMini');
     if (!mini && !hasRow2Btn) {

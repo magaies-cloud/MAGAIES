@@ -2302,8 +2302,12 @@ html[data-theme="emerald-pearl"] {
 html[data-theme="twilight-indigo"] {
   /* رصاصي فحمي غامق: Tier 1 #070A10 -> Tier 2 #1E293B -> Tier 3 #344663 */
   --bento-canvas-bg: #070a10;
+  --bento-hdr-bg: linear-gradient(135deg, #3b4d6b 0%, #27354c 58%, #1a2436 100%);
+  --bento-hdr-bdr: #fde047;
   --bento-card-bg: linear-gradient(180deg, #202c3f 0%, #172130 100%);
   --bento-field-bg: #354764;
+  --bento-item-odd-bg: #384b6a;
+  --bento-item-even-bg: #243247;
   --bento-card-bdr: #cbd5e1;
   --pos-net-distinct-bg: linear-gradient(180deg, #334155 0%, #1e293b 100%);
   --pos-net-distinct-bdr: #fde047;
@@ -2320,8 +2324,12 @@ html[data-theme="twilight-indigo"] {
 html[data-theme="sepia-brown"] {
   /* بني قهوة فخم: Tier 1 #080402 -> Tier 2 #2B180C -> Tier 3 #482A17 */
   --bento-canvas-bg: #080402;
+  --bento-hdr-bg: linear-gradient(135deg, #5e371e 0%, #3f2413 58%, #29160b 100%);
+  --bento-hdr-bdr: #fde68a;
   --bento-card-bg: linear-gradient(180deg, #2d190d 0%, #211209 100%);
   --bento-field-bg: #4a2b17;
+  --bento-item-odd-bg: #4f2e19;
+  --bento-item-even-bg: #331d0f;
   --bento-card-bdr: #f59e0b;
   --pos-net-distinct-bg: linear-gradient(180deg, #422716 0%, #2b180d 100%);
   --pos-net-distinct-bdr: #fde68a;
@@ -2338,8 +2346,12 @@ html[data-theme="sepia-brown"] {
 html[data-theme="desert-mocha"] {
   /* موكا صحراوي غامق: Tier 1 #0C0806 -> Tier 2 #32231A -> Tier 3 #523B2C */
   --bento-canvas-bg: #0c0806;
+  --bento-hdr-bg: linear-gradient(135deg, #694b38 0%, #483326 58%, #2f2118 100%);
+  --bento-hdr-bdr: #fed7aa;
   --bento-card-bg: linear-gradient(180deg, #33241a 0%, #261a13 100%);
   --bento-field-bg: #523b2c;
+  --bento-item-odd-bg: #573f30;
+  --bento-item-even-bg: #3a291f;
   --bento-card-bdr: #fdba74;
   --pos-net-distinct-bg: linear-gradient(180deg, #4a3528 0%, #33241b 100%);
   --pos-net-distinct-bdr: #fed7aa;
@@ -2356,8 +2368,12 @@ html[data-theme="desert-mocha"] {
 html[data-theme="obsidian-charcoal"] {
   /* أسود ناعم للشاشات: Tier 1 #000000 -> Tier 2 #1D1D24 -> Tier 3 #32323E */
   --bento-canvas-bg: #000000;
+  --bento-hdr-bg: linear-gradient(135deg, #3a3a48 0%, #262630 58%, #181820 100%);
+  --bento-hdr-bdr: #fde047;
   --bento-card-bg: linear-gradient(180deg, #1e1e26 0%, #16161c 100%);
   --bento-field-bg: #32323e;
+  --bento-item-odd-bg: #363644;
+  --bento-item-even-bg: #22222b;
   --bento-card-bdr: #e4e4e7;
   --pos-net-distinct-bg: linear-gradient(180deg, #27272a 0%, #18181b 100%);
   --pos-net-distinct-bdr: #fde047;
@@ -2736,37 +2752,65 @@ html[data-theme] body #purUnitCustomDropdown .sales-unit-opt-row.is-active * {
   -webkit-text-fill-color: var(--pos-add-btn-txt) !important;
 }
 
-/* 10. MAIN MOBILE HEADER ARCHITECTURE (v211 — Equal Button Sizes Except Slightly Larger "السيطرة" & Distinct Dollar):
-       Row 1: [Luxury 24K Logo (1fr)] | [السيطرة (1.28fr)] | [Search (1fr)] | [Eye (1fr)] | [Cloud (1fr)] | [Themes (1fr)]
-       Row 2: [Camera (1fr)] | [Email (1fr)] | [Bell (1fr)] | [Calculator (1fr)] | [Distinct Dollar $ (1.52fr)] | [Clean Bourse (1fr)] | [Desktop (1fr)] */
+/* 10. MAIN MOBILE HEADER ARCHITECTURE (v213 — EXACT SUB-PIXEL EQUALITY:
+       All 11 Small Icon Buttons Across Row 1 & Row 2 Are 100.0% IDENTICAL (--hdr-icon-w × 36px),
+       AND "السيطرة" (Row 1) == "الدولار" (Row 2) Are 100.0% IDENTICAL (--hdr-wide-w × 36px)!):
+       Row 1: [Logo 24K] | [السيطرة] | [Search] | [Eye] | [Cloud] | [Themes]
+       Row 2: [Camera] | [Email] | [Bell] | [Calculator] | [Clean Bourse] | [Dollar $] | [Switch] */
+html body header.app-main-header,
+html[data-theme] body header.app-main-header {
+  --hdr-icon-w: calc((100% - 24px) / 7.46);
+  --hdr-wide-w: calc(((100% - 24px) / 7.46) * 1.46);
+}
 html body #flagshipTopBar,
 html[data-theme] body #flagshipTopBar,
-html[data-mobile-layout="zen_global"] body #flagshipTopBar {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr) minmax(58px, 1.28fr) repeat(4, minmax(0, 1fr)) !important;
-  grid-auto-flow: column !important;
+html[data-mobile-layout="zen_global"] body #flagshipTopBar,
+html[data-device-tier] body #flagshipTopBar {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  justify-content: space-between !important;
   align-items: center !important;
-  gap: 4px !important;
+  gap: 0 !important;
   width: 100% !important;
+  padding: 0 !important;
 }
-html body #flagshipTopBar > .flagship-tile,
-html[data-device-tier] body #flagshipTopBar > .flagship-tile,
-html[data-device-tier="T1"] body #flagshipTopBar > .flagship-brand-badge {
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: none !important;
+html body #flagshipTopBar > .flagship-tile:not(#headerBrandLogoBadge),
+html[data-device-tier] body #flagshipTopBar > .flagship-tile:not(#headerBrandLogoBadge),
+html[data-device-tier="T1"] body #flagshipTopBar > .flagship-action-tile {
+  width: var(--hdr-icon-w) !important;
+  min-width: var(--hdr-icon-w) !important;
+  max-width: var(--hdr-icon-w) !important;
+  flex: 0 0 var(--hdr-icon-w) !important;
   height: 36px !important;
   min-height: 36px !important;
   max-height: 36px !important;
   border-radius: 11px !important;
   box-sizing: border-box !important;
+  padding: 0 !important;
+}
+html body #flagshipTopBar > #headerBrandLogoBadge,
+html[data-theme] body #flagshipTopBar > #headerBrandLogoBadge.flagship-brand-badge,
+html[data-device-tier] body #flagshipTopBar > #headerBrandLogoBadge.flagship-brand-badge {
+  width: var(--hdr-wide-w) !important;
+  min-width: var(--hdr-wide-w) !important;
+  max-width: var(--hdr-wide-w) !important;
+  flex: 0 0 var(--hdr-wide-w) !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  border-radius: 11px !important;
+  border-width: 2px !important;
+  border-bottom-width: 3.5px !important;
+  box-sizing: border-box !important;
+  padding: 0 4px !important;
 }
 html[data-theme] body #flagshipTopBar #headerLogoOnlyBtn.flagship-tile.flagship-logo-square,
 html[data-theme-mode="light"] body #flagshipTopBar #headerLogoOnlyBtn.flagship-tile.flagship-logo-square,
 html[data-theme-mode="dark"] body #flagshipTopBar #headerLogoOnlyBtn.flagship-tile.flagship-logo-square {
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: none !important;
+  width: var(--hdr-icon-w) !important;
+  min-width: var(--hdr-icon-w) !important;
+  max-width: var(--hdr-icon-w) !important;
+  flex: 0 0 var(--hdr-icon-w) !important;
   height: 36px !important;
   min-height: 36px !important;
   max-height: 36px !important;
@@ -2782,44 +2826,56 @@ html[data-theme-mode="dark"] body #flagshipTopBar #headerLogoOnlyBtn.flagship-ti
   cursor: pointer !important;
 }
 html body #flagshipTopBar #headerLogoOnlyBtn.flagship-logo-square img {
-  width: 23px !important;
-  height: 23px !important;
-  max-width: 23px !important;
-  max-height: 23px !important;
+  width: 22px !important;
+  height: 22px !important;
+  max-width: 22px !important;
+  max-height: 22px !important;
   object-fit: contain !important;
   display: block !important;
   filter: drop-shadow(0 1px 3px rgba(250, 204, 21, 0.5)) !important;
 }
 html body #row2OperationalBar,
 html[data-theme] body #row2OperationalBar,
-html[data-mobile-layout="zen_global"] body #row2OperationalBar {
-  display: grid !important;
-  grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(68px, 1.52fr) minmax(0, 1fr) !important;
-  grid-auto-flow: column !important;
+html[data-mobile-layout="zen_global"] body #row2OperationalBar,
+html[data-device-tier] body #row2OperationalBar {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  justify-content: space-between !important;
   align-items: center !important;
-  gap: 4px !important;
+  gap: 0 !important;
   width: 100% !important;
-}
-html body #row2OperationalBar .row2-glass-tile:not(#quickFxRateHeaderBtn) {
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: none !important;
-  height: 36px !important;
-  min-height: 36px !important;
-  max-height: 36px !important;
-  border-radius: 11px !important;
+  margin-top: 6px !important;
   padding: 0 !important;
 }
-html body #row2OperationalBar #quickFxRateHeaderBtn.row2-dollar-distinct {
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: none !important;
+html body #row2OperationalBar > .row2-glass-tile:not(#quickFxRateHeaderBtn),
+html[data-device-tier] body #row2OperationalBar > .row2-glass-tile:not(#quickFxRateHeaderBtn) {
+  width: var(--hdr-icon-w) !important;
+  min-width: var(--hdr-icon-w) !important;
+  max-width: var(--hdr-icon-w) !important;
+  flex: 0 0 var(--hdr-icon-w) !important;
   height: 36px !important;
   min-height: 36px !important;
   max-height: 36px !important;
   border-radius: 11px !important;
   border-width: 2px !important;
   border-bottom-width: 3.5px !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+}
+html body #row2OperationalBar > #quickFxRateHeaderBtn.row2-dollar-distinct,
+html[data-device-tier] body #row2OperationalBar > #quickFxRateHeaderBtn {
+  width: var(--hdr-wide-w) !important;
+  min-width: var(--hdr-wide-w) !important;
+  max-width: var(--hdr-wide-w) !important;
+  flex: 0 0 var(--hdr-wide-w) !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  border-radius: 11px !important;
+  border-width: 2px !important;
+  border-bottom-width: 3.5px !important;
+  padding: 0 3px !important;
+  box-sizing: border-box !important;
   box-shadow: 0 4px 10px rgba(16, 185, 129, 0.26), inset 0 1.5px 0 rgba(255, 255, 255, 0.36) !important;
 }
 html body #row2OperationalBar #row2BourseHeaderBtn .mb-r2-cnt,
@@ -2948,24 +3004,41 @@ html[data-theme] body .pos-extras-left-pin {
   transform: translateY(-50%) !important;
 }
 
-/* Distinct Independent Card per Added Item (#suiteCartItemsContainer & #suitePurCartItemsContainer) */
+/* Distinct Independent Card per Added Item — Alternating Light / Dark Subtle Contrast (فاتحة / غامقة) */
 html[data-theme] .pos-added-item-card {
-  background: var(--bento-field-bg) !important;
   border: 2.2px solid var(--bento-card-bdr) !important;
   border-radius: 15px !important;
   padding: 8px 10px !important;
   box-shadow: 0 4px 11px rgba(0, 0, 0, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
   color: var(--pos-key-txt) !important;
 }
+html[data-theme] .pos-added-item-card:nth-child(odd) {
+  background: var(--bento-item-odd-bg, var(--bento-field-bg)) !important;
+}
+html[data-theme] .pos-added-item-card:nth-child(even) {
+  background: var(--bento-item-even-bg, var(--bento-card-bg)) !important;
+}
+html[data-theme="midnight-executive"] { --bento-item-odd-bg: #152b54; --bento-item-even-bg: #0b1832; }
+html[data-theme="obsidian-gold"]      { --bento-item-odd-bg: #423212; --bento-item-even-bg: #261c09; }
+html[data-theme="emerald-exec"]       { --bento-item-odd-bg: #164033; --bento-item-even-bg: #0c241d; }
+html[data-theme][data-theme-mode="light"] { --bento-item-odd-bg: #ffffff; --bento-item-even-bg: #e2ecf8; }
+html[data-theme="pearl-platinum"]     { --bento-item-odd-bg: #ffffff; --bento-item-even-bg: #dae3ee; }
+html[data-theme="warm-alabaster"]     { --bento-item-odd-bg: #ffffff; --bento-item-even-bg: #efe0c2; }
+html[data-theme="royal-rose"]         { --bento-item-odd-bg: #ffffff; --bento-item-even-bg: #f8dce7; }
+html[data-theme="sky-oasis"]          { --bento-item-odd-bg: #ffffff; --bento-item-even-bg: #dceffb; }
+html[data-theme="emerald-pearl"]      { --bento-item-odd-bg: #ffffff; --bento-item-even-bg: #daf2e5; }
 html[data-theme] .pos-added-item-card .pos-added-item-title,
 html[data-theme] .pos-added-item-card .pos-added-item-num {
   color: var(--pos-key-txt) !important;
   -webkit-text-fill-color: var(--pos-key-txt) !important;
 }
 html[data-theme] .pos-added-item-subgrid {
-  background: var(--bento-card-bg) !important;
+  background: rgba(0, 0, 0, 0.14) !important;
   border: 1.5px solid var(--bento-card-bdr) !important;
   border-radius: 10px !important;
+}
+html[data-theme][data-theme-mode="light"] .pos-added-item-subgrid {
+  background: rgba(15, 23, 42, 0.055) !important;
 }
 
 /* 12. RAZOR-SHARP GLYPH EDGES ACROSS ALL 13 THEMES & ENTIRE MOBILE SUITE (ZERO TEXT SHADOW / ZERO HALO / ZERO STROKE BLUR) */
@@ -2979,6 +3052,261 @@ html body *::after {
   -moz-osx-font-smoothing: grayscale !important;
   text-rendering: geometricPrecision !important;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   13. v213 SLIM BALANCED MAIN-SCREEN SIDE FRAME + COMPLETE 4-SIDED SQUARE
+       OPERATION TILES + 2-ID SPECIFICITY LOCK FOR SALES / PURCHASES / VOUCHERS
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* A. Slim Balanced Outer Side Frame (فريم صغير متوازن من اليمين والشمال) + 100% Visible Outer Icon Edges */
+html[data-theme] body {
+  background: var(--bento-canvas-bg) !important;
+}
+@media (max-width: 767px) {
+  html[data-theme] body:has(.mobile-app-wrapper) {
+    padding: 3px 5px !important;
+    box-sizing: border-box !important;
+  }
+  html[data-theme] body > .mobile-app-wrapper,
+  html[data-device-tier="T1"][data-theme] body > .mobile-app-wrapper,
+  html[data-device-tier="T2"][data-theme] body > .mobile-app-wrapper,
+  html[data-device-tier="T3"][data-theme] body > .mobile-app-wrapper {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: calc(100dvh - 6px) !important;
+    max-height: calc(100dvh - 6px) !important;
+    margin: 0 auto !important;
+    background: var(--bento-canvas-bg) !important;
+    border: 2px solid var(--bento-card-bdr) !important;
+    border-radius: 18px !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+    overflow-x: hidden !important;
+    box-sizing: border-box !important;
+  }
+}
+html[data-theme] body header.app-main-header {
+  background: var(--bento-hdr-bg, var(--bento-card-bg)) !important;
+  border-bottom: 2px solid var(--bento-hdr-bdr, var(--bento-card-bdr)) !important;
+  padding-left: max(env(safe-area-inset-left, 0px), 8px) !important;
+  padding-right: max(env(safe-area-inset-right, 0px), 8px) !important;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 6px) !important;
+  padding-bottom: 7px !important;
+}
+html[data-theme] body main.app-main-content {
+  padding-left: max(env(safe-area-inset-left, 0px), 8px) !important;
+  padding-right: max(env(safe-area-inset-right, 0px), 8px) !important;
+  padding-top: 8px !important;
+}
+html[data-theme] body nav.app-bottom-nav {
+  background: var(--bento-card-bg) !important;
+  border-top: 2px solid var(--bento-card-bdr) !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+}
+
+/* B. Complete 4-Sided Square Borders on ALL Operation Buttons (مشتريات، استلام مشتريات، مبيعات، استلام مبيعات، أرصدة المخازن...) */
+html[data-theme] body #operationsGrid {
+  padding: 2px 2px 6px 2px !important;
+  gap: 7px !important;
+  overflow: visible !important;
+}
+html[data-theme] body #operationsGrid > .op-btn,
+html[data-theme][data-theme-mode="dark"] body #operationsGrid > .op-btn,
+html[data-theme][data-theme-mode="light"] body #operationsGrid > .op-btn {
+  background: var(--bento-field-bg) !important;
+  background-image: none !important;
+  border-top: 2.2px solid var(--bento-card-bdr) !important;
+  border-right: 2.2px solid var(--bento-card-bdr) !important;
+  border-left: 2.2px solid var(--bento-card-bdr) !important;
+  border-bottom: 4.2px solid var(--pos-key-btm) !important;
+  border-radius: 15px !important;
+  min-height: 78px !important;
+  padding: 8px 4px !important;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.22), inset 0 1.5px 0 rgba(255, 255, 255, 0.26) !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  transform: none !important;
+}
+html[data-theme] body #operationsGrid > .op-btn:active {
+  transform: translateY(1.5px) !important;
+  border-bottom-width: 2.2px !important;
+}
+html[data-theme] body #operationsGrid > .op-btn > div {
+  background: var(--bento-card-bg) !important;
+  border: 1.8px solid var(--bento-card-bdr) !important;
+  border-radius: 11px !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16) !important;
+}
+html[data-theme] body #operationsGrid > .op-btn > span {
+  color: var(--pos-key-txt) !important;
+  -webkit-text-fill-color: var(--pos-key-txt) !important;
+  font-weight: 900 !important;
+}
+html[data-theme] body #pageDashboard .glass-base,
+html[data-theme] body #executiveComparatorStrip,
+html[data-theme] body #cashFlowWaterfallCard,
+html[data-theme] body #btnToggleOpsExpand {
+  background: var(--bento-card-bg) !important;
+  border: 2px solid var(--bento-card-bdr) !important;
+  color: var(--pos-key-txt) !important;
+}
+
+/* C. 2-ID High-Specificity Lock on Sales (#modalOpSales) & Purchases (#modalOpPurchase) — Zero Legacy Color Leaks! */
+html[data-theme] body #modalOpSales > div.sales-shell-card,
+html[data-theme][data-theme-mode] body #modalOpSales > div.sales-shell-card,
+html[data-theme] body #modalOpPurchase > div.sales-shell-card,
+html[data-theme][data-theme-mode] body #modalOpPurchase > div.sales-shell-card,
+html[data-theme] body #modalOpFinance > div.sales-shell-card,
+html[data-theme][data-theme-mode] body #modalOpFinance > div.sales-shell-card {
+  background: var(--bento-canvas-bg) !important;
+  border: 2.5px solid var(--bento-card-bdr) !important;
+  color: var(--pos-key-txt) !important;
+}
+html[data-theme] body #modalOpSales .pos-zone-1.sales-header-bar,
+html[data-theme][data-theme-mode] body #modalOpSales .pos-zone-1.sales-header-bar,
+html[data-theme] body #modalOpPurchase .pos-zone-1.sales-header-bar,
+html[data-theme][data-theme-mode] body #modalOpPurchase .pos-zone-1.sales-header-bar {
+  background: var(--bento-hdr-bg) !important;
+  border: 2.5px solid var(--bento-hdr-bdr) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 7px 18px rgba(0, 0, 0, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.42) !important;
+}
+html[data-theme] body #modalOpSales #salesRateContainer,
+html[data-theme][data-theme-mode] body #modalOpSales #salesRateContainer,
+html[data-theme] body #modalOpPurchase #purRateContainer,
+html[data-theme][data-theme-mode] body #modalOpPurchase #purRateContainer,
+html[data-theme] body #modalOpSales #opSalesDateBox,
+html[data-theme][data-theme-mode] body #modalOpSales #opSalesDateBox,
+html[data-theme] body #modalOpPurchase #opPurDateBox,
+html[data-theme][data-theme-mode] body #modalOpPurchase #opPurDateBox,
+html[data-theme] body #modalOpSales #opSalesInvoiceSwipeBox,
+html[data-theme][data-theme-mode] body #modalOpSales #opSalesInvoiceSwipeBox,
+html[data-theme] body #modalOpPurchase #opPurInvoiceSwipeBox,
+html[data-theme][data-theme-mode] body #modalOpPurchase #opPurInvoiceSwipeBox,
+html[data-theme] body #modalOpSales #btnSalesCalcToggle,
+html[data-theme][data-theme-mode] body #modalOpSales #btnSalesCalcToggle,
+html[data-theme] body #modalOpSales #btnSalesLayoutToggle,
+html[data-theme][data-theme-mode] body #modalOpSales #btnSalesLayoutToggle,
+html[data-theme] body #modalOpPurchase #btnPurLayoutToggle,
+html[data-theme][data-theme-mode] body #modalOpPurchase #btnPurLayoutToggle {
+  background: var(--bento-field-bg) !important;
+  border: 2px solid var(--bento-card-bdr) !important;
+  border-bottom: 3.5px solid var(--pos-key-btm) !important;
+  color: var(--pos-key-txt) !important;
+  -webkit-text-fill-color: var(--pos-key-txt) !important;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+}
+html[data-theme] body #modalOpSales #salesUsdRateDisplay,
+html[data-theme][data-theme-mode] body #modalOpSales #salesUsdRateDisplay,
+html[data-theme] body #modalOpPurchase #purUsdRateDisplay,
+html[data-theme][data-theme-mode] body #modalOpPurchase #purUsdRateDisplay,
+html[data-theme] body #modalOpSales #opSalesHeaderDatePill,
+html[data-theme][data-theme-mode] body #modalOpSales #opSalesHeaderDatePill,
+html[data-theme] body #modalOpPurchase #opPurHeaderDatePill,
+html[data-theme][data-theme-mode] body #modalOpPurchase #opPurHeaderDatePill,
+html[data-theme] body #modalOpSales #opSalesInvoiceNoPill,
+html[data-theme][data-theme-mode] body #modalOpSales #opSalesInvoiceNoPill,
+html[data-theme] body #modalOpPurchase #opPurchaseNoPill,
+html[data-theme][data-theme-mode] body #modalOpPurchase #opPurchaseNoPill {
+  color: var(--pos-key-txt) !important;
+  -webkit-text-fill-color: var(--pos-key-txt) !important;
+}
+html[data-theme] body #modalOpSales .sales-input-box:not(.pos-field-total),
+html[data-theme][data-theme-mode] body #modalOpSales .sales-input-box:not(.pos-field-total),
+html[data-theme] body #modalOpPurchase .sales-input-box:not(.pos-field-total),
+html[data-theme][data-theme-mode] body #modalOpPurchase .sales-input-box:not(.pos-field-total),
+html[data-theme] body #modalOpSales #salesCustomerBoxWrap,
+html[data-theme] body #modalOpSales #salesWarehouseBoxWrap,
+html[data-theme] body #modalOpSales #salesCostCenterBoxWrap,
+html[data-theme] body #modalOpSales #salesItemBoxWrap {
+  background: var(--bento-field-bg) !important;
+  border: 2.2px solid var(--bento-card-bdr) !important;
+  color: var(--pos-key-txt) !important;
+}
+html[data-theme] body #modalOpSales .sales-input-box:not(.pos-field-total) input,
+html[data-theme][data-theme-mode] body #modalOpSales .sales-input-box:not(.pos-field-total) input,
+html[data-theme] body #modalOpPurchase .sales-input-box:not(.pos-field-total) input,
+html[data-theme][data-theme-mode] body #modalOpPurchase .sales-input-box:not(.pos-field-total) input {
+  color: var(--pos-key-txt) !important;
+  -webkit-text-fill-color: var(--pos-key-txt) !important;
+}
+/* Clean Single-Line Bento Heights & Elastic Twin Mic Alignment (Beats legacy 2-ID 50px/14px rules!) */
+html[data-invoice-layout="bento"][data-theme] body #modalOpSales #salesWarehouseBoxWrap,
+html[data-invoice-layout="bento"][data-theme] body #modalOpSales #salesCostCenterBoxWrap,
+html[data-invoice-layout="bento"][data-theme] body #modalOpSales #salesItemBoxWrap,
+html[data-invoice-layout="bento"][data-theme] body #modalOpSales #btnSalesUnitDropdownTrigger,
+html[data-invoice-layout="bento"][data-theme] body #modalOpPurchase .sales-twin-box,
+html[data-invoice-layout="bento"][data-theme] body #modalOpPurchase .pos-field-item,
+html[data-invoice-layout="bento"][data-theme] body #modalOpPurchase #btnPurUnitDropdownTrigger,
+html[data-invoice-layout="bento"][data-theme] body #modalOpSales .pos-field-qty,
+html[data-invoice-layout="bento"][data-theme] body #modalOpSales .pos-field-price,
+html[data-invoice-layout="bento"][data-theme] body #modalOpPurchase .pos-field-qty,
+html[data-invoice-layout="bento"][data-theme] body #modalOpPurchase .pos-field-price {
+  height: 46px !important;
+  min-height: 46px !important;
+  max-height: 46px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+html[data-invoice-layout="bento"] body #modalOpSales #salesWhCcFlexRow > .pos-twin-elastic-col > div:first-child,
+html[data-invoice-layout="bento"] body #modalOpPurchase #purWhCcFlexRow > .pos-twin-elastic-col > div:first-child {
+  position: absolute !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  right: 5px !important;
+  left: auto !important;
+  width: auto !important;
+  height: auto !important;
+  margin: 0 !important;
+  z-index: 6 !important;
+  pointer-events: none !important;
+}
+html[data-invoice-layout="bento"] body #modalOpSales #salesWhCcFlexRow > .pos-twin-elastic-col > div:first-child button,
+html[data-invoice-layout="bento"] body #modalOpPurchase #purWhCcFlexRow > .pos-twin-elastic-col > div:first-child button {
+  pointer-events: auto !important;
+  width: 22px !important;
+  height: 22px !important;
+  min-width: 22px !important;
+}
+html[data-theme] body #modalOpSales #btnToggleSalesExtras,
+html[data-theme][data-theme-mode] body #modalOpSales #btnToggleSalesExtras,
+html[data-theme] body #modalOpPurchase #btnTogglePurExtras,
+html[data-theme][data-theme-mode] body #modalOpPurchase #btnTogglePurExtras {
+  background: var(--pos-key-bg) !important;
+  border: 2px solid var(--pos-key-bdr) !important;
+  border-bottom: 4px solid var(--pos-key-btm) !important;
+  color: var(--pos-key-txt) !important;
+  -webkit-text-fill-color: var(--pos-key-txt) !important;
+}
+html[data-theme] body #modalOpSales .sales-input-box.pos-field-total,
+html[data-theme][data-theme-mode] body #modalOpSales .sales-input-box.pos-field-total,
+html[data-theme] body #modalOpPurchase .sales-input-box.pos-field-total,
+html[data-theme][data-theme-mode] body #modalOpPurchase .sales-input-box.pos-field-total {
+  background: var(--pos-net-distinct-bg) !important;
+  border: 3px solid var(--pos-net-distinct-bdr) !important;
+}
+html[data-theme] body #modalOpSales #salesTotalInput,
+html[data-theme][data-theme-mode] body #modalOpSales #salesTotalInput,
+html[data-theme] body #modalOpPurchase #purTotalInput,
+html[data-theme][data-theme-mode] body #modalOpPurchase #purTotalInput {
+  color: var(--pos-net-distinct-txt) !important;
+  -webkit-text-fill-color: var(--pos-net-distinct-txt) !important;
+}
+html[data-theme] body #modalOpSales #salesBottomActionsGrid .sales-act-btn:not(.act-exit),
+html[data-theme][data-theme-mode="light"] body #modalOpSales #salesBottomActionsGrid .sales-act-btn:not(.act-exit),
+html[data-theme][data-theme-mode="dark"] body #modalOpSales #salesBottomActionsGrid .sales-act-btn:not(.act-exit),
+html[data-theme] body #modalOpPurchase #purBottomActionsGrid .sales-act-btn:not(.act-exit),
+html[data-theme][data-theme-mode="light"] body #modalOpPurchase #purBottomActionsGrid .sales-act-btn:not(.act-exit),
+html[data-theme][data-theme-mode="dark"] body #modalOpPurchase #purBottomActionsGrid .sales-act-btn:not(.act-exit),
+html[data-theme] body #modalOpFinance #finBottomActionsGrid .sales-act-btn:not(.act-exit),
+html[data-theme][data-theme-mode="light"] body #modalOpFinance #finBottomActionsGrid .sales-act-btn:not(.act-exit) {
+  background: var(--pos-key-bg) !important;
+  border: 2px solid var(--pos-key-bdr) !important;
+  border-bottom: 4.5px solid var(--pos-key-btm) !important;
+  color: var(--pos-key-txt) !important;
+  -webkit-text-fill-color: var(--pos-key-txt) !important;
+}
+
 
 
 
