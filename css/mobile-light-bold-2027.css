@@ -3901,16 +3901,16 @@ html[data-theme] body :is(#btnCustStatementDirect, #btnSuppStatementDirect) {
   appearance: none !important;
 }
 
-/* 16.2 Slightly Finer, Sleeker Jewelry-Grade Borders Across Sales & Purchases */
+/* 16.2 Crisp One-Degree-Thicker Borders Across Sales & Purchases (Fields, Cards & Header Buttons) */
 #modalOpSales#modalOpSales#modalOpSales#modalOpSales .pos-zone-1.sales-header-bar,
 #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-zone-1.sales-header-bar {
-  border-width: 1.5px !important;
+  border-width: 2.3px !important;
   border-radius: 15px !important;
   padding: 6px 7px !important;
 }
 #modalOpSales#modalOpSales#modalOpSales#modalOpSales :is(.pos-bento-group, .pos-bento-note-card, .pos-bento-actions-card),
 #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase :is(.pos-bento-group, .pos-bento-note-card, .pos-bento-actions-card) {
-  border-width: 1.5px !important;
+  border-width: 2.3px !important;
   border-radius: 15px !important;
   padding: 6px !important;
 }
@@ -4176,8 +4176,8 @@ html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#m
   border-radius: 10.5px !important;
   padding: 0 !important;
   background: var(--bento-field-bg) !important;
-  border: 1.5px solid var(--bento-card-bdr) !important;
-  border-bottom: 1.5px solid var(--bento-card-bdr) !important;
+  border: 2.3px solid var(--bento-card-bdr) !important;
+  border-bottom: 2.3px solid var(--bento-card-bdr) !important;
   color: var(--pos-key-txt) !important;
   -webkit-text-fill-color: var(--pos-key-txt) !important;
   box-shadow: none !important;
@@ -4191,8 +4191,8 @@ html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#m
   flex: 0 0 32px !important;
   border-radius: 10.5px !important;
   background: var(--bento-field-bg) !important;
-  border: 1.5px solid var(--bento-card-bdr) !important;
-  border-bottom: 1.5px solid var(--bento-card-bdr) !important;
+  border: 2.3px solid var(--bento-card-bdr) !important;
+  border-bottom: 2.3px solid var(--bento-card-bdr) !important;
   color: var(--pos-key-txt) !important;
   -webkit-text-fill-color: var(--pos-key-txt) !important;
   box-shadow: none !important;
@@ -4201,8 +4201,8 @@ html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#m
 #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #purHeaderTitlePill {
   height: 34px !important;
   border-radius: 10.5px !important;
-  border-width: 1.5px !important;
-  border-bottom-width: 2.8px !important;
+  border-width: 2.3px !important;
+  border-bottom-width: 3.6px !important;
 }
 #modalOpSales#modalOpSales#modalOpSales#modalOpSales #btnSalesVoiceMic,
 #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #btnPurVoiceMic {
@@ -4212,8 +4212,8 @@ html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#m
   max-width: 34px !important;
   flex: 0 0 34px !important;
   border-radius: 10.5px !important;
-  border-width: 1.5px !important;
-  border-bottom-width: 2.8px !important;
+  border-width: 2.3px !important;
+  border-bottom-width: 3.6px !important;
 }
 
 /* 16.6 Full-Screen 100% Mobile Viewport Coverage Top-to-Bottom Across ALL Operational Modals */
@@ -4362,8 +4362,8 @@ header.app-main-header {
   min-height: 42px !important;
   max-height: 42px !important;
   border-radius: 12px !important;
-  border-width: 1.8px !important;
-  border-bottom-width: 3px !important;
+  border-width: 2.4px !important;
+  border-bottom-width: 3.6px !important;
   margin-top: 0 !important;
   margin-bottom: 0 !important;
   align-self: center !important;
@@ -4433,8 +4433,8 @@ header.app-main-header {
   min-height: 42px !important;
   max-height: 42px !important;
   border-radius: 12px !important;
-  border-width: 1.8px !important;
-  border-bottom-width: 3px !important;
+  border-width: 2.4px !important;
+  border-bottom-width: 3.6px !important;
   margin-top: 0 !important;
   margin-bottom: 0 !important;
   align-self: center !important;
@@ -4925,6 +4925,34 @@ html[data-theme="emerald-pearl"] #modalOpPurchase#modalOpPurchase#modalOpPurchas
 #modalOpFinance#modalOpFinance#modalOpFinance#modalOpFinance .sales-input-box select,
 #modalOpFinance#modalOpFinance#modalOpFinance#modalOpFinance .sales-input-box textarea {
   border-width: 0 !important;
+}
+
+/* 16.12 v221 ONE-DEGREE BUTTONS & CARD EDGES THICKNESS UPGRADE (Fields + Buttons + Cards Uniformly Raised +1 Crisp Degree Across All 13 Themes) */
+#operationsGrid#operationsGrid#operationsGrid#operationsGrid .op-btn {
+  border-width: 2.6px !important;
+  border-bottom-width: 4.8px !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales :is(#btnSalesAddItem, #btnToggleSalesExtras, #btnSaveOpSales, .sales-act-btn),
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase :is(#btnPurAddItem, #btnTogglePurExtras, #btnSaveOpPurchase, .sales-act-btn),
+#modalOpFinance#modalOpFinance#modalOpFinance#modalOpFinance .sales-act-btn {
+  border-width: 2.6px !important;
+  border-bottom-width: 5px !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales .pos-added-item-card,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-added-item-card {
+  border-width: 2.5px !important;
+  border-right-width: 6px !important;
+}
+#pageDashboard#pageDashboard .glass-base,
+#pageDashboard#pageDashboard .glass-card-interactive,
+#modalCompactCustomizer#modalCompactCustomizer .mg-cc-card {
+  border-width: 2.5px !important;
+}
+#modalCompactCustomizer#modalCompactCustomizer .mg-cc-item,
+#modalCompactCustomizer#modalCompactCustomizer .mg-cc-preset-btn,
+#modalCompactCustomizer#modalCompactCustomizer .mg-cc-save-btn,
+#modalCompactCustomizer#modalCompactCustomizer .mg-cc-cancel-btn {
+  border-width: 2.3px !important;
 }
 
 

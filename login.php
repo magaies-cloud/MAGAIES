@@ -131,20 +131,21 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="preload" as="image" href="assets/user_bg_fast.jpg">
     <title>السيطرة 2026 - تسجيل الدخول</title>
-    <!-- PWA & Favicon Configuration -->
-    <link rel="manifest" href="manifest.json?v=2027_glow10">
+    <!-- PWA & Favicon Configuration (v221 Instant Desktop Install + Large Sparkling Icon) -->
+    <script>window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__magaiesDeferredPwaPrompt=e;});</script>
+    <link rel="manifest" href="manifest.json?v=2027_glow11">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="السيطرة">
-    <link rel="apple-touch-icon" sizes="180x180" href="assets/alsaytara-glow-192.png?v=2027_glow10">
-    <link rel="icon" type="image/png" sizes="192x192" href="assets/alsaytara-glow-192.png?v=2027_glow10">
-    <link rel="icon" type="image/png" sizes="256x256" href="assets/alsaytara-glow-256.png?v=2027_glow10">
-    <link rel="icon" type="image/png" sizes="512x512" href="assets/alsaytara-glow-512.png?v=2027_glow10">
-    <link rel="icon" type="image/x-icon" href="assets/alsaytara-glow-2027.ico?v=2027_glow10">
-    <link rel="shortcut icon" href="assets/alsaytara-glow-2027.ico?v=2027_glow10">
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/alsaytara-glow-192.png?v=2027_glow11">
+    <link rel="icon" type="image/png" sizes="192x192" href="assets/alsaytara-glow-192.png?v=2027_glow11">
+    <link rel="icon" type="image/png" sizes="256x256" href="assets/alsaytara-glow-256.png?v=2027_glow11">
+    <link rel="icon" type="image/png" sizes="512x512" href="assets/alsaytara-glow-512.png?v=2027_glow11">
+    <link rel="icon" type="image/x-icon" href="assets/alsaytara-glow-2027.ico?v=2027_glow11">
+    <link rel="shortcut icon" href="assets/alsaytara-glow-2027.ico?v=2027_glow11">
     <meta name="theme-color" content="#0F172A">
-    <script src="js/saytara-auto-install-2027.js?v=<?= @filemtime(__DIR__ . '/js/saytara-auto-install-2027.js') ?: '2027_glow10' ?>"></script>
+    <script src="js/saytara-auto-install-2027.js?v=2027_01_01_v221"></script>
     <link rel="stylesheet" href="css/all.min.css?v=2027">
     <style>
         *, *::before, *::after {
@@ -1739,7 +1740,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
         (function() {
             try {
                 if ('serviceWorker' in navigator && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-                    (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })).then(r => { try { r.update(); } catch(_) {} }).catch(()=>{});
+                    (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v221', { scope: './', updateViaCache: 'none' })).then(r => { try { r.update(); } catch(_) {} }).catch(()=>{});
                 }
                 if (!localStorage.getItem('saytara_sw_flush_v109')) {
                     localStorage.setItem('saytara_sw_flush_v109', '1');

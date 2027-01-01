@@ -29,10 +29,11 @@
     // Never run inside embedded iframes or seamless radio carrier child frames
     if (window.self !== window.top) return;
 
-    const ICON_192 = 'assets/alsaytara-glow-192.png?v=2027_glow10';
-    const ICON_512 = 'assets/alsaytara-glow-512.png?v=2027_glow10';
-    const ICON_ICO = 'assets/alsaytara-glow-2027.ico?v=2027_glow10';
-    const MANIFEST_URL = 'manifest.json?v=2027_glow10';
+    const ICON_192 = 'assets/alsaytara-glow-192.png?v=2027_glow11';
+    const ICON_256 = 'assets/alsaytara-glow-256.png?v=2027_glow11';
+    const ICON_512 = 'assets/alsaytara-glow-512.png?v=2027_glow11';
+    const ICON_ICO = 'assets/alsaytara-glow-2027.ico?v=2027_glow11';
+    const MANIFEST_URL = 'manifest.json?v=2027_glow11';
     const INSTALLED_KEY = 'saytara_pwa_installed_v2';
     const DISMISS_SESSION_KEY = 'saytara_install_dismissed_session';
     const LOCAL_DESK_KEY = 'saytara_local_desk_ico_v2';
@@ -106,7 +107,7 @@
     if ('serviceWorker' in navigator) {
         const regSw = function () {
             try {
-                (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v220', { scope: './', updateViaCache: 'none' })).catch(function () {});
+                (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v221', { scope: './', updateViaCache: 'none' })).catch(function () {});
             } catch (_) {}
         };
         if (document.readyState === 'complete' || document.readyState === 'interactive') regSw();
@@ -208,17 +209,17 @@
             }
             .saytara-inst-icon-wrap {
                 position: relative !important;
-                width: 52px !important;
-                height: 52px !important;
-                border-radius: 14px !important;
+                width: 64px !important;
+                height: 64px !important;
+                border-radius: 16px !important;
                 background: #000000 !important;
-                border: 1.8px solid #fde047 !important;
+                border: 2.2px solid #fde047 !important;
                 display: flex !important;
                 align-items: center !important;
                 justify-content: center !important;
                 flex-shrink: 0 !important;
                 overflow: hidden !important;
-                box-shadow: 0 0 18px rgba(251, 191, 36, 0.55) !important;
+                box-shadow: 0 0 24px rgba(251, 191, 36, 0.72) !important;
             }
             .saytara-inst-icon-wrap img {
                 width: 100% !important;
@@ -404,11 +405,14 @@
         modal.innerHTML = `
             <div style="width:100%;max-width:450px;background:linear-gradient(160deg,#04091a,#0f172a);border:2px solid #fbbf24;border-radius:22px;padding:20px;color:#fff;box-shadow:0 24px 65px rgba(0,0,0,0.92),0 0 35px rgba(251,191,36,0.35);position:relative;text-align:center;">
                 <button type="button" id="saytara-guide-close-x" style="position:absolute;top:12px;left:12px;width:30px;height:30px;border-radius:8px;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.08);color:#fff;font-weight:900;cursor:pointer;">✕</button>
-                <div style="width:74px;height:74px;margin:0 auto 10px;border-radius:18px;background:#000000;border:2px solid #fde047;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 0 28px rgba(251,191,36,0.6);">
-                    <img src="${ICON_192}" alt="السيطرة" style="width:100%;height:100%;object-fit:contain;background:#000000;">
+                <div style="width:92px;height:92px;margin:0 auto 12px;border-radius:22px;background:#000000;border:2.4px solid #fde047;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 0 34px rgba(251,191,36,0.72);">
+                    <img src="${ICON_256}" alt="السيطرة" style="width:100%;height:100%;object-fit:contain;background:#000000;">
                 </div>
-                <h3 style="margin:0 0 4px;font-size:16.5px;font-weight:900;color:#fef08a;">✨ تثبيت أيقونة السيطرة على سطح المكتب</h3>
-                <p style="margin:0 0 14px;font-size:12px;color:#cbd5e1;font-weight:700;">لتعمل مباشرة من سطح المكتب / الشاشة الرئيسية بدل الرابط</p>
+                <h3 style="margin:0 0 4px;font-size:16.5px;font-weight:900;color:#fef08a;">✨ تثبيت أيقونة السيطرة المتلألئة على سطح المكتب</h3>
+                <p style="margin:0 0 12px;font-size:12px;color:#cbd5e1;font-weight:700;">لتنزل الأيقونة الكبيرة المتلألئة مباشرة على سطح المكتب وتعمل بدل الرابط</p>
+                <div id="saytara-guide-live-native-slot" style="margin-bottom:10px;display:none;">
+                    <button type="button" id="saytara-guide-instant-btn" style="width:100%;padding:12px;border-radius:13px;border:2px solid #fef08a;background:linear-gradient(135deg,#10b981,#059669);color:#ffffff;font-family:inherit;font-size:14px;font-weight:900;cursor:pointer;box-shadow:0 0 22px rgba(16,185,129,0.55);">⚡ تثبيت فوري الآن على سطح المكتب</button>
+                </div>
                 <div style="background:rgba(30,41,59,0.75);border:1px solid rgba(251,191,36,0.3);border-radius:14px;padding:13px;text-align:right;font-size:12.6px;line-height:1.65;color:#f8fafc;">
                     ${stepsHtml}
                 </div>
@@ -423,6 +427,12 @@
         if (xBtn) xBtn.onclick = closeFn;
         if (okBtn) okBtn.onclick = closeFn;
         if (dlBtn) dlBtn.onclick = function () { downloadDesktopShortcutFile(); closeFn(); };
+        const liveSlot = document.getElementById('saytara-guide-live-native-slot');
+        const instantBtn = document.getElementById('saytara-guide-instant-btn');
+        if (liveSlot && instantBtn && getActiveDeferredPrompt()) {
+            liveSlot.style.display = 'block';
+            instantBtn.onclick = function () { closeFn(); triggerInstantInstall(); };
+        }
     }
 
     function getActiveDeferredPrompt() {
@@ -515,12 +525,14 @@
         let bar = document.getElementById('saytara-first-open-install-bar');
         const hasNativePrompt = !!getActiveDeferredPrompt();
 
-        let title = isMobile ? '✨ تثبيت أيقونة السيطرة المتلألئة' : '✨ تثبيت أيقونة السيطرة على اللابتوب';
+        let title = isMobile ? '✨ تثبيت أيقونة السيطرة المتلألئة' : '✨ تثبيت أيقونة السيطرة على سطح المكتب';
         let sub = isMobile
             ? 'ثبّت الأيقونة على شاشة الجوال الآن لتفتح النظام مباشرة بدل الرابط'
-            : 'اضغط للتثبيت المباشر على سطح المكتب لتفتح النظام بأيقونة السيطرة بدل الرابط';
+            : (hasNativePrompt
+                ? 'بضغطة واحدة تنزل الأيقونة الكبيرة المتلألئة فوراً على سطح المكتب وتفتح النظام مباشرة'
+                : 'ثبّت الأيقونة الكبيرة المتلألئة على سطح المكتب لتفتح النظام مباشرة بدل الرابط');
         let ctaLabel = hasNativePrompt
-            ? (isMobile ? '📲 تثبيت الأيقونة الآن' : '💻 تثبيت على سطح المكتب الآن')
+            ? (isMobile ? '⚡ تثبيت الأيقونة الآن' : '⚡ تثبيت فوري على سطح المكتب')
             : (isIOS ? '📲 إضافة للشاشة الرئيسية' : (isAndroid && isInAppBrowser ? '🌐 فتح في Chrome وتثبيت' : (isMobile ? '📲 تثبيت التطبيق' : '💻 تثبيت على سطح المكتب')));
 
         if (isAndroid && isInAppBrowser && !hasNativePrompt) {
@@ -545,7 +557,7 @@
         bar.setAttribute('aria-label', 'تثبيت أيقونة السيطرة');
         bar.innerHTML = `
             <div class="saytara-inst-icon-wrap">
-                <img src="${ICON_192}" alt="السيطرة">
+                <img src="${ICON_256}" alt="السيطرة">
             </div>
             <div class="saytara-inst-copy">
                 <div class="saytara-inst-title">${title}</div>
@@ -574,6 +586,16 @@
         try { localStorage.removeItem(INSTALLED_KEY); } catch (_) {}
         if (document.body) {
             renderFirstOpenInstallBar();
+            const liveSlot = document.getElementById('saytara-guide-live-native-slot');
+            const instantBtn = document.getElementById('saytara-guide-instant-btn');
+            if (liveSlot && instantBtn) {
+                liveSlot.style.display = 'block';
+                instantBtn.onclick = function () {
+                    const m = document.getElementById('saytara-install-guide-modal');
+                    if (m) m.remove();
+                    triggerInstantInstall();
+                };
+            }
         } else {
             document.addEventListener('DOMContentLoaded', renderFirstOpenInstallBar, { once: true });
         }
@@ -624,8 +646,8 @@
         try { alreadyInstalled = localStorage.getItem(INSTALLED_KEY) === '1'; } catch (_) {}
         if (alreadyInstalled && !getActiveDeferredPrompt()) return;
 
-        // 3. Show sparkling first-open install bar
-        const delayMs = (getActiveDeferredPrompt() || isIOS || isInAppBrowser) ? 300 : 1100;
+        // 3. Show sparkling first-open install bar (give Chromium Desktop ~2.2s to fire beforeinstallprompt first so 1-click native install is immediately armed!)
+        const delayMs = (getActiveDeferredPrompt() || isIOS || isInAppBrowser) ? 250 : (isMobile ? 1100 : 2200);
         setTimeout(function () {
             if (!isStandalone && !promptResolved) {
                 renderFirstOpenInstallBar();

@@ -80,18 +80,20 @@ if (!headers_sent()) {
     <meta charset="UTF-8">
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <link rel="manifest" href="manifest.json?v=2027_glow10">
+    <script>window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__magaiesDeferredPwaPrompt=e;});</script>
+    <link rel="manifest" href="manifest.json?v=2027_glow11">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="السيطرة">
-    <link rel="apple-touch-icon" sizes="180x180" href="assets/alsaytara-glow-192.png?v=2027_glow10">
-    <link rel="icon" type="image/png" sizes="192x192" href="assets/alsaytara-glow-192.png?v=2027_glow10">
-    <link rel="icon" type="image/png" sizes="512x512" href="assets/alsaytara-glow-512.png?v=2027_glow10">
-    <link rel="icon" type="image/x-icon" href="assets/alsaytara-glow-2027.ico?v=2027_glow10">
-    <link rel="shortcut icon" href="assets/alsaytara-glow-2027.ico?v=2027_glow10">
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/alsaytara-glow-192.png?v=2027_glow11">
+    <link rel="icon" type="image/png" sizes="192x192" href="assets/alsaytara-glow-192.png?v=2027_glow11">
+    <link rel="icon" type="image/png" sizes="256x256" href="assets/alsaytara-glow-256.png?v=2027_glow11">
+    <link rel="icon" type="image/png" sizes="512x512" href="assets/alsaytara-glow-512.png?v=2027_glow11">
+    <link rel="icon" type="image/x-icon" href="assets/alsaytara-glow-2027.ico?v=2027_glow11">
+    <link rel="shortcut icon" href="assets/alsaytara-glow-2027.ico?v=2027_glow11">
     <meta name="theme-color" content="#030712">
-    <script src="js/saytara-auto-install-2027.js?v=<?= @filemtime(__DIR__ . '/js/saytara-auto-install-2027.js') ?: '2027_glow10' ?>"></script>
+    <script src="js/saytara-auto-install-2027.js?v=2027_01_01_v221"></script>
     <title><?php echo $page_title; ?></title>
     <style>
         :root {
@@ -2762,9 +2764,9 @@ if (!headers_sent()) {
 
         loadPublicData();
 
-        // Register PWA service worker
+        // Register PWA service worker (unified with sw-live.php v221)
         if ('serviceWorker' in navigator) {
-            (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }))
+            (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v221', { scope: './', updateViaCache: 'none' }))
                 .then(reg => { try { reg.update(); } catch (_) {} })
                 .catch(err => console.error('Service Worker registration failed:', err));
         }
