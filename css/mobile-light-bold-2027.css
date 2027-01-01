@@ -981,23 +981,27 @@ html[data-theme][data-theme-mode="light"] #modalOpSales #salesInvoiceDate,
 html[data-theme] #modalOpPurchase #purInvoiceDate,
 html[data-theme][data-theme-mode="light"] #modalOpPurchase #purInvoiceDate {
   position: absolute !important;
-  width: 1px !important;
-  height: 1px !important;
-  min-height: 0 !important;
-  max-height: 1px !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 100% !important;
+  min-height: 100% !important;
+  max-height: 100% !important;
   opacity: 0 !important;
-  pointer-events: none !important;
+  pointer-events: auto !important;
+  cursor: pointer !important;
+  z-index: 4 !important;
   overflow: hidden !important;
-  clip: rect(0, 0, 0, 0) !important;
-  clip-path: inset(50%) !important;
+  clip: auto !important;
+  clip-path: none !important;
   background: transparent !important;
-  border: none !important;
+  border: 0 !important;
+  outline: 0 !important;
   color: transparent !important;
   -webkit-text-fill-color: transparent !important;
   box-shadow: none !important;
   margin: 0 !important;
   padding: 0 !important;
-  font-size: 0 !important;
   -webkit-appearance: none !important;
   appearance: none !important;
 }
@@ -3539,28 +3543,38 @@ html[data-theme] body :is(
 
 html[data-theme] body :is(#salesInvoiceDate, #purInvoiceDate) {
   position: absolute !important;
-  width: 1px !important;
-  height: 1px !important;
-  min-height: 0 !important;
-  max-height: 1px !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 100% !important;
+  min-height: 100% !important;
+  max-height: 100% !important;
   opacity: 0 !important;
-  pointer-events: none !important;
+  pointer-events: auto !important;
+  cursor: pointer !important;
+  z-index: 4 !important;
   overflow: hidden !important;
-  clip: rect(0, 0, 0, 0) !important;
-  clip-path: inset(50%) !important;
+  clip: auto !important;
+  clip-path: none !important;
   border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
   padding: 0 !important;
   margin: 0 !important;
-  font-size: 0 !important;
 }
-html[data-theme] body :is(#salesInvoiceDate, #purInvoiceDate)::-webkit-datetime-edit,
-html[data-theme] body :is(#salesInvoiceDate, #purInvoiceDate)::-webkit-datetime-edit-fields-wrapper,
-html[data-theme] body :is(#salesInvoiceDate, #purInvoiceDate)::-webkit-calendar-picker-indicator,
-html[data-theme] body :is(#salesInvoiceDate, #purInvoiceDate)::-webkit-inner-spin-button {
-  display: none !important;
+html[data-theme] body :is(#salesInvoiceDate, #purInvoiceDate)::-webkit-calendar-picker-indicator {
+  position: absolute !important;
+  inset: 0 !important;
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
   opacity: 0 !important;
-  width: 0 !important;
-  height: 0 !important;
+  cursor: pointer !important;
+  margin: 0 !important;
+  padding: 0 !important;
 }
 
 /* 15.4 Smooth Rounded Geometric Typography (Cairo / Tajawal + Tabular Numerals — Zero Blocky Monospace) */
@@ -3993,12 +4007,14 @@ html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#m
   -webkit-text-fill-color: var(--pos-add-btn-txt) !important;
 }
 
-/* 16.4 Centered Crystal-Clear Date + Centered Voucher No with Ultra-Tiny Borderless Left/Right Arrows */
+/* 16.4 Centered Crystal-Clear Date (v217 Full-Cover Interactive Native Picker + Zero Double Date) + Centered Voucher No with Ultra-Tiny Borderless Left/Right Arrows */
 #modalOpSales#modalOpSales#modalOpSales#modalOpSales #opSalesDateBox,
 #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #opPurDateBox {
-  height: 30px !important;
-  min-height: 30px !important;
-  max-height: 30px !important;
+  position: relative !important;
+  overflow: hidden !important;
+  height: 33px !important;
+  min-height: 33px !important;
+  max-height: 33px !important;
   border-radius: 10px !important;
   border: 1.5px solid var(--bento-card-bdr) !important;
   border-bottom: 1.5px solid var(--bento-card-bdr) !important;
@@ -4008,21 +4024,32 @@ html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#m
   justify-content: center !important;
   padding: 0 6px !important;
   box-shadow: none !important;
+  cursor: pointer !important;
 }
 html[data-theme-mode="light"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales #opSalesDateBox,
 html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #opPurDateBox {
   background: #ffffff !important;
 }
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #opSalesDateBox svg,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #opPurDateBox svg {
+  display: none !important;
+}
 #modalOpSales#modalOpSales#modalOpSales#modalOpSales #opSalesHeaderDatePill,
 #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #opPurHeaderDatePill {
-  display: block !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   width: 100% !important;
+  height: 100% !important;
   text-align: center !important;
-  font-size: 13px !important;
+  font-size: 13.5px !important;
   font-weight: 900 !important;
+  letter-spacing: 0.35px !important;
   line-height: 1 !important;
   opacity: 1 !important;
   visibility: visible !important;
+  pointer-events: none !important;
+  z-index: 1 !important;
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
 }
@@ -4034,19 +4061,50 @@ html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#m
 #modalOpSales#modalOpSales#modalOpSales#modalOpSales #salesInvoiceDate,
 #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #purInvoiceDate {
   position: absolute !important;
-  width: 1px !important;
-  height: 1px !important;
-  min-height: 0 !important;
-  max-height: 1px !important;
+  inset: 0 !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 100% !important;
+  min-height: 100% !important;
+  max-height: 100% !important;
   opacity: 0 !important;
-  pointer-events: none !important;
-  clip: rect(0, 0, 0, 0) !important;
+  pointer-events: auto !important;
+  cursor: pointer !important;
+  z-index: 4 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  clip: auto !important;
+  clip-path: none !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #salesInvoiceDate::-webkit-calendar-picker-indicator,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #purInvoiceDate::-webkit-calendar-picker-indicator {
+  position: absolute !important;
+  inset: 0 !important;
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  opacity: 0 !important;
+  cursor: pointer !important;
+  margin: 0 !important;
+  padding: 0 !important;
 }
 #modalOpSales#modalOpSales#modalOpSales#modalOpSales #opSalesInvoiceSwipeBox,
 #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #opPurInvoiceSwipeBox {
-  height: 30px !important;
-  min-height: 30px !important;
-  max-height: 30px !important;
+  height: 33px !important;
+  min-height: 33px !important;
+  max-height: 33px !important;
   border-radius: 10px !important;
   border: 1.5px solid var(--bento-card-bdr) !important;
   border-bottom: 1.5px solid var(--bento-card-bdr) !important;
@@ -4279,6 +4337,132 @@ html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#m
   min-height: 0 !important;
   border-radius: 12px !important;
   font-size: 12px !important;
+}
+
+/* 16.8 v217 4-ID ATOMIC HOME HEADER LEVEL & ALIGNMENT LOCK (100% Same 42px Height, Same 1.8px/3px Borders, Same Baseline, Roomy Expanded «السيطرة» Across ALL 13 Themes & Device Tiers) */
+header.app-main-header {
+  --hdr-icon-w: clamp(36px, calc((100% - 26px) / 8.05), 46px) !important;
+  --hdr-wide-w: clamp(92px, calc(((100% - 26px) / 8.05) * 2.15), 160px) !important;
+}
+#flagshipTopBar#flagshipTopBar#flagshipTopBar#flagshipTopBar {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 4px !important;
+  width: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+#flagshipTopBar#flagshipTopBar#flagshipTopBar#flagshipTopBar > button {
+  height: 42px !important;
+  min-height: 42px !important;
+  max-height: 42px !important;
+  border-radius: 12px !important;
+  border-width: 1.8px !important;
+  border-bottom-width: 3px !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  align-self: center !important;
+  vertical-align: middle !important;
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+#flagshipTopBar#flagshipTopBar#flagshipTopBar#flagshipTopBar > #headerLogoOnlyBtn {
+  width: var(--hdr-icon-w) !important;
+  min-width: var(--hdr-icon-w) !important;
+  max-width: var(--hdr-icon-w) !important;
+  flex: 0 0 var(--hdr-icon-w) !important;
+  padding: 2px !important;
+  margin-inline-start: 0 !important;
+  margin-inline-end: -1.5px !important;
+  overflow: hidden !important;
+}
+#flagshipTopBar#flagshipTopBar#flagshipTopBar#flagshipTopBar > #headerLogoOnlyBtn img {
+  width: 30px !important;
+  height: 30px !important;
+  max-width: 30px !important;
+  max-height: 30px !important;
+  object-fit: contain !important;
+  display: block !important;
+}
+#flagshipTopBar#flagshipTopBar#flagshipTopBar#flagshipTopBar > #headerBrandLogoBadge {
+  flex: 1 1 auto !important;
+  width: auto !important;
+  min-width: 96px !important;
+  max-width: none !important;
+  margin-inline-start: 0 !important;
+  margin-inline-end: 0 !important;
+  padding: 0 10px !important;
+  overflow: hidden !important;
+}
+#flagshipTopBar#flagshipTopBar#flagshipTopBar#flagshipTopBar > #headerBrandLogoBadge #headerBrandText {
+  font-size: 16.5px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  letter-spacing: 0 !important;
+  white-space: nowrap !important;
+}
+#flagshipTopBar#flagshipTopBar#flagshipTopBar#flagshipTopBar > .flagship-action-tile {
+  width: var(--hdr-icon-w) !important;
+  min-width: var(--hdr-icon-w) !important;
+  max-width: var(--hdr-icon-w) !important;
+  flex: 0 0 var(--hdr-icon-w) !important;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+#row2OperationalBar#row2OperationalBar#row2OperationalBar#row2OperationalBar {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 4px !important;
+  width: 100% !important;
+  margin-top: 6px !important;
+  margin-bottom: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+}
+#row2OperationalBar#row2OperationalBar#row2OperationalBar#row2OperationalBar > button {
+  height: 42px !important;
+  min-height: 42px !important;
+  max-height: 42px !important;
+  border-radius: 12px !important;
+  border-width: 1.8px !important;
+  border-bottom-width: 3px !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  align-self: center !important;
+  vertical-align: middle !important;
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+#row2OperationalBar#row2OperationalBar#row2OperationalBar#row2OperationalBar > .row2-glass-tile:not(#quickFxRateHeaderBtn) {
+  width: var(--hdr-icon-w) !important;
+  min-width: var(--hdr-icon-w) !important;
+  max-width: var(--hdr-icon-w) !important;
+  flex: 0 0 var(--hdr-icon-w) !important;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+#row2OperationalBar#row2OperationalBar#row2OperationalBar#row2OperationalBar > #quickFxRateHeaderBtn {
+  flex: 1 1 auto !important;
+  width: auto !important;
+  min-width: 74px !important;
+  max-width: none !important;
+  padding: 0 6px !important;
+  overflow: hidden !important;
+}
+#row2OperationalBar#row2OperationalBar#row2OperationalBar#row2OperationalBar > #quickFxRateHeaderBtn > span {
+  font-size: 13px !important;
+  font-weight: 900 !important;
+  gap: 2px !important;
+  line-height: 1 !important;
 }
 
 

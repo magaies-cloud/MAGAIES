@@ -3528,11 +3528,10 @@ window.SuiteSalesPOS = {
         this.generateNewInvoiceNo();
 
         const dtInp = document.getElementById('salesInvoiceDate');
-        if (dtInp) {
-          const today = new Date().toISOString().split('T')[0];
-          dtInp.value = today;
-          this.syncHeaderDatePill(today);
-        }
+        const _nowS = new Date();
+        const today = `${_nowS.getFullYear()}-${String(_nowS.getMonth() + 1).padStart(2, '0')}-${String(_nowS.getDate()).padStart(2, '0')}`;
+        if (dtInp) dtInp.value = today;
+        this.syncHeaderDatePill(today);
 
         const bentoNet = document.getElementById('salesBentoLiveNetVal');
         if (bentoNet) bentoNet.textContent = '0.00';
@@ -4986,7 +4985,7 @@ window.SuiteSalesPOS = {
         const d = document.getElementById('salesInvoiceDate');
         const now = new Date();
         const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-        if (d && (!d.value || d.value === '2026-10-12')) {
+        if (d && (!d.value || d.value === '2026-10-12' || d.value === '2027-01-01')) {
           d.value = todayLocal;
         }
         this.syncHeaderDatePill(d?.value || todayLocal);
@@ -4995,11 +4994,12 @@ window.SuiteSalesPOS = {
       syncHeaderDatePill(val) {
         const now = new Date();
         const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-        const d = val || document.getElementById('salesInvoiceDate')?.value || todayLocal;
+        const inp = document.getElementById('salesInvoiceDate');
+        const raw = String(val || (inp && inp.value) || todayLocal).trim();
+        const clean = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : todayLocal;
+        if (inp && inp.value !== clean) inp.value = clean;
         const pill = document.getElementById('opSalesHeaderDatePill');
-        if (pill && d) {
-          pill.innerText = d;
-        }
+        if (pill) pill.textContent = clean;
       },
 
       // ─────────────────────────────────────────────────────────────
@@ -7198,10 +7198,14 @@ window.SuiteSalesPOS = {
       },
 
       syncHeaderDatePill(val) {
+        const now = new Date();
+        const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const inp = document.getElementById('purInvoiceDate');
+        const raw = String(val || (inp && inp.value) || todayLocal).trim();
+        const clean = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : todayLocal;
+        if (inp && inp.value !== clean) inp.value = clean;
         const pill = document.getElementById('opPurHeaderDatePill');
-        if (!pill) return;
-        const d = val ? new Date(val) : new Date();
-        pill.innerText = d.toISOString().split('T')[0];
+        if (pill) pill.textContent = clean;
       },
 
       toggleCurrency() {
@@ -7823,11 +7827,10 @@ window.SuiteSalesPOS = {
         this.generateNewInvoiceNo();
         if (typeof fetchMirrorNumbers === 'function') fetchMirrorNumbers();
         const dtInp = document.getElementById('purInvoiceDate');
-        if (dtInp) {
-          const today = new Date().toISOString().split('T')[0];
-          dtInp.value = today;
-          this.syncHeaderDatePill(today);
-        }
+        const _nowP = new Date();
+        const today = `${_nowP.getFullYear()}-${String(_nowP.getMonth() + 1).padStart(2, '0')}-${String(_nowP.getDate()).padStart(2, '0')}`;
+        if (dtInp) dtInp.value = today;
+        this.syncHeaderDatePill(today);
         const bentoNet = document.getElementById('purBentoLiveNetVal');
         if (bentoNet) bentoNet.textContent = '0.00';
         this.renderCart();
@@ -13750,7 +13753,7 @@ async function commitOpSales(andPay = false) {
 
     window.MgInvoiceLayout = {
       STORAGE_KEY: 'mg_mobile_invoice_layout',
-      MANUAL_FLAG_KEY: 'mg_invoice_layout_manual_v216',
+      MANUAL_FLAG_KEY: 'mg_invoice_layout_manual_v217',
       get() {
         try {
           if (localStorage.getItem(this.MANUAL_FLAG_KEY) === '1') {
@@ -15959,6 +15962,12 @@ async function commitOpSales(andPay = false) {
       attachNumpadTriggers();
       initAlertRulesUI();
       initFlagshipTopBarEngine();
+      if (window.SuiteSalesPOS && typeof window.SuiteSalesPOS.setDefaultDate === 'function') {
+        window.SuiteSalesPOS.setDefaultDate();
+      }
+      if (window.SuitePurchasePOS && typeof window.SuitePurchasePOS.syncHeaderDatePill === 'function') {
+        window.SuitePurchasePOS.syncHeaderDatePill();
+      }
       if (window.SuiteFXManager && typeof window.SuiteFXManager.initLiveSync === 'function') {
         window.SuiteFXManager.initLiveSync();
       }
