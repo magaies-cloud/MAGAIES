@@ -2206,7 +2206,25 @@
         recognition.lang = 'ar-SA';
         recognition.continuous = true;
         recognition.interimResults = true;
-        recognition.maxAlternatives = 1;
+        recognition.maxAlternatives = 5;
+
+        const pickBestVoucherAlt = (resItem) => {
+          if (!resItem || !resItem.length) return '';
+          let bestTr = (resItem[0] && resItem[0].transcript) ? String(resItem[0].transcript).trim() : '';
+          if (resItem.length <= 1) return bestTr;
+          let bestSc = -1;
+          for (let k = 0; k < Math.min(resItem.length, 5); k++) {
+            const tr = (resItem[k] && resItem[k].transcript) ? String(resItem[k].transcript).trim() : '';
+            if (!tr) continue;
+            const cHat = (typeof resItem[k].confidence === 'number' && resItem[k].confidence > 0) ? resItem[k].confidence : Math.exp(-0.11 * k);
+            const arDigits = (tr.match(/[\u0600-\u06FF0-9]/g) || []).length;
+            const arRatio = arDigits / Math.max(1, tr.replace(/\s+/g, '').length);
+            const finHits = (tr.match(/(?:من|إلى|الى|حساب|مبلغ|تحويل|كاش|شيك|بنكك|بنك|دولار|جنيه|ألف|الف|مليون|رقم|بيان|حفظ)/gi) || []).length;
+            const sc = (0.38 * cHat) + (0.28 * arRatio) + Math.min(0.45, finHits * 0.15);
+            if (sc > bestSc) { bestSc = sc; bestTr = tr; }
+          }
+          return bestTr;
+        };
 
         recognition.onstart = function() {
           if (!masterVoiceSpeechStarted) {
@@ -2218,8 +2236,9 @@
           let interim = '';
           for (let i = event.resultIndex; i < event.results.length; ++i) {
             const res = event.results[i];
+            const bestChunk = pickBestVoucherAlt(res);
             if (res.isFinal) {
-              const textChunk = res[0].transcript.trim();
+              const textChunk = bestChunk.trim();
               if (textChunk) {
                 // منع التكرار العارض للكلمات في بعض متصفحات الجوال
                 if (!masterVoiceAccumulatedFinal.endsWith(textChunk)) {
@@ -2227,10 +2246,10 @@
                 }
               }
             } else {
-              interim += res[0].transcript;
+              interim += ' ' + bestChunk;
             }
           }
-          masterVoiceCurrentInterim = interim;
+          masterVoiceCurrentInterim = interim.trim();
 
           const fullText = (masterVoiceAccumulatedFinal + ' ' + masterVoiceCurrentInterim).trim();
           if (fullText) {
@@ -3141,7 +3160,7 @@
       rec.lang = 'ar-SD';
       rec.continuous = true;
       rec.interimResults = true;
-      rec.maxAlternatives = 3;
+      rec.maxAlternatives = 5;
 
       fieldVoiceRecognizer = rec;
       fieldVoiceBtn = btn || null;
@@ -3178,15 +3197,33 @@
         }, 2000);
       }
 
+      const pickBestFieldAlt = (resItem) => {
+        if (!resItem || !resItem.length) return '';
+        let bestTr = (resItem[0] && resItem[0].transcript) ? String(resItem[0].transcript).trim() : '';
+        if (resItem.length <= 1) return bestTr;
+        let bestSc = -1;
+        for (let k = 0; k < Math.min(resItem.length, 5); k++) {
+          const tr = (resItem[k] && resItem[k].transcript) ? String(resItem[k].transcript).trim() : '';
+          if (!tr) continue;
+          const cHat = (typeof resItem[k].confidence === 'number' && resItem[k].confidence > 0) ? resItem[k].confidence : Math.exp(-0.11 * k);
+          const arDigits = (tr.match(/[\u0600-\u06FF0-9]/g) || []).length;
+          const arRatio = arDigits / Math.max(1, tr.replace(/\s+/g, '').length);
+          const sc = (0.45 * cHat) + (0.35 * arRatio);
+          if (sc > bestSc) { bestSc = sc; bestTr = tr; }
+        }
+        return bestTr;
+      };
+
       rec.onresult = function (event) {
         let interim = '';
         let finalChunk = '';
         for (let i = event.resultIndex; i < event.results.length; ++i) {
           const res = event.results[i];
+          const bestChunk = pickBestFieldAlt(res);
           if (res.isFinal) {
-            finalChunk += res[0].transcript;
+            finalChunk += ' ' + bestChunk;
           } else {
-            interim += res[0].transcript;
+            interim += ' ' + bestChunk;
           }
         }
 
@@ -3211,6 +3248,10 @@
       };
 
       rec.onerror = function (event) {
+        if (event.error === 'language-not-supported' && rec.lang !== 'ar-SA') {
+          rec.lang = 'ar-SA';
+          try { rec.start(); return; } catch (_) {}
+        }
         if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
           showToastNotification('⚠️ يرجى السماح بصلاحية المايكروفون في المتصفح');
         } else if (event.error === 'no-speech') {

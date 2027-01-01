@@ -517,19 +517,42 @@
   let studioAudioCtx = null;
   function attachStudioSafetyChain(audioEl) {
     try {
+      if (!audioEl) return;
+      audioEl.volume = 1.0;
+      if (audioEl.__mgStudioAttached) return;
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC || !audioEl) return;
-      if (!studioAudioCtx) studioAudioCtx = new AC();
+      if (!AC) return;
+      if (!studioAudioCtx) studioAudioCtx = new AC({ latencyHint: 'interactive' });
       if (studioAudioCtx.state === 'suspended') studioAudioCtx.resume().catch(() => {});
       const src = studioAudioCtx.createMediaElementSource(audioEl);
-      // VOICE_CONSTITUTION clarity chain: de-mud 315Hz, presence 3.3kHz, hard safety limiter (zero clipping)
+      audioEl.__mgStudioAttached = true;
+
+      // Mathematical Studio Mastering Chain (v214):
+      // 1. 80Hz Butterworth High-Pass (prevents phone micro-speaker cone excursion/distortion at max volume)
+      const hp = studioAudioCtx.createBiquadFilter();
+      hp.type = 'highpass'; hp.frequency.value = 80; hp.Q.value = 0.7071;
+      // 2. 300Hz De-Mud (-3.0 dB, Q=1.25) for crystal-clear vocal separation
       const deMud = studioAudioCtx.createBiquadFilter();
-      deMud.type = 'peaking'; deMud.frequency.value = 315; deMud.Q.value = 1.2; deMud.gain.value = -2.8;
+      deMud.type = 'peaking'; deMud.frequency.value = 300; deMud.Q.value = 1.25; deMud.gain.value = -3.0;
+      // 3. 3150Hz Vocal Formant Presence (+4.4 dB, Q=1.05) for maximum speech intelligibility
       const presence = studioAudioCtx.createBiquadFilter();
-      presence.type = 'peaking'; presence.frequency.value = 3300; presence.Q.value = 1.0; presence.gain.value = 3.2;
+      presence.type = 'peaking'; presence.frequency.value = 3150; presence.Q.value = 1.05; presence.gain.value = 4.4;
+      // 4. 5800Hz Air Crispness Shelf (+2.6 dB) for studio HD consonant clarity
+      const air = studioAudioCtx.createBiquadFilter();
+      air.type = 'highshelf'; air.frequency.value = 5800; air.gain.value = 2.6;
+      // 5. +3.5 dB Clean Makeup Gain (1.50x linear boost) -> True-Peak Brickwall Safety Limiter (-1.2 dB, 16:1)
+      const makeup = studioAudioCtx.createGain();
+      makeup.gain.value = 1.50;
       const limiter = studioAudioCtx.createDynamicsCompressor();
-      limiter.threshold.value = -3; limiter.knee.value = 6; limiter.ratio.value = 12; limiter.attack.value = 0.003; limiter.release.value = 0.12;
-      src.connect(deMud); deMud.connect(presence); presence.connect(limiter); limiter.connect(studioAudioCtx.destination);
+      limiter.threshold.value = -1.2; limiter.knee.value = 3; limiter.ratio.value = 16; limiter.attack.value = 0.0015; limiter.release.value = 0.09;
+
+      src.connect(hp);
+      hp.connect(deMud);
+      deMud.connect(presence);
+      presence.connect(air);
+      air.connect(makeup);
+      makeup.connect(limiter);
+      limiter.connect(studioAudioCtx.destination);
     } catch (_) {}
   }
 
@@ -1049,6 +1072,34 @@
   }
 
   let activeMediaRec = null;
+  function buildInlineHighGainMicGraph(rawStream) {
+    if (window.MgMathematicalVoiceDSP && typeof window.MgMathematicalVoiceDSP.createStudioMicGraph === 'function') {
+      return window.MgMathematicalVoiceDSP.createStudioMicGraph(rawStream);
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC || !rawStream) return { processedStream: rawStream, stop: () => {} };
+    try {
+      const ctx = new AC({ latencyHint: 'interactive' });
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      const src = ctx.createMediaStreamSource(rawStream);
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 85; hp.Q.value = 0.7071;
+      const deMud = ctx.createBiquadFilter(); deMud.type = 'peaking'; deMud.frequency.value = 280; deMud.Q.value = 1.35; deMud.gain.value = -3.2;
+      const formant = ctx.createBiquadFilter(); formant.type = 'peaking'; formant.frequency.value = 2650; formant.Q.value = 1.10; formant.gain.value = 5.2;
+      const preEmp = ctx.createBiquadFilter(); preEmp.type = 'highshelf'; preEmp.frequency.value = 4200; preEmp.gain.value = 3.8;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7800; lp.Q.value = 0.7071;
+      const gain = ctx.createGain(); gain.gain.value = 2.25;
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.14;
+      const dest = ctx.createMediaStreamDestination();
+      src.connect(hp); hp.connect(deMud); deMud.connect(formant); formant.connect(preEmp); preEmp.connect(lp); lp.connect(gain); gain.connect(comp); comp.connect(dest);
+      return {
+        processedStream: (dest.stream && dest.stream.getAudioTracks().length > 0) ? dest.stream : rawStream,
+        stop: () => { try { ctx.close(); } catch (_) {} }
+      };
+    } catch (_) {
+      return { processedStream: rawStream, stop: () => {} };
+    }
+  }
+
   async function startZeroDriftAudioRecorder() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof window.MediaRecorder === 'undefined') {
       const inp = document.getElementById('mgVcInput');
@@ -1060,20 +1111,24 @@
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, sampleRate: 48000, sampleSize: 24 }
+      });
+      const dsp = buildInlineHighGainMicGraph(stream);
       const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus'
         : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : 'audio/webm');
       const chunks = [];
-      const rec = new MediaRecorder(stream, { mimeType: mime });
+      const rec = new MediaRecorder(dsp.processedStream, { mimeType: mime, audioBitsPerSecond: 128000 });
       activeMediaRec = rec;
       listening = true;
       updateMicUi();
-      if (liveCallActive) updateLiveCallBanner('🎙️ تسجيل عالي الدقة ضد الضوضاء والانحراف (اضغط ⏹️ للإرسال)...');
+      if (liveCallActive) updateLiveCallBanner('🎙️ تسجيل استوديو نقي بالذكاء الرياضي ضد الضوضاء (اضغط ⏹️ للإرسال)...');
       rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
       rec.onstop = async () => {
         listening = false;
         activeMediaRec = null;
         updateMicUi();
+        dsp.stop();
         stream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} });
         const blob = new Blob(chunks, { type: mime.split(';')[0] });
         if (blob.size < 400) return;
@@ -1098,11 +1153,31 @@
         } catch (_) {}
       };
       rec.start();
-      setTimeout(() => { if (rec.state === 'recording') try { rec.stop(); } catch (_) {} }, 12000);
+      setTimeout(() => { if (rec.state === 'recording') try { rec.stop(); } catch (_) {} }, 14000);
     } catch (_) {
       listening = false;
       updateMicUi();
     }
+  }
+
+  function pickBestCfoAlternative(resItem) {
+    if (!resItem || !resItem.length) return '';
+    if (window.MgMathematicalVoiceDSP && typeof window.MgMathematicalVoiceDSP.selectBestHypothesis === 'function') {
+      return window.MgMathematicalVoiceDSP.selectBestHypothesis(resItem, null, Boolean(resItem.isFinal)).transcript;
+    }
+    let bestTxt = (resItem[0] && resItem[0].transcript) ? resItem[0].transcript : '';
+    let bestSc = -1;
+    for (let k = 0; k < Math.min(resItem.length, 5); k++) {
+      const tr = (resItem[k] && resItem[k].transcript) ? String(resItem[k].transcript).trim() : '';
+      if (!tr) continue;
+      const cHat = (typeof resItem[k].confidence === 'number' && resItem[k].confidence > 0) ? resItem[k].confidence : Math.exp(-0.11 * k);
+      const arChars = (tr.match(/[\u0600-\u06FF0-9]/g) || []).length;
+      const arRatio = arChars / Math.max(1, tr.replace(/\s+/g, '').length);
+      const driftPen = hasForeignLanguageDrift(tr) ? 0.5 : 0;
+      const sc = (0.45 * cHat) + (0.40 * arRatio) - driftPen;
+      if (sc > bestSc) { bestSc = sc; bestTxt = tr; }
+    }
+    return bestTxt;
   }
 
   function startListening() {
@@ -1123,17 +1198,17 @@
     recognition.lang = dialect === 'egyptian' ? 'ar-EG' : (dialect === 'gulf' ? 'ar-SA' : 'ar-SD');
     recognition.interimResults = true;
     recognition.continuous = false;
-    recognition.maxAlternatives = 1;
+    recognition.maxAlternatives = 5;
     listening = true;
     updateMicUi();
-    if (liveCallActive) updateLiveCallBanner('🎙️ أستمع لك الآن — تحدث بحرية بلا لمس...');
+    if (liveCallActive) updateLiveCallBanner('🎙️ أستمع لك الآن بأعلى نقاء صوتي — تحدث بحرية بلا لمس...');
 
     if (navigator.vibrate) {
       try { navigator.vibrate(14); } catch (_) {}
     }
 
     recognition.onresult = (ev) => {
-      const transcript = Array.from(ev.results).map((r) => r[0].transcript).join(' ').trim();
+      const transcript = Array.from(ev.results).map((r) => pickBestCfoAlternative(r)).join(' ').trim();
       const inp = document.getElementById('mgVcInput');
       if (inp) inp.value = transcript;
       if (liveCallActive && transcript) updateLiveCallBanner('🎙️ «' + transcript.slice(0, 44) + '»');
@@ -1160,9 +1235,13 @@
     };
 
     recognition.onerror = (err) => {
+      const code = err && err.error ? String(err.error) : '';
+      if (code === 'language-not-supported' && recognition && recognition.lang !== 'ar-SA') {
+        recognition.lang = 'ar-SA';
+        try { recognition.start(); return; } catch (_) {}
+      }
       listening = false;
       updateMicUi();
-      const code = err && err.error ? String(err.error) : '';
       // During Hands-Free Live Call, smoothly re-arm mic on silence timeout so conversation never drops!
       if (liveCallActive && (code === 'no-speech' || code === 'aborted') && !isSpeaking) {
         scheduleNextLiveTurn();

@@ -1997,40 +1997,48 @@ if (!defined('VCFO_LIB_ONLY')) {
         if ($pdo && function_exists('resolveTenantGeminiKeyAndQuota')) {
             $kRes = resolveTenantGeminiKeyAndQuota($pdo, $activeTid, '');
             if (!empty($kRes['allowed']) && !empty($kRes['key'])) $apiKey = (string)$kRes['key'];
-        } elseif (function_exists('getGeminiApiKey')) {
-            $apiKey = getGeminiApiKey('');
         }
-        if (!function_exists('isValidGeminiApiKeyFormat') || !isValidGeminiApiKeyFormat($apiKey)) {
+        if ($apiKey === '' && function_exists('getGeminiApiKey')) {
+            $apiKey = (string)getGeminiApiKey('');
+        }
+        if ($apiKey === '' || (function_exists('isValidGeminiApiKeyFormat') && !isValidGeminiApiKeyFormat($apiKey))) {
             echo json_encode(['success' => false, 'error' => 'مفتاح Gemini الصوتي غير مهيأ حالياً'], JSON_UNESCAPED_UNICODE);
             exit;
         }
         $verifySsl = !(in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true) && PHP_OS_FAMILY === 'Windows');
-        $chStt = curl_init('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' . rawurlencode($apiKey));
-        curl_setopt_array($chStt, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST => true,
-            CURLOPT_SSL_VERIFYPEER => $verifySsl,
-            CURLOPT_CONNECTTIMEOUT => 4,
-            CURLOPT_TIMEOUT => 15,
-            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-            CURLOPT_POSTFIELDS => json_encode([
-                'contents' => [[
-                    'parts' => [
-                        ['text' => 'فرّغ هذا التسجيل الصوتي العربي (لهجة سودانية أو خليجية أو مصرية أو فصحى في سياق تجاري ومحاسبي ERP) إلى نص عربي دقيق فقط بلا أي شرح أو علامات تنصيص أو ترجمة. حافظ على الأرقام وأسماء العملاء والعملات بدقة تامة.'],
-                        ['inlineData' => ['mimeType' => $mimeType, 'data' => $audioB64]]
-                    ]
-                ]],
-                'generationConfig' => ['temperature' => 0.0]
-            ], JSON_UNESCAPED_UNICODE)
-        ]);
-        $sttRaw = curl_exec($chStt);
-        $sttCode = (int)curl_getinfo($chStt, CURLINFO_HTTP_CODE);
-        curl_close($chStt);
-        if ($sttRaw !== false && $sttCode >= 200 && $sttCode < 300) {
-            $sj = json_decode($sttRaw, true);
-            $tx = trim((string)($sj['candidates'][0]['content']['parts'][0]['text'] ?? ''));
-            echo json_encode(['success' => ($tx !== ''), 'transcript' => $tx], JSON_UNESCAPED_UNICODE);
-            exit;
+        $sttModels = function_exists('getGeminiFallbackModels') ? array_slice(getGeminiFallbackModels(), 0, 2) : ['gemini-2.5-flash', 'gemini-flash-latest'];
+        $sttPayload = json_encode([
+            'contents' => [[
+                'parts' => [
+                    ['text' => 'فرّغ هذا التسجيل الصوتي العربي (لهجة سودانية أو خليجية أو مصرية أو فصحى في سياق تجاري ومحاسبي ERP) إلى نص عربي دقيق فقط بلا أي شرح أو علامات تنصيص أو ترجمة. حافظ على الأرقام وأسماء العملاء والأصناف والمستودعات والعملات بدقة تامة 100%.'],
+                    ['inlineData' => ['mimeType' => $mimeType, 'data' => $audioB64]]
+                ]
+            ]],
+            'generationConfig' => ['temperature' => 0.0]
+        ], JSON_UNESCAPED_UNICODE);
+        foreach ($sttModels as $sttModel) {
+            $chStt = curl_init('https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($sttModel) . ':generateContent?key=' . rawurlencode($apiKey));
+            curl_setopt_array($chStt, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST => true,
+                CURLOPT_SSL_VERIFYPEER => $verifySsl,
+                CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
+                CURLOPT_CONNECTTIMEOUT => 4,
+                CURLOPT_TIMEOUT => 15,
+                CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+                CURLOPT_POSTFIELDS => $sttPayload
+            ]);
+            $sttRaw = curl_exec($chStt);
+            $sttCode = (int)curl_getinfo($chStt, CURLINFO_HTTP_CODE);
+            curl_close($chStt);
+            if ($sttRaw !== false && $sttCode >= 200 && $sttCode < 300) {
+                $sj = json_decode($sttRaw, true);
+                $tx = trim((string)($sj['candidates'][0]['content']['parts'][0]['text'] ?? ''));
+                if ($tx !== '') {
+                    echo json_encode(['success' => true, 'transcript' => $tx, 'model' => $sttModel], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+            }
         }
         echo json_encode(['success' => false, 'error' => 'تعذر تفريغ المقطع الصوتي حالياً'], JSON_UNESCAPED_UNICODE);
         exit;

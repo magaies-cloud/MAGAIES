@@ -123,10 +123,10 @@
             'سبعه عشر':17,'سبعتاشر':17,'ثمانيه عشر':18,'تمنتاشر':18,'تسعه عشر':19,'تسعتاشر':19,
             'عشرين':20,'عشرون':20,'ثلاثين':30,'تلاتين':30,'ثلاثون':30,'اربعين':40,'اربعون':40,'خمسين':50,'خمسون':50,
             'ستين':60,'ستون':60,'سبعين':70,'سبعون':70,'ثمانين':80,'تمانين':80,'ثمانون':80,'تسعين':90,'تسعون':90,
-            'ميه':100,'مايه':100,'مئه':100,'مائه':100,'ميتين':200,'مائتين':200,'مئتين':200,
-            'ثلاثمئه':300,'تلاتميه':300,'ثلاثمائه':300,'اربعمئه':400,'اربعميه':400,'اربعمائه':400,
-            'خمسمئه':500,'خمسميه':500,'خمسمائه':500,'ستمئه':600,'ستميه':600,'ستمائه':600,
-            'سبعمئه':700,'سبعميه':700,'سبعمائه':700,'ثمانمئه':800,'تمنميه':800,'ثمانمائه':800,'تسعمئه':900,'تسعميه':900,'تسعمائه':900
+            'ميه':100,'مايه':100,'مئه':100,'مائه':100,'ميتين':200,'مايتين':200,'مائتين':200,'مئتين':200,
+            'ثلاثمئه':300,'تلاتميه':300,'ثلاثميه':300,'ثلاثمايه':300,'ثلاثمائه':300,'اربعمئه':400,'اربعميه':400,'اربعمايه':400,'اربعمائه':400,
+            'خمسمئه':500,'خمسميه':500,'خمسمايه':500,'خمسمائه':500,'ستمئه':600,'ستميه':600,'ستمايه':600,'ستمائه':600,
+            'سبعمئه':700,'سبعميه':700,'سبعمايه':700,'سبعمائه':700,'ثمانمئه':800,'تمنميه':800,'ثمانميه':800,'ثمانمايه':800,'تمنمايه':800,'ثمانمائه':800,'تسعمئه':900,'تسعميه':900,'تسعمايه':900,'تسعمائه':900
         };
         const norm = normAr(s)
             .replace(/\b(?:جنيه|سوداني|دولار|امريكي|فقط|مبلغ|بقيمه|قيمه)\b/g, ' ')
@@ -1595,7 +1595,34 @@
             rec.lang = (VOICE_LANG_MAP[voiceLang] && VOICE_LANG_MAP[voiceLang].bcp) || 'ar-SA';
             rec.continuous = true;
             rec.interimResults = true;
-            rec.maxAlternatives = 3;
+            rec.maxAlternatives = 5;
+
+            const pickBestPilotAlt = (resItem) => {
+                if (!resItem || !resItem.length) return '';
+                if (window.MgMathematicalVoiceDSP && typeof window.MgMathematicalVoiceDSP.selectBestHypothesis === 'function') {
+                    return window.MgMathematicalVoiceDSP.selectBestHypothesis(resItem, null, Boolean(resItem.isFinal)).transcript;
+                }
+                let bestTxt = (resItem[0] && resItem[0].transcript) ? resItem[0].transcript.trim() : '';
+                if (resItem.length <= 1) return bestTxt;
+                let bestSc = -1;
+                const catalogs = getPurchaseCatalogs();
+                for (let k = 0; k < Math.min(resItem.length, 5); k++) {
+                    const cand = (resItem[k] && resItem[k].transcript) ? resItem[k].transcript.trim() : '';
+                    if (!cand) continue;
+                    const cHat = (typeof resItem[k].confidence === 'number' && resItem[k].confidence > 0) ? resItem[k].confidence : Math.exp(-0.11 * k);
+                    const nCand = normAr(normalizeSpokenSteelAndDigits(cand));
+                    let catHit = 0;
+                    if (/(?:مورد|عميل|مخزن|مستودع|صنف|سيخ|لينيه|اسمنت|طن|شيله|كميه|سعر|حفظ|كاش|تحويل|بنكك|شيك)/.test(nCand)) catHit += 0.35;
+                    if (/\b\d+\b/.test(nCand)) catHit += 0.2;
+                    for (let idx = 0; idx < Math.min(catalogs.items.length, 80); idx++) {
+                        const iname = normAr(catalogs.items[idx]?.name || '');
+                        if (iname && iname.length >= 3 && nCand.includes(iname)) { catHit += 0.45; break; }
+                    }
+                    const sc = (0.4 * cHat) + catHit;
+                    if (sc > bestSc) { bestSc = sc; bestTxt = cand; }
+                }
+                return bestTxt;
+            };
 
             rec.onresult = (event) => {
                 // Reset 3-second silence auto-off timer on every speech packet!
@@ -1605,7 +1632,7 @@
                 let interim = '';
                 for (let i = event.resultIndex; i < event.results.length; i++) {
                     const res = event.results[i];
-                    const txt = (res[0] && res[0].transcript) ? res[0].transcript.trim() : '';
+                    const txt = pickBestPilotAlt(res);
                     if (res.isFinal) {
                         latestInterimText = '';
                         if (txt) {
