@@ -294,31 +294,13 @@
         border-color: #34d399 !important;
       }
 
-      /* 3. Auto-Draft Recovery Banner */
-      #mgAutoDraftBanner {
-        position: fixed;
-        top: max(env(safe-area-inset-top, 0px), 10px);
-        left: 10px;
-        right: 10px;
-        max-width: 480px;
-        margin: 0 auto;
-        z-index: 2147483620;
-        background: linear-gradient(135deg, #064e3b, #0f172a);
-        color: #ecfdf5;
-        border: 2px solid #34d399;
-        border-radius: 16px;
-        padding: 10px 12px;
-        display: none;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
-        direction: rtl;
-        font-family: 'Cairo', 'Tajawal', system-ui, sans-serif;
-        font-size: 0.8rem;
-        font-weight: 900;
+      /* 3. Auto-Draft Recovery Banner (Silenced per user preference — background save only) */
+      #mgAutoDraftBanner,
+      #mgAutoDraftBanner.open {
+        display: none !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
       }
-      #mgAutoDraftBanner.open { display: flex; }
       #mgAutoDraftBanner button {
         border: none;
         border-radius: 10px;
@@ -721,42 +703,9 @@
   }
 
   async function checkAndOfferDraftRestore() {
-    let raw = '';
-    try { raw = localStorage.getItem(DRAFT_KEY) || ''; } catch (_) {}
-    if (!raw) return;
-    const snap = await decryptPayload(raw);
-    if (!snap || !snap.fields || !snap.count) {
-      clearAutoDraft();
-      return;
-    }
-    if (snap.tenant_id !== TID || (Date.now() - Number(snap.ts || 0)) > DRAFT_TTL_MS) {
-      clearAutoDraft();
-      return;
-    }
-
-    let banner = document.getElementById('mgAutoDraftBanner');
-    if (!banner) {
-      banner = document.createElement('div');
-      banner.id = 'mgAutoDraftBanner';
-      document.body.appendChild(banner);
-    }
-    const minsAgo = Math.max(1, Math.round((Date.now() - snap.ts) / 60000));
-    banner.innerHTML = `
-      <div>🛡️ تم حفظ مسودتك تلقائياً (${snap.count} حقل • قبل ${minsAgo} د)</div>
-      <div style="display:flex;gap:5px">
-        <button type="button" id="mgDraftRestoreBtn" style="background:#10b981;color:#022c22">↩ إكمال</button>
-        <button type="button" id="mgDraftDiscardBtn" style="background:rgba(239,68,68,.25);color:#fecaca;border:1px solid #f87171">مسح</button>
-      </div>
-    `;
-    banner.querySelector('#mgDraftRestoreBtn').onclick = () => {
-      const n = applyDraftSnapshot(snap);
-      banner.classList.remove('open');
-      if (typeof window.showFloatingToast === 'function') {
-        window.showFloatingToast('✅ تم استرجاع ' + n + ' حقل من المسودة المشفرة');
-      }
-    };
-    banner.querySelector('#mgDraftDiscardBtn').onclick = clearAutoDraft;
-    banner.classList.add('open');
+    // الحفظ التلقائي يعمل بصمت في الخلفية بدون إظهار أي رسالة أو شريط للمستخدم
+    clearAutoDraft();
+    return;
   }
 
   // Zero-Loss Idle Lock Shield (saves encrypted draft before locking screen)

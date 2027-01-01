@@ -2065,6 +2065,445 @@ html[data-theme] #mobileContainer .bottom-bar-fixed button:active {
   border-bottom-width: 2px !important;
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   v210 MULTI-CARD DOMAIN BENTO (Option 2 ONLY — Option 1 Standard Untouched!)
+   + SINGLE-LINE DISAPPEARING GUIDANCE PLACEHOLDERS (Zero Two-Line Stacking!)
+   + MONOCHROMATIC GRADUATED PALETTES (Canvas → Card → Field from Same Hue!)
+   + DISTINCT CONTRASTING NET TOTAL SURFACE + COHESIVE 3D GLASS-SHEEN BUTTONS
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* 1. In Option 1 (Standard): .pos-bento-group & .pos-bento-actions-card are 100% transparent wrappers */
+html:not([data-invoice-layout="bento"]) .pos-bento-group,
+html:not([data-invoice-layout="bento"]) .pos-bento-actions-card {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+}
+
+/* 2. Monochromatic Graduated Tokens (Canvas → Card → Field from Same Base Hue) + Cohesive Keycaps */
+html[data-theme] {
+  --bento-canvas-bg: #040a18;
+  --bento-card-bg: linear-gradient(180deg, #0d1a35 0%, #091327 100%);
+  --bento-field-bg: #15274c;
+  --bento-card-bdr: #38bdf8;
+  --pos-net-distinct-bg: linear-gradient(180deg, #17305c 0%, #102344 100%);
+  --pos-net-distinct-bdr: #facc15;
+  --pos-net-distinct-txt: #fef08a;
+  --pos-add-btn-bg: linear-gradient(180deg, #1e40af 0%, #172554 100%);
+  --pos-add-btn-bdr: #60a5fa;
+  --pos-add-btn-btm: #0b132b;
+  --pos-add-btn-txt: #f0f9ff;
+  --pos-key-bg: linear-gradient(180deg, #182849 0%, #0e182e 100%);
+  --pos-key-bdr: #4b6ea8;
+  --pos-key-btm: #060b16;
+  --pos-key-txt: #f1f5f9;
+}
+html[data-theme="obsidian-gold"] {
+  --bento-canvas-bg: #060503;
+  --bento-card-bg: linear-gradient(180deg, #17120a 0%, #100d07 100%);
+  --bento-field-bg: #241d10;
+  --bento-card-bdr: #d4a017;
+  --pos-net-distinct-bg: linear-gradient(180deg, #30250c 0%, #211908 100%);
+  --pos-net-distinct-bdr: #fde047;
+  --pos-net-distinct-txt: #fef9c3;
+  --pos-add-btn-bg: linear-gradient(180deg, #ca8a04 0%, #854d0e 100%);
+  --pos-add-btn-bdr: #fde047;
+  --pos-add-btn-btm: #451a03;
+  --pos-add-btn-txt: #fefce8;
+  --pos-key-bg: linear-gradient(180deg, #272012 0%, #161209 100%);
+  --pos-key-bdr: #ca9a1c;
+  --pos-key-btm: #070604;
+  --pos-key-txt: #fef9c3;
+}
+html[data-theme="emerald-exec"] {
+  --bento-canvas-bg: #020b08;
+  --bento-card-bg: linear-gradient(180deg, #0b251e 0%, #071914 100%);
+  --bento-field-bg: #12382d;
+  --bento-card-bdr: #10b981;
+  --pos-net-distinct-bg: linear-gradient(180deg, #164b3b 0%, #0f3529 100%);
+  --pos-net-distinct-bdr: #6ee7b7;
+  --pos-net-distinct-txt: #fef08a;
+  --pos-add-btn-bg: linear-gradient(180deg, #059669 0%, #064e3b 100%);
+  --pos-add-btn-bdr: #6ee7b7;
+  --pos-add-btn-btm: #022c22;
+  --pos-add-btn-txt: #ecfdf5;
+  --pos-key-bg: linear-gradient(180deg, #133b30 0%, #09211b 100%);
+  --pos-key-bdr: #34d399;
+  --pos-key-btm: #02120e;
+  --pos-key-txt: #ecfdf5;
+}
+html[data-theme][data-theme-mode="light"] {
+  --bento-canvas-bg: #d5e1ef;
+  --bento-card-bg: linear-gradient(180deg, #f3f7fc 0%, #e7eff8 100%);
+  --bento-field-bg: #ffffff;
+  --bento-card-bdr: #1e3a5f;
+  --pos-net-distinct-bg: #ffffff;
+  --pos-net-distinct-bdr: #047857;
+  --pos-net-distinct-txt: #022c22;
+  --pos-add-btn-bg: linear-gradient(180deg, #1e3a5f 0%, #0f172a 100%);
+  --pos-add-btn-bdr: #334155;
+  --pos-add-btn-btm: #020617;
+  --pos-add-btn-txt: #ffffff;
+  --pos-key-bg: linear-gradient(180deg, #ffffff 0%, #e5edf7 100%);
+  --pos-key-bdr: #334155;
+  --pos-key-btm: #0f172a;
+  --pos-key-txt: #0f172a;
+}
+html[data-theme="pearl-platinum"] {
+  --bento-canvas-bg: #bfccdb;
+  --bento-card-bg: linear-gradient(180deg, #e3eaf2 0%, #d5dfe9 100%);
+  --bento-field-bg: #f8fafc;
+  --bento-card-bdr: #1e293b;
+  --pos-net-distinct-bg: #ffffff;
+  --pos-net-distinct-bdr: #0f172a;
+  --pos-net-distinct-txt: #020617;
+}
+html[data-theme="warm-alabaster"] {
+  --bento-canvas-bg: #dfc699;
+  --bento-card-bg: linear-gradient(180deg, #f8edd9 0%, #efe0c4 100%);
+  --bento-field-bg: #fffcf5;
+  --bento-card-bdr: #6b3f18;
+  --pos-net-distinct-bg: #ffffff;
+  --pos-net-distinct-bdr: #5a3210;
+  --pos-net-distinct-txt: #1a0a00;
+  --pos-add-btn-bg: linear-gradient(180deg, #7c4a1d 0%, #5a3210 100%);
+  --pos-add-btn-bdr: #9c622b;
+  --pos-add-btn-btm: #2b1402;
+  --pos-add-btn-txt: #fef08a;
+  --pos-key-bg: linear-gradient(180deg, #fffefb 0%, #edd9bc 100%);
+  --pos-key-bdr: #7c4a1d;
+  --pos-key-btm: #4a290c;
+  --pos-key-txt: #231102;
+}
+
+/* 3. Option 2 (Bento Cards): Graduated Domain Cards + Single-Line Disappearing Placeholders (NO 2-line stacking!) */
+html[data-invoice-layout="bento"] #modalOpSales .sales-shell-card,
+html[data-invoice-layout="bento"] #modalOpPurchase .sales-shell-card {
+  background: var(--bento-canvas-bg) !important;
+}
+html[data-invoice-layout="bento"] #modalOpSales .sales-header-bar,
+html[data-invoice-layout="bento"] #modalOpPurchase .sales-header-bar,
+html[data-invoice-layout="bento"] .pos-bento-group,
+html[data-invoice-layout="bento"] .pos-bento-actions-card {
+  background: var(--bento-card-bg) !important;
+  border: 2.5px solid var(--bento-card-bdr) !important;
+  border-radius: 18px !important;
+  padding: 7.5px !important;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+}
+html[data-invoice-layout="bento"] .pos-bento-domain-1 {
+  border-right: 6px solid var(--mg-rib-cust, #0284c7) !important;
+}
+html[data-invoice-layout="bento"] .pos-bento-domain-2 {
+  border-right: 6px solid var(--mg-rib-item, #d97706) !important;
+}
+html[data-invoice-layout="bento"] #modalOpSales .pos-bento-group .sales-input-box:not(.pos-field-total),
+html[data-invoice-layout="bento"] #modalOpPurchase .pos-bento-group .sales-input-box:not(.pos-field-total) {
+  background: var(--bento-field-bg) !important;
+  border-right-width: 2.5px !important;
+  border-radius: 12px !important;
+  height: 46px !important;
+  min-height: 46px !important;
+  max-height: 46px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+/* Hide stacked external/floating labels in Bento so fields stay 100% SINGLE-LINE with centered light placeholder! */
+html[data-invoice-layout="bento"] #modalOpSales .pos-bento-group .pos-ext-lbl,
+html[data-invoice-layout="bento"] #modalOpPurchase .pos-bento-group .pos-ext-lbl {
+  display: none !important;
+}
+html[data-invoice-layout="bento"] #modalOpSales .pos-zone-3 .col-span-6 > div:first-child,
+html[data-invoice-layout="bento"] #modalOpSales .pos-zone-4 .pos-item-unit-grid > div > div:first-child {
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  left: 6px !important;
+  right: auto !important;
+  width: auto !important;
+  height: auto !important;
+}
+html[data-invoice-layout="bento"] #modalOpSales .pos-zone-4 .pos-item-unit-grid > div:nth-child(2) > div:first-child {
+  display: none !important;
+}
+
+/* Single-line light centered guidance placeholders (vanish automatically on typing!) */
+html[data-theme] #modalOpSales input::placeholder,
+html[data-theme] #modalOpPurchase input::placeholder {
+  opacity: 0.46 !important;
+  font-weight: 800 !important;
+  font-size: 13.5px !important;
+}
+html[data-theme] .pos-placeholder-tone {
+  opacity: 0.48 !important;
+  font-weight: 800 !important;
+}
+
+/* 4. Distinct Contrasting Net Total Card (White / Theme-Contrasted Surface Separating Clearly from Backdrop!) */
+html[data-theme] #modalOpSales .sales-input-box.pos-field-total,
+html[data-theme] #modalOpPurchase .sales-input-box.pos-field-total {
+  background: var(--pos-net-distinct-bg) !important;
+  border: 3px solid var(--pos-net-distinct-bdr) !important;
+  border-radius: 17px !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16), inset 0 1.5px 0 rgba(255, 255, 255, 0.30) !important;
+}
+html[data-theme] #modalOpSales #salesTotalInput,
+html[data-theme] #modalOpPurchase #purTotalInput {
+  color: var(--pos-net-distinct-txt) !important;
+  -webkit-text-fill-color: var(--pos-net-distinct-txt) !important;
+}
+
+/* 5. Civilized Theme-Harmonized "+ إضافة صنف" Button with Zero-Lag Glass Sheen */
+html[data-theme] body #modalOpSales #btnSalesAddItem,
+html[data-theme] body #modalOpPurchase #btnPurAddItem {
+  background: var(--pos-add-btn-bg) !important;
+  border: 2px solid var(--pos-add-btn-bdr) !important;
+  border-bottom: 4.5px solid var(--pos-add-btn-btm) !important;
+  color: var(--pos-add-btn-txt) !important;
+  -webkit-text-fill-color: var(--pos-add-btn-txt) !important;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.36) !important;
+  white-space: nowrap !important;
+}
+html[data-theme] body #modalOpSales #btnSalesAddItem *,
+html[data-theme] body #modalOpPurchase #btnPurAddItem * {
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+
+/* 6. Cohesive Architectural 3D Action Keycaps + Lightweight Specular Glass Sheen (High Specificity!) */
+html[data-theme] body #modalOpSales #salesBottomActionsGrid .sales-act-btn:not(.act-exit),
+html[data-theme][data-theme-mode="light"] body #modalOpSales #salesBottomActionsGrid .sales-act-btn:not(.act-exit),
+html[data-theme] body #modalOpPurchase #purBottomActionsGrid .sales-act-btn:not(.act-exit),
+html[data-theme][data-theme-mode="light"] body #modalOpPurchase #purBottomActionsGrid .sales-act-btn:not(.act-exit),
+html[data-theme] body #modalOpFinance #finBottomActionsGrid .sales-act-btn:not(.act-exit),
+html[data-theme][data-theme-mode="light"] body #modalOpFinance #finBottomActionsGrid .sales-act-btn:not(.act-exit) {
+  background: var(--pos-key-bg) !important;
+  border: 2px solid var(--pos-key-bdr) !important;
+  border-bottom: 4.5px solid var(--pos-key-btm) !important;
+  color: var(--pos-key-txt) !important;
+  -webkit-text-fill-color: var(--pos-key-txt) !important;
+  box-shadow: 0 5px 11px rgba(0, 0, 0, 0.20), inset 0 1.8px 0 rgba(255, 255, 255, 0.40) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  font-size: clamp(10.5px, 3.1vw, 12.5px) !important;
+}
+/* Subtle refined exit trim only */
+html[data-theme] body #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-exit,
+html[data-theme] body #modalOpPurchase #purBottomActionsGrid .sales-act-btn.act-exit,
+html[data-theme] body #modalOpFinance #finBottomActionsGrid .sales-act-btn.act-exit {
+  background: linear-gradient(180deg, #4c1120 0%, #2a0811 100%) !important;
+  border: 2px solid #e11d48 !important;
+  border-bottom: 4.5px solid #881337 !important;
+  color: #fecdd3 !important;
+  -webkit-text-fill-color: #fecdd3 !important;
+  box-shadow: 0 5px 11px rgba(0, 0, 0, 0.24), inset 0 1.8px 0 rgba(255, 255, 255, 0.28) !important;
+  white-space: nowrap !important;
+  font-size: clamp(10.5px, 3.1vw, 12.5px) !important;
+}
+html[data-theme][data-theme-mode="light"] body #modalOpSales #salesBottomActionsGrid .sales-act-btn.act-exit,
+html[data-theme][data-theme-mode="light"] body #modalOpPurchase #purBottomActionsGrid .sales-act-btn.act-exit,
+html[data-theme][data-theme-mode="light"] body #modalOpFinance #finBottomActionsGrid .sales-act-btn.act-exit {
+  background: linear-gradient(180deg, #fff5f6 0%, #ffe4e6 100%) !important;
+  border: 2px solid #be123c !important;
+  border-bottom: 4.5px solid #881337 !important;
+  color: #881337 !important;
+  -webkit-text-fill-color: #881337 !important;
+  box-shadow: 0 5px 11px rgba(136, 19, 55, 0.14), inset 0 1.8px 0 rgba(255, 255, 255, 0.75) !important;
+}
+
+/* 7. APP-WIDE UNIFIED ARCHITECTURAL STYLE ACROSS ALL MOBILE OPERATIONAL MODALS (تعميم الستايل الموحّد على كل شاشات البرنامج) */
+html[data-theme] body #modalOpSalesSplit > .glass-base,
+html[data-theme] body #modalOpPurchaseSplit > .glass-base,
+html[data-theme] body #modalOpDelivery > .glass-base,
+html[data-theme] body #modalOpReceipt > .glass-base,
+html[data-theme] body #modalOpJournal > .glass-base,
+html[data-theme] body #modalOpStatement > .glass-base,
+html[data-theme] body #modalOpBalanceInquiry > .glass-base,
+html[data-theme] body #modalOpStockLocation > .glass-base,
+html[data-theme] body #modalOpStockAdjustment > .glass-base,
+html[data-theme] body #modalOpWarehouseTransfer > .glass-base,
+html[data-theme] body #modalOpVouchers > .glass-base,
+html[data-theme] body #modalOpReturns > .glass-base {
+  background: var(--bento-canvas-bg) !important;
+  border: 2.5px solid var(--bento-card-bdr) !important;
+  border-radius: 24px !important;
+}
+html[data-theme] body .modal-backdrop .royal-btn:not(.royal-btn-save):not(.royal-btn-exit) {
+  background: var(--pos-key-bg) !important;
+  border: 2px solid var(--pos-key-bdr) !important;
+  border-bottom: 4.5px solid var(--pos-key-btm) !important;
+  color: var(--pos-key-txt) !important;
+  -webkit-text-fill-color: var(--pos-key-txt) !important;
+  border-radius: 13px !important;
+  box-shadow: 0 5px 11px rgba(0, 0, 0, 0.20), inset 0 1.8px 0 rgba(255, 255, 255, 0.38) !important;
+  white-space: nowrap !important;
+}
+html[data-theme] body .modal-backdrop .royal-btn.royal-btn-save {
+  border-width: 2px !important;
+  border-bottom-width: 5px !important;
+  border-radius: 15px !important;
+  box-shadow: 0 7px 18px rgba(0, 0, 0, 0.25), inset 0 2px 0 rgba(255, 255, 255, 0.38) !important;
+}
+html[data-theme] body .modal-backdrop .royal-btn.royal-btn-exit {
+  border: 2px solid #e11d48 !important;
+  border-bottom: 4.5px solid #881337 !important;
+  border-radius: 13px !important;
+  box-shadow: 0 5px 11px rgba(0, 0, 0, 0.20), inset 0 1.8px 0 rgba(255, 255, 255, 0.28) !important;
+}
+
+/* 8. CRISP CONTAINED BUTTON LABELS (كشف حساب & All Tile/Pill Labels Fit 100% Inside Box!) */
+html[data-theme] #modalOpSales .sales-stmt-pill,
+html[data-theme] #modalOpPurchase .sales-stmt-pill {
+  font-size: 10px !important;
+  padding: 0 7px !important;
+  height: 27px !important;
+  white-space: nowrap !important;
+  line-height: 1 !important;
+}
+html[data-theme] body #operationsGrid .op-btn span,
+html[data-theme][data-mobile-layout="zen_global"] body #operationsGrid .op-btn span {
+  font-size: clamp(10px, 2.85vw, 11.6px) !important;
+  line-height: 1.22 !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+  padding: 0 2px !important;
+}
+
+/* 9. SLEEK DROPDOWN CHEVRON INDICATORS (▾) + ULTRA-CLEAR LUXURY DROPDOWN MENUS & UNIT TRIGGER (v210) */
+html[data-theme] .pos-dd-chev-btn {
+  width: 22px !important;
+  height: 22px !important;
+  min-width: 22px !important;
+  border-radius: 7px !important;
+  border: 1.5px solid var(--bento-card-bdr) !important;
+  background: var(--pos-key-bg) !important;
+  color: var(--pos-key-txt) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  cursor: pointer !important;
+  opacity: 0.92 !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16) !important;
+}
+html[data-theme] .pos-dd-chev-btn svg {
+  stroke: currentColor !important;
+}
+
+/* Bold, high-contrast, unmistakable Unit Button text & chevron */
+html[data-theme] body #modalOpSales #btnSalesUnitDropdownTrigger,
+html[data-theme][data-theme-mode="light"] body #modalOpSales #btnSalesUnitDropdownTrigger,
+html[data-theme] body #modalOpPurchase #btnPurUnitDropdownTrigger,
+html[data-theme][data-theme-mode="light"] body #modalOpPurchase #btnPurUnitDropdownTrigger {
+  background: var(--pos-key-bg) !important;
+  border: 2.2px solid var(--bento-card-bdr) !important;
+  border-bottom: 4px solid var(--pos-key-btm) !important;
+  color: var(--pos-key-txt) !important;
+  -webkit-text-fill-color: var(--pos-key-txt) !important;
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.18), inset 0 1.5px 0 rgba(255, 255, 255, 0.36) !important;
+}
+html[data-theme] body #modalOpSales #salesUnitDisplayLabel,
+html[data-theme] body #modalOpPurchase #purUnitDisplayLabel {
+  color: var(--pos-key-txt) !important;
+  -webkit-text-fill-color: var(--pos-key-txt) !important;
+  opacity: 1 !important;
+  font-weight: 900 !important;
+  font-size: 12.2px !important;
+  letter-spacing: -0.01em !important;
+}
+html[data-theme] body #modalOpSales #btnSalesUnitDropdownTrigger svg,
+html[data-theme] body #modalOpPurchase #btnPurUnitDropdownTrigger svg {
+  stroke: var(--pos-key-txt) !important;
+}
+
+/* Prevent dropdown clipping & elevate active domain card above sibling zones */
+html[data-theme] #modalOpSales .pos-bento-group,
+html[data-theme] #modalOpPurchase .pos-bento-group,
+html[data-theme] #modalOpSales .pos-zone-2,
+html[data-theme] #modalOpSales .pos-zone-3,
+html[data-theme] #modalOpSales .pos-zone-4,
+html[data-theme] #modalOpPurchase .pos-zone-2,
+html[data-theme] #modalOpPurchase .pos-zone-3,
+html[data-theme] #modalOpPurchase .pos-zone-4 {
+  overflow: visible !important;
+}
+html[data-theme] #modalOpSales .pos-bento-domain-1 { position: relative !important; z-index: 45 !important; }
+html[data-theme] #modalOpSales .pos-bento-domain-2 { position: relative !important; z-index: 35 !important; }
+html[data-theme] #modalOpPurchase .pos-bento-domain-1 { position: relative !important; z-index: 45 !important; }
+html[data-theme] #modalOpPurchase .pos-bento-domain-2 { position: relative !important; z-index: 35 !important; }
+html[data-theme] #modalOpSales .pos-zone-2 { z-index: 55 !important; }
+html[data-theme] #modalOpSales .pos-zone-3 { z-index: 50 !important; }
+html[data-theme] #modalOpSales .pos-zone-4 { z-index: 40 !important; }
+html[data-theme] #modalOpPurchase .pos-zone-2 { z-index: 55 !important; }
+html[data-theme] #modalOpPurchase .pos-zone-3 { z-index: 50 !important; }
+html[data-theme] #modalOpPurchase .pos-zone-4 { z-index: 40 !important; }
+
+/* Unified Luxury Theme-Matched Popover Panels for ALL 5 Dropdowns (Customers, Warehouses, Cost Centers, Items, Units) */
+html[data-theme] body #salesUnitCustomDropdown,
+html[data-theme] body #purUnitCustomDropdown,
+html[data-theme] body #salesCustomerDropdown,
+html[data-theme] body #salesWarehouseDropdown,
+html[data-theme] body #salesCostCenterDropdown,
+html[data-theme] body #salesItemDropdown,
+html[data-theme] body #purchaseSupplierDropdown,
+html[data-theme] body #purchaseWarehouseDropdown,
+html[data-theme] body #purItemDropdown {
+  background: var(--bento-card-bg) !important;
+  border: 2.5px solid var(--bento-card-bdr) !important;
+  border-radius: 18px !important;
+  padding: 7px !important;
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.52), 0 0 0 1.5px rgba(255, 255, 255, 0.16) inset !important;
+  z-index: 3200 !important;
+  min-width: 168px !important;
+}
+
+/* Crisp separated luxury option cards inside every dropdown */
+html[data-theme] body #salesUnitCustomDropdown .sales-unit-opt-row,
+html[data-theme] body #purUnitCustomDropdown .sales-unit-opt-row,
+html[data-theme] body #salesCustomerDropdown > div[onclick],
+html[data-theme] body #salesWarehouseDropdown > div[onclick],
+html[data-theme] body #salesCostCenterDropdown > div[onclick],
+html[data-theme] body #salesItemDropdown > div[onclick],
+html[data-theme] body #purchaseSupplierDropdown > div[onclick],
+html[data-theme] body #purchaseWarehouseDropdown > div[onclick],
+html[data-theme] body #purItemDropdown > div[onclick] {
+  background: var(--bento-field-bg) !important;
+  border: 1.8px solid var(--bento-card-bdr) !important;
+  border-radius: 12px !important;
+  padding: 9px 12px !important;
+  margin-bottom: 4px !important;
+  color: var(--pos-key-txt) !important;
+  -webkit-text-fill-color: var(--pos-key-txt) !important;
+  font-size: 13.5px !important;
+  font-weight: 900 !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12) !important;
+}
+html[data-theme] body #salesCustomerDropdown > div[onclick] *,
+html[data-theme] body #salesWarehouseDropdown > div[onclick] *,
+html[data-theme] body #salesCostCenterDropdown > div[onclick] *,
+html[data-theme] body #salesItemDropdown > div[onclick] *,
+html[data-theme] body #purchaseSupplierDropdown > div[onclick] *,
+html[data-theme] body #purchaseWarehouseDropdown > div[onclick] *,
+html[data-theme] body #purItemDropdown > div[onclick] * {
+  color: var(--pos-key-txt) !important;
+  -webkit-text-fill-color: var(--pos-key-txt) !important;
+}
+html[data-theme] body #salesUnitCustomDropdown .sales-unit-opt-row.is-active,
+html[data-theme] body #purUnitCustomDropdown .sales-unit-opt-row.is-active {
+  background: var(--pos-add-btn-bg) !important;
+  border-color: var(--pos-add-btn-bdr) !important;
+  color: var(--pos-add-btn-txt) !important;
+  -webkit-text-fill-color: var(--pos-add-btn-txt) !important;
+}
+html[data-theme] body #salesUnitCustomDropdown .sales-unit-opt-row.is-active *,
+html[data-theme] body #purUnitCustomDropdown .sales-unit-opt-row.is-active * {
+  color: var(--pos-add-btn-txt) !important;
+  -webkit-text-fill-color: var(--pos-add-btn-txt) !important;
+}
+
+
 
 
 

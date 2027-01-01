@@ -194,11 +194,11 @@
   })();
   </script>
   <!-- External Modular Stylesheet (Split for Fast Caching & Maintainability) -->
-  <link rel="stylesheet" href="css/mobile-suite.css?v=2027_12_31_v209">
+  <link rel="stylesheet" href="css/mobile-suite.css?v=2027_12_31_v210">
   <link id="magaies-sovereign-multidevice-css" rel="stylesheet" href="css/sovereign-multidevice-2027.css?v=2027_12_31_v194">
     <style id="global-zero-lag-css">.ambient-bg,.ambient-bg .orb,.preset-ribbon-btn::after,.preset-btn::after,.btn-action-hero::after,.btn-run::after,.action-tab.active::before,.sticky-footer::before{display:none!important;content:none!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}button,a,input,select,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button,.btn,.modern-btn,.preset-ribbon-btn,.preset-btn,.btn-action-hero,.btn-run,.action-tab,.fin-card,.pos-grid tbody tr{transition:background-color .08s ease,border-color .08s ease,opacity .08s ease!important}button:hover,.btn:hover,.modern-btn:hover,.preset-ribbon-btn:hover,.preset-btn:hover,.btn-action-hero:hover,.del-btn:hover,.modal-close:hover{transform:none!important}</style>
     <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v15">
-    <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_12_31_v209">
+    <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_12_31_v210">
     <script>(function(){try{var ck=(document.cookie.match(/(?:^|;\s*)magaiees_mobile_theme=([^;]+)/)||[])[1];var t=localStorage.getItem('magaiees_mobile_theme')||(ck?decodeURIComponent(ck):'')||localStorage.getItem('magaiees_global_theme')||'midnight-executive';var aliases={'warm_cream':'warm-alabaster','ivory':'warm-alabaster','paper-ivory':'warm-alabaster','ultra_white':'pure-platinum','light':'pure-platinum','exec_gray':'pearl-platinum','midnight_obsidian':'midnight-executive','dark':'midnight-executive','obsidian_gold':'obsidian-gold','royal_24k':'obsidian-gold','emerald_exec':'emerald-exec','emerald-vault':'emerald-exec','mocha_brown':'sepia-brown','pure_oled':'obsidian-charcoal','slate_twilight':'twilight-indigo'};if(aliases[t])t=aliases[t];var light=['warm-alabaster','pure-platinum','pearl-platinum'].indexOf(t)!==-1;document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-theme-mode',light?'light':'dark');var ilCk=(document.cookie.match(/(?:^|;\s*)mg_mobile_invoice_layout=([^;]+)/)||[])[1];var il=localStorage.getItem('mg_mobile_invoice_layout')||(ilCk?decodeURIComponent(ilCk):'')||'standard';document.documentElement.setAttribute('data-invoice-layout',il==='bento'?'bento':'standard');var lck=(document.cookie.match(/(?:^|;\s*)magaiees_mobile_layout_mode=([^;]+)/)||[])[1];var ulm=(new URLSearchParams(location.search)).get('layout');var lm=(ulm==='classic'||ulm==='zen_global')?ulm:(localStorage.getItem('magaiees_mobile_layout_mode')||(lck?decodeURIComponent(lck):'')||'classic');if(ulm){try{localStorage.setItem('magaiees_mobile_layout_mode',lm);}catch(e){}}document.documentElement.setAttribute('data-mobile-layout',lm);}catch(e){}})();</script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen p-0 md:p-6 flex flex-col justify-start items-center">
@@ -586,7 +586,7 @@
               <div class="w-9 h-9 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(59,130,246,0.35)] group-hover:scale-110 transition">
                 <i class="fa-solid fa-file-invoice-dollar text-base"></i>
               </div>
-              <span class="text-xs font-black text-slate-200 leading-tight">دفتر الأستاذ العام</span>
+              <span class="text-xs font-black text-slate-200 leading-tight">دفتر الأستاذ</span>
             </button>
 
             <!-- 9. البيانات الأساسية الموحدة (المخازن، العملاء، الموردين، البنوك، الخزائن، الأصناف، الموظفين، مراكز الكلفة) -->
@@ -597,21 +597,21 @@
               <span class="text-xs font-black text-cyan-200 leading-tight">البيانات الأساسية</span>
             </button>
 
-            <!-- 10. درع الشيكات والكمبيالات وأعمار الديون 12×1 AI -->
-            <button data-category="finance" data-core="true" onclick="window.location.href='mobile-pdc.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-teal-400/70 bg-gradient-to-b from-teal-500/15 to-sky-500/10" title="درع الشيكات والكمبيالات — منع الارتداد قبل 7 أيام + الشيكات الراجعة وأعمار الديون AI + التظهير والأقساط + دفاتر الشيكات Positive Pay">
+            <!-- 10. الشيكات والكمبيالات وأعمار الديون 12×1 AI -->
+            <button data-category="finance" data-core="true" onclick="window.location.href='mobile-pdc.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-teal-400/70 bg-gradient-to-b from-teal-500/15 to-sky-500/10" title="الشيكات — منع الارتداد قبل 7 أيام + الشيكات الراجعة وأعمار الديون AI + التظهير والأقساط + دفاتر الشيكات Positive Pay">
               <div class="w-9 h-9 rounded-xl bg-teal-500/25 text-teal-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(20,184,166,0.5)] group-hover:scale-110 transition">
                 <i class="fa-solid fa-money-check-dollar text-base"></i>
               </div>
-              <span class="text-xs font-black text-teal-300">درع الشيكات والكمبيالات</span>
+              <span class="text-xs font-black text-teal-300">الشيكات</span>
             </button>
 
             <!-- ═══ بقية الأزرار والمنظومات حسب ترتيبها المعتمد ═══ -->
-            <!-- 🛡️ زر تأكيد: بوابة توثيق ومطابقة وحوكمة الإشعارات المصرفية وتصديرها للحسابات -->
-            <button data-category="finance" data-core="true" onclick="window.location.href='mobile-takeed.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-amber-400/70 bg-gradient-to-b from-amber-500/15 to-emerald-500/10" title="تأكيد — فحص ومطابقة إشعارات بنكك وفوري وأوكاش وحوكمة الفروع والتصدير للحسابات">
+            <!-- 🛡️ زر فحص الإشعارات: بوابة توثيق ومطابقة وحوكمة الإشعارات المصرفية وتصديرها للحسابات -->
+            <button data-category="finance" data-core="true" onclick="window.location.href='mobile-takeed.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-amber-400/70 bg-gradient-to-b from-amber-500/15 to-emerald-500/10" title="فحص الإشعارات — فحص ومطابقة إشعارات بنكك وفوري وأوكاش وحوكمة الفروع والتصدير للحسابات">
               <div class="w-9 h-9 rounded-xl bg-amber-500/25 text-amber-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(245,158,11,0.5)] group-hover:scale-110 transition">
                 <i class="fa-solid fa-shield-check fa-circle-check text-base"></i>
               </div>
-              <span class="text-xs font-black text-amber-300">تأكيد</span>
+              <span class="text-xs font-black text-amber-300">فحص الإشعارات</span>
             </button>
 
             <!-- 🛒 زر كاشير: منظومة الكاشير العالمية السداسية الموحدة -->
@@ -3275,8 +3275,10 @@
         </div>
 
         <!-- ═══════════════════════════════════════════════════════════════
-             2. CUSTOMER ZONE: اسم العميل مباشرة بدون كلمة «العميل» + زر كشف أنيق داخل الخانة
+             DOMAIN CARD 1 (Bento Option 2 ONLY — transparent in Standard Option 1):
+             العميل + المستودع + مركز الكلفة بتوجيه إرشادي خفيف بسطر واحد يختفي مع الكتابة
              ═══════════════════════════════════════════════════════════════ -->
+        <div class="pos-bento-group pos-bento-domain-1 space-y-2">
         <div class="pos-zone-2 sales-zone-card relative">
           <div id="salesCustomerBoxWrap" class="sales-input-box pos-field-interactive pos-field-customer px-2 min-h-[46px] h-[46px] flex items-center gap-1.5 relative">
             <button type="button" id="btnSalesCustMic" data-no-calm="1" onclick="event.stopPropagation(); SuiteSalesPOS.startFieldVoice('customer');"
@@ -3285,20 +3287,24 @@
             </button>
             <input type="text" id="salesCustomerInput"
                    data-no-voice-mic="1"
-                   value="عميل نقدي عام"
+                   value=""
                    data-default-val="عميل نقدي عام"
-                   placeholder="اختر أو اكتب اسم العميل..."
+                   placeholder="اسم العميل..."
                    autocomplete="off"
-                   class="pos-ghost-default pos-dyn-font flex-1 min-w-0 bg-transparent font-black tracking-tight text-right outline-none cursor-text border-none p-0 m-0"
-                   style="font-size: 17.5px; font-weight: 900 !important;"
+                   class="pos-dyn-font flex-1 min-w-0 bg-transparent font-black tracking-tight text-right outline-none cursor-text border-none p-0 m-0"
+                   style="font-size: 17px; font-weight: 900 !important;"
                    oninput="SuiteSalesPOS.onCustomerInput(this.value); window.SmartPOSFontAI && SmartPOSFontAI.scaleCustomer(this);"
                    onfocus="SuiteSalesPOS.onCustomerFocus(this)"
                    onblur="SuiteSalesPOS.onCustomerBlur && SuiteSalesPOS.onCustomerBlur(this)" />
+            <button type="button" data-no-calm="1" onclick="event.stopPropagation(); SuiteSalesPOS.toggleFieldDropdown('customer');"
+                    class="pos-dd-chev-btn shrink-0" title="عرض قائمة العملاء">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
             <button type="button" id="btnSalesQuickStatement" data-no-calm="1" onclick="event.stopPropagation(); SuiteSalesPOS.printCustomerStatement();"
                     class="sales-stmt-pill sales-micro-btn px-2.5 h-[28px] rounded-full text-[11px] font-black flex items-center gap-1 shrink-0 cursor-pointer"
                     title="كشف حساب العميل">
               <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-              <span>كشف</span>
+              <span>كشف حساب</span>
             </button>
           </div>
           <div id="salesCustomerDropdown" class="hidden absolute top-full right-0 left-0 mt-1.5 bg-slate-950/98 border-2 border-sky-500/70 rounded-2xl p-2 space-y-1.5 shadow-[0_25px_60px_rgba(0,0,0,0.95)] max-h-[70vh] overflow-y-auto z-[999] text-xs"></div>
@@ -3322,9 +3328,7 @@
           </div>
         </div>
 
-        <!-- ═══════════════════════════════════════════════════════════════
-             3. WAREHOUSE & COST CENTER ZONE: تسميات خارجية راقية أعلى الحقول + ارتفاع متوازن موحّد
-             ═══════════════════════════════════════════════════════════════ -->
+        <!-- 3. WAREHOUSE & COST CENTER ZONE -->
         <div class="pos-zone-3 sales-zone-card relative overflow-visible">
           <div class="grid grid-cols-12 gap-2 items-end relative">
             <div class="col-span-6 relative">
@@ -3335,18 +3339,22 @@
                   <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>
                 </button>
               </div>
-              <div id="salesWarehouseBoxWrap" class="sales-input-box sales-twin-box glow-input-field glow-purple pos-field-interactive pos-field-warehouse w-full h-[44px] px-2.5 flex items-center justify-center relative overflow-hidden">
+              <div id="salesWarehouseBoxWrap" class="sales-input-box sales-twin-box glow-input-field glow-purple pos-field-interactive pos-field-warehouse w-full h-[44px] px-2 flex items-center justify-between gap-1 relative overflow-hidden">
                 <input type="text" id="salesWarehouseInput"
                        data-no-voice-mic="1"
-                       value="المستودع الرئيسي"
+                       value=""
                        data-default-val="المستودع الرئيسي"
-                       placeholder="المستودع الرئيسي"
+                       placeholder="المستودع"
                        autocomplete="off"
-                       class="pos-ghost-default pos-dyn-font sales-twin-input w-full h-full bg-transparent font-black text-center leading-none outline-none cursor-text truncate border-none p-0 m-0"
+                       class="pos-dyn-font sales-twin-input flex-1 min-w-0 h-full bg-transparent font-black text-center leading-none outline-none cursor-text truncate border-none p-0 m-0"
                        style="font-size: 14.5px; font-weight: 900 !important;"
                        oninput="SuiteSalesPOS.onWarehouseInput(this.value); window.SmartPOSFontAI && SmartPOSFontAI.scaleWarehouse(this);"
                        onfocus="SuiteSalesPOS.onWarehouseFocus(this)"
                        onblur="SuiteSalesPOS.onWarehouseBlur && SuiteSalesPOS.onWarehouseBlur(this)" />
+                <button type="button" data-no-calm="1" onclick="event.stopPropagation(); SuiteSalesPOS.toggleFieldDropdown('warehouse');"
+                        class="pos-dd-chev-btn shrink-0" title="عرض قائمة المستودعات">
+                  <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
               </div>
               <input type="hidden" id="salesWarehouseSelect" value="المستودع الرئيسي">
             </div>
@@ -3359,18 +3367,22 @@
                   <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                 </button>
               </div>
-              <div id="salesCostCenterBoxWrap" class="sales-input-box sales-twin-box glow-input-field glow-cyan pos-field-interactive pos-field-costcenter w-full h-[44px] px-2.5 flex items-center justify-center relative overflow-hidden">
+              <div id="salesCostCenterBoxWrap" class="sales-input-box sales-twin-box glow-input-field glow-cyan pos-field-interactive pos-field-costcenter w-full h-[44px] px-2 flex items-center justify-between gap-1 relative overflow-hidden">
                 <input type="text" id="salesCostCenterInput"
                        data-no-voice-mic="1"
-                       value="المركز الرئيسي"
+                       value=""
                        data-default-val="المركز الرئيسي"
-                       placeholder="المركز الرئيسي"
+                       placeholder="مركز الكلفة"
                        autocomplete="off"
-                       class="pos-ghost-default pos-dyn-font sales-twin-input w-full h-full bg-transparent font-black text-center leading-none outline-none cursor-text truncate border-none p-0 m-0"
+                       class="pos-dyn-font sales-twin-input flex-1 min-w-0 h-full bg-transparent font-black text-center leading-none outline-none cursor-text truncate border-none p-0 m-0"
                        style="font-size: 14.5px; font-weight: 900 !important;"
                        oninput="SuiteSalesPOS.onCostCenterInput && SuiteSalesPOS.onCostCenterInput(this.value); window.SmartPOSFontAI && SmartPOSFontAI.scaleCostCenter(this);"
                        onfocus="SuiteSalesPOS.onCostCenterFocus && SuiteSalesPOS.onCostCenterFocus(this)"
                        onblur="SuiteSalesPOS.onCostCenterBlur && SuiteSalesPOS.onCostCenterBlur(this)" />
+                <button type="button" data-no-calm="1" onclick="event.stopPropagation(); SuiteSalesPOS.toggleFieldDropdown('costCenter');"
+                        class="pos-dd-chev-btn shrink-0" title="عرض قائمة مراكز الكلفة">
+                  <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
               </div>
               <div id="suiteCostCenterDisplayName" class="hidden"><span>المركز الرئيسي</span></div>
             </div>
@@ -3379,10 +3391,13 @@
             <div id="salesCostCenterDropdown" class="hidden absolute top-full right-0 left-0 mt-1.5 bg-slate-950/98 border-2 border-sky-500/70 rounded-2xl p-2 space-y-1.5 shadow-2xl max-h-[70vh] overflow-y-auto z-[999] text-xs"></div>
           </div>
         </div>
+        </div>
 
         <!-- ═══════════════════════════════════════════════════════════════
-             4. ITEM (69%) + UNIT (31%), QTY & PRICE (SIDE-BY-SIDE, ZERO +/-)
+             DOMAIN CARD 2 (Bento Option 2 ONLY — transparent in Standard Option 1):
+             الصنف (69%) + الوحدة الخاصة بالصنف فقط (31%) + الكمية والسعر + الإضافات
              ═══════════════════════════════════════════════════════════════ -->
+        <div class="pos-bento-group pos-bento-domain-2 space-y-2">
         <div id="suiteSalesItemBox" class="pos-zone-4 sales-zone-card space-y-2 text-xs relative overflow-visible">
 
           <!-- الصنف (مساحة أكبر 2.2fr) + الوحدة (مدمجة 1fr) -->
@@ -3395,17 +3410,21 @@
                   <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>
                 </button>
               </div>
-              <div id="salesItemBoxWrap" class="sales-input-box glow-input-field glow-amber pos-field-interactive pos-field-item w-full h-[46px] px-2.5 flex items-center justify-center relative overflow-hidden">
+              <div id="salesItemBoxWrap" class="sales-input-box glow-input-field glow-amber pos-field-interactive pos-field-item w-full h-[46px] px-2 flex items-center justify-between gap-1 relative overflow-hidden">
                 <input type="text" id="salesItemSearchInput"
                        data-no-voice-mic="1"
-                       placeholder="اختيار الصنف..."
+                       placeholder="الصنف"
                        autocomplete="off"
-                       class="pos-dyn-font w-full h-full bg-transparent font-black text-center tracking-normal outline-none cursor-text border-none p-0 m-0 truncate leading-tight"
+                       class="pos-dyn-font flex-1 min-w-0 h-full bg-transparent font-black text-center tracking-normal outline-none cursor-text border-none p-0 m-0 truncate leading-tight"
                        style="font-size: 16.5px; font-weight: 900 !important;"
                        oninput="SuiteSalesPOS.onItemInput(this.value); window.SmartPOSFontAI && SmartPOSFontAI.scaleItem(this);"
                        onfocus="SuiteSalesPOS.onItemFocus(this)"
                        onblur="SuiteSalesPOS.onItemBlur(this)"
                        onclick="this.select()" />
+                <button type="button" data-no-calm="1" onclick="event.stopPropagation(); SuiteSalesPOS.toggleFieldDropdown('item');"
+                        class="pos-dd-chev-btn shrink-0" title="عرض قائمة الأصناف">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
               </div>
               <input type="hidden" id="salesItemSelectVal" value="">
             </div>
@@ -3418,13 +3437,12 @@
                       onclick="event.stopPropagation(); SuiteSalesPOS.toggleUnitDropdown();"
                       class="sales-input-box sales-unit-trigger w-full h-[46px] px-2 flex items-center justify-between gap-1 cursor-pointer relative"
                       title="اختر وحدة الصنف">
-                <span id="salesUnitDisplayLabel" class="font-black text-center flex-1 truncate leading-tight" style="font-size: 13.5px;">الوحدة</span>
+                <span id="salesUnitDisplayLabel" class="font-black text-center flex-1 truncate leading-tight" style="font-size: 14px;">الوحدة</span>
                 <svg id="salesUnitChevronIcon" class="w-3.5 h-3.5 shrink-0 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
               </button>
               <select id="salesUnitSelect" onchange="SuiteSalesPOS.onUnitChange(); window.SmartPOSFontAI && SmartPOSFontAI.scaleUnit(this);"
                       class="hidden" aria-hidden="true" tabindex="-1" title="وحدات الصنف">
                 <option value="" disabled selected hidden>الوحدة</option>
-                <option value="حبة" data-factor="1">حبة</option>
               </select>
               <div id="salesUnitCustomDropdown" class="hidden sales-unit-popover absolute top-full left-0 right-0 mt-1.5 min-w-[148px] rounded-2xl p-1.5 space-y-1 z-[1050]"></div>
             </div>
@@ -3450,12 +3468,12 @@
             <div>
               <label for="salesQtyInput" class="pos-ext-lbl lbl-qty block truncate">الكمية</label>
               <div class="sales-input-box relative flex items-center justify-center pos-field-interactive pos-field-qty h-[48px]">
-                <input type="text" id="salesQtyInput" placeholder="0" autocomplete="off"
+                <input type="text" id="salesQtyInput" placeholder="الكمية" autocomplete="off"
                        onfocus="SuiteSalesPOS.onNumericFieldFocus && SuiteSalesPOS.onNumericFieldFocus(this)"
                        oninput="SuiteSalesPOS.onNumericFieldInput && SuiteSalesPOS.onNumericFieldInput(this); window.SmartFieldCustomizer && SmartFieldCustomizer.handleNumericLiveInput(this); SuiteSalesPOS.calcItemSubtotal(); window.SmartPOSFontAI && SmartPOSFontAI.scaleQty(this);"
                        onblur="window.SmartFieldCustomizer && SmartFieldCustomizer.formatInputOnBlur(this);"
                        class="pos-dyn-font w-full h-full font-black font-mono text-center text-white outline-none pos-thick-bold-num"
-                       style="background: transparent !important; font-size: 22px !important; font-weight: 900 !important;"
+                       style="background: transparent !important; font-size: 21px !important; font-weight: 900 !important;"
                        inputmode="decimal" title="الكمية" />
               </div>
             </div>
@@ -3463,27 +3481,23 @@
             <div>
               <label for="salesPriceInput" class="pos-ext-lbl lbl-price block truncate">السعر</label>
               <div class="sales-input-box relative flex items-center justify-center pos-field-interactive pos-field-price h-[48px]">
-                <input type="text" id="salesPriceInput" placeholder="0" autocomplete="off"
+                <input type="text" id="salesPriceInput" placeholder="السعر" autocomplete="off"
                        onfocus="SuiteSalesPOS.onNumericFieldFocus && SuiteSalesPOS.onNumericFieldFocus(this)"
                        oninput="SuiteSalesPOS.onNumericFieldInput && SuiteSalesPOS.onNumericFieldInput(this); window.SmartFieldCustomizer && SmartFieldCustomizer.handleNumericLiveInput(this); SuiteSalesPOS.calcItemSubtotal(); window.SmartPOSFontAI && SmartPOSFontAI.scalePrice(this);"
                        onblur="window.SmartFieldCustomizer && SmartFieldCustomizer.formatInputOnBlur(this);"
                        class="pos-dyn-font w-full h-full font-black font-mono text-center text-cyan-300 outline-none pos-thick-bold-num"
-                       style="background: transparent !important; font-size: 22px !important; font-weight: 900 !important;"
+                       style="background: transparent !important; font-size: 21px !important; font-weight: 900 !important;"
                        inputmode="decimal" title="السعر" />
               </div>
             </div>
           </div>
         </div>
 
-        <!-- ═══════════════════════════════════════════════════════════════
-             5. ON-DEMAND EXTRAS BAR (+ إضافة صنف + إضافة/خصم/عتالة) + المربع الكبير للصافي
-             ═══════════════════════════════════════════════════════════════ -->
         <div class="pos-zone-5 sales-zone-card rounded-2xl border space-y-2 relative overflow-hidden">
 
           <div class="grid grid-cols-12 gap-1.5">
             <button type="button" id="btnSalesAddItem" data-no-calm="1" onclick="SuiteSalesPOS.addItemToCart()"
-                    class="sales-micro-btn pos-3d-btn col-span-5 py-2 px-2 rounded-xl text-white font-black text-[11.5px] flex items-center justify-center gap-1 shadow cursor-pointer"
-                    style="background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%); border-color: #38bdf8; border-bottom-color: #075985;"
+                    class="sales-micro-btn pos-3d-btn col-span-5 py-2 px-2 rounded-xl font-black text-[11.5px] flex items-center justify-center gap-1 shadow cursor-pointer"
                     title="إضافة السطر الحالي للفاتورة">
               <i class="fa-solid fa-plus text-[11px]"></i>
               <span>إضافة صنف</span>
@@ -3513,8 +3527,8 @@
                          oninput="SuiteSalesPOS.onNumericFieldInput && SuiteSalesPOS.onNumericFieldInput(this); window.SmartFieldCustomizer && SmartFieldCustomizer.handleNumericLiveInput(this); SuiteSalesPOS.calcItemSubtotal(); window.SmartPOSFontAI && SmartPOSFontAI.scaleTax(this);"
                          onblur="window.SmartFieldCustomizer && SmartFieldCustomizer.formatInputOnBlur(this);"
                          class="pos-dyn-font w-full h-full font-black font-mono text-center text-purple-200 outline-none pos-thick-bold-num"
-                         style="background: transparent !important; font-size: 18px !important; font-weight: 900 !important;"
-                         placeholder="0" inputmode="decimal" title="الإضافة" />
+                         style="background: transparent !important; font-size: 16px !important; font-weight: 900 !important;"
+                         placeholder="+ الإضافة" inputmode="decimal" title="الإضافة" />
                 </div>
               </div>
 
@@ -3526,8 +3540,8 @@
                          oninput="SuiteSalesPOS.onNumericFieldInput && SuiteSalesPOS.onNumericFieldInput(this); window.SmartFieldCustomizer && SmartFieldCustomizer.handleNumericLiveInput(this); SuiteSalesPOS.calcItemSubtotal(); window.SmartPOSFontAI && SmartPOSFontAI.scaleTax(this);"
                          onblur="window.SmartFieldCustomizer && SmartFieldCustomizer.formatInputOnBlur(this);"
                          class="pos-dyn-font w-full h-full font-black font-mono text-center text-rose-400 outline-none pos-thick-bold-num"
-                         style="background: transparent !important; font-size: 18px !important; font-weight: 900 !important;"
-                         placeholder="0" inputmode="decimal" title="الخصم" />
+                         style="background: transparent !important; font-size: 16px !important; font-weight: 900 !important;"
+                         placeholder="− الخصم" inputmode="decimal" title="الخصم" />
                 </div>
               </div>
 
@@ -3539,8 +3553,8 @@
                          oninput="SuiteSalesPOS.onNumericFieldInput && SuiteSalesPOS.onNumericFieldInput(this); window.SmartFieldCustomizer && SmartFieldCustomizer.handleNumericLiveInput(this); SuiteSalesPOS.calcItemSubtotal(); window.SmartPOSFontAI && SmartPOSFontAI.scaleTax(this);"
                          onblur="window.SmartFieldCustomizer && SmartFieldCustomizer.formatInputOnBlur(this);"
                          class="pos-dyn-font w-full h-full font-black font-mono text-center text-amber-300 outline-none pos-thick-bold-num"
-                         style="background: transparent !important; font-size: 18px !important; font-weight: 900 !important;"
-                         placeholder="0" inputmode="decimal" title="العتالة" />
+                         style="background: transparent !important; font-size: 16px !important; font-weight: 900 !important;"
+                         placeholder="العتالة" inputmode="decimal" title="العتالة" />
                 </div>
               </div>
             </div>
@@ -3572,17 +3586,17 @@
               </div>
             </div>
           </div>
+        </div>
+        </div>
 
-          <!-- المربع الكبير للصافي (تسمية «الصافي» داخل المربع مباشرة حسب طلبك) -->
-          <div onclick="document.getElementById('salesTotalInput')?.focus()" class="sales-input-box w-full flex items-center justify-between gap-2 relative overflow-hidden pos-field-interactive pos-field-total cursor-pointer">
-            <span class="pos-net-inner-tag">الصافي</span>
-            <input type="text" id="salesTotalInput" readonly placeholder="0.00"
-                   class="pos-dyn-font flex-1 min-w-0 h-full text-center font-black font-mono text-amber-300 outline-none bg-transparent border-none pos-thick-bold-num cursor-pointer"
-                   style="background: transparent !important; font-weight: 900 !important; font-size: 28px !important;"
-                   title="الصافي" />
-            <span id="salesNetCurrencyBadge" class="text-xs font-black opacity-85 shrink-0 font-mono">$</span>
-          </div>
-
+        <!-- المربع الكبير المستقل للصافي (سطح متباين منفصل عن الخلفية) -->
+        <div onclick="document.getElementById('salesTotalInput')?.focus()" class="sales-input-box w-full flex items-center justify-between gap-2 relative overflow-hidden pos-field-interactive pos-field-total cursor-pointer">
+          <span class="pos-net-inner-tag">الصافي</span>
+          <input type="text" id="salesTotalInput" readonly placeholder="0.00"
+                 class="pos-dyn-font flex-1 min-w-0 h-full text-center font-black font-mono text-amber-300 outline-none bg-transparent border-none pos-thick-bold-num cursor-pointer"
+                 style="background: transparent !important; font-weight: 900 !important; font-size: 28px !important;"
+                 title="الصافي" />
+          <span id="salesNetCurrencyBadge" class="text-xs font-black opacity-85 shrink-0 font-mono">$</span>
         </div>
 
         <!-- ═══════════════════════════════════════════════════════════════
@@ -3641,9 +3655,13 @@
         <input type="hidden" id="salesPayMethodSelect" value="cash">
 
         <!-- ═══════════════════════════════════════════════════════════════
-             8. PRIMARY SAVE & SLEEK BOTTOM DOCK (جديد • مشاركة • خروج + الأدوات المساندة)
+             8. PRIMARY SAVE & UNIFIED 9-BUTTON 3D DOCK (v210):
+                1) حفظ واعتماد
+                2) جديد | مسح | مشاركة (PDF واتساب / إيميل)
+                3) تعليق | فك التعليق
+                4) كشف الحساب (تفصيلي بالمشتريات) | الإذن (بدون أسعار) | خروج
              ═══════════════════════════════════════════════════════════════ -->
-        <div id="salesBottomActionsGrid" class="space-y-1.5 pt-0.5">
+        <div id="salesBottomActionsGrid" class="pos-bento-actions-card space-y-1.5 pt-0.5">
           <button type="button" id="btnSaveOpSales" data-no-calm="1" onclick="commitOpSales(false)"
                   class="sales-micro-btn w-full py-3 px-4 rounded-2xl font-black text-[15px] text-white flex items-center justify-center gap-2 cursor-pointer shadow-lg border-2"
                   title="حفظ واعتماد الفاتورة">
@@ -3651,42 +3669,46 @@
             <span>حفظ واعتماد</span>
           </button>
 
-          <!-- الشريط الأساسي المطلوب مباشرة أسفل الاعتماد: جديد | مشاركة | خروج -->
           <div class="grid grid-cols-3 gap-1.5">
             <button type="button" data-no-calm="1" onclick="SuiteSalesPOS.newInvoice()"
-                    class="sales-act-btn act-new sales-micro-btn py-2.5 px-2 text-xs font-black flex items-center justify-center gap-1 cursor-pointer" title="فاتورة جديدة">
-              <i class="fa-solid fa-file-circle-plus"></i><span>جديد</span>
+                    class="sales-act-btn act-new sales-micro-btn py-2.5 px-1.5 text-xs font-black flex items-center justify-center gap-1 cursor-pointer" title="فاتورة جديدة">
+              <i class="fa-solid fa-file-circle-plus text-[11px]"></i><span>جديد</span>
             </button>
-            <button type="button" data-no-calm="1" onclick="SuiteSalesPOS.openShareInvoiceModal()"
-                    class="sales-act-btn act-wa sales-micro-btn py-2.5 px-2 text-xs font-black flex items-center justify-center gap-1 cursor-pointer" title="مشاركة واتساب / PDF">
-              <i class="fa-brands fa-whatsapp text-sm"></i><span>مشاركة</span>
+            <button type="button" data-no-calm="1" onclick="SuiteSalesPOS.clearCurrentInputs()"
+                    class="sales-act-btn act-del sales-micro-btn py-2.5 px-1.5 text-xs font-black flex items-center justify-center gap-1 cursor-pointer" title="مسح الخانات">
+              <i class="fa-solid fa-eraser text-[11px]"></i><span>مسح</span>
             </button>
-            <button type="button" data-no-calm="1" onclick="exitToMainDashboard('modalOpSales')"
-                    class="sales-act-btn act-exit sales-micro-btn py-2.5 px-2 text-xs font-black flex items-center justify-center gap-1 cursor-pointer" title="خروج للرئيسية">
-              <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i><span>خروج</span>
+            <button type="button" data-no-calm="1" onclick="SuiteSalesPOS.openShareInvoiceModal('sales')"
+                    class="sales-act-btn act-wa sales-micro-btn py-2.5 px-1.5 text-xs font-black flex items-center justify-center gap-1 cursor-pointer" title="مشاركة الفاتورة PDF عبر واتساب أو الإيميل">
+              <i class="fa-solid fa-share-nodes text-[11px]"></i><span>مشاركة</span>
             </button>
           </div>
 
-          <!-- شريط الأدوات المساندة (مسح • تعليق • المعلقة • الإذن • كشف الحساب) -->
-          <div class="grid grid-cols-4 gap-1.5">
-            <button type="button" data-no-calm="1" onclick="SuiteSalesPOS.clearCurrentInputs()"
-                    class="sales-act-btn act-del sales-micro-btn py-2 px-1.5 text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer" title="مسح الخانات">
-              <i class="fa-solid fa-eraser text-[10px]"></i><span>مسح</span>
-            </button>
+          <div class="grid grid-cols-2 gap-1.5">
             <button type="button" data-no-calm="1" onclick="SuiteSalesPOS.parkCurrentInvoice()"
-                    class="sales-act-btn act-hold sales-micro-btn py-2 px-1.5 text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer" title="تعليق الفاتورة">
-              <i class="fa-solid fa-pause-circle text-[10px]"></i><span>تعليق</span>
+                    class="sales-act-btn act-hold sales-micro-btn py-2 px-2 text-xs font-black flex items-center justify-center gap-1 cursor-pointer" title="تعليق الفاتورة">
+              <i class="fa-solid fa-pause-circle text-[11px]"></i><span>تعليق</span>
             </button>
             <button type="button" data-no-calm="1" onclick="SuiteSalesPOS.openParkedInvoicesModal()"
-                    class="sales-act-btn act-hold sales-micro-btn py-2 px-1.5 text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer" title="استرجاع الفواتير المعلقة">
-              <span>معلقة (<span id="salesParkedInvoicesCount">0</span>)</span>
-            </button>
-            <button type="button" data-no-calm="1" onclick="SuiteSalesPOS.openDeliveryOrder()"
-                    class="sales-act-btn act-stmt sales-micro-btn py-2 px-1.5 text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer" title="إذن تسليم">
-              <i class="fa-solid fa-truck-ramp-box text-[10px]"></i><span>الإذن</span>
+                    class="sales-act-btn act-hold sales-micro-btn py-2 px-2 text-xs font-black flex items-center justify-center gap-1 cursor-pointer" title="فك تعليق الفواتير المعلقة">
+              <i class="fa-solid fa-play-circle text-[11px]"></i><span>فك التعليق (<span id="salesParkedInvoicesCount">0</span>)</span>
             </button>
           </div>
-          <button type="button" id="btnCustStatementDirect" data-no-calm="1" onclick="SuiteSalesPOS.printCustomerStatement()" class="hidden" aria-hidden="true">كشف الحساب</button>
+
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" id="btnCustStatementDirect" data-no-calm="1" onclick="SuiteSalesPOS.printDetailedInvoiceStatement('sales')"
+                    class="sales-act-btn act-stmt sales-micro-btn py-2.5 px-1 text-[10.5px] font-black flex items-center justify-center gap-1 cursor-pointer" title="كشف حساب تفصيلي بالمشتريات والطبقات للمحاسبة">
+              <i class="fa-solid fa-file-invoice-dollar text-[10px]"></i><span>كشف حساب</span>
+            </button>
+            <button type="button" data-no-calm="1" onclick="SuiteSalesPOS.printCleanDeliveryOrder('sales')"
+                    class="sales-act-btn act-stmt sales-micro-btn py-2.5 px-1.5 text-xs font-black flex items-center justify-center gap-1 cursor-pointer" title="إذن تسليم مخزني بالأصناف والكميات بدون أسعار">
+              <i class="fa-solid fa-truck-ramp-box text-[11px]"></i><span>الإذن</span>
+            </button>
+            <button type="button" data-no-calm="1" onclick="exitToMainDashboard('modalOpSales')"
+                    class="sales-act-btn act-exit sales-micro-btn py-2.5 px-1.5 text-xs font-black flex items-center justify-center gap-1 cursor-pointer" title="خروج للرئيسية">
+              <i class="fa-solid fa-arrow-right-from-bracket text-[11px]"></i><span>خروج</span>
+            </button>
+          </div>
         </div>
       </div>
 </div>
@@ -4162,24 +4184,29 @@
           </div>
         </div>
 
-        <!-- 2. SUPPLIER ZONE: اسم المورد مباشرة + زر كشف داخل الخانة -->
+        <!-- DOMAIN CARD 1 (Purchases Bento Option 2): المورد + المستودع + مركز الكلفة -->
+        <div class="pos-bento-group pos-bento-domain-1 space-y-2">
         <div class="pos-zone-2 sales-zone-card relative">
           <div class="sales-input-box pos-field-interactive pos-field-customer px-2.5 min-h-[46px] h-[46px] flex items-center justify-between gap-2 relative">
             <input type="text" id="purchaseSupplierInput"
                    data-no-voice-mic="1"
-                   value="مورد عام نقدي"
-                   placeholder="ابحث باسم المورد أو الهاتف..."
+                   value=""
+                   placeholder="اسم المورد..."
                    autocomplete="off"
-                   class="pos-ghost-default pos-dyn-font flex-1 min-w-0 bg-transparent font-black tracking-tight text-right outline-none cursor-text border-none p-0 m-0"
-                   style="font-size: 17.5px; font-weight: 900 !important;"
+                   class="pos-dyn-font flex-1 min-w-0 bg-transparent font-black tracking-tight text-right outline-none cursor-text border-none p-0 m-0"
+                   style="font-size: 17px; font-weight: 900 !important;"
                    oninput="SuitePurchasePOS.onSupplierInput(this.value); window.SmartPOSFontAI && SmartPOSFontAI.scaleCustomer(this);"
                    onfocus="SuitePurchasePOS.onSupplierFocus(this)"
                    onclick="this.select()" />
+            <button type="button" data-no-calm="1" onclick="event.stopPropagation(); SuitePurchasePOS.toggleFieldDropdown('supplier');"
+                    class="pos-dd-chev-btn shrink-0" title="عرض قائمة الموردين">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
             <button type="button" id="btnPurQuickStatement" data-no-calm="1" onclick="event.stopPropagation(); SuitePurchasePOS.printSupplierStatement();"
                     class="sales-stmt-pill sales-micro-btn px-2.5 h-[28px] rounded-full text-[11px] font-black flex items-center gap-1 shrink-0 cursor-pointer"
                     title="كشف حساب المورد">
               <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-              <span>كشف</span>
+              <span>كشف حساب</span>
             </button>
           </div>
           <div id="purchaseSupplierDropdown" class="hidden absolute top-full right-0 left-0 mt-1.5 bg-slate-950/98 border-2 border-amber-500/70 rounded-2xl p-2 space-y-1.5 shadow-[0_25px_60px_rgba(0,0,0,0.98)] max-h-[75vh] overflow-y-auto z-[999] text-xs"></div>
@@ -4195,25 +4222,30 @@
           <div class="grid grid-cols-12 gap-2 items-end relative">
             <div class="col-span-6 relative">
               <label for="purchaseWarehouseInput" class="pos-ext-lbl lbl-wh block truncate">المستودع</label>
-              <div class="sales-input-box sales-twin-box glow-input-field glow-purple pos-field-interactive pos-field-warehouse w-full h-[44px] px-2.5 flex items-center justify-center relative overflow-hidden">
+              <div class="sales-input-box sales-twin-box glow-input-field glow-purple pos-field-interactive pos-field-warehouse w-full h-[44px] px-2 flex items-center justify-between gap-1 relative overflow-hidden">
                 <input type="text" id="purchaseWarehouseInput"
                        data-no-voice-mic="1"
-                       value="المستودع الرئيسي"
-                       placeholder="المستودع..."
+                       value=""
+                       placeholder="المستودع"
                        autocomplete="off"
-                       class="pos-ghost-default pos-dyn-font w-full h-full bg-transparent font-black text-center leading-none outline-none cursor-text truncate border-none p-0 m-0"
+                       class="pos-dyn-font flex-1 min-w-0 h-full bg-transparent font-black text-center leading-none outline-none cursor-text truncate border-none p-0 m-0"
                        style="font-size: 14.5px; font-weight: 900 !important;"
                        oninput="SuitePurchasePOS.onWarehouseInput(this.value); window.SmartPOSFontAI && SmartPOSFontAI.scaleWarehouse(this);"
                        onfocus="SuitePurchasePOS.onWarehouseFocus(this)"
                        onclick="this.select()" />
+                <button type="button" data-no-calm="1" onclick="event.stopPropagation(); SuitePurchasePOS.toggleFieldDropdown('warehouse');"
+                        class="pos-dd-chev-btn shrink-0" title="عرض قائمة المستودعات">
+                  <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
               </div>
               <input type="hidden" id="purchaseWarehouseSelect" value="المستودع الرئيسي">
             </div>
 
             <div class="col-span-6 relative">
               <label class="pos-ext-lbl lbl-cc block truncate">مركز الكلفة</label>
-              <div onclick="SuitePurchasePOS.openCostCenterSearch()" class="sales-input-box sales-twin-box glow-input-field glow-cyan pos-field-interactive pos-field-costcenter w-full h-[44px] px-2.5 flex items-center justify-center cursor-pointer relative overflow-hidden" title="اضغط لاختيار مركز الكلفة">
-                <div id="purCostCenterDisplayName" class="font-black text-[14.5px] truncate text-center w-full"><span>المركز الرئيسي</span></div>
+              <div onclick="SuitePurchasePOS.openCostCenterSearch()" class="sales-input-box sales-twin-box glow-input-field glow-cyan pos-field-interactive pos-field-costcenter w-full h-[44px] px-2 flex items-center justify-between gap-1 cursor-pointer relative overflow-hidden" title="اضغط لاختيار مركز الكلفة">
+                <div id="purCostCenterDisplayName" class="font-black text-[14.5px] truncate text-center flex-1 min-w-0 pos-placeholder-tone"><span>مركز الكلفة</span></div>
+                <span class="pos-dd-chev-btn shrink-0"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
               </div>
               <input type="hidden" id="purCostCenterInput" value="المركز الرئيسي">
             </div>
@@ -4221,23 +4253,29 @@
             <div id="purchaseWarehouseDropdown" class="hidden absolute top-full right-0 left-0 mt-1.5 bg-slate-950/98 border-2 border-purple-500/70 rounded-2xl p-2 space-y-1.5 shadow-2xl max-h-[75vh] overflow-y-auto z-[999] text-xs"></div>
           </div>
         </div>
+        </div>
 
-        <!-- 4. ITEM (69%) + MODERN UNIT DROPDOWN (31%) + QTY & PRICE (SIDE-BY-SIDE, ZERO +/-) -->
+        <!-- DOMAIN CARD 2 (Purchases Bento Option 2): الصنف + وحدات الصنف فقط + الكمية والسعر + الإضافات -->
+        <div class="pos-bento-group pos-bento-domain-2 space-y-2">
         <div id="suitePurItemBox" class="pos-zone-4 sales-zone-card space-y-2 text-xs relative overflow-visible">
           <div class="pos-item-unit-grid relative">
             <div class="relative min-w-0">
               <label for="purItemSearchInput" class="pos-ext-lbl lbl-item block truncate">الصنف</label>
-              <div class="sales-input-box glow-input-field glow-amber pos-field-interactive pos-field-item w-full h-[46px] px-2.5 flex items-center justify-center relative overflow-hidden">
+              <div class="sales-input-box glow-input-field glow-amber pos-field-interactive pos-field-item w-full h-[46px] px-2 flex items-center justify-between gap-1 relative overflow-hidden">
                 <input type="text" id="purItemSearchInput"
                        data-no-voice-mic="1"
-                       placeholder="اختر الصنف..."
+                       placeholder="الصنف"
                        autocomplete="off"
-                       class="pos-dyn-font w-full h-full bg-transparent font-black text-center tracking-normal outline-none cursor-text border-none p-0 m-0 truncate leading-tight"
+                       class="pos-dyn-font flex-1 min-w-0 h-full bg-transparent font-black text-center tracking-normal outline-none cursor-text border-none p-0 m-0 truncate leading-tight"
                        style="font-size: 16.5px; font-weight: 900 !important;"
                        oninput="SuitePurchasePOS.onItemInput(this.value); window.SmartPOSFontAI && SmartPOSFontAI.scaleItem(this);"
                        onfocus="SuitePurchasePOS.onItemFocus(this)"
                        onblur="SuitePurchasePOS.onItemBlur(this)"
                        onclick="this.select()" />
+                <button type="button" data-no-calm="1" onclick="event.stopPropagation(); SuitePurchasePOS.toggleFieldDropdown('item');"
+                        class="pos-dd-chev-btn shrink-0" title="عرض قائمة الأصناف">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
               </div>
               <input type="hidden" id="purItemSelectVal" value="">
             </div>
@@ -4248,16 +4286,12 @@
                       onclick="event.stopPropagation(); SuitePurchasePOS.toggleUnitDropdown();"
                       class="sales-input-box sales-unit-trigger w-full h-[46px] px-2 flex items-center justify-between gap-1 cursor-pointer relative"
                       title="اختر وحدة الصنف">
-                <span id="purUnitDisplayLabel" class="font-black text-center flex-1 truncate leading-tight" style="font-size: 13.5px;">طن عددي</span>
+                <span id="purUnitDisplayLabel" class="font-black text-center flex-1 truncate leading-tight" style="font-size: 14px;">الوحدة</span>
                 <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
               </button>
               <select id="purUnitSelect" onchange="SuitePurchasePOS.onUnitChange(); window.SmartPOSFontAI && SmartPOSFontAI.scaleUnit(this);"
                       class="hidden" aria-hidden="true" tabindex="-1" title="الوحدات">
-                <option value="حبة">حبة</option>
-                <option value="طن عددي" selected>طن عددي</option>
-                <option value="طن">طن</option>
-                <option value="متر">متر</option>
-                <option value="كيلو">كيلو</option>
+                <option value="" disabled selected hidden>الوحدة</option>
               </select>
               <div id="purUnitCustomDropdown" class="hidden sales-unit-popover absolute top-full left-0 right-0 mt-1.5 min-w-[148px] rounded-2xl p-1.5 space-y-1 z-[1050]"></div>
             </div>
@@ -4277,10 +4311,10 @@
             <div>
               <label for="purQtyInput" class="pos-ext-lbl lbl-qty block truncate">الكمية</label>
               <div class="sales-input-box relative flex items-center justify-center pos-field-interactive pos-field-qty h-[48px]">
-                <input type="text" id="purQtyInput" placeholder="0" autocomplete="off"
+                <input type="text" id="purQtyInput" placeholder="الكمية" autocomplete="off"
                        oninput="SuitePurchasePOS.calcItemSubtotal(); window.SmartPOSFontAI && SmartPOSFontAI.scaleQty(this);"
                        class="pos-dyn-font w-full h-full font-black font-mono text-center text-white outline-none pos-thick-bold-num"
-                       style="background: transparent !important; font-size: 22px !important; font-weight: 900 !important;"
+                       style="background: transparent !important; font-size: 21px !important; font-weight: 900 !important;"
                        inputmode="decimal" title="الكمية" />
               </div>
             </div>
@@ -4288,22 +4322,20 @@
             <div>
               <label for="purPriceInput" class="pos-ext-lbl lbl-price block truncate">السعر</label>
               <div class="sales-input-box relative flex items-center justify-center pos-field-interactive pos-field-price h-[48px]">
-                <input type="text" id="purPriceInput" placeholder="0" autocomplete="off"
+                <input type="text" id="purPriceInput" placeholder="السعر" autocomplete="off"
                        oninput="SuitePurchasePOS.calcItemSubtotal(); window.SmartPOSFontAI && SmartPOSFontAI.scalePrice(this);"
                        class="pos-dyn-font w-full h-full font-black font-mono text-center text-cyan-300 outline-none pos-thick-bold-num"
-                       style="background: transparent !important; font-size: 22px !important; font-weight: 900 !important;"
+                       style="background: transparent !important; font-size: 21px !important; font-weight: 900 !important;"
                        inputmode="decimal" title="السعر" />
               </div>
             </div>
           </div>
         </div>
 
-        <!-- 5. ON-DEMAND EXTRAS + LARGE NET TOTAL BOX (TWIN OF SALES) -->
         <div class="pos-zone-5 sales-zone-card rounded-2xl border space-y-2 relative overflow-hidden">
           <div class="grid grid-cols-12 gap-1.5">
             <button type="button" id="btnPurAddItem" data-no-calm="1" onclick="SuitePurchasePOS.addItemToCart()"
-                    class="sales-micro-btn pos-3d-btn col-span-5 py-2 px-2 rounded-xl text-white font-black text-[11.5px] flex items-center justify-center gap-1 shadow cursor-pointer"
-                    style="background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%); border-color: #fcd34d; border-bottom-color: #78350f;"
+                    class="sales-micro-btn pos-3d-btn col-span-5 py-2 px-2 rounded-xl font-black text-[11.5px] flex items-center justify-center gap-1 shadow cursor-pointer"
                     title="إضافة السطر الحالي للفاتورة">
               <i class="fa-solid fa-plus text-[11px]"></i>
               <span>إضافة صنف</span>
@@ -4330,8 +4362,8 @@
                   <input type="text" id="purTaxInput" autocomplete="off"
                          oninput="SuitePurchasePOS.calcItemSubtotal(); window.SmartPOSFontAI && SmartPOSFontAI.scaleTax(this);"
                          class="pos-dyn-font w-full h-full font-black font-mono text-center text-purple-200 outline-none pos-thick-bold-num"
-                         style="background: transparent !important; font-size: 18px !important; font-weight: 900 !important;"
-                         placeholder="0" inputmode="decimal" title="الإضافة" />
+                         style="background: transparent !important; font-size: 16px !important; font-weight: 900 !important;"
+                         placeholder="+ الإضافة" inputmode="decimal" title="الإضافة" />
                 </div>
               </div>
               <div>
@@ -4340,8 +4372,8 @@
                   <input type="text" id="purDiscountInput" autocomplete="off"
                          oninput="SuitePurchasePOS.calcItemSubtotal();"
                          class="pos-dyn-font w-full h-full font-black font-mono text-center text-rose-400 outline-none pos-thick-bold-num"
-                         style="background: transparent !important; font-size: 18px !important; font-weight: 900 !important;"
-                         placeholder="0" inputmode="decimal" title="الخصم" />
+                         style="background: transparent !important; font-size: 16px !important; font-weight: 900 !important;"
+                         placeholder="− الخصم" inputmode="decimal" title="الخصم" />
                 </div>
               </div>
               <div>
@@ -4350,8 +4382,8 @@
                   <input type="text" id="purLaborInput" autocomplete="off"
                          oninput="SuitePurchasePOS.calcItemSubtotal();"
                          class="pos-dyn-font w-full h-full font-black font-mono text-center text-amber-300 outline-none pos-thick-bold-num"
-                         style="background: transparent !important; font-size: 18px !important; font-weight: 900 !important;"
-                         placeholder="0" inputmode="decimal" title="العتالة" />
+                         style="background: transparent !important; font-size: 16px !important; font-weight: 900 !important;"
+                         placeholder="العتالة" inputmode="decimal" title="العتالة" />
                 </div>
               </div>
             </div>
@@ -4362,14 +4394,15 @@
                      style="background: transparent !important; font-weight: 900 !important; font-size: 17px !important;" title="الجملة" />
             </div>
           </div>
+        </div>
+        </div>
 
-          <div onclick="document.getElementById('purTotalInput')?.focus()" class="sales-input-box w-full flex items-center justify-between gap-2 relative overflow-hidden pos-field-interactive pos-field-total cursor-pointer">
-            <span class="pos-net-inner-tag">الصافي</span>
-            <input type="text" id="purTotalInput" readonly placeholder="0.00"
-                   class="pos-dyn-font flex-1 min-w-0 h-full text-center font-black font-mono text-amber-300 outline-none bg-transparent border-none pos-thick-bold-num cursor-pointer"
-                   style="background: transparent !important; font-weight: 900 !important; font-size: 28px !important;" title="الصافي" />
-            <span id="purNetCurrencyBadge" class="text-xs font-black opacity-85 shrink-0 font-mono">$</span>
-          </div>
+        <div onclick="document.getElementById('purTotalInput')?.focus()" class="sales-input-box w-full flex items-center justify-between gap-2 relative overflow-hidden pos-field-interactive pos-field-total cursor-pointer">
+          <span class="pos-net-inner-tag">الصافي</span>
+          <input type="text" id="purTotalInput" readonly placeholder="0.00"
+                 class="pos-dyn-font flex-1 min-w-0 h-full text-center font-black font-mono text-amber-300 outline-none bg-transparent border-none pos-thick-bold-num cursor-pointer"
+                 style="background: transparent !important; font-weight: 900 !important; font-size: 28px !important;" title="الصافي" />
+          <span id="purNetCurrencyBadge" class="text-xs font-black opacity-85 shrink-0 font-mono">$</span>
         </div>
 
         <!-- 6. INVOICE LINES -->
@@ -4413,8 +4446,8 @@
 
         <input type="hidden" id="purchasePayMethodSelect" value="cash">
 
-        <!-- 8. PRIMARY SAVE & SLEEK BOTTOM DOCK -->
-        <div id="purBottomActionsGrid" class="space-y-1.5 pt-0.5">
+        <!-- 8. PRIMARY SAVE & UNIFIED 9-BUTTON 3D DOCK (TWIN OF SALES v210) -->
+        <div id="purBottomActionsGrid" class="pos-bento-actions-card space-y-1.5 pt-0.5">
           <button type="button" id="btnSaveOpPurchase" data-no-calm="1" onclick="commitOpPurchase(false)"
                   class="sales-micro-btn w-full py-3 px-4 rounded-2xl font-black text-[15px] text-white flex items-center justify-center gap-2 cursor-pointer shadow-lg border-2"
                   title="حفظ واعتماد فاتورة المشتريات">
@@ -4424,38 +4457,44 @@
 
           <div class="grid grid-cols-3 gap-1.5">
             <button type="button" data-no-calm="1" onclick="SuitePurchasePOS.newInvoice()"
-                    class="sales-act-btn act-new sales-micro-btn py-2.5 px-2 text-xs font-black flex items-center justify-center gap-1 cursor-pointer" title="فاتورة جديدة">
-              <i class="fa-solid fa-file-circle-plus"></i><span>جديد</span>
+                    class="sales-act-btn act-new sales-micro-btn py-2.5 px-1.5 text-xs font-black flex items-center justify-center gap-1 cursor-pointer" title="فاتورة جديدة">
+              <i class="fa-solid fa-file-circle-plus text-[11px]"></i><span>جديد</span>
             </button>
-            <button type="button" data-no-calm="1" onclick="SuitePurchasePOS.shareInvoice()"
-                    class="sales-act-btn act-wa sales-micro-btn py-2.5 px-2 text-xs font-black flex items-center justify-center gap-1 cursor-pointer" title="مشاركة واتساب / PDF">
-              <i class="fa-brands fa-whatsapp text-sm"></i><span>مشاركة</span>
+            <button type="button" data-no-calm="1" onclick="SuitePurchasePOS.clearCurrentInputs()"
+                    class="sales-act-btn act-del sales-micro-btn py-2.5 px-1.5 text-xs font-black flex items-center justify-center gap-1 cursor-pointer" title="مسح الخانات">
+              <i class="fa-solid fa-eraser text-[11px]"></i><span>مسح</span>
             </button>
-            <button type="button" data-no-calm="1" onclick="exitToMainDashboard('modalOpPurchase')"
-                    class="sales-act-btn act-exit sales-micro-btn py-2.5 px-2 text-xs font-black flex items-center justify-center gap-1 cursor-pointer" title="خروج للرئيسية">
-              <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i><span>خروج</span>
+            <button type="button" data-no-calm="1" onclick="SuiteSalesPOS.openShareInvoiceModal('purchase')"
+                    class="sales-act-btn act-wa sales-micro-btn py-2.5 px-1.5 text-xs font-black flex items-center justify-center gap-1 cursor-pointer" title="مشاركة الفاتورة PDF عبر واتساب أو الإيميل">
+              <i class="fa-solid fa-share-nodes text-[11px]"></i><span>مشاركة</span>
             </button>
           </div>
 
-          <div class="grid grid-cols-4 gap-1.5">
-            <button type="button" data-no-calm="1" onclick="SuitePurchasePOS.clearCurrentInputs()"
-                    class="sales-act-btn act-del sales-micro-btn py-2 px-1.5 text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer" title="مسح الخانات">
-              <i class="fa-solid fa-eraser text-[10px]"></i><span>مسح</span>
-            </button>
+          <div class="grid grid-cols-2 gap-1.5">
             <button type="button" data-no-calm="1" onclick="SuitePurchasePOS.parkCurrentInvoice()"
-                    class="sales-act-btn act-hold sales-micro-btn py-2 px-1.5 text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer" title="تعليق الفاتورة">
-              <i class="fa-solid fa-pause-circle text-[10px]"></i><span>تعليق</span>
+                    class="sales-act-btn act-hold sales-micro-btn py-2 px-2 text-xs font-black flex items-center justify-center gap-1 cursor-pointer" title="تعليق الفاتورة">
+              <i class="fa-solid fa-pause-circle text-[11px]"></i><span>تعليق</span>
             </button>
             <button type="button" data-no-calm="1" onclick="SuitePurchasePOS.openParkedInvoicesModal()"
-                    class="sales-act-btn act-hold sales-micro-btn py-2 px-1.5 text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer" title="المعلقة">
-              <span>معلقة (<span id="purParkedInvoicesCount">0</span>)</span>
-            </button>
-            <button type="button" data-no-calm="1" onclick="SuitePurchasePOS.printGRN()"
-                    class="sales-act-btn act-stmt sales-micro-btn py-2 px-1.5 text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer" title="إذن استلام GRN">
-              <i class="fa-solid fa-truck-ramp-box text-[10px]"></i><span>GRN</span>
+                    class="sales-act-btn act-hold sales-micro-btn py-2 px-2 text-xs font-black flex items-center justify-center gap-1 cursor-pointer" title="فك تعليق الفواتير المعلقة">
+              <i class="fa-solid fa-play-circle text-[11px]"></i><span>فك التعليق (<span id="purParkedInvoicesCount">0</span>)</span>
             </button>
           </div>
-          <button type="button" id="btnSuppStatementDirect" data-no-calm="1" onclick="SuitePurchasePOS.printSupplierStatement()" class="hidden" aria-hidden="true">كشف الحساب</button>
+
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" id="btnSuppStatementDirect" data-no-calm="1" onclick="SuiteSalesPOS.printDetailedInvoiceStatement('purchase')"
+                    class="sales-act-btn act-stmt sales-micro-btn py-2.5 px-1 text-[10.5px] font-black flex items-center justify-center gap-1 cursor-pointer" title="كشف حساب تفصيلي بالمشتريات والطبقات">
+              <i class="fa-solid fa-file-invoice-dollar text-[10px]"></i><span>كشف حساب</span>
+            </button>
+            <button type="button" data-no-calm="1" onclick="SuiteSalesPOS.printCleanDeliveryOrder('purchase')"
+                    class="sales-act-btn act-stmt sales-micro-btn py-2.5 px-1.5 text-xs font-black flex items-center justify-center gap-1 cursor-pointer" title="إذن مخزني بالأصناف والكميات بدون أسعار">
+              <i class="fa-solid fa-truck-ramp-box text-[11px]"></i><span>الإذن</span>
+            </button>
+            <button type="button" data-no-calm="1" onclick="exitToMainDashboard('modalOpPurchase')"
+                    class="sales-act-btn act-exit sales-micro-btn py-2.5 px-1.5 text-xs font-black flex items-center justify-center gap-1 cursor-pointer" title="خروج للرئيسية">
+              <i class="fa-solid fa-arrow-right-from-bracket text-[11px]"></i><span>خروج</span>
+            </button>
+          </div>
         </div>
       </div>
 </div>
@@ -4922,55 +4961,58 @@
       </div>
 </div>
 
-    <!-- 9. SMART WHATSAPP & OFFICIAL QR PDF SHARE MODAL (مشاركة الفاتورة بـ QR عبر واتساب مباشرة أو طباعة PDF) -->
+    <!-- 9. SMART WHATSAPP, EMAIL & OFFICIAL QR PDF SHARE MODAL (مشاركة الفاتورة PDF عبر واتساب أو الإيميل) -->
     <div id="suiteShareInvoiceModal" class="hidden fixed inset-0 modal-backdrop flex items-center justify-center p-3 sm:p-4 bg-slate-950/90 backdrop-blur-md"
          style="z-index: 100250 !important; display: none;"
          onclick="if(event.target === this) SuiteSalesPOS.closeShareInvoiceModal();">
       <div class="glass-base w-full max-w-md rounded-3xl p-4 space-y-3.5 relative shadow-2xl overflow-y-auto max-h-[90vh]"
-           style="background: linear-gradient(180deg, #071f18 0%, #03090c 100%); border: 2px solid rgba(16, 185, 129, 0.85); box-shadow: 0 0 50px rgba(16, 185, 129, 0.4), 0 20px 60px rgba(0,0,0,0.95); direction: rtl;">
+           style="background: linear-gradient(180deg, #0b192e 0%, #050b16 100%); border: 2px solid rgba(56, 189, 248, 0.75); box-shadow: 0 20px 60px rgba(0,0,0,0.95); direction: rtl;">
         <div class="flex items-center justify-between pb-2 border-b border-slate-800">
           <div class="flex items-center gap-2">
-            <div class="w-9 h-9 rounded-2xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 flex items-center justify-center text-lg shadow">
-              <i class="fa-brands fa-whatsapp"></i>
+            <div class="w-9 h-9 rounded-2xl bg-sky-500/20 border border-sky-400/50 text-sky-300 flex items-center justify-center text-base shadow">
+              <i class="fa-solid fa-file-pdf"></i>
             </div>
             <div>
-              <h3 class="font-black text-xs sm:text-sm text-white">مشاركة وإرسال الفاتورة الإلكترونية (QR)</h3>
-              <p id="suiteShareModalSub" class="text-[10px] text-emerald-300 font-bold m-0">فاتورة معتمدة برمز استجابة سريعة (QR Code)</p>
+              <h3 id="suiteShareModalTitle" class="font-black text-xs sm:text-sm text-white">مشاركة الفاتورة كملف PDF (واتساب / إيميل)</h3>
+              <p id="suiteShareModalSub" class="text-[10px] text-sky-300 font-bold m-0">توليد ومشاركة PDF رسمي موثق برمز QR</p>
             </div>
           </div>
           <button type="button" onclick="SuiteSalesPOS.closeShareInvoiceModal()" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center text-sm cursor-pointer">✕</button>
         </div>
 
-        <!-- معاينة رمز الـ QR الرسمي للفاتورة -->
-        <div class="p-3 rounded-2xl bg-slate-950/90 border border-emerald-500/30 flex items-center justify-between gap-3">
-          <div class="space-y-1 flex-1 min-w-0">
+        <div class="p-3 rounded-2xl bg-slate-950/90 border border-sky-500/30 flex items-start justify-between gap-3">
+          <div class="space-y-1.5 flex-1 min-w-0">
             <div id="suiteSharePreviewCustomer" class="font-black text-white text-xs truncate">العميل: عميل نقدي عام</div>
             <div id="suiteSharePreviewTotal" class="font-black text-emerald-400 font-mono text-sm">الإجمالي: 0.00 ج.س</div>
-            <div class="pt-1">
-              <label class="text-[10px] text-slate-400 font-bold block mb-0.5">رقم واتساب العميل (اختياري للإرسال المباشر):</label>
+            <div>
+              <label class="text-[10px] text-slate-400 font-bold block mb-0.5">رقم واتساب (اختياري للإرسال المباشر):</label>
               <input type="tel" id="suiteShareWhatsAppPhone" placeholder="مثال: 249912345678" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-emerald-500/40 text-white font-mono text-xs outline-none" dir="ltr" />
             </div>
+            <div>
+              <label class="text-[10px] text-slate-400 font-bold block mb-0.5">البريد الإلكتروني (لمشاركة PDF عبر الإيميل):</label>
+              <input type="email" id="suiteShareEmailInput" placeholder="client@company.com" class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-sky-500/40 text-white font-mono text-xs outline-none" dir="ltr" />
+            </div>
           </div>
-          <div class="shrink-0 text-center">
-            <img id="suiteShareQrImg" src="" alt="QR" class="w-20 h-20 rounded-xl border border-emerald-400/50 bg-white p-1 mx-auto" />
+          <div class="shrink-0 text-center pt-1">
+            <img id="suiteShareQrImg" src="" alt="QR" class="w-20 h-20 rounded-xl border border-sky-400/50 bg-white p-1 mx-auto" />
             <span class="text-[9px] text-slate-400 font-bold block mt-0.5">QR الفاتورة</span>
           </div>
         </div>
 
         <div class="space-y-2">
-          <button type="button" onclick="SuiteSalesPOS.sendInvoiceWhatsAppDirect()" class="w-full py-3 px-4 rounded-2xl font-black text-xs sm:text-sm text-white flex items-center justify-center gap-2 shadow-xl active:scale-95 transition cursor-pointer" style="background: linear-gradient(135deg, #16a34a, #059669); border: 1.5px solid #4ade80;">
+          <button type="button" onclick="SuiteSalesPOS.shareInvoicePdfChannel('whatsapp')" class="pos-3d-btn w-full py-3 px-4 rounded-2xl font-black text-xs sm:text-sm text-white flex items-center justify-center gap-2 shadow-xl cursor-pointer" style="background: linear-gradient(180deg, #16a34a 0%, #065f46 100%); border: 2px solid #4ade80; border-bottom-color: #022c22;">
             <i class="fa-brands fa-whatsapp text-base"></i>
-            <span>إرسال الفاتورة + رابط QR عبر واتساب مباشرة</span>
+            <span>مشاركة ملف PDF عبر واتساب</span>
           </button>
 
-          <button type="button" onclick="SuiteSalesPOS.closeShareInvoiceModal(); SuiteSalesPOS.printInvoice();" class="w-full py-3 px-4 rounded-2xl font-black text-xs sm:text-sm text-amber-200 hover:text-white flex items-center justify-center gap-2 shadow-lg active:scale-95 transition cursor-pointer" style="background: linear-gradient(135deg, rgba(217, 119, 6, 0.35), rgba(15, 23, 42, 0.95)); border: 1.5px solid #fbbf24;">
-            <i class="fa-solid fa-file-pdf text-amber-400 text-base"></i>
-            <span>فتح وطباعة الفاتورة الرسمية (PDF + QR Code)</span>
+          <button type="button" onclick="SuiteSalesPOS.shareInvoicePdfChannel('email')" class="pos-3d-btn w-full py-3 px-4 rounded-2xl font-black text-xs sm:text-sm text-white flex items-center justify-center gap-2 shadow-xl cursor-pointer" style="background: linear-gradient(180deg, #1e40af 0%, #172554 100%); border: 2px solid #60a5fa; border-bottom-color: #0b132b;">
+            <i class="fa-solid fa-envelope text-sm"></i>
+            <span>مشاركة ملف PDF عبر البريد الإلكتروني (Email)</span>
           </button>
 
-          <button type="button" onclick="SuiteSalesPOS.shareInvoice()" class="w-full py-2.5 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-sky-300 border border-sky-500/40 font-black text-xs flex items-center justify-center gap-2 active:scale-95 transition cursor-pointer">
-            <i class="fa-solid fa-copy text-sky-400"></i>
-            <span>نسخ نص الفاتورة / مشاركة سريعة</span>
+          <button type="button" onclick="SuiteSalesPOS.openActiveDocPdf()" class="pos-3d-btn w-full py-2.5 px-4 rounded-2xl font-black text-xs sm:text-sm text-amber-100 flex items-center justify-center gap-2 shadow-lg cursor-pointer" style="background: linear-gradient(180deg, #78350f 0%, #451a03 100%); border: 2px solid #fbbf24; border-bottom-color: #1c0a00;">
+            <i class="fa-solid fa-file-pdf text-amber-300 text-sm"></i>
+            <span>معاينة وتحميل وطباعة ملف PDF الرسمي (QR)</span>
           </button>
         </div>
       </div>
@@ -7026,9 +7068,9 @@
       </div>
   </div>
   
-  <script src="js/mobile-suite.js?v=2027_12_31_v209" defer></script>
+  <script src="js/mobile-suite.js?v=2027_12_31_v210" defer></script>
   <script src="js/mobile-ai-automation-2027.js?v=2027_12_31_v208" defer></script>
-  <script src="js/mobile-ledger-pro-2027.js?v=2027_12_31_v208" defer></script>
+  <script src="js/mobile-ledger-pro-2027.js?v=2027_12_31_v210" defer></script>
   <script src="js/mobile-master-data-2027.js?v=2027_12_31_v208" defer></script>
   <script src="js/mobile-ledger-templates-2027.js?v=2027_12_27_gl22" defer></script>
   <script src="js/mobile-ledger-fx-models-2027.js?v=2027_12_27_gl22" defer></script>
@@ -7037,7 +7079,7 @@
 <script src="js/lazy-assets-2027.js?v=2027_12_06" defer></script>
 <script src="js/mobile-offline-pro-2027.js?v=2027_12_27_v182" defer></script>
 <script src="js/saas-behavior-telemetry-2027.js?v=2027_12_16" defer></script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_12_31_v208" defer></script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_31_v210" defer></script>
 <script src="js/sovereign-device-bridge-2027.js?v=2027_v204" defer></script>
 <script src="js/sovereign-realtime-sync-core.js?v=2027_rt1" defer></script>
 <script>(function(){var mods=['js/mobile-visual-bi-2027.js?v=2027_12_31_v207','js/mobile-gov-bourse-2027.js?v=2027_12_31_v207','js/voice-field-filter.js?v=2027_12_31_v208'],loaded=false;function loadSec(){if(loaded)return;loaded=true;mods.forEach(function(src){var s=document.createElement('script');s.src=src;s.defer=true;document.body.appendChild(s);});}window.mgLoadSecondaryMobileModules=loadSec;var c=navigator.connection||{};var weak=Boolean(c.saveData||/^(slow-2g|2g)$/i.test(String(c.effectiveType||''))||!navigator.onLine);if(weak){['pointerdown','touchstart','scroll'].forEach(function(ev){window.addEventListener(ev,loadSec,{once:true,passive:true});});}else{if(window.requestIdleCallback)requestIdleCallback(loadSec,{timeout:2500});else setTimeout(loadSec,1200);}})();</script>

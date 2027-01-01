@@ -2186,7 +2186,7 @@
 
     const titleMap = {
       balances: 'أرصدة الحسابات',
-      ledger: 'دفتر الأستاذ العام',
+      ledger: 'دفتر الأستاذ',
       stock: 'أرصدة المخازن',
       alerts: 'التنبيهات الذكية'
     };
@@ -2210,7 +2210,7 @@
         <div class="mgl-hdr">
           <div class="mgl-hdr-r">
             <span class="mgl-live-dot ${navigator.onLine ? 'on' : 'off'}" title="${navigator.onLine ? 'متصل حي' : 'أوفلاين'}"></span>
-            <b class="mgl-title">${titleMap[st.mode] || 'دفتر الأستاذ العام'}</b>
+            <b class="mgl-title">${titleMap[st.mode] || 'دفتر الأستاذ'}</b>
             <button type="button" class="mgl-ico-btn mgl-ico-ref" style="${st.loading ? 'opacity:.6' : ''}" onclick="window.MgMobileLedgerPro2027.refresh()" title="تحديث من قاعدة البيانات" aria-label="تحديث">${SVG_ICO.refresh}</button>
             ${curBtnHtml}
           </div>
@@ -3385,6 +3385,8 @@
     },
     openBalances() {
       st.mode = 'balances';
+      st.q = '';
+      st.cat = 'ALL';
       st.selectorOpen = false;
       st.accDropOpen = false;
       st.accSearchActive = false;
@@ -3399,13 +3401,20 @@
       st.accDropOpen = false;
       st.accSearchActive = false;
       st.ledgerAccSearch = '';
-      if (accountId) st.selectedId = String(accountId);
+      st.q = '';
+      st.dateFrom = '';
+      st.dateTo = '';
+      st.filtersOpen = false;
+      st.selectedId = accountId ? String(accountId) : '';
       renderModal(true);
       document.getElementById('mgLedgerProModal')?.classList.add('open');
       if (!st.db && !window.MAGAIEES_REAL_DB) refreshLiveFromDB(true);
     },
     openStock() {
       st.mode = 'stock';
+      st.stockFilter = 'ALL';
+      st.warehouseFilter = 'ALL';
+      st.q = '';
       st.selectorOpen = false;
       renderModal(true);
       document.getElementById('mgLedgerProModal')?.classList.add('open');
@@ -4109,7 +4118,7 @@
       const a4Html = buildAccountA4StatementHtml(acc);
       const mobileHtml = buildAccountMobileBalancedHtml(acc, getActiveTemplate().codeId);
       window.MgMobilePdfViewer.open({
-        title: `دفتر الأستاذ العام — ${acc.name}`,
+        title: `دفتر الأستاذ — ${acc.name}`,
         filename: `ledger_${acc.code || acc.id}.pdf`,
         a4Html,
         mobileHtml,

@@ -1690,60 +1690,87 @@
         return;
       }
       let modalId = '';
+      const cleanTransientModalInputs = (mId) => {
+        const root = mId ? document.getElementById(mId) : null;
+        if (!root) return;
+        root.querySelectorAll('input[type="text"]:not([readonly]):not([data-keep-default="1"]), input[type="number"]:not([readonly]), input[type="tel"]:not([readonly]), textarea:not([readonly])').forEach(inp => {
+          if (inp.id === 'salesInvoiceDate' || inp.id === 'purInvoiceDate') return;
+          inp.value = '';
+        });
+      };
+
       if (formType === 'sales' || formType === 'salesInvoice') {
         modalId = 'modalOpSales';
         fetchMirrorNumbers();
-        setTimeout(() => { 
-          if (window.SuiteSalesPOS) SuiteSalesPOS.init(); 
+        setTimeout(async () => { 
+          if (window.SuiteSalesPOS) {
+            await SuiteSalesPOS.init();
+            SuiteSalesPOS.newInvoice(true);
+          }
           if (window.SmartPOSFontAI) SmartPOSFontAI.scaleAll(); 
           if (typeof window.autoFitVoucherNumbers === 'function') window.autoFitVoucherNumbers();
-        }, 50);
+        }, 40);
       } else if (formType === 'salesSplit') {
         modalId = 'modalOpSalesSplit';
+        cleanTransientModalInputs(modalId);
         fetchMirrorNumbers();
         loadSalesSplitInvoices();
         calcOpSalesSplit();
         setTimeout(() => { if (typeof window.autoFitVoucherNumbers === 'function') window.autoFitVoucherNumbers(); }, 50);
       } else if (formType === 'salesDelivery') {
         modalId = 'modalOpDelivery';
+        cleanTransientModalInputs(modalId);
         fetchMirrorNumbers();
         loadDeliverySalesInvoices();
         setTimeout(() => { if (typeof window.autoFitVoucherNumbers === 'function') window.autoFitVoucherNumbers(); }, 50);
       } else if (formType === 'purchaseInvoice') {
         modalId = 'modalOpPurchase';
         fetchMirrorNumbers();
-        setTimeout(() => { 
-          if (window.SuitePurchasePOS) SuitePurchasePOS.init(); 
+        setTimeout(async () => { 
+          if (window.SuitePurchasePOS) {
+            await SuitePurchasePOS.init();
+            SuitePurchasePOS.newInvoice(true);
+          }
           if (window.SmartPOSFontAI) SmartPOSFontAI.scaleAll(); 
           if (typeof window.autoFitVoucherNumbers === 'function') window.autoFitVoucherNumbers();
-        }, 50);
+        }, 40);
       } else if (formType === 'purchaseSplit') {
         modalId = 'modalOpPurchaseSplit';
+        cleanTransientModalInputs(modalId);
         fetchMirrorNumbers();
         loadPurchaseSplitInvoices();
         calcOpPurchaseSplit();
         setTimeout(() => { if (typeof window.autoFitVoucherNumbers === 'function') window.autoFitVoucherNumbers(); }, 50);
       } else if (formType === 'purchaseReceive' || formType === 'purchaseReceipt') {
         modalId = 'modalOpReceipt';
+        cleanTransientModalInputs(modalId);
         fetchMirrorNumbers();
         loadReceiptPurchaseInvoices();
         setTimeout(() => { if (typeof window.autoFitVoucherNumbers === 'function') window.autoFitVoucherNumbers(); }, 50);
       } else if (formType === 'journalEntry' || formType === 'journalSettlement') {
         modalId = 'modalOpJournal';
+        cleanTransientModalInputs(modalId);
       } else if (formType === 'finance') {
         modalId = 'modalOpFinance';
+        cleanTransientModalInputs(modalId);
       } else if (formType === 'accountStatement' || formType === 'statement') {
         modalId = 'modalOpStatement';
+        cleanTransientModalInputs(modalId);
       } else if (formType === 'balanceInquiry') {
         modalId = 'modalOpBalanceInquiry';
+        cleanTransientModalInputs(modalId);
       } else if (formType === 'stockLocationCheck') {
         modalId = 'modalOpStockLocation';
+        cleanTransientModalInputs(modalId);
       } else if (formType === 'stockAdjustment' || formType === 'damagedStock') {
         modalId = 'modalOpStockAdjustment';
+        cleanTransientModalInputs(modalId);
       } else if (formType === 'warehouseTransfer') {
         modalId = 'modalOpWarehouseTransfer';
+        cleanTransientModalInputs(modalId);
       } else if (formType === 'inventoryVouchers') {
         modalId = 'modalOpVouchers';
+        cleanTransientModalInputs(modalId);
       } else if (formType === 'addItemMaster') {
         modalId = 'modalOpAddItemMaster';
         setTimeout(() => {
@@ -3395,7 +3422,7 @@ window.SuiteSalesPOS = {
       // ─────────────────────────────────────────────────────────────
       // NEW INVOICE, CLEAR INPUTS & SHARE (جديد + مسح + مشاركة)
       // ─────────────────────────────────────────────────────────────
-      newInvoice() {
+      newInvoice(silent = false) {
         this.currentInvoiceIndex = -1;
         this.cart = [];
         this.renderCart();
@@ -3404,16 +3431,28 @@ window.SuiteSalesPOS = {
         if (itDisp) itDisp.innerHTML = '<span class="font-black text-xl sm:text-2xl truncate text-center" style="color: #fcd34d !important;">اختر الصنف...</span>';
         const itVal = document.getElementById('salesItemSelectVal');
         if (itVal) itVal.value = '';
-        
+        const itSearch = document.getElementById('salesItemSearchInput');
+        if (itSearch) itSearch.value = '';
+
         const custDisp = document.getElementById('suiteCustDisplayName');
         if (custDisp) custDisp.innerHTML = '<span class="font-bold text-[15px] sm:text-base truncate tracking-wide block w-full text-right" style="color: #cbd5e1 !important;">عميل نقدي عام</span>';
         const custInp = document.getElementById('salesCustomerInput');
-        if (custInp) custInp.value = 'عميل نقدي عام';
+        if (custInp) custInp.value = '';
         this.selectedCustomer = null;
+
+        const whInp = document.getElementById('salesWarehouseInput');
+        if (whInp) whInp.value = '';
+        this.selectedWarehouse = 'المستودع الرئيسي';
+        const whHid = document.getElementById('salesWarehouseSelect');
+        if (whHid) whHid.value = 'المستودع الرئيسي';
+
+        const ccInp = document.getElementById('salesCostCenterInput');
+        if (ccInp) ccInp.value = '';
+        this.selectedCostCenter = 'المركز الرئيسي';
 
         const uSel = document.getElementById('salesUnitSelect');
         if (uSel) {
-          uSel.innerHTML = '<option value="" disabled selected hidden>الوحدة</option><option value="حبة" data-factor="1">حبة</option>';
+          uSel.innerHTML = '<option value="" disabled selected hidden>الوحدة</option>';
           uSel.value = '';
         }
         const chipsBox = document.getElementById('salesItemUnitChips');
@@ -3432,10 +3471,8 @@ window.SuiteSalesPOS = {
         const txt = document.getElementById('salesNotesExpandedTextarea');
         if (txt) txt.value = '';
 
-        // توليد رقم تسلسلي دقيق ومتسلسل مع اللابتوب والسيرفر
         this.generateNewInvoiceNo();
 
-        // إعادة ضبط التاريخ لليوم
         const dtInp = document.getElementById('salesInvoiceDate');
         if (dtInp) {
           const today = new Date().toISOString().split('T')[0];
@@ -3443,11 +3480,16 @@ window.SuiteSalesPOS = {
           this.syncHeaderDatePill(today);
         }
 
+        const bentoNet = document.getElementById('salesBentoLiveNetVal');
+        if (bentoNet) bentoNet.textContent = '0.00';
+
         if (typeof this.updateErpSmartStatusStrip === 'function') this.updateErpSmartStatusStrip();
         if (window.SafeInvoiceGuard) SafeInvoiceGuard.setUnsavedChanges(false, 'modalOpSales');
-        if (window.AudioEngine && AudioEngine.playTick) AudioEngine.playTick();
-        if (typeof showFloatingToast === 'function') {
-          showFloatingToast('📄 تم فتح فاتورة جديدة برقم تسلسلي جديد وتصفير الأسطر!');
+        if (!silent) {
+          if (window.AudioEngine && AudioEngine.playTick) AudioEngine.playTick();
+          if (typeof showFloatingToast === 'function') {
+            showFloatingToast('📄 تم فتح فاتورة جديدة نظيفة برقم تسلسلي جديد!');
+          }
         }
       },
 
@@ -3496,6 +3538,16 @@ window.SuiteSalesPOS = {
         if (itDisp) itDisp.innerHTML = '<span class="font-black text-xl sm:text-2xl truncate text-center" style="color: #fcd34d !important;">اختر الصنف...</span>';
         const itVal = document.getElementById('salesItemSelectVal');
         if (itVal) itVal.value = '';
+
+        const uSel = document.getElementById('salesUnitSelect');
+        if (uSel) {
+          uSel.innerHTML = '<option value="" disabled selected hidden>الوحدة</option>';
+          uSel.value = '';
+        }
+        this.closeUnitDropdown();
+        this.syncUnitDropdownUI();
+        this.toggleExtrasDrawer(false);
+        this.updateExtrasSummaryBadge();
 
         const ids = ['salesQtyInput', 'salesPriceInput', 'salesDiscountInput', 'salesTaxInput', 'salesLaborInput', 'salesTotalInput', 'salesItemGrossTotal', 'salesNotesInput'];
         ids.forEach(id => {
@@ -4033,7 +4085,7 @@ window.SuiteSalesPOS = {
       },
 
       resolveItemUnits(it) {
-        if (!it || typeof it !== 'object') return [{ name: 'حبة', factor: 1, price: 0 }];
+        if (!it || typeof it !== 'object') return [];
         const out = [];
         const seen = new Set();
         const addUnit = (rawName, rawFactor, rawPrice) => {
@@ -4097,30 +4149,74 @@ window.SuiteSalesPOS = {
           }
         }
         if (lbl) {
-          const activeLabel = selectedName || (uSel.options && uSel.selectedIndex >= 0 && uSel.options[uSel.selectedIndex].value ? uSel.options[uSel.selectedIndex].text : 'الوحدة');
+          const activeLabel = selectedName || (uSel.options && uSel.selectedIndex >= 0 && uSel.options[uSel.selectedIndex].value ? uSel.options[uSel.selectedIndex].text : '');
           lbl.textContent = activeLabel || 'الوحدة';
+          lbl.classList.remove('pos-placeholder-tone');
         }
         if (!menu) return;
         if (items.length === 0) {
-          menu.innerHTML = '<div class="text-center py-2 text-[11px] font-bold opacity-70">اختر الصنف أولاً</div>';
+          menu.innerHTML = '<div class="text-center py-2 text-[11px] font-bold opacity-75">اختر الصنف أولاً</div>';
           return;
         }
         menu.innerHTML = items.map(u => {
           const isAct = (u.name === selectedName);
           const safeNm = String(u.name).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
           const escNm = String(u.name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-          const metaText = u.price > 0
-            ? Number(u.price).toLocaleString('en-US')
-            : (u.factor > 1 ? ('×' + u.factor) : '');
           return `<button type="button" data-no-calm="1" onclick="event.stopPropagation(); SuiteSalesPOS.selectUnitOption('${safeNm}')" class="sales-unit-opt-row ${isAct ? 'is-active' : ''}">`
-            + `<span class="flex items-center gap-1.5 min-w-0 truncate">${isAct ? '<span class="text-emerald-400 text-xs">✓</span>' : ''}<span class="truncate">${escNm}</span></span>`
-            + (metaText ? `<span class="sales-unit-opt-meta font-mono shrink-0">${metaText}</span>` : '')
+            + `<span class="flex items-center gap-1.5 min-w-0">${isAct ? '<span class="text-emerald-400 text-xs shrink-0">✓</span>' : ''}<span>${escNm}</span></span>`
             + `</button>`;
         }).join('');
       },
 
+      closeAllInlineDropdowns(exceptId = '') {
+        ['salesCustomerDropdown', 'salesWarehouseDropdown', 'salesCostCenterDropdown', 'salesItemDropdown', 'salesUnitCustomDropdown'].forEach(id => {
+          if (id !== exceptId) document.getElementById(id)?.classList.add('hidden');
+        });
+        if (exceptId !== 'salesUnitCustomDropdown') {
+          document.getElementById('btnSalesUnitDropdownTrigger')?.classList.remove('is-open');
+        }
+      },
+
+      toggleFieldDropdown(field) {
+        try { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); } catch (_) {}
+        const map = {
+          customer:   { dropId: 'salesCustomerDropdown',   render: () => this.renderCustomerDropdown('') },
+          warehouse:  { dropId: 'salesWarehouseDropdown',  render: () => this.renderWarehouseDropdown('') },
+          costCenter: { dropId: 'salesCostCenterDropdown', render: () => this.renderCostCenterDropdown('') },
+          item:       { dropId: 'salesItemDropdown',       render: () => this.renderItemDropdown('') }
+        };
+        const cfg = map[field];
+        if (!cfg) return;
+        const drop = document.getElementById(cfg.dropId);
+        if (!drop) return;
+        const wasOpen = !drop.classList.contains('hidden');
+        this.closeAllInlineDropdowns(cfg.dropId);
+        if (wasOpen) {
+          drop.classList.add('hidden');
+          return;
+        }
+        if (typeof this.syncLiveErpCatalog === 'function') this.syncLiveErpCatalog();
+        cfg.render();
+        drop.classList.remove('hidden');
+        if (!this._inlineDdOutsideBound) {
+          this._inlineDdOutsideBound = true;
+          document.addEventListener('click', (ev) => {
+            if (ev.target && ev.target.closest && ev.target.closest('.pos-dd-chev-btn, #salesCustomerDropdown, #salesWarehouseDropdown, #salesCostCenterDropdown, #salesItemDropdown')) return;
+            ['salesCustomerDropdown', 'salesWarehouseDropdown', 'salesCostCenterDropdown', 'salesItemDropdown'].forEach(id => {
+              const d = document.getElementById(id);
+              if (d && !d.classList.contains('hidden')) {
+                const inpMap = { salesCustomerDropdown: 'salesCustomerInput', salesWarehouseDropdown: 'salesWarehouseInput', salesCostCenterDropdown: 'salesCostCenterInput', salesItemDropdown: 'salesItemSearchInput' };
+                if (ev.target && ev.target.id === inpMap[id]) return;
+                d.classList.add('hidden');
+              }
+            });
+          }, true);
+        }
+      },
+
       toggleUnitDropdown(forceState) {
         try { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); } catch (_) {}
+        this.closeAllInlineDropdowns('salesUnitCustomDropdown');
         const menu = document.getElementById('salesUnitCustomDropdown');
         const trig = document.getElementById('btnSalesUnitDropdownTrigger');
         if (!menu || !trig) return;
@@ -6460,75 +6556,207 @@ window.SuiteSalesPOS = {
       },
 
       // ─────────────────────────────────────────────────────────────
-      // 4. مشاركة الفاتورة كـ PDF بـ QR Code أو عبر واتساب مباشرة
+      // 4. مشاركة الفاتورة كـ PDF (واتساب + بريد إلكتروني) + كشف الحساب التفصيلي + الإذن المخزني بدون أسعار (v210)
       // ─────────────────────────────────────────────────────────────
-      openShareInvoiceModal() {
+      _collectDocSnapshot(ctx = 'sales') {
+        const isPur = (ctx === 'purchase');
+        const engine = isPur ? (window.SuitePurchasePOS || this) : this;
+        const docNo = document.getElementById(isPur ? 'opPurchaseNoPill' : 'opSalesInvoiceNoPill')?.innerText?.trim() || (isPur ? 'P-1' : 'S-1');
+        const partner = document.getElementById(isPur ? 'purchaseSupplierInput' : 'salesCustomerInput')?.value?.trim()
+          || (isPur ? (engine.selectedSupplier?.name || 'مورد عام نقدي') : (this.selectedCustomer?.name || 'عميل نقدي عام'));
+        const partnerObj = isPur
+          ? (engine.selectedSupplier || (this.dbSuppliers || []).find(s => s.name === partner) || null)
+          : (this.selectedCustomer || (this.dbCustomers || []).find(c => c.name === partner) || null);
+        const docDate = document.getElementById(isPur ? 'purInvoiceDate' : 'salesInvoiceDate')?.value || new Date().toISOString().split('T')[0];
+        const wh = document.getElementById(isPur ? 'purchaseWarehouseInput' : 'salesWarehouseInput')?.value?.trim()
+          || engine.selectedWarehouse || 'المستودع الرئيسي';
+        const cc = isPur
+          ? (engine.selectedCostCenter || document.getElementById('purCostCenterInput')?.value || 'المركز الرئيسي')
+          : (document.getElementById('salesCostCenterInput')?.value?.trim() || this.selectedCostCenter || 'المركز الرئيسي');
+        const curCode = (engine.currencyMode || this.currencyMode || 'SDG') === 'USD' ? 'USD' : 'SDG';
+        const curLbl = curCode === 'USD' ? '$' : 'ج.س';
+        const fxRate = parseFloat(this.usdExchangeRate || window.SYSTEM_USD_RATE || 2850) || 2850;
+        const pNum = (id) => parseFloat(String(document.getElementById(id)?.value || '').replace(/,/g, '')) || 0;
+
+        let lines = [];
+        let totalTax = 0, totalDisc = 0, totalLabor = 0, grossSum = 0, netSum = 0;
+        if (Array.isArray(engine.cart) && engine.cart.length > 0) {
+          lines = engine.cart.map(it => {
+            const q = parseFloat(it.qty ?? it.quantity ?? 1) || 1;
+            const p = parseFloat(it.price ?? 0) || 0;
+            const tx = parseFloat(it.tax ?? 0) || 0;
+            const ds = parseFloat(it.discount ?? 0) || 0;
+            const lb = parseFloat(it.labor ?? 0) || 0;
+            const gr = q * p;
+            const sub = parseFloat(it.subtotal ?? (gr + tx + lb - ds)) || Math.max(0, gr + tx + lb - ds);
+            totalTax += tx; totalDisc += ds; totalLabor += lb; grossSum += gr; netSum += sub;
+            return { name: it.name || it.itemName || 'صنف', unit: it.unit || 'حبة', qty: q, price: p, gross: gr, tax: tx, disc: ds, labor: lb, net: sub };
+          });
+        } else {
+          const itName = document.getElementById(isPur ? 'purItemSearchInput' : 'salesItemSearchInput')?.value?.trim()
+            || ((engine.selectedItemIndex !== -1 && this.dbItems && this.dbItems[engine.selectedItemIndex]) ? this.dbItems[engine.selectedItemIndex].name : (isPur ? 'بضاعة مشتريات' : 'صنف مبيعات'));
+          const unit = document.getElementById(isPur ? 'purUnitSelect' : 'salesUnitSelect')?.value || 'حبة';
+          const q = pNum(isPur ? 'purQtyInput' : 'salesQtyInput') || 1;
+          const p = pNum(isPur ? 'purPriceInput' : 'salesPriceInput');
+          const tx = pNum(isPur ? 'purTaxInput' : 'salesTaxInput');
+          const ds = pNum(isPur ? 'purDiscountInput' : 'salesDiscountInput');
+          const lb = pNum(isPur ? 'purLaborInput' : 'salesLaborInput');
+          const gr = q * p;
+          const sub = Math.max(0, gr + tx + lb - ds);
+          totalTax = tx; totalDisc = ds; totalLabor = lb; grossSum = gr; netSum = sub;
+          lines = [{ name: itName, unit, qty: q, price: p, gross: gr, tax: tx, disc: ds, labor: lb, net: sub }];
+        }
+        const notes = document.getElementById(isPur ? 'purNotesInput' : 'salesNotesInput')?.value?.trim() || '';
+        const prevBal = parseFloat(partnerObj?.currentBalance ?? partnerObj?.balance ?? partnerObj?.openingBalance ?? 0) || 0;
+        return { isPur, ctx: isPur ? 'purchase' : 'sales', docNo, partner, partnerObj, docDate, wh, cc, curCode, curLbl, fxRate, lines, grossSum, totalTax, totalDisc, totalLabor, netSum, notes, prevBal };
+      },
+
+      _buildOfficialInvoicePdfHtml(snap) {
+        const fmt = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: snap.curCode === 'USD' ? 2 : 0, maximumFractionDigits: 2 });
+        const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const rows = snap.lines.map((l, i) => `
+          <tr>
+            <td style="padding:8px;border:1px solid #cbd5e1;text-align:center;">${i + 1}</td>
+            <td style="padding:8px;border:1px solid #cbd5e1;font-weight:800;">${esc(l.name)}</td>
+            <td style="padding:8px;border:1px solid #cbd5e1;text-align:center;">${esc(l.unit)}</td>
+            <td style="padding:8px;border:1px solid #cbd5e1;text-align:center;font-weight:800;">${fmt(l.qty)}</td>
+            <td style="padding:8px;border:1px solid #cbd5e1;text-align:center;">${fmt(l.price)}</td>
+            <td style="padding:8px;border:1px solid #cbd5e1;text-align:center;font-weight:900;">${fmt(l.net)} ${esc(snap.curLbl)}</td>
+          </tr>`).join('');
+        return `<div dir="rtl" style="font-family:'Cairo',Tahoma,sans-serif;padding:24px;color:#0f172a;background:#fff;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #0f172a;padding-bottom:12px;margin-bottom:16px;">
+            <div>
+              <h2 style="margin:0;font-size:20px;font-weight:900;">منظومة السيطرة ERP — ${snap.isPur ? 'فاتورة مشتريات معتمدة' : 'فاتورة مبيعات إلكترونية'}</h2>
+              <div style="font-size:13px;margin-top:4px;font-weight:700;">${snap.isPur ? 'المورد' : 'السيد / العميل'}: <strong>${esc(snap.partner)}</strong></div>
+              <div style="font-size:12px;color:#334155;margin-top:2px;">المستودع: ${esc(snap.wh)} | مركز الكلفة: ${esc(snap.cc)}</div>
+            </div>
+            <div style="text-align:left;font-size:13px;font-weight:800;">
+              <div>رقم السند: <span style="color:#0369a1;">#${esc(snap.docNo)}</span></div>
+              <div>التاريخ: ${esc(snap.docDate)}</div>
+            </div>
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:13px;">
+            <thead>
+              <tr style="background:#f1f5f9;">
+                <th style="padding:8px;border:1px solid #94a3b8;">#</th>
+                <th style="padding:8px;border:1px solid #94a3b8;text-align:right;">الصنف</th>
+                <th style="padding:8px;border:1px solid #94a3b8;">الوحدة</th>
+                <th style="padding:8px;border:1px solid #94a3b8;">الكمية</th>
+                <th style="padding:8px;border:1px solid #94a3b8;">السعر</th>
+                <th style="padding:8px;border:1px solid #94a3b8;">الصافي</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+          <div style="margin-top:16px;padding:12px 16px;border:2px solid #0f172a;border-radius:12px;background:#f8fafc;display:flex;justify-content:space-between;align-items:center;">
+            <div style="font-size:12px;font-weight:700;">
+              <span>الجملة: ${fmt(snap.grossSum)}</span>
+              ${snap.totalTax > 0 ? ` | + الإضافة: ${fmt(snap.totalTax)}` : ''}
+              ${snap.totalLabor > 0 ? ` | + العتالة: ${fmt(snap.totalLabor)}` : ''}
+              ${snap.totalDisc > 0 ? ` | − الخصم: ${fmt(snap.totalDisc)}` : ''}
+            </div>
+            <div style="font-size:18px;font-weight:900;color:#047857;">الإجمالي الصافي: ${fmt(snap.netSum)} ${esc(snap.curLbl)}</div>
+          </div>
+          ${snap.notes ? `<div style="margin-top:10px;font-size:12px;font-weight:700;">البيان: ${esc(snap.notes)}</div>` : ''}
+        </div>`;
+      },
+
+      openShareInvoiceModal(ctx = 'sales') {
+        this._shareContext = (ctx === 'purchase') ? 'purchase' : 'sales';
         const modal = document.getElementById('suiteShareInvoiceModal');
         if (!modal) {
           this.shareInvoice();
           return;
         }
-        const invNo = document.getElementById('opSalesInvoiceNoPill')?.innerText?.trim() || ('S' + Date.now());
-        const cust = document.getElementById('salesCustomerInput')?.value?.trim() || this.selectedCustomer?.name || 'عميل نقدي عام';
-        const total = document.getElementById('salesTotalInput')?.value || document.getElementById('salesItemGrossTotal')?.value || '0.00';
-        const cur = this.currencyMode === 'USD' ? '$' : 'ج.س';
-        const date = document.getElementById('salesInvoiceDate')?.value || new Date().toISOString().split('T')[0];
+        const snap = this._collectDocSnapshot(this._shareContext);
+        const fmt = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: snap.curCode === 'USD' ? 2 : 0, maximumFractionDigits: 2 });
 
-        const sumEl = document.getElementById('suiteShareInvSummaryText');
-        if (sumEl) {
-          sumEl.innerText = `فاتورة #${invNo} • ${cust} • الصافي: ${total} ${cur}`;
-        }
+        const prevCust = document.getElementById('suiteSharePreviewCustomer');
+        if (prevCust) prevCust.textContent = `${snap.isPur ? 'المورد' : 'العميل'}: ${snap.partner} (#${snap.docNo})`;
+        const prevTot = document.getElementById('suiteSharePreviewTotal');
+        if (prevTot) prevTot.textContent = `الصافي: ${fmt(snap.netSum)} ${snap.curLbl}`;
 
         const qrImg = document.getElementById('suiteShareQrImg');
         if (qrImg) {
-          const qrData = `AL-SAYTARA ERP INVOICE\nNo: #${invNo}\nDate: ${date}\nCustomer: ${cust}\nTotal: ${total} ${cur}`;
+          const qrData = `AL-SAYTARA ERP\nDoc: #${snap.docNo}\nDate: ${snap.docDate}\nPartner: ${snap.partner}\nNet: ${fmt(snap.netSum)} ${snap.curLbl}`;
           qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=4&data=${encodeURIComponent(qrData)}`;
         }
 
-        const phoneInp = document.getElementById('suiteShareWhatsappPhone');
-        if (phoneInp) {
-          const custObj = this.selectedCustomer || (this.dbCustomers || []).find(c => c.name === cust);
-          phoneInp.value = custObj?.whatsapp || custObj?.phone || '';
-        }
+        const phoneInp = document.getElementById('suiteShareWhatsAppPhone') || document.getElementById('suiteShareWhatsappPhone');
+        if (phoneInp) phoneInp.value = snap.partnerObj?.whatsapp || snap.partnerObj?.phone || '';
+
+        const emailInp = document.getElementById('suiteShareEmailInput');
+        if (emailInp) emailInp.value = snap.partnerObj?.email || '';
 
         modal.classList.remove('hidden');
+        modal.style.display = 'flex';
       },
 
       closeShareInvoiceModal() {
         const modal = document.getElementById('suiteShareInvoiceModal');
-        if (modal) modal.classList.add('hidden');
+        if (modal) {
+          modal.classList.add('hidden');
+          modal.style.display = 'none';
+        }
       },
 
-      sendInvoiceWhatsAppDirect() {
-        const invNo = document.getElementById('opSalesInvoiceNoPill')?.innerText?.trim() || ('S' + Date.now());
-        const cust = document.getElementById('salesCustomerInput')?.value?.trim() || 'عميل نقدي عام';
-        const invDate = document.getElementById('salesInvoiceDate')?.value || new Date().toISOString().split('T')[0];
-        const gross = document.getElementById('salesItemGrossTotal')?.value || '0.00';
-        const total = document.getElementById('salesTotalInput')?.value || gross || '0.00';
-        const currency = this.currencyMode === 'USD' ? '$' : 'ج.س';
-        const wh = document.getElementById('salesWarehouseInput')?.value?.trim() || this.selectedWarehouse || 'المستودع الرئيسي';
-        const notes = document.getElementById('salesNotesInput')?.value || '';
-        const itName = document.getElementById('salesItemSearchInput')?.value?.trim() || 'صنف مبيعات';
-        const qty = document.getElementById('salesQtyInput')?.value || '1';
-        const price = document.getElementById('salesPriceInput')?.value || '0';
-        const unit = document.getElementById('salesUnitSelect')?.value || 'طن عددي';
+      openActiveDocPdf() {
+        const snap = this._collectDocSnapshot(this._shareContext || 'sales');
+        this.closeShareInvoiceModal();
+        const html = this._buildOfficialInvoicePdfHtml(snap);
+        if (window.MgMobilePdfViewer && typeof window.MgMobilePdfViewer.open === 'function') {
+          window.MgMobilePdfViewer.open({
+            title: `${snap.isPur ? 'فاتورة مشتريات' : 'فاتورة مبيعات'} #${snap.docNo}`,
+            filename: `Invoice_${snap.docNo}.pdf`,
+            a4Html: html,
+            onWhatsApp: () => this.shareInvoicePdfChannel('whatsapp')
+          });
+        } else {
+          this.printInvoice();
+        }
+      },
 
-        const text = `🧾 *فاتورة مبيعات إلكترونية موثقة - السيطرة ERP* 🏢\n` +
-          `━━━━━━━━━━━━━━━━━━━━\n` +
-          `🔢 *رقم الفاتورة:* #${invNo}\n` +
-          `📅 *التاريخ:* ${invDate}\n` +
-          `👤 *السيد / العميل:* ${cust}\n` +
-          `🏢 *المستودع المخرج:* ${wh}\n` +
-          `━━━━━━━━━━━━━━━━━━━━\n` +
-          `📦 *الصنف:* ${itName}\n` +
-          `📊 *الكمية:* ${qty} ${unit} × ${price} ${currency}\n` +
-          `💵 *الجملة:* ${gross} ${currency}\n` +
-          `💰 *الإجمالي الصافي النهائي:* *${total} ${currency}*\n` +
-          (notes ? `📝 *البيان:* ${notes}\n` : '') +
-          `━━━━━━━━━━━━━━━━━━━━\n` +
-          `✅ *موثقة برمز QR الإلكتروني - مؤسسة السجانة لمواد البناء*`;
+      shareInvoicePdfChannel(channel = 'whatsapp') {
+        const snap = this._collectDocSnapshot(this._shareContext || 'sales');
+        const fmt = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: snap.curCode === 'USD' ? 2 : 0, maximumFractionDigits: 2 });
+        const html = this._buildOfficialInvoicePdfHtml(snap);
 
-        let rawPhone = String(document.getElementById('suiteShareWhatsappPhone')?.value || '').trim()
+        // Open PDF viewer and trigger PDF download so the official PDF file is ready to attach/share
+        if (window.MgMobilePdfViewer && typeof window.MgMobilePdfViewer.open === 'function') {
+          window.MgMobilePdfViewer.open({
+            title: `${snap.isPur ? 'فاتورة مشتريات' : 'فاتورة مبيعات'} #${snap.docNo}`,
+            filename: `Invoice_${snap.docNo}.pdf`,
+            a4Html: html
+          });
+          setTimeout(() => {
+            try { window.MgMobilePdfViewer.downloadPdf(); } catch (_) {}
+          }, 220);
+        }
+
+        const linesText = snap.lines.map((l, idx) => `${idx + 1}) ${l.name} — ${l.qty} ${l.unit} × ${fmt(l.price)} = ${fmt(l.net)} ${snap.curLbl}`).join('\n');
+        const summaryBody =
+          `فاتورة ${snap.isPur ? 'مشتريات' : 'مبيعات'} رسمية (PDF) — منظومة السيطرة ERP\n` +
+          `رقم السند: #${snap.docNo} | التاريخ: ${snap.docDate}\n` +
+          `${snap.isPur ? 'المورد' : 'العميل'}: ${snap.partner}\n` +
+          `المستودع: ${snap.wh}\n` +
+          `--------------------\n` +
+          `${linesText}\n` +
+          (snap.totalTax > 0 ? `+ الإضافة: ${fmt(snap.totalTax)} ${snap.curLbl}\n` : '') +
+          (snap.totalLabor > 0 ? `+ العتالة: ${fmt(snap.totalLabor)} ${snap.curLbl}\n` : '') +
+          (snap.totalDisc > 0 ? `− الخصم: ${fmt(snap.totalDisc)} ${snap.curLbl}\n` : '') +
+          `الإجمالي الصافي: ${fmt(snap.netSum)} ${snap.curLbl}\n` +
+          (snap.notes ? `البيان: ${snap.notes}\n` : '');
+
+        if (channel === 'email') {
+          const email = String(document.getElementById('suiteShareEmailInput')?.value || '').trim();
+          const subj = `${snap.isPur ? 'فاتورة مشتريات' : 'فاتورة مبيعات'} #${snap.docNo} - ${snap.partner}`;
+          window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(summaryBody)}`;
+          this.closeShareInvoiceModal();
+          return;
+        }
+
+        const phoneEl = document.getElementById('suiteShareWhatsAppPhone') || document.getElementById('suiteShareWhatsappPhone');
+        let rawPhone = String(phoneEl?.value || '').trim()
           .replace(/[٠-٩]/g, ch => String(ch.charCodeAt(0) - 0x0660))
           .replace(/[۰-۹]/g, ch => String(ch.charCodeAt(0) - 0x06F0));
         const hadPlus = rawPhone.startsWith('+');
@@ -6547,10 +6775,134 @@ window.SuiteSalesPOS = {
         }
         const validPhone = (rawPhone.length >= 10 && rawPhone.length <= 15) ? rawPhone : '';
         const waUrl = validPhone
-          ? `https://api.whatsapp.com/send?phone=${validPhone}&text=${encodeURIComponent(text)}`
-          : `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+          ? `https://api.whatsapp.com/send?phone=${validPhone}&text=${encodeURIComponent(summaryBody)}`
+          : `https://api.whatsapp.com/send?text=${encodeURIComponent(summaryBody)}`;
         window.open(waUrl, '_blank', 'noopener');
         this.closeShareInvoiceModal();
+      },
+
+      sendInvoiceWhatsAppDirect() {
+        this.shareInvoicePdfChannel('whatsapp');
+      },
+
+      // كشف الحساب التفصيلي متعدد الطبقات (الأصناف + الوحدات + الكميات + الأسعار + الإضافات + العتالة + الخصم + الصافي للمحاسبة بين المقاول وصاحب العقار)
+      printDetailedInvoiceStatement(ctx = 'sales') {
+        const snap = this._collectDocSnapshot(ctx);
+        const fmt = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: snap.curCode === 'USD' ? 2 : 0, maximumFractionDigits: 2 });
+        const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const rows = snap.lines.map((l, i) => `
+          <tr>
+            <td style="padding:7px;border:1px solid #cbd5e1;text-align:center;">${i + 1}</td>
+            <td style="padding:7px;border:1px solid #cbd5e1;font-weight:800;">${esc(l.name)}</td>
+            <td style="padding:7px;border:1px solid #cbd5e1;text-align:center;">${esc(l.unit)}</td>
+            <td style="padding:7px;border:1px solid #cbd5e1;text-align:center;font-weight:800;">${fmt(l.qty)}</td>
+            <td style="padding:7px;border:1px solid #cbd5e1;text-align:center;">${fmt(l.price)}</td>
+            <td style="padding:7px;border:1px solid #cbd5e1;text-align:center;">${fmt(l.gross)}</td>
+            <td style="padding:7px;border:1px solid #cbd5e1;text-align:center;color:#047857;font-weight:900;">${fmt(l.net)}</td>
+          </tr>`).join('');
+        const closingBal = snap.prevBal + snap.netSum;
+        const a4Html = `<div dir="rtl" style="font-family:'Cairo',Tahoma,sans-serif;padding:24px;color:#0f172a;background:#ffffff;">
+          <div style="border-bottom:3px solid #0f172a;padding-bottom:12px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:flex-start;">
+            <div>
+              <h2 style="margin:0;font-size:19px;font-weight:900;">كشف حساب تفصيلي بالمشتريات والطبقات المالية</h2>
+              <div style="font-size:13px;font-weight:800;margin-top:4px;">${snap.isPur ? 'المورد' : 'السيد / صاحب الحساب أو المشروع'}: ${esc(snap.partner)}</div>
+              <div style="font-size:12px;color:#475569;margin-top:2px;">المستودع: ${esc(snap.wh)} | مركز الكلفة / المشروع: ${esc(snap.cc)}</div>
+            </div>
+            <div style="text-align:left;font-size:12.5px;font-weight:800;">
+              <div>مرجع السند: #${esc(snap.docNo)}</div>
+              <div>التاريخ: ${esc(snap.docDate)}</div>
+            </div>
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+            <thead>
+              <tr style="background:#e2e8f0;">
+                <th style="padding:7px;border:1px solid #94a3b8;">#</th>
+                <th style="padding:7px;border:1px solid #94a3b8;text-align:right;">بيان الصنف / المادة</th>
+                <th style="padding:7px;border:1px solid #94a3b8;">الوحدة</th>
+                <th style="padding:7px;border:1px solid #94a3b8;">الكمية</th>
+                <th style="padding:7px;border:1px solid #94a3b8;">سعر الوحدة</th>
+                <th style="padding:7px;border:1px solid #94a3b8;">الجملة</th>
+                <th style="padding:7px;border:1px solid #94a3b8;">صافي السطر</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+          <div style="margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div style="border:1.5px solid #94a3b8;border-radius:10px;padding:10px;background:#f8fafc;font-size:12.5px;line-height:1.9;">
+              <div><strong>إجمالي الجملة قبل التعديل:</strong> ${fmt(snap.grossSum)} ${esc(snap.curLbl)}</div>
+              <div><strong>+ الإضافات / الضرائب:</strong> ${fmt(snap.totalTax)} ${esc(snap.curLbl)}</div>
+              <div><strong>+ أجور العتالة والتحميل:</strong> ${fmt(snap.totalLabor)} ${esc(snap.curLbl)}</div>
+              <div><strong>− الخصم الممنوح:</strong> ${fmt(snap.totalDisc)} ${esc(snap.curLbl)}</div>
+            </div>
+            <div style="border:2px solid #047857;border-radius:10px;padding:10px;background:#ecfdf5;font-size:13px;line-height:1.9;">
+              <div style="font-size:16px;font-weight:900;color:#065f46;">صافي الفاتورة الحالية: ${fmt(snap.netSum)} ${esc(snap.curLbl)}</div>
+              <div>الرصيد السابق للحساب: ${fmt(snap.prevBal)} ${esc(snap.curLbl)}</div>
+              <div style="font-weight:900;border-top:1px dashed #059669;margin-top:4px;padding-top:4px;">إجمالي الرصيد المستحق للمحاسبة: ${fmt(closingBal)} ${esc(snap.curLbl)}</div>
+            </div>
+          </div>
+          ${snap.notes ? `<div style="margin-top:10px;font-size:12px;font-weight:700;">ملاحظات وبيان التسوية: ${esc(snap.notes)}</div>` : ''}
+        </div>`;
+
+        if (window.MgMobilePdfViewer && typeof window.MgMobilePdfViewer.open === 'function') {
+          window.MgMobilePdfViewer.open({
+            title: `كشف حساب تفصيلي — ${snap.partner}`,
+            filename: `Detailed_Statement_${snap.docNo}.pdf`,
+            a4Html
+          });
+        }
+      },
+
+      // إذن تسليم / استلام مخزني رسمي خالٍ تماماً من الأسعار والمبالغ (الأصناف + الوحدات + الكميات فقط!)
+      printCleanDeliveryOrder(ctx = 'sales') {
+        const snap = this._collectDocSnapshot(ctx);
+        const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const rows = snap.lines.map((l, i) => `
+          <tr>
+            <td style="padding:9px;border:1px solid #94a3b8;text-align:center;font-weight:800;">${i + 1}</td>
+            <td style="padding:9px;border:1px solid #94a3b8;font-weight:900;">${esc(l.name)}</td>
+            <td style="padding:9px;border:1px solid #94a3b8;text-align:center;font-weight:800;">${esc(l.unit)}</td>
+            <td style="padding:9px;border:1px solid #94a3b8;text-align:center;font-weight:900;font-size:15px;">${Number(l.qty || 0).toLocaleString('en-US')}</td>
+            <td style="padding:9px;border:1px solid #94a3b8;text-align:center;">☐ مطابق وسليم</td>
+          </tr>`).join('');
+        const a4Html = `<div dir="rtl" style="font-family:'Cairo',Tahoma,sans-serif;padding:26px;color:#0f172a;background:#ffffff;">
+          <div style="border-bottom:3px solid #0f172a;padding-bottom:12px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-start;">
+            <div>
+              <h2 style="margin:0;font-size:20px;font-weight:900;">${snap.isPur ? 'إذن استلام وتوريد مخزني (بدون أسعار)' : 'إذن صرف وتسليم بضاعة من المخزن (بدون أسعار)'}</h2>
+              <div style="font-size:13.5px;font-weight:800;margin-top:5px;">${snap.isPur ? 'المورد المورِّد' : 'يُسلَّم للسيد / العميل'}: ${esc(snap.partner)}</div>
+              <div style="font-size:12.5px;color:#334155;margin-top:2px;">المخزن المختص: <strong>${esc(snap.wh)}</strong> | مركز الكلفة: ${esc(snap.cc)}</div>
+            </div>
+            <div style="text-align:left;font-size:13px;font-weight:800;">
+              <div>رقم الإذن المرجعي: #${esc(snap.docNo)}</div>
+              <div>التاريخ: ${esc(snap.docDate)}</div>
+            </div>
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:13.5px;">
+            <thead>
+              <tr style="background:#f1f5f9;">
+                <th style="padding:9px;border:1px solid #64748b;width:44px;">#</th>
+                <th style="padding:9px;border:1px solid #64748b;text-align:right;">اسم الصنف / البيان المخزني</th>
+                <th style="padding:9px;border:1px solid #64748b;width:110px;">الوحدة</th>
+                <th style="padding:9px;border:1px solid #64748b;width:110px;">الكمية المعتمدة</th>
+                <th style="padding:9px;border:1px solid #64748b;width:130px;">فحص ومطابقة المخزن</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+          ${snap.notes ? `<div style="margin-top:12px;font-size:12.5px;font-weight:700;">تعليمات التسليم: ${esc(snap.notes)}</div>` : ''}
+          <div style="margin-top:32px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;text-align:center;font-size:12.5px;font-weight:800;">
+            <div>توقيع أمين المخزن<br><br>....................</div>
+            <div>توقيع المستلم / السائق<br><br>....................</div>
+            <div>اعتماد الإدارة<br><br>....................</div>
+          </div>
+        </div>`;
+
+        if (window.MgMobilePdfViewer && typeof window.MgMobilePdfViewer.open === 'function') {
+          window.MgMobilePdfViewer.open({
+            title: `${snap.isPur ? 'إذن استلام مخزني' : 'إذن تسليم مخزني'} #${snap.docNo}`,
+            filename: `Delivery_Order_${snap.docNo}.pdf`,
+            a4Html
+          });
+        }
       },
 
       printCustomerStatement() {
@@ -6913,24 +7265,25 @@ window.SuiteSalesPOS = {
         const disp = document.getElementById('suitePurItemDisplayName');
         if (disp) disp.innerHTML = `<span class="font-bold text-xs sm:text-sm truncate text-amber-300">${item.name}</span>`;
 
+        const itInp = document.getElementById('purItemSearchInput');
+        if (itInp) {
+          itInp.value = item.name;
+          if (window.SmartPOSFontAI) SmartPOSFontAI.scaleItem(itInp);
+        }
+
         const hid = document.getElementById('purItemSelectVal');
         if (hid) hid.value = item.id || item.name;
 
-        // Populate unit select
+        // Populate ONLY the units belonging to this specific item!
         const uSel = document.getElementById('purUnitSelect');
         if (uSel) {
           uSel.innerHTML = '';
-          const units = [];
-          if (item.baseUnit) units.push({ name: item.baseUnit, factor: 1 });
-          else if (item.unit) units.push({ name: item.unit, factor: 1 });
-          if (Array.isArray(item.unitsArray)) {
-            item.unitsArray.forEach(u => {
-              if (u && u.name && !units.some(x => x.name === u.name)) units.push(u);
-            });
-          }
-          if (units.length === 0) units.push({ name: 'حبة', factor: 1 });
+          const units = (window.SuiteSalesPOS && typeof SuiteSalesPOS.resolveItemUnits === 'function')
+            ? SuiteSalesPOS.resolveItemUnits(item)
+            : [{ name: item.baseUnit || item.unit || 'حبة', factor: 1 }];
+          const finalUnits = units.length > 0 ? units : [{ name: item.baseUnit || item.unit || 'حبة', factor: 1 }];
           const savedFactors = {};
-          units.forEach(u => {
+          finalUnits.forEach(u => {
             const cleanUnitName = String(u.name || '').replace(/\s*\(\d+(?:\.\d+)?\)\s*/g, '').trim() || 'حبة';
             const factorVal = u.factor || 1;
             savedFactors[cleanUnitName] = factorVal;
@@ -6940,6 +7293,7 @@ window.SuiteSalesPOS = {
             opt.dataset.factor = factorVal;
             uSel.appendChild(opt);
           });
+          uSel.value = finalUnits[0].name;
           try {
             const allFactors = JSON.parse(localStorage.getItem('magaies_saved_unit_factors_v1') || '{}');
             allFactors[item.id || item.name] = savedFactors;
@@ -7029,26 +7383,58 @@ window.SuiteSalesPOS = {
             items.push({ name: String(o.value), factor: parseFloat(o.dataset?.factor || '1') || 1 });
           }
         }
-        if (lbl) lbl.textContent = selectedName || 'الوحدة';
+        if (lbl) {
+          lbl.textContent = selectedName || 'الوحدة';
+          lbl.classList.remove('pos-placeholder-tone');
+        }
         if (!menu) return;
         if (items.length === 0) {
-          menu.innerHTML = '<div class="text-center py-2 text-[11px] font-bold opacity-70">اختر الصنف أولاً</div>';
+          menu.innerHTML = '<div class="text-center py-2 text-[11px] font-bold opacity-75">اختر الصنف أولاً</div>';
           return;
         }
         menu.innerHTML = items.map(u => {
           const isAct = (u.name === selectedName);
           const safeNm = String(u.name).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
           const escNm = String(u.name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-          const meta = u.factor > 1 ? ('×' + u.factor) : '';
           return `<button type="button" data-no-calm="1" onclick="event.stopPropagation(); SuitePurchasePOS.selectUnitOption('${safeNm}')" class="sales-unit-opt-row ${isAct ? 'is-active' : ''}">`
-            + `<span class="flex items-center gap-1.5 min-w-0 truncate">${isAct ? '<span class="text-emerald-400 text-xs">✓</span>' : ''}<span class="truncate">${escNm}</span></span>`
-            + (meta ? `<span class="sales-unit-opt-meta font-mono shrink-0">${meta}</span>` : '')
+            + `<span class="flex items-center gap-1.5 min-w-0">${isAct ? '<span class="text-emerald-400 text-xs shrink-0">✓</span>' : ''}<span>${escNm}</span></span>`
             + `</button>`;
         }).join('');
       },
 
+      toggleFieldDropdown(field) {
+        try { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); } catch (_) {}
+        const map = {
+          supplier:  { dropId: 'purchaseSupplierDropdown',  render: () => this.renderSupplierDropdown('') },
+          warehouse: { dropId: 'purchaseWarehouseDropdown', render: () => this.renderWarehouseDropdown('') },
+          item:      { dropId: 'purItemDropdown',           render: () => this.renderItemDropdown('') }
+        };
+        const cfg = map[field];
+        if (!cfg) return;
+        const drop = document.getElementById(cfg.dropId);
+        if (!drop) return;
+        const wasOpen = !drop.classList.contains('hidden');
+        ['purchaseSupplierDropdown', 'purchaseWarehouseDropdown', 'purItemDropdown', 'purUnitCustomDropdown'].forEach(id => {
+          if (id !== cfg.dropId) document.getElementById(id)?.classList.add('hidden');
+        });
+        if (wasOpen) {
+          drop.classList.add('hidden');
+          return;
+        }
+        cfg.render();
+        drop.classList.remove('hidden');
+        if (!this._purInlineDdOutsideBound) {
+          this._purInlineDdOutsideBound = true;
+          document.addEventListener('click', (ev) => {
+            if (ev.target && ev.target.closest && ev.target.closest('.pos-dd-chev-btn, #purchaseSupplierDropdown, #purchaseWarehouseDropdown, #purItemDropdown')) return;
+            ['purchaseSupplierDropdown', 'purchaseWarehouseDropdown', 'purItemDropdown'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
+          }, true);
+        }
+      },
+
       toggleUnitDropdown(forceState) {
         try { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); } catch (_) {}
+        ['purchaseSupplierDropdown', 'purchaseWarehouseDropdown', 'purItemDropdown'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
         const menu = document.getElementById('purUnitCustomDropdown');
         const trig = document.getElementById('btnPurUnitDropdownTrigger');
         if (!menu || !trig) return;
@@ -7222,6 +7608,16 @@ window.SuiteSalesPOS = {
         const hid = document.getElementById('purItemSelectVal');
         if (hid) hid.value = '';
 
+        const uSel = document.getElementById('purUnitSelect');
+        if (uSel) {
+          uSel.innerHTML = '<option value="" disabled selected hidden>الوحدة</option>';
+          uSel.value = '';
+        }
+        this.closeUnitDropdown();
+        this.syncUnitDropdownUI();
+        this.toggleExtrasDrawer(false);
+        if (typeof this.updateExtrasSummaryBadge === 'function') this.updateExtrasSummaryBadge();
+
         ['purPriceInput', 'purQtyInput', 'purDiscountInput', 'purTaxInput', 'purLaborInput', 'purTotalInput', 'purItemGrossTotal', 'purNotesInput'].forEach(id => {
           const el = document.getElementById(id);
           if (el) el.value = '';
@@ -7277,6 +7673,18 @@ window.SuiteSalesPOS = {
       newInvoice(silent = false) {
         this.currentInvoiceIndex = -1;
         this.cart = [];
+        this.selectedSupplier = null;
+        const suppInp = document.getElementById('purchaseSupplierInput');
+        if (suppInp) suppInp.value = '';
+        const whInp = document.getElementById('purchaseWarehouseInput');
+        if (whInp) whInp.value = '';
+        this.selectedWarehouse = 'المستودع الرئيسي';
+        const ccDisp = document.getElementById('purCostCenterDisplayName');
+        if (ccDisp) {
+          ccDisp.innerHTML = '<span>مركز الكلفة</span>';
+          ccDisp.classList.add('pos-placeholder-tone');
+        }
+        this.selectedCostCenter = 'المركز الرئيسي';
         this.clearCurrentInputs(true);
         this.generateNewInvoiceNo();
         if (typeof fetchMirrorNumbers === 'function') fetchMirrorNumbers();
@@ -7286,9 +7694,12 @@ window.SuiteSalesPOS = {
           dtInp.value = today;
           this.syncHeaderDatePill(today);
         }
+        const bentoNet = document.getElementById('purBentoLiveNetVal');
+        if (bentoNet) bentoNet.textContent = '0.00';
         this.renderCart();
+        if (window.SafeInvoiceGuard) SafeInvoiceGuard.setUnsavedChanges(false, 'modalOpPurchase');
         if (!silent && typeof showFloatingToast === 'function') {
-          showFloatingToast('📄 تم فتح فاتورة مشتريات جديدة برقم تسلسلي جديد!');
+          showFloatingToast('📄 تم فتح فاتورة مشتريات جديدة نظيفة برقم تسلسلي جديد!');
         }
       },
 
@@ -9753,7 +10164,7 @@ async function commitOpSales(andPay = false) {
       }
 
       const purNo = document.getElementById('opPurchaseNoPill')?.innerText?.trim() || (window.SuitePurchasePOS ? SuitePurchasePOS.generateNewInvoiceNo() : ('P26100001'));
-      const supp = document.getElementById('purchaseSupplierInput')?.value?.trim() || '';
+      const supp = document.getElementById('purchaseSupplierInput')?.value?.trim() || (window.SuitePurchasePOS && SuitePurchasePOS.selectedSupplier?.name) || 'مورد عام نقدي';
       const payM = document.getElementById('purchasePayMethodSelect')?.value || 'cash';
       const wh = document.getElementById('purchaseWarehouseInput')?.value?.trim() || document.getElementById('purchaseWarehouseSelect')?.value || (window.SuitePurchasePOS ? SuitePurchasePOS.selectedWarehouse : 'المستودع الرئيسي');
       const costCenter = (window.SuitePurchasePOS && SuitePurchasePOS.selectedCostCenter) ? SuitePurchasePOS.selectedCostCenter : 'المركز الرئيسي';

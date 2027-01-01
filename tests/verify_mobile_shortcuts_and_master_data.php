@@ -33,16 +33,16 @@ if ($gridFound) {
         'تقسيم مبيعات',
         'أرصدة المخازن',
         'حركة مالية',
-        'دفتر الأستاذ العام',
+        'دفتر الأستاذ',
         'البيانات الأساسية',
-        'درع الشيكات والكمبيالات'
+        'الشيكات'
     ];
     $actualTop10 = array_slice($labels, 0, 10);
     ok($actualTop10 === $expectedTop10, 'Top 10 button order exact match: ' . implode(' → ', $actualTop10));
     ok(!in_array('فاتورة مبيعات', $labels, true), 'Legacy label "فاتورة مبيعات" renamed to "مبيعات"');
     ok(!in_array('إضافة عميل', $labels, true) && !in_array('إضافة صنف', $labels, true), 'Legacy separate "إضافة عميل" & "إضافة صنف" unified into "البيانات الأساسية"');
     ok(count($labels) === 34, 'All 34 operation buttons preserved (actual: ' . count($labels) . ')');
-    ok(($labels[10] ?? '') === 'تأكيد' && ($labels[11] ?? '') === 'كاشير POS', 'Remaining buttons immediately follow in original order (تأكيد → كاشير POS → ...)');
+    ok(($labels[10] ?? '') === 'فحص الإشعارات' && ($labels[11] ?? '') === 'كاشير POS', 'Remaining buttons immediately follow in original order (فحص الإشعارات → كاشير POS → ...)');
     ok(strpos($m[1], 'MgMobileMasterData2027.open()') !== false, '"البيانات الأساسية" button wired to MgMobileMasterData2027.open()');
 }
 
@@ -110,21 +110,26 @@ ok(empty($missing), 'js/mobile-master-data-2027.js implements all 9 Master Data 
 
 // 4. Verify Ledger header has clear labelled "أرصدة الحسابات" switcher pill & updated titles
 $led = (string)file_get_contents($root . '/js/mobile-ledger-pro-2027.js');
-ok(strpos($led, '<span>أرصدة الحسابات</span>') !== false, 'دفتر الأستاذ العام header displays labelled "أرصدة الحسابات" button');
-ok(strpos($led, "balances: 'أرصدة الحسابات'") !== false && strpos($led, "stock: 'أرصدة المخازن'") !== false, 'Ledger modal titles match "أرصدة الحسابات" & "أرصدة المخازن"');
+ok(strpos($led, '<span>أرصدة الحسابات</span>') !== false, 'دفتر الأستاذ header displays labelled "أرصدة الحسابات" button');
+ok(strpos($led, "ledger: 'دفتر الأستاذ'") !== false && strpos($led, "balances: 'أرصدة الحسابات'") !== false && strpos($led, "stock: 'أرصدة المخازن'") !== false, 'Ledger modal titles match "دفتر الأستاذ", "أرصدة الحسابات" & "أرصدة المخازن"');
+$wcs = (string)file_get_contents($root . '/js/mobile-worldclass-suite-2027.js');
+ok(strpos($wcs, '#mgAutoDraftBanner.open') !== false && strpos($wcs, 'visibility: hidden !important;') !== false, 'Auto-draft banner silenced permanently in background');
+ok(strpos($msHtml, 'pos-bento-domain-1') !== false && strpos($msHtml, 'pos-bento-domain-2') !== false && strpos($msHtml, 'فك التعليق') !== false && strpos($msHtml, 'id="suiteShareEmailInput"') !== false, 'v210 Multi-Card Bento domains, 9-button bottom dock & Email/WhatsApp PDF share modal present');
+ok(strpos($msJs, 'shareInvoicePdfChannel(') !== false && strpos($msJs, 'printDetailedInvoiceStatement(') !== false && strpos($msJs, 'printCleanDeliveryOrder(') !== false, 'v210 PDF share (WhatsApp/Email), Detailed Itemized Statement & Price-Free Delivery Order implemented');
 
 // 5. Verify Back-Swipe & Cache-Busting Integration
 $chrome = (string)file_get_contents($root . '/js/mobile-top-chrome-2027.js');
 ok(strpos($chrome, "'mgMobileMasterDataModal'") !== false, 'mobile-top-chrome-2027.js wires Edge-Swipe Back for #mgMobileMasterDataModal');
 ok(strpos($chrome, 'mobile-master-data-2027.js') !== false, 'mobile-top-chrome-2027.js bootstraps mobile-master-data-2027.js');
 $sw = (string)file_get_contents($root . '/sw.js');
-ok(strpos($sw, 'v209') !== false, 'sw.js cache version bumped to v209');
+ok(strpos($sw, 'v210') !== false, 'sw.js cache version bumped to v210');
 
 // 6. JS Balanced Braces/Parens/Brackets Sanity Check (handles nested template ${...}, strings, comments & regex literals)
 $jsFiles = [
     'js/mobile-master-data-2027.js',
     'js/mobile-actions-bridge-2027.js',
     'js/mobile-ledger-pro-2027.js',
+    'js/mobile-worldclass-suite-2027.js',
     'js/mobile-suite.js',
     'js/mobile-ai-automation-2027.js',
     'js/mobile-top-chrome-2027.js',
