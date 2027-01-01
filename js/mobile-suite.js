@@ -1227,6 +1227,14 @@
 
     // اعتراض أزرار الرجوع للهاتف (Hardware/Gesture Back Button via PopState)
     window.addEventListener('popstate', (e) => {
+      // 0. إغلاق نافذة تخصيص اختصارات «المختصر» إن كانت مفتوحة
+      const ccModal = document.getElementById('modalCompactCustomizer');
+      if (ccModal && !ccModal.classList.contains('hidden')) {
+        if (window.MgCompactShortcutCustomizer) window.MgCompactShortcutCustomizer.close();
+        else ccModal.classList.add('hidden');
+        return;
+      }
+
       // 1. إغلاق شاشة كشف الحسابات إذا كانت مفتوحة كنافذة
       if (window.AccountsListEngine && window.AccountsListEngine.isOpen) {
         window.AccountsListEngine.hide();
@@ -1280,40 +1288,434 @@
     });
 
     // ========================================================
-    // COMPREHENSIVE 18 QUICK OPERATIONS & SMART COMPACT ENGINE
+    // COMPREHENSIVE 34 QUICK OPERATIONS & 3-SECOND HOLD COMPACT CUSTOMIZER (v218)
     // ========================================================
     window._opsCurrentFilter = 'core';
-    window.filterOperationsCategory = function(cat, btn) {
-      if (window.triggerHapticPulse) triggerHapticPulse(15);
+
+    window.MgCompactShortcutCustomizer = (function () {
+      const HOLD_MS = 3000;
+      const GENERIC_KEY = 'mg_compact_ops_custom_v1';
+      let draftSet = new Set();
+      let holdTimer = null;
+      let holdTick1 = null;
+      let holdTick2 = null;
+      let holdTriggered = false;
+      let holdActive = false;
+      let startX = 0;
+      let startY = 0;
+
+      function getStorageKey() {
+        try {
+          const u = JSON.parse(localStorage.getItem('user') || '{}');
+          const tid = String((typeof window.TID !== 'undefined' && window.TID) || (u && u.tenant_id) || localStorage.getItem('currentTenantId') || '0');
+          const uid = String((u && (u.id || u.user_id)) || '0');
+          return `tenant_${tid}_u_${uid}_${GENERIC_KEY}`;
+        } catch (_) {
+          return GENERIC_KEY;
+        }
+      }
+
+      function getOpKey(btn) {
+        if (!btn) return '';
+        const span = btn.querySelector('span');
+        return String((span ? span.textContent : '') || btn.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
+      }
+
+      function getAllOperations() {
+        const grid = document.getElementById('operationsGrid');
+        if (!grid) return [];
+        const list = [];
+        grid.querySelectorAll('button.op-btn').forEach((btn, idx) => {
+          const key = getOpKey(btn);
+          if (!key) return;
+          const iconEl = btn.querySelector('i, svg');
+          list.push({
+            index: idx,
+            key,
+            category: btn.getAttribute('data-category') || 'other',
+            defaultCore: btn.getAttribute('data-core') === 'true',
+            iconHtml: iconEl ? iconEl.outerHTML : '<i class="fa-solid fa-bolt"></i>',
+            btn
+          });
+        });
+        return list;
+      }
+
+      function getSavedKeys() {
+        try {
+          const raw = localStorage.getItem(getStorageKey()) || localStorage.getItem(GENERIC_KEY);
+          if (!raw) return null;
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr) && arr.length > 0) {
+            return new Set(arr.map((x) => String(x || '').trim()).filter(Boolean));
+          }
+        } catch (_) {}
+        return null;
+      }
+
+      function persistKeys(keyList) {
+        const clean = Array.isArray(keyList) ? keyList.filter(Boolean) : [];
+        try {
+          if (clean.length === 0) {
+            localStorage.removeItem(getStorageKey());
+            localStorage.removeItem(GENERIC_KEY);
+          } else {
+            const payload = JSON.stringify(clean);
+            localStorage.setItem(getStorageKey(), payload);
+            localStorage.setItem(GENERIC_KEY, payload);
+          }
+        } catch (_) {}
+      }
+
+      function isCardVisibleInCore(card, savedSet) {
+        if (savedSet && savedSet.size > 0) {
+          return savedSet.has(getOpKey(card));
+        }
+        return card.getAttribute('data-core') === 'true';
+      }
+
+      function getActiveSelectedSet() {
+        const saved = getSavedKeys();
+        if (saved && saved.size > 0) return saved;
+        const def = new Set();
+        getAllOperations().forEach((op) => {
+          if (op.defaultCore) def.add(op.key);
+        });
+        return def;
+      }
+
+      function escHtml(s) {
+        return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function ensureModalDom() {
+        let modal = document.getElementById('modalCompactCustomizer');
+        if (modal) return modal;
+        modal = document.createElement('div');
+        modal.id = 'modalCompactCustomizer';
+        modal.className = 'hidden fixed inset-0 z-[2147483640] flex items-center justify-center p-2.5';
+        modal.setAttribute('dir', 'rtl');
+        modal.innerHTML = `
+          <div class="mg-cc-card" role="dialog" aria-modal="true" aria-labelledby="mgCcTitle">
+            <div class="mg-cc-header">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="mg-cc-badge-ico">⚡</span>
+                <div class="min-w-0">
+                  <h3 id="mgCcTitle" class="mg-cc-title">تخصيص اختصارات «المختصر»</h3>
+                  <div class="mg-cc-sub">حدد ما تريد إظهاره أو إخفاءه عند الضغط على المختصر</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span id="mgCcCountPill" class="mg-cc-count-pill">0 / 34</span>
+                <button type="button" id="mgCcCloseBtn" class="mg-cc-close" aria-label="إغلاق">✕</button>
+              </div>
+            </div>
+            <div class="mg-cc-toolbar">
+              <input id="mgCcSearchInput" type="search" class="mg-cc-search" placeholder="🔍 ابحث باسم العملية لتحديدها بسرعة..." autocomplete="off" />
+              <div class="mg-cc-presets">
+                <button type="button" data-cc-preset="essentials" class="mg-cc-preset-btn">⭐ الأساسيات (9)</button>
+                <button type="button" data-cc-preset="all" class="mg-cc-preset-btn">✓ تحديد الكل</button>
+                <button type="button" data-cc-preset="none" class="mg-cc-preset-btn">✕ مسح التحديد</button>
+                <button type="button" data-cc-preset="default" class="mg-cc-preset-btn">↺ افتراضي</button>
+              </div>
+            </div>
+            <div id="mgCcListGrid" class="mg-cc-grid"></div>
+            <div class="mg-cc-footer">
+              <button type="button" id="mgCcSaveBtn" class="mg-cc-save-btn">💾 حفظ وتطبيق على المختصر</button>
+              <button type="button" id="mgCcCancelBtn" class="mg-cc-cancel-btn">إلغاء</button>
+            </div>
+          </div>
+        `;
+        modal.addEventListener('click', (ev) => {
+          if (ev.target === modal) closeModalUI();
+        });
+        document.body.appendChild(modal);
+
+        modal.querySelector('#mgCcCloseBtn').onclick = closeModalUI;
+        modal.querySelector('#mgCcCancelBtn').onclick = closeModalUI;
+        modal.querySelector('#mgCcSaveBtn').onclick = saveSelection;
+        const searchInp = modal.querySelector('#mgCcSearchInput');
+        searchInp.oninput = () => renderList(searchInp.value);
+
+        modal.querySelectorAll('[data-cc-preset]').forEach((btn) => {
+          btn.onclick = () => {
+            const p = btn.getAttribute('data-cc-preset');
+            const ops = getAllOperations();
+            if (p === 'all') {
+              draftSet = new Set(ops.map((o) => o.key));
+            } else if (p === 'none') {
+              draftSet = new Set();
+            } else if (p === 'essentials') {
+              draftSet = new Set(ops.slice(0, 9).map((o) => o.key));
+            } else if (p === 'default') {
+              draftSet = new Set(ops.filter((o) => o.defaultCore).map((o) => o.key));
+            }
+            if (window.triggerHapticPulse) triggerHapticPulse(14);
+            renderList(searchInp.value);
+          };
+        });
+        return modal;
+      }
+
+      function normSearch(s) {
+        return String(s || '').toLowerCase()
+          .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+          .replace(/[أإآ]/g, 'ا')
+          .replace(/ة/g, 'ه')
+          .replace(/ى/g, 'ي')
+          .trim();
+      }
+
+      function renderList(query = '') {
+        const gridEl = document.getElementById('mgCcListGrid');
+        const countPill = document.getElementById('mgCcCountPill');
+        if (!gridEl) return;
+        const ops = getAllOperations();
+        if (countPill) countPill.textContent = `${draftSet.size} / ${ops.length}`;
+
+        const q = normSearch(query);
+        const filtered = ops.filter((op) => !q || normSearch(op.key).includes(q));
+        if (!filtered.length) {
+          gridEl.innerHTML = '<div class="mg-cc-empty">لا توجد عمليات مطابقة للبحث</div>';
+          return;
+        }
+
+        gridEl.innerHTML = filtered.map((op) => {
+          const checked = draftSet.has(op.key);
+          return `
+            <button type="button" data-cc-key="${escHtml(op.key)}" class="mg-cc-item ${checked ? 'is-checked' : ''}" aria-pressed="${checked ? 'true' : 'false'}">
+              <span class="mg-cc-item-ico">${op.iconHtml}</span>
+              <span class="mg-cc-item-lbl">${escHtml(op.key)}</span>
+              <span class="mg-cc-item-chk">${checked ? '✓ ظاهر' : 'مخفي'}</span>
+            </button>
+          `;
+        }).join('');
+
+        gridEl.querySelectorAll('.mg-cc-item').forEach((itemBtn) => {
+          itemBtn.onclick = () => {
+            const k = itemBtn.getAttribute('data-cc-key');
+            if (!k) return;
+            if (draftSet.has(k)) draftSet.delete(k);
+            else draftSet.add(k);
+            if (window.triggerHapticPulse) triggerHapticPulse(10);
+            const on = draftSet.has(k);
+            itemBtn.classList.toggle('is-checked', on);
+            itemBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            const chk = itemBtn.querySelector('.mg-cc-item-chk');
+            if (chk) chk.textContent = on ? '✓ ظاهر' : 'مخفي';
+            if (countPill) countPill.textContent = `${draftSet.size} / ${ops.length}`;
+          };
+        });
+      }
+
+      function openModalUI() {
+        const modal = ensureModalDom();
+        draftSet = new Set(getActiveSelectedSet());
+        const searchInp = modal.querySelector('#mgCcSearchInput');
+        if (searchInp) searchInp.value = '';
+        renderList('');
+        modal.classList.remove('hidden');
+        modal.style.display = 'flex';
+        try { history.pushState({ modalOpen: true, modalId: 'modalCompactCustomizer' }, '', window.location.href); } catch (_) {}
+      }
+
+      function closeModalUI() {
+        const modal = document.getElementById('modalCompactCustomizer');
+        if (modal) {
+          modal.classList.add('hidden');
+          modal.style.display = 'none';
+        }
+      }
+
+      function saveSelection() {
+        if (draftSet.size === 0) {
+          if (typeof showFloatingToast === 'function') {
+            showFloatingToast('⚠️ اختر عملية واحدة على الأقل للظهور في المختصر');
+          }
+          if (window.triggerHapticPulse) triggerHapticPulse(35);
+          return;
+        }
+        const ops = getAllOperations();
+        const ordered = ops.filter((o) => draftSet.has(o.key)).map((o) => o.key);
+        const isDefaultExact = (ordered.length === ops.filter((o) => o.defaultCore).length) &&
+          ops.every((o) => draftSet.has(o.key) === o.defaultCore);
+
+        persistKeys(isDefaultExact ? [] : ordered);
+        closeModalUI();
+
+        const coreBtn = document.getElementById('opTabCoreBtn');
+        if (typeof window.filterOperationsCategory === 'function') {
+          window.filterOperationsCategory('core', coreBtn);
+        }
+        if (window.AudioEngine && AudioEngine.play) AudioEngine.play('success');
+        if (window.triggerHapticPulse) triggerHapticPulse([25, 25, 25]);
+        if (typeof showFloatingToast === 'function') {
+          showFloatingToast(`✅ تم حفظ وتطبيق اختصارات «المختصر» (${ordered.length} عملية ظاهرة)`);
+        }
+      }
+
+      function clearHold(btn) {
+        holdActive = false;
+        if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+        if (holdTick1) { clearTimeout(holdTick1); holdTick1 = null; }
+        if (holdTick2) { clearTimeout(holdTick2); holdTick2 = null; }
+        if (btn) {
+          btn.classList.remove('is-holding-3s');
+          const bar = btn.querySelector('#opTabCoreHoldProgress');
+          if (bar) {
+            bar.style.transition = 'none';
+            bar.style.width = '0%';
+          }
+        }
+      }
+
+      function bindThreeSecondHold() {
+        const btn = document.getElementById('opTabCoreBtn');
+        if (!btn || btn.__mgCompact3sHoldBound) return;
+        btn.__mgCompact3sHoldBound = true;
+
+        let bar = btn.querySelector('#opTabCoreHoldProgress');
+        if (!bar) {
+          bar = document.createElement('span');
+          bar.id = 'opTabCoreHoldProgress';
+          bar.className = 'op-tab-hold-progress';
+          bar.setAttribute('aria-hidden', 'true');
+          btn.appendChild(bar);
+        }
+
+        const startHold = (clientX, clientY) => {
+          clearHold(btn);
+          holdTriggered = false;
+          holdActive = true;
+          startX = clientX || 0;
+          startY = clientY || 0;
+          btn.classList.add('is-holding-3s');
+          bar.style.transition = 'none';
+          bar.style.width = '0%';
+          void bar.offsetWidth;
+          bar.style.transition = `width ${HOLD_MS}ms linear`;
+          bar.style.width = '100%';
+
+          holdTick1 = setTimeout(() => {
+            if (holdActive && window.triggerHapticPulse) triggerHapticPulse(8);
+          }, 1000);
+          holdTick2 = setTimeout(() => {
+            if (holdActive && window.triggerHapticPulse) triggerHapticPulse(10);
+          }, 2000);
+          holdTimer = setTimeout(() => {
+            if (!holdActive) return;
+            holdTriggered = true;
+            clearHold(btn);
+            if (navigator.vibrate) try { navigator.vibrate([24, 30, 32]); } catch (_) {}
+            else if (window.triggerHapticPulse) triggerHapticPulse(35);
+            if (window.AudioEngine && AudioEngine.play) AudioEngine.play('success');
+            openModalUI();
+          }, HOLD_MS);
+        };
+
+        const checkMove = (clientX, clientY) => {
+          if (!holdActive) return;
+          if (Math.abs((clientX || 0) - startX) > 14 || Math.abs((clientY || 0) - startY) > 14) {
+            clearHold(btn);
+          }
+        };
+
+        let lastTouchTs = 0;
+        btn.addEventListener('touchstart', (ev) => {
+          lastTouchTs = Date.now();
+          if (!ev.touches || ev.touches.length !== 1) return;
+          startHold(ev.touches[0].clientX, ev.touches[0].clientY);
+        }, { passive: true });
+        btn.addEventListener('touchmove', (ev) => {
+          if (!ev.touches || ev.touches.length !== 1) return;
+          checkMove(ev.touches[0].clientX, ev.touches[0].clientY);
+        }, { passive: true });
+        btn.addEventListener('touchend', () => { lastTouchTs = Date.now(); clearHold(btn); }, { passive: true });
+        btn.addEventListener('touchcancel', () => { lastTouchTs = Date.now(); clearHold(btn); }, { passive: true });
+
+        btn.addEventListener('mousedown', (ev) => {
+          if (ev.button !== 0 || (Date.now() - lastTouchTs) < 650) return;
+          startHold(ev.clientX, ev.clientY);
+        });
+        btn.addEventListener('mousemove', (ev) => checkMove(ev.clientX, ev.clientY));
+        btn.addEventListener('mouseup', () => clearHold(btn));
+        btn.addEventListener('mouseleave', () => clearHold(btn));
+
+        btn.addEventListener('contextmenu', (ev) => {
+          ev.preventDefault();
+        });
+
+        btn.addEventListener('click', (ev) => {
+          if (holdTriggered) {
+            holdTriggered = false;
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
+          }
+        }, true);
+
+        document.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Escape') {
+            const m = document.getElementById('modalCompactCustomizer');
+            if (m && !m.classList.contains('hidden')) closeModalUI();
+          }
+        });
+      }
+
+      function init() {
+        bindThreeSecondHold();
+        const coreBtn = document.getElementById('opTabCoreBtn');
+        if (coreBtn && typeof window.filterOperationsCategory === 'function') {
+          window.filterOperationsCategory(window._opsCurrentFilter || 'core', coreBtn, true);
+        }
+      }
+
+      return {
+        HOLD_MS,
+        open: openModalUI,
+        close: closeModalUI,
+        getSavedKeys,
+        isCardVisibleInCore,
+        init
+      };
+    })();
+
+    window.filterOperationsCategory = function(cat, btn, silent = false) {
+      if (!silent && window.triggerHapticPulse) triggerHapticPulse(15);
       window._opsCurrentFilter = cat;
       const tabs = document.querySelectorAll('.op-cat-btn');
       tabs.forEach(b => {
-        b.className = 'op-cat-btn bg-slate-900/80 hover:bg-slate-800 text-slate-300 px-2.5 py-1.5 rounded-xl border border-slate-700/60 shrink-0 transition cursor-pointer flex items-center gap-1';
+        b.className = 'op-cat-btn bg-slate-900/80 hover:bg-slate-800 text-slate-300 px-2.5 py-1.5 rounded-xl border border-slate-700/60 shrink-0 transition cursor-pointer flex items-center justify-center gap-1.5 font-black relative overflow-hidden select-none';
       });
       if (btn) {
         if (cat === 'core') {
-          btn.className = 'op-cat-btn active bg-emerald-600/90 text-white px-2.5 py-1.5 rounded-xl shrink-0 transition shadow-[0_0_10px_rgba(16,185,129,0.4)] cursor-pointer flex items-center gap-1 font-black';
+          btn.className = 'op-cat-btn active bg-emerald-600/90 text-white px-2.5 py-1.5 rounded-xl shrink-0 transition shadow-[0_0_10px_rgba(16,185,129,0.4)] cursor-pointer flex items-center justify-center gap-1.5 font-black relative overflow-hidden select-none';
         } else {
-          btn.className = 'op-cat-btn active bg-cyan-600 text-white px-2.5 py-1.5 rounded-xl shrink-0 transition shadow-[0_0_10px_rgba(6,182,212,0.4)] cursor-pointer flex items-center gap-1 font-black';
+          btn.className = 'op-cat-btn active bg-cyan-600 text-white px-2.5 py-1.5 rounded-xl shrink-0 transition shadow-[0_0_10px_rgba(6,182,212,0.4)] cursor-pointer flex items-center justify-center gap-1.5 font-black relative overflow-hidden select-none';
         }
       }
+      const savedSet = (window.MgCompactShortcutCustomizer && typeof window.MgCompactShortcutCustomizer.getSavedKeys === 'function')
+        ? window.MgCompactShortcutCustomizer.getSavedKeys()
+        : null;
       const cards = document.querySelectorAll('#operationsGrid .op-btn');
       let coreCount = 0;
       const totalCount = cards.length;
       cards.forEach(card => {
-        if (card.getAttribute('data-core') === 'true') coreCount++;
+        const inCore = window.MgCompactShortcutCustomizer
+          ? window.MgCompactShortcutCustomizer.isCardVisibleInCore(card, savedSet)
+          : (card.getAttribute('data-core') === 'true');
+        if (inCore) coreCount++;
         const isMatch = (cat === 'all') ||
-                        (cat === 'core' && card.getAttribute('data-core') === 'true') ||
+                        (cat === 'core' && inCore) ||
                         (card.getAttribute('data-category') === cat);
         if (isMatch) {
           card.style.display = 'flex';
-          card.classList.add('animate-fadeIn');
+          if (!silent) card.classList.add('animate-fadeIn');
         } else {
           card.style.display = 'none';
         }
       });
       const coreBadge = document.querySelector('#opTabCoreBtn .luminous-number-badge');
-      if (coreBadge && coreCount > 0) coreBadge.textContent = String(coreCount);
+      if (coreBadge) coreBadge.textContent = String(coreCount);
       const allBadge = document.querySelector('#opTabAllBtn .luminous-number-badge');
       if (allBadge && totalCount > 0) allBadge.textContent = String(totalCount);
       const expandLbl = document.getElementById('opsExpandBtnLabel');
@@ -1321,7 +1723,7 @@
         if (cat === 'core') {
           expandLbl.innerText = `➕ عرض جميع العمليات المتقدمة (${totalCount} عملية شاملة)`;
         } else {
-          expandLbl.innerText = `⚡ طيّ الشبكة للوضع المختصر المريح (${coreCount} عملية أساسية)`;
+          expandLbl.innerText = `⚡ طيّ الشبكة للوضع المختصر (${coreCount} عملية مختارة)`;
         }
       }
     };
@@ -13753,10 +14155,10 @@ async function commitOpSales(andPay = false) {
 
     window.MgInvoiceLayout = {
       STORAGE_KEY: 'mg_mobile_invoice_layout',
-      MANUAL_FLAG_KEY: 'mg_invoice_layout_manual_v217',
+      MANUAL_FLAG_KEY: 'mg_invoice_layout_manual_v218',
       get() {
         try {
-          if (localStorage.getItem(this.MANUAL_FLAG_KEY) === '1') {
+          if (localStorage.getItem(this.MANUAL_FLAG_KEY) === '1' || localStorage.getItem('mg_invoice_layout_manual_v217') === '1') {
             const saved = localStorage.getItem(this.STORAGE_KEY);
             if (saved === 'bento' || saved === 'standard') return saved;
           }
@@ -15962,6 +16364,9 @@ async function commitOpSales(andPay = false) {
       attachNumpadTriggers();
       initAlertRulesUI();
       initFlagshipTopBarEngine();
+      if (window.MgCompactShortcutCustomizer && typeof window.MgCompactShortcutCustomizer.init === 'function') {
+        window.MgCompactShortcutCustomizer.init();
+      }
       if (window.SuiteSalesPOS && typeof window.SuiteSalesPOS.setDefaultDate === 'function') {
         window.SuiteSalesPOS.setDefaultDate();
       }
