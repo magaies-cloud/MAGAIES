@@ -262,9 +262,9 @@ html[data-theme-mode="light"] .row2-mini-tag {
 }
 
 /* 6. Inputs, Selects & Modals in Light Themes */
-html[data-theme-mode="light"] input:not(#salesInvoiceDate):not(#purInvoiceDate),
-html[data-theme-mode="light"] select,
-html[data-theme-mode="light"] textarea {
+html[data-theme-mode="light"] input:not(#salesInvoiceDate):not(#purInvoiceDate):not(.pos-dyn-font):not([id^="sales"]):not([id^="pur"]):not([id^="purchase"]),
+html[data-theme-mode="light"] select:not(#salesUnitSelect):not(#purUnitSelect),
+html[data-theme-mode="light"] textarea:not([id^="sales"]):not([id^="pur"]) {
   background: #FFFFFF !important;
   color: #000000 !important;
   border: 2.5px solid var(--ml-border-strong) !important;
@@ -633,9 +633,9 @@ html[data-theme-mode="light"] #row2OperationalBar #headerQuickFxRateVal { color:
 html[data-theme-mode="light"] #flagshipTopBar .flagship-tile > span.absolute { border-color: #ffffff !important; }
 html[data-theme-mode="light"] .op-btn,
 html[data-theme-mode="light"] .glass-base,
-html[data-theme-mode="light"] input:not(.mgl-inp):not(#salesInvoiceDate):not(#purInvoiceDate),
-html[data-theme-mode="light"] select:not(.mgl-inp),
-html[data-theme-mode="light"] textarea { border-width: 2.5px !important; border-color: var(--ml-border-strong) !important; }
+html[data-theme-mode="light"] input:not(.mgl-inp):not(#salesInvoiceDate):not(#purInvoiceDate):not(.pos-dyn-font):not([id^="sales"]):not([id^="pur"]):not([id^="purchase"]),
+html[data-theme-mode="light"] select:not(.mgl-inp):not(#salesUnitSelect):not(#purUnitSelect),
+html[data-theme-mode="light"] textarea:not([id^="sales"]):not([id^="pur"]) { border-width: 2.5px !important; border-color: var(--ml-border-strong) !important; }
 html[data-theme-mode="light"] .op-btn i { font-weight: 900 !important; filter: contrast(1.45) brightness(0.62); }
 html[data-theme-mode="light"] .op-btn > div,
 html[data-theme-mode="light"] #pageDashboard .op-btn > div { background: var(--ml-accent-bg, #dbeafe) !important; border: 2px solid var(--ml-border-strong) !important; color: #020617 !important; }
@@ -981,10 +981,15 @@ html[data-theme][data-theme-mode="light"] #modalOpSales #salesInvoiceDate,
 html[data-theme] #modalOpPurchase #purInvoiceDate,
 html[data-theme][data-theme-mode="light"] #modalOpPurchase #purInvoiceDate {
   position: absolute !important;
-  inset: 0 !important;
-  width: 100% !important;
-  height: 100% !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-height: 0 !important;
+  max-height: 1px !important;
   opacity: 0 !important;
+  pointer-events: none !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  clip-path: inset(50%) !important;
   background: transparent !important;
   border: none !important;
   color: transparent !important;
@@ -992,8 +997,7 @@ html[data-theme][data-theme-mode="light"] #modalOpPurchase #purInvoiceDate {
   box-shadow: none !important;
   margin: 0 !important;
   padding: 0 !important;
-  cursor: pointer !important;
-  z-index: 10 !important;
+  font-size: 0 !important;
   -webkit-appearance: none !important;
   appearance: none !important;
 }
@@ -2752,15 +2756,14 @@ html[data-theme] body #purUnitCustomDropdown .sales-unit-opt-row.is-active * {
   -webkit-text-fill-color: var(--pos-add-btn-txt) !important;
 }
 
-/* 10. MAIN MOBILE HEADER ARCHITECTURE (v213 — EXACT SUB-PIXEL EQUALITY:
-       All 11 Small Icon Buttons Across Row 1 & Row 2 Are 100.0% IDENTICAL (--hdr-icon-w × 36px),
-       AND "السيطرة" (Row 1) == "الدولار" (Row 2) Are 100.0% IDENTICAL (--hdr-wide-w × 36px)!):
-       Row 1: [Logo 24K] | [السيطرة] | [Search] | [Eye] | [Cloud] | [Themes]
-       Row 2: [Camera] | [Email] | [Bell] | [Calculator] | [Clean Bourse] | [Dollar $] | [Switch] */
+/* 10. MAIN MOBILE HEADER ARCHITECTURE (v216 — TALL PROUD 43px LOGO & TILES, TIGHT 3px LOGO-TO-السيطرة PROXIMITY,
+       HAIR-TRIMMED ICON WIDTHS SO "السيطرة" & "الدولار" BREATHE COMFORTABLY AT EQUAL WIDTH (--hdr-wide-w × 43px)!):
+       Row 1: [Logo 24K (Tall)]-3px-[السيطرة (Wide)]  [Search] [Eye] [Cloud] [Themes]
+       Row 2: [Camera] [Email] [Bell] [Calculator] [Bourse] [Dollar $ (Wide)] [Switch] */
 html body header.app-main-header,
 html[data-theme] body header.app-main-header {
-  --hdr-icon-w: calc((100% - 24px) / 7.46);
-  --hdr-wide-w: calc(((100% - 24px) / 7.46) * 1.46);
+  --hdr-icon-w: calc((100% - 26px) / 7.82);
+  --hdr-wide-w: calc(((100% - 26px) / 7.82) * 1.82);
 }
 html body #flagshipTopBar,
 html[data-theme] body #flagshipTopBar,
@@ -2768,9 +2771,9 @@ html[data-mobile-layout="zen_global"] body #flagshipTopBar,
 html[data-device-tier] body #flagshipTopBar {
   display: flex !important;
   flex-wrap: nowrap !important;
-  justify-content: space-between !important;
+  justify-content: flex-start !important;
   align-items: center !important;
-  gap: 0 !important;
+  gap: 4.5px !important;
   width: 100% !important;
   padding: 0 !important;
 }
@@ -2781,10 +2784,10 @@ html[data-device-tier="T1"] body #flagshipTopBar > .flagship-action-tile {
   min-width: var(--hdr-icon-w) !important;
   max-width: var(--hdr-icon-w) !important;
   flex: 0 0 var(--hdr-icon-w) !important;
-  height: 36px !important;
-  min-height: 36px !important;
-  max-height: 36px !important;
-  border-radius: 11px !important;
+  height: 43px !important;
+  min-height: 43px !important;
+  max-height: 43px !important;
+  border-radius: 12px !important;
   box-sizing: border-box !important;
   padding: 0 !important;
 }
@@ -2795,14 +2798,22 @@ html[data-device-tier] body #flagshipTopBar > #headerBrandLogoBadge.flagship-bra
   min-width: var(--hdr-wide-w) !important;
   max-width: var(--hdr-wide-w) !important;
   flex: 0 0 var(--hdr-wide-w) !important;
-  height: 36px !important;
-  min-height: 36px !important;
-  max-height: 36px !important;
-  border-radius: 11px !important;
-  border-width: 2px !important;
-  border-bottom-width: 3.5px !important;
+  height: 43px !important;
+  min-height: 43px !important;
+  max-height: 43px !important;
+  border-radius: 12px !important;
+  border-width: 1.8px !important;
+  border-bottom-width: 3.2px !important;
   box-sizing: border-box !important;
-  padding: 0 4px !important;
+  padding: 0 6px !important;
+  margin-inline-start: 0 !important;
+  margin-inline-end: auto !important;
+}
+html body #flagshipTopBar > #headerBrandLogoBadge #headerBrandText {
+  font-size: 14.5px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0 !important;
+  line-height: 1 !important;
 }
 html[data-theme] body #flagshipTopBar #headerLogoOnlyBtn.flagship-tile.flagship-logo-square,
 html[data-theme-mode="light"] body #flagshipTopBar #headerLogoOnlyBtn.flagship-tile.flagship-logo-square,
@@ -2811,14 +2822,15 @@ html[data-theme-mode="dark"] body #flagshipTopBar #headerLogoOnlyBtn.flagship-ti
   min-width: var(--hdr-icon-w) !important;
   max-width: var(--hdr-icon-w) !important;
   flex: 0 0 var(--hdr-icon-w) !important;
-  height: 36px !important;
-  min-height: 36px !important;
-  max-height: 36px !important;
+  height: 43px !important;
+  min-height: 43px !important;
+  max-height: 43px !important;
   padding: 2px !important;
-  border-radius: 11px !important;
+  margin-inline-end: -1.5px !important;
+  border-radius: 12px !important;
   background: radial-gradient(circle at 30% 25%, #2a200c 0%, #070604 76%) !important;
-  border: 2px solid #facc15 !important;
-  border-bottom: 3.5px solid #a16207 !important;
+  border: 1.8px solid #facc15 !important;
+  border-bottom: 3.2px solid #a16207 !important;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45), 0 0 11px rgba(250, 204, 21, 0.36), inset 0 1.5px 0 rgba(254, 249, 195, 0.44) !important;
   display: inline-flex !important;
   align-items: center !important;
@@ -2826,10 +2838,10 @@ html[data-theme-mode="dark"] body #flagshipTopBar #headerLogoOnlyBtn.flagship-ti
   cursor: pointer !important;
 }
 html body #flagshipTopBar #headerLogoOnlyBtn.flagship-logo-square img {
-  width: 22px !important;
-  height: 22px !important;
-  max-width: 22px !important;
-  max-height: 22px !important;
+  width: 31px !important;
+  height: 31px !important;
+  max-width: 31px !important;
+  max-height: 31px !important;
   object-fit: contain !important;
   display: block !important;
   filter: drop-shadow(0 1px 3px rgba(250, 204, 21, 0.5)) !important;
@@ -2853,12 +2865,12 @@ html[data-device-tier] body #row2OperationalBar > .row2-glass-tile:not(#quickFxR
   min-width: var(--hdr-icon-w) !important;
   max-width: var(--hdr-icon-w) !important;
   flex: 0 0 var(--hdr-icon-w) !important;
-  height: 36px !important;
-  min-height: 36px !important;
-  max-height: 36px !important;
-  border-radius: 11px !important;
-  border-width: 2px !important;
-  border-bottom-width: 3.5px !important;
+  height: 41px !important;
+  min-height: 41px !important;
+  max-height: 41px !important;
+  border-radius: 12px !important;
+  border-width: 1.8px !important;
+  border-bottom-width: 3.2px !important;
   padding: 0 !important;
   box-sizing: border-box !important;
 }
@@ -2868,15 +2880,24 @@ html[data-device-tier] body #row2OperationalBar > #quickFxRateHeaderBtn {
   min-width: var(--hdr-wide-w) !important;
   max-width: var(--hdr-wide-w) !important;
   flex: 0 0 var(--hdr-wide-w) !important;
-  height: 36px !important;
-  min-height: 36px !important;
-  max-height: 36px !important;
-  border-radius: 11px !important;
-  border-width: 2px !important;
-  border-bottom-width: 3.5px !important;
-  padding: 0 3px !important;
+  height: 41px !important;
+  min-height: 41px !important;
+  max-height: 41px !important;
+  border-radius: 12px !important;
+  border-width: 1.8px !important;
+  border-bottom-width: 3.2px !important;
+  padding: 0 4px !important;
   box-sizing: border-box !important;
   box-shadow: 0 4px 10px rgba(16, 185, 129, 0.26), inset 0 1.5px 0 rgba(255, 255, 255, 0.36) !important;
+}
+html body #row2OperationalBar > #quickFxRateHeaderBtn > span {
+  font-size: 12.2px !important;
+  gap: 2px !important;
+  line-height: 1 !important;
+}
+html body #row2OperationalBar > #quickFxRateHeaderBtn > span > span:first-child {
+  font-size: 10px !important;
+  opacity: 0.88 !important;
 }
 html body #row2OperationalBar #row2BourseHeaderBtn .mb-r2-cnt,
 html[data-theme-mode="light"] body #row2OperationalBar #row2BourseHeaderBtn .mb-r2-cnt,
@@ -3828,6 +3849,436 @@ html[data-theme] body :is(#modalOpSales, #modalOpPurchase) .sales-act-btn {
 }
 html[data-theme] body :is(#btnCustStatementDirect, #btnSuppStatementDirect) {
   font-size: 10.4px !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   16. v216 4-ID ATOMIC SPECIFICITY LOCK — ZERO INNER SQUARES, FULL-SCREEN MOBILE,
+       REFINED THIN BORDERS, CENTERED VISIBLE DATE, TINY VOUCHER ARROWS,
+       UNIFIED TOP-LEFT BACK BUTTON & ZERO-SCROLL SINGLE-SCREEN CALCULATOR
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* 16.1 4-ID Nuclear Annihilation of ALL Inner Squares Inside Oval Inputs (Beats 2-ID & 3-ID Touch/Light Rules!) */
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales .sales-input-box input,
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales .sales-input-box select,
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales .sales-input-box textarea,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .sales-input-box input,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .sales-input-box select,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .sales-input-box textarea,
+#modalOpFinance#modalOpFinance#modalOpFinance#modalOpFinance .sales-input-box input,
+#modalOpFinance#modalOpFinance#modalOpFinance#modalOpFinance .sales-input-box select,
+#modalOpFinance#modalOpFinance#modalOpFinance#modalOpFinance .sales-input-box textarea {
+  border: 0 !important;
+  border-width: 0 !important;
+  border-style: none !important;
+  border-color: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border-radius: 0 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  padding: 0 3px !important;
+  margin: 0 !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+}
+
+/* 16.2 Slightly Finer, Sleeker Jewelry-Grade Borders Across Sales & Purchases */
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales .pos-zone-1.sales-header-bar,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-zone-1.sales-header-bar {
+  border-width: 1.5px !important;
+  border-radius: 15px !important;
+  padding: 6px 7px !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales :is(.pos-bento-group, .pos-bento-note-card, .pos-bento-actions-card),
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase :is(.pos-bento-group, .pos-bento-note-card, .pos-bento-actions-card) {
+  border-width: 1.5px !important;
+  border-radius: 15px !important;
+  padding: 6px !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales .sales-input-box:not(.pos-field-total):not(.sales-unit-trigger),
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .sales-input-box:not(.pos-field-total):not(.sales-unit-trigger) {
+  border-width: 1.5px !important;
+  border-right-width: 1.5px !important;
+  border-radius: 12px !important;
+  height: 39px !important;
+  min-height: 39px !important;
+  max-height: 39px !important;
+  box-shadow: none !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales .sales-input-box.pos-field-note,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .sales-input-box.pos-field-note {
+  height: 37px !important;
+  min-height: 37px !important;
+  max-height: 37px !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales .sales-input-box.pos-field-total,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .sales-input-box.pos-field-total {
+  border-width: 2.2px !important;
+  border-right-width: 2.2px !important;
+  border-radius: 14px !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  max-height: 44px !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #btnSalesUnitDropdownTrigger,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #btnPurUnitDropdownTrigger {
+  height: 39px !important;
+  min-height: 39px !important;
+  max-height: 39px !important;
+  border-width: 1.5px !important;
+  border-right-width: 1.5px !important;
+  border-bottom-width: 3px !important;
+  border-radius: 12px !important;
+}
+
+/* 16.3 High-Contrast Harmonious Dollar Rate Pill — ZERO Adjacent Squares & NEVER Black-on-Black */
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #salesRateContainer,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #purRateContainer {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 34px !important;
+  border-radius: 11px !important;
+  padding: 0 6px !important;
+  gap: 5px !important;
+  background: var(--bento-field-bg) !important;
+  border: 1.5px solid var(--bento-card-bdr) !important;
+  border-bottom: 1.5px solid var(--bento-card-bdr) !important;
+  box-shadow: none !important;
+}
+html[data-theme-mode="light"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales #salesRateContainer,
+html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #purRateContainer {
+  background: #ffffff !important;
+  border: 1.5px solid var(--bento-card-bdr) !important;
+  border-bottom: 1.5px solid var(--bento-card-bdr) !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #salesUsdRateDisplay,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #purUsdRateDisplay {
+  font-size: 13.5px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  -webkit-text-stroke: 0 transparent !important;
+  text-shadow: none !important;
+}
+html[data-theme-mode="light"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales #salesUsdRateDisplay,
+html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #purUsdRateDisplay {
+  color: #020617 !important;
+  -webkit-text-fill-color: #020617 !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #btnSalesCurrencyToggle,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #btnPurCurrencyToggle {
+  width: auto !important;
+  min-width: 22px !important;
+  height: 22px !important;
+  padding: 0 5.5px !important;
+  border-radius: 7px !important;
+  border: 0 !important;
+  border-width: 0 !important;
+  box-shadow: none !important;
+  background: var(--pos-add-btn-bg) !important;
+  color: var(--pos-add-btn-txt) !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #salesCurrencySymbol,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #purCurrencySymbol {
+  font-size: 10.5px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  color: var(--pos-add-btn-txt) !important;
+  -webkit-text-fill-color: var(--pos-add-btn-txt) !important;
+}
+
+/* 16.4 Centered Crystal-Clear Date + Centered Voucher No with Ultra-Tiny Borderless Left/Right Arrows */
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #opSalesDateBox,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #opPurDateBox {
+  height: 30px !important;
+  min-height: 30px !important;
+  max-height: 30px !important;
+  border-radius: 10px !important;
+  border: 1.5px solid var(--bento-card-bdr) !important;
+  border-bottom: 1.5px solid var(--bento-card-bdr) !important;
+  background: var(--bento-field-bg) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 6px !important;
+  box-shadow: none !important;
+}
+html[data-theme-mode="light"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales #opSalesDateBox,
+html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #opPurDateBox {
+  background: #ffffff !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #opSalesHeaderDatePill,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #opPurHeaderDatePill {
+  display: block !important;
+  width: 100% !important;
+  text-align: center !important;
+  font-size: 13px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html[data-theme-mode="light"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales #opSalesHeaderDatePill,
+html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #opPurHeaderDatePill {
+  color: #020617 !important;
+  -webkit-text-fill-color: #020617 !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #salesInvoiceDate,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #purInvoiceDate {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-height: 0 !important;
+  max-height: 1px !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  clip: rect(0, 0, 0, 0) !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #opSalesInvoiceSwipeBox,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #opPurInvoiceSwipeBox {
+  height: 30px !important;
+  min-height: 30px !important;
+  max-height: 30px !important;
+  border-radius: 10px !important;
+  border: 1.5px solid var(--bento-card-bdr) !important;
+  border-bottom: 1.5px solid var(--bento-card-bdr) !important;
+  background: var(--bento-field-bg) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 0 3px !important;
+  box-shadow: none !important;
+}
+html[data-theme-mode="light"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales #opSalesInvoiceSwipeBox,
+html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #opPurInvoiceSwipeBox {
+  background: #ffffff !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #opSalesInvoiceSwipeBox > button,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #opPurInvoiceSwipeBox > button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 18px !important;
+  height: 22px !important;
+  min-width: 18px !important;
+  max-width: 18px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: var(--pos-key-txt) !important;
+  opacity: 0.8 !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #opSalesInvoiceSwipeBox > button svg,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #opPurInvoiceSwipeBox > button svg {
+  width: 11px !important;
+  height: 11px !important;
+  stroke-width: 2.8 !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #opSalesInvoiceNoPill,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #opPurchaseNoPill {
+  display: block !important;
+  width: 100% !important;
+  text-align: center !important;
+  font-size: 13px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  color: #fef08a !important;
+  -webkit-text-fill-color: #fef08a !important;
+}
+html[data-theme-mode="light"] #modalOpSales#modalOpSales#modalOpSales#modalOpSales #opSalesInvoiceNoPill,
+html[data-theme-mode="light"] #modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #opPurchaseNoPill {
+  color: #020617 !important;
+  -webkit-text-fill-color: #020617 !important;
+}
+
+/* 16.5 Unified Sleek Top-Left Back Button (←) & Calculator Button in Sales/Purchase Header Row 1 */
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales .pos-zone-1 .royal-modal-close-x,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-zone-1 .royal-modal-close-x {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 32px !important;
+  height: 34px !important;
+  min-width: 32px !important;
+  max-width: 32px !important;
+  flex: 0 0 32px !important;
+  border-radius: 10.5px !important;
+  padding: 0 !important;
+  background: var(--bento-field-bg) !important;
+  border: 1.5px solid var(--bento-card-bdr) !important;
+  border-bottom: 1.5px solid var(--bento-card-bdr) !important;
+  color: var(--pos-key-txt) !important;
+  -webkit-text-fill-color: var(--pos-key-txt) !important;
+  box-shadow: none !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #btnSalesCalcToggle,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase .pos-zone-1 button[onclick*="toggleCalculator"] {
+  width: 32px !important;
+  height: 34px !important;
+  min-width: 32px !important;
+  max-width: 32px !important;
+  flex: 0 0 32px !important;
+  border-radius: 10.5px !important;
+  background: var(--bento-field-bg) !important;
+  border: 1.5px solid var(--bento-card-bdr) !important;
+  border-bottom: 1.5px solid var(--bento-card-bdr) !important;
+  color: var(--pos-key-txt) !important;
+  -webkit-text-fill-color: var(--pos-key-txt) !important;
+  box-shadow: none !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #salesHeaderTitlePill,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #purHeaderTitlePill {
+  height: 34px !important;
+  border-radius: 10.5px !important;
+  border-width: 1.5px !important;
+  border-bottom-width: 2.8px !important;
+}
+#modalOpSales#modalOpSales#modalOpSales#modalOpSales #btnSalesVoiceMic,
+#modalOpPurchase#modalOpPurchase#modalOpPurchase#modalOpPurchase #btnPurVoiceMic {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  max-width: 34px !important;
+  flex: 0 0 34px !important;
+  border-radius: 10.5px !important;
+  border-width: 1.5px !important;
+  border-bottom-width: 2.8px !important;
+}
+
+/* 16.6 Full-Screen 100% Mobile Viewport Coverage Top-to-Bottom Across ALL Operational Modals */
+@media (max-width: 767px) {
+  #modalOpSales#modalOpSales,
+  #modalOpPurchase#modalOpPurchase,
+  #modalOpFinance#modalOpFinance,
+  #modalOpReturns#modalOpReturns,
+  #modalOpStockLocation#modalOpStockLocation,
+  #modalOpWarehouseTransfer#modalOpWarehouseTransfer,
+  #modalOpBalanceInquiry#modalOpBalanceInquiry,
+  #modalOpStatement#modalOpStatement,
+  #modalOpJournal#modalOpJournal,
+  #modalOpShiftZReport#modalOpShiftZReport,
+  #modalOpAddItemMaster#modalOpAddItemMaster,
+  #modalDebtors#modalDebtors {
+    padding: 0 !important;
+    align-items: stretch !important;
+    justify-content: stretch !important;
+  }
+  #modalOpSales#modalOpSales > .sales-shell-card,
+  #modalOpPurchase#modalOpPurchase > .sales-shell-card,
+  #modalOpFinance#modalOpFinance > .glass-base,
+  #modalOpReturns#modalOpReturns > .glass-base,
+  #modalOpStockLocation#modalOpStockLocation > .glass-base,
+  #modalOpWarehouseTransfer#modalOpWarehouseTransfer > .glass-base,
+  #modalOpBalanceInquiry#modalOpBalanceInquiry > .glass-base,
+  #modalOpStatement#modalOpStatement > .glass-base,
+  #modalOpJournal#modalOpJournal > .glass-base,
+  #modalOpShiftZReport#modalOpShiftZReport > .glass-base,
+  #modalOpAddItemMaster#modalOpAddItemMaster > .glass-base,
+  #modalDebtors#modalDebtors > div {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    max-height: 100dvh !important;
+    border-radius: 0 !important;
+    border: 0 !important;
+    margin: 0 !important;
+    padding-top: max(env(safe-area-inset-top, 0px), 8px) !important;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), 10px) !important;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow-y: auto !important;
+  }
+  #modalOpSales#modalOpSales > .sales-shell-card > #salesBottomActionsGrid,
+  #modalOpPurchase#modalOpPurchase > .sales-shell-card > #purBottomActionsGrid {
+    margin-top: auto !important;
+  }
+}
+
+/* 16.7 Zero-Scroll Single-Screen Compact Accounting Calculator (#accountingNumpadDrawer) */
+#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer {
+  padding: 6px !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer > .glass-base {
+  width: 100% !important;
+  max-width: 420px !important;
+  max-height: calc(100dvh - 12px) !important;
+  overflow: hidden !important;
+  padding: 8px 9px !important;
+  border-radius: 20px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+}
+#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer > .glass-base > * + * {
+  margin-top: 0 !important;
+}
+#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer #numpadSub,
+#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer #numpadHistoryTape {
+  display: none !important;
+}
+#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer .border-b {
+  padding-bottom: 4px !important;
+}
+#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer #numpadDisplayValue {
+  font-size: 22px !important;
+  line-height: 1.15 !important;
+}
+#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer #numpadLiveArabicTafqeet {
+  font-size: 10px !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer .grid.grid-cols-6 button {
+  padding: 4px 2px !important;
+  font-size: 9.5px !important;
+  border-radius: 9px !important;
+  min-height: 0 !important;
+  height: 27px !important;
+}
+#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer .grid.grid-cols-4 {
+  gap: 4.5px !important;
+}
+#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer .grid.grid-cols-4 button {
+  padding: 0 !important;
+  height: clamp(35px, 5.2dvh, 44px) !important;
+  min-height: 0 !important;
+  border-radius: 12px !important;
+  font-size: 16.5px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer .grid.grid-cols-3 button {
+  padding: 0 4px !important;
+  height: 29px !important;
+  min-height: 0 !important;
+  border-radius: 9px !important;
+  font-size: 10px !important;
+}
+#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer#accountingNumpadDrawer button[onclick*="numpadConfirm"] {
+  padding: 0 10px !important;
+  height: 36px !important;
+  min-height: 0 !important;
+  border-radius: 12px !important;
+  font-size: 12px !important;
 }
 
 

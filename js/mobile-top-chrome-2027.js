@@ -27,15 +27,15 @@
   'use strict';
   if (window.MgMobileTopChrome) return;
 
-  // ── Sovereign Universal 13-Theme + Razor-Sharp Typography + v215 Memory & Cache Self-Healer for ALL 25+ Inner Mobile Screens ──
-  (function bootUnifiedInnerScreenDesignV215() {
+  // ── Sovereign Universal 13-Theme + Razor-Sharp Typography + v216 Memory & Cache Self-Healer for ALL 25+ Inner Mobile Screens ──
+  (function bootUnifiedInnerScreenDesignV216() {
     try {
-      if (localStorage.getItem('mg_ui_cache_ver') !== 'v215') {
-        localStorage.setItem('mg_ui_cache_ver', 'v215');
+      if (localStorage.getItem('mg_ui_cache_ver') !== 'v216') {
+        localStorage.setItem('mg_ui_cache_ver', 'v216');
         try { sessionStorage.removeItem('mg_sw_reloaded_ts'); } catch (_) {}
         if ('caches' in window) {
           caches.keys().then((ks) => {
-            ks.forEach((k) => { if (k.indexOf('v215') === -1) caches.delete(k); });
+            ks.forEach((k) => { if (k.indexOf('v216') === -1) caches.delete(k); });
           }).catch(() => {});
         }
         if ('serviceWorker' in navigator) {
@@ -50,7 +50,7 @@
         }
       }
       if ('serviceWorker' in navigator) {
-        (window.__mgSwRegPromise = navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v215', { scope: './', updateViaCache: 'none' }))
+        (window.__mgSwRegPromise = navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v216', { scope: './', updateViaCache: 'none' }))
           .then((r) => {
             if (r && r.waiting) { try { r.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {} }
             if (r) r.update().catch(() => {});
@@ -77,7 +77,7 @@
         const lk = document.createElement('link');
         lk.id = 'magaies-ophthalmic-ergo-css';
         lk.rel = 'stylesheet';
-        lk.href = 'css/ophthalmic-ergonomics-2027.css?v=2027_gold_v215';
+        lk.href = 'css/ophthalmic-ergonomics-2027.css?v=2027_gold_v216';
         head.appendChild(lk);
       }
       if (head && !document.getElementById('mgInnerScreensUnifiedV213Css') && !document.querySelector('link[href*="mobile-light-bold-2027.css"]')) {
@@ -1939,11 +1939,240 @@
     }, { passive: true });
   }
 
+  // ── 6. Universal Top-Left Sleek Back Button (←) + Zero-Scroll Single-Screen Calculator Across ALL 25+ Mobile Screens (v216) ──
+  function installUnifiedBackAndCalcEngine() {
+    try {
+      const calcSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2.5" width="16" height="19" rx="3"/><line x1="8" y1="7" x2="16" y2="7"/><circle cx="8.5" cy="12" r="1.15" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.15" fill="currentColor" stroke="none"/><circle cx="15.5" cy="12" r="1.15" fill="currentColor" stroke="none"/><circle cx="8.5" cy="16.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="12" cy="16.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="15.5" cy="16.5" r="1.15" fill="currentColor" stroke="none"/></svg>';
+      const backSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>';
+
+      if (!document.getElementById('mgUnivBackCalcCss')) {
+        const st = document.createElement('style');
+        st.id = 'mgUnivBackCalcCss';
+        st.textContent = `
+          .mg-univ-tl-cluster { display:inline-flex !important; align-items:center !important; gap:5px !important; flex-shrink:0 !important; margin-inline-start:auto !important; }
+          .mg-univ-tl-btn { width:33px !important; height:33px !important; min-width:33px !important; min-height:0 !important; padding:0 !important; border-radius:10.5px !important; border:1.5px solid var(--bdr, rgba(125,211,252,0.65)) !important; background:var(--inp, rgba(15,23,42,0.88)) !important; color:var(--txt, #ffffff) !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; cursor:pointer !important; box-shadow:none !important; }
+          #mgUnivCalcModal { position:fixed; inset:0; z-index:2147483635; background:rgba(2,6,23,0.84); display:none; align-items:center; justify-content:center; padding:8px; direction:rtl; font-family:'Cairo','Tajawal',system-ui,sans-serif; }
+          #mgUnivCalcModal.open { display:flex; }
+          #mgUnivCalcModal .mg-uc-card { width:100%; max-width:390px; max-height:calc(100dvh - 16px); overflow:hidden; background:var(--card,#091428); color:var(--txt,#ffffff); border:1.6px solid var(--bdr,#38bdf8); border-radius:20px; padding:9px; display:flex; flex-direction:column; gap:6px; box-shadow:0 18px 46px rgba(0,0,0,0.65); }
+          #mgUnivCalcModal .mg-uc-hdr { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+          #mgUnivCalcModal .mg-uc-disp { background:var(--inp,#122548); border:1.5px solid var(--bdr,#38bdf8); border-radius:13px; padding:7px 10px; text-align:left; direction:ltr; }
+          #mgUnivCalcModal .mg-uc-expr { font-size:11px; opacity:0.75; min-height:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+          #mgUnivCalcModal .mg-uc-val { font-size:24px; font-weight:900; line-height:1.15; overflow-x:auto; white-space:nowrap; font-variant-numeric:tabular-nums; }
+          #mgUnivCalcModal .mg-uc-dual { font-size:10.5px; opacity:0.85; font-weight:800; display:flex; justify-content:space-between; margin-top:2px; font-variant-numeric:tabular-nums; }
+          #mgUnivCalcModal .mg-uc-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; direction:ltr; }
+          #mgUnivCalcModal .mg-uc-key { height:clamp(38px,5.6dvh,46px); min-height:0 !important; border-radius:12px; border:1.5px solid var(--bdr,rgba(125,211,252,0.5)); background:var(--inp,#122548); color:var(--txt,#ffffff); font-size:17px; font-weight:900; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0; }
+          #mgUnivCalcModal .mg-uc-key.op { background:rgba(245,158,11,0.22); border-color:#f59e0b; color:#fde68a; }
+          #mgUnivCalcModal .mg-uc-key.eq { background:linear-gradient(135deg,#f59e0b,#d97706); border-color:#fef08a; color:#090702; }
+          #mgUnivCalcModal .mg-uc-key.ac { background:rgba(225,29,72,0.25); border-color:#fb7185; color:#ffe4e6; font-size:13px; }
+          html[data-theme-mode="light"] #mgUnivCalcModal .mg-uc-key.op { background:#fef3c7; color:#78350f; }
+          html[data-theme-mode="light"] #mgUnivCalcModal .mg-uc-key.ac { background:#ffe4e6; color:#9f1239; }
+        `;
+        document.head.appendChild(st);
+      }
+
+      // Universal Calculator Engine (delegates to #accountingNumpadDrawer on mobile-suite.html, self-contained zero-scroll modal on all 24 inner mobile-*.php screens)
+      let ucCur = '0', ucPrev = null, ucOp = null, ucWait = false, ucExpr = '', ucMode = 'SDG';
+      const getUcRate = () => {
+        try {
+          if (window.SuiteFXManager && Number(window.SuiteFXManager.currentRate) > 1) return Math.round(Number(window.SuiteFXManager.currentRate));
+          const r = parseFloat(localStorage.getItem('magaies_usd_rate') || localStorage.getItem('erp_rate_usd') || '2850');
+          return r > 1 ? Math.round(r) : 2850;
+        } catch (_) { return 2850; }
+      };
+      const ucMath = (a, b, op) => {
+        let r = b;
+        if (op === '+') r = a + b;
+        else if (op === '−' || op === '-') r = a - b;
+        else if (op === '×' || op === '*') r = a * b;
+        else if (op === '÷' || op === '/') r = b === 0 ? 0 : a / b;
+        return Math.round(r * 1e9) / 1e9;
+      };
+      const ucRender = () => {
+        const vEl = document.getElementById('mgUcVal');
+        const eEl = document.getElementById('mgUcExpr');
+        const dEl = document.getElementById('mgUcDual');
+        const n = parseFloat(ucCur) || 0;
+        const rate = getUcRate();
+        if (eEl) eEl.textContent = ucExpr;
+        if (vEl) {
+          const pts = String(ucCur).split('.');
+          const intN = Number(pts[0]);
+          const fmt = isNaN(intN) ? ucCur : intN.toLocaleString('en-US') + (pts.length > 1 ? '.' + pts[1] : (String(ucCur).endsWith('.') ? '.' : ''));
+          vEl.textContent = (ucMode === 'USD' ? '$ ' : '') + fmt;
+        }
+        if (dEl) {
+          dEl.innerHTML = ucMode === 'USD'
+            ? `<span>≈ ${Math.round(n * rate).toLocaleString('en-US')} ج.س</span><span>1$ = ${rate.toLocaleString('en-US')}</span>`
+            : `<span>≈ $${(n / rate).toFixed(2)} USD</span><span>1$ = ${rate.toLocaleString('en-US')}</span>`;
+        }
+      };
+      const ensureUnivCalcModal = () => {
+        let m = document.getElementById('mgUnivCalcModal');
+        if (m) return m;
+        m = document.createElement('div');
+        m.id = 'mgUnivCalcModal';
+        m.innerHTML = `
+          <div class="mg-uc-card" onclick="event.stopPropagation()">
+            <div class="mg-uc-hdr">
+              <span style="font-size:13px;font-weight:900;">الآلة الحاسبة الذكية</span>
+              <div style="display:flex;align-items:center;gap:4px;">
+                <button type="button" data-uc-cur="SDG" class="mg-univ-tl-btn" style="width:auto!important;padding:0 8px!important;font-size:10.5px;font-weight:900;">ج.س</button>
+                <button type="button" data-uc-cur="USD" class="mg-univ-tl-btn" style="width:auto!important;padding:0 8px!important;font-size:10.5px;font-weight:900;">$</button>
+                <button type="button" data-uc-close="1" class="mg-univ-tl-btn" title="رجوع" aria-label="إغلاق">${backSvg}</button>
+              </div>
+            </div>
+            <div class="mg-uc-disp">
+              <div id="mgUcExpr" class="mg-uc-expr"></div>
+              <div id="mgUcVal" class="mg-uc-val">0</div>
+              <div id="mgUcDual" class="mg-uc-dual"></div>
+            </div>
+            <div class="mg-uc-grid">
+              <button type="button" class="mg-uc-key ac" data-uc-k="AC">AC</button>
+              <button type="button" class="mg-uc-key" data-uc-k="BS">⌫</button>
+              <button type="button" class="mg-uc-key op" data-uc-k="%">%</button>
+              <button type="button" class="mg-uc-key op" data-uc-k="÷">÷</button>
+              <button type="button" class="mg-uc-key" data-uc-k="7">7</button>
+              <button type="button" class="mg-uc-key" data-uc-k="8">8</button>
+              <button type="button" class="mg-uc-key" data-uc-k="9">9</button>
+              <button type="button" class="mg-uc-key op" data-uc-k="×">×</button>
+              <button type="button" class="mg-uc-key" data-uc-k="4">4</button>
+              <button type="button" class="mg-uc-key" data-uc-k="5">5</button>
+              <button type="button" class="mg-uc-key" data-uc-k="6">6</button>
+              <button type="button" class="mg-uc-key op" data-uc-k="−">−</button>
+              <button type="button" class="mg-uc-key" data-uc-k="1">1</button>
+              <button type="button" class="mg-uc-key" data-uc-k="2">2</button>
+              <button type="button" class="mg-uc-key" data-uc-k="3">3</button>
+              <button type="button" class="mg-uc-key op" data-uc-k="+">+</button>
+              <button type="button" class="mg-uc-key" data-uc-k="00" style="font-size:13px;">00</button>
+              <button type="button" class="mg-uc-key" data-uc-k="0">0</button>
+              <button type="button" class="mg-uc-key" data-uc-k=".">.</button>
+              <button type="button" class="mg-uc-key eq" data-uc-k="=">=</button>
+            </div>
+            <button type="button" data-uc-copy="1" class="mg-uc-key eq" style="width:100%;height:36px;font-size:12.5px;">نسخ الناتج وإغلاق الحاسبة</button>
+          </div>`;
+        m.addEventListener('click', () => m.classList.remove('open'));
+        m.addEventListener('click', (ev) => {
+          const closeHit = ev.target.closest('[data-uc-close]');
+          if (closeHit) { m.classList.remove('open'); return; }
+          const curHit = ev.target.closest('[data-uc-cur]');
+          if (curHit) { ucMode = curHit.getAttribute('data-uc-cur'); ucRender(); return; }
+          const copyHit = ev.target.closest('[data-uc-copy]');
+          if (copyHit) {
+            if (ucOp && ucPrev !== null) { ucCur = String(ucMath(ucPrev, parseFloat(ucCur) || 0, ucOp)); ucPrev = null; ucOp = null; ucExpr = ''; }
+            try { if (navigator.clipboard) navigator.clipboard.writeText(ucCur).catch(() => {}); } catch (_) {}
+            m.classList.remove('open');
+            return;
+          }
+          const kHit = ev.target.closest('[data-uc-k]');
+          if (!kHit) return;
+          const k = kHit.getAttribute('data-uc-k');
+          if (k === 'AC') { ucCur = '0'; ucPrev = null; ucOp = null; ucWait = false; ucExpr = ''; }
+          else if (k === 'BS') { if (!ucWait) ucCur = ucCur.length > 1 ? ucCur.slice(0, -1) : '0'; }
+          else if (k === '%') { const n = parseFloat(ucCur) || 0; ucCur = String((ucOp && ucPrev !== null && (ucOp === '+' || ucOp === '−')) ? (ucPrev * n) / 100 : n / 100); }
+          else if (['+', '−', '×', '÷'].includes(k)) {
+            const v = parseFloat(ucCur) || 0;
+            if (ucPrev === null) ucPrev = v;
+            else if (ucOp && !ucWait) { ucPrev = ucMath(ucPrev, v, ucOp); ucCur = String(ucPrev); }
+            ucOp = k; ucWait = true; ucExpr = ucPrev + ' ' + k;
+          } else if (k === '=') {
+            if (ucOp && ucPrev !== null) {
+              const v = parseFloat(ucCur) || 0;
+              ucExpr = ucPrev + ' ' + ucOp + ' ' + v + ' =';
+              ucCur = String(ucMath(ucPrev, v, ucOp));
+              ucPrev = null; ucOp = null; ucWait = true;
+            }
+          } else {
+            if (ucWait) { ucCur = (k === '.' ? '0.' : (k === '00' ? '0' : k)); ucWait = false; }
+            else if (ucCur === '0' && k !== '.') ucCur = (k === '00' ? '0' : k);
+            else if (!(k === '.' && ucCur.includes('.'))) ucCur += k;
+          }
+          ucRender();
+        });
+        document.body.appendChild(m);
+        return m;
+      };
+
+      window.MgUniversalCalc = {
+        open: () => {
+          if (typeof window.openAccountingNumpad === 'function' && document.getElementById('accountingNumpadDrawer')) {
+            window.openAccountingNumpad(null, 'الآلة الحاسبة المحاسبية');
+            return;
+          }
+          const m = ensureUnivCalcModal();
+          ucRender();
+          m.classList.add('open');
+        },
+        close: () => {
+          const m = document.getElementById('mgUnivCalcModal');
+          if (m) m.classList.remove('open');
+        }
+      };
+
+      // 1) Standalone inner mobile-*.php screens -> unified sleek top-left [Calc] [← Back] cluster
+      const path = (window.location.pathname || '').toLowerCase();
+      const isMainHub = /(mobile-dashboard\.php|mobile-suite\.(html|php)|mobile_erp_global_suite\.php)$/.test(path);
+      if (!isMainHub && !isPublicCustomerPortal()) {
+        const hdr = document.querySelector('header.hdr, header.topbar, .top-bar, header');
+        if (hdr && !hdr.querySelector('.mg-univ-tl-cluster')) {
+          const cl = document.createElement('div');
+          cl.className = 'mg-univ-tl-cluster';
+          const cBtn = document.createElement('button');
+          cBtn.type = 'button';
+          cBtn.className = 'mg-univ-tl-btn';
+          cBtn.title = 'الآلة الحاسبة الذكية';
+          cBtn.setAttribute('aria-label', 'الآلة الحاسبة');
+          cBtn.innerHTML = calcSvg;
+          cBtn.addEventListener('click', (e) => { e.stopPropagation(); window.MgUniversalCalc.open(); });
+
+          const bBtn = document.createElement('button');
+          bBtn.type = 'button';
+          bBtn.className = 'mg-univ-tl-btn mg-univ-back-btn';
+          bBtn.title = 'رجوع للرئيسية';
+          bBtn.setAttribute('aria-label', 'رجوع');
+          bBtn.innerHTML = backSvg;
+          bBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!performSmartBack()) window.location.href = 'mobile-dashboard.php';
+          });
+          cl.appendChild(cBtn);
+          cl.appendChild(bBtn);
+          hdr.appendChild(cl);
+        }
+      }
+
+      // 2) Operational modals inside mobile-suite.html (excluding Sales & Purchases which already have native Row 1 [Calc] [←])
+      if (isMainHub) {
+        document.querySelectorAll('[id^="modalOp"]:not(#modalOpSales):not(#modalOpPurchase)').forEach((modal) => {
+          const closeBtn = modal.querySelector('button[onclick*="closeModal"], button[onclick*="exitToMainDashboard"]');
+          if (!closeBtn || closeBtn.getAttribute('data-mg-v216-enhanced')) return;
+          closeBtn.setAttribute('data-mg-v216-enhanced', '1');
+          const hdrRow = closeBtn.parentElement;
+          if (hdrRow && !hdrRow.querySelector('.mg-modal-quick-calc-btn')) {
+            const cBtn = document.createElement('button');
+            cBtn.type = 'button';
+            cBtn.className = 'mg-univ-tl-btn mg-modal-quick-calc-btn';
+            cBtn.title = 'الآلة الحاسبة المحاسبية';
+            cBtn.setAttribute('aria-label', 'الآلة الحاسبة');
+            cBtn.innerHTML = calcSvg;
+            cBtn.addEventListener('click', (ev) => { ev.stopPropagation(); window.MgUniversalCalc.open(); });
+            hdrRow.insertBefore(cBtn, closeBtn);
+          }
+          if (closeBtn.textContent.trim() === '✕') {
+            closeBtn.innerHTML = backSvg;
+            closeBtn.className = 'mg-univ-tl-btn mg-univ-back-btn';
+            closeBtn.title = 'رجوع للرئيسية';
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
   function init() {
     injectStyles();
     installDirtyFormTracker();
     installSwAutoUpdateWatcher();
     installScopedModalAutoChrome();
+    installUnifiedBackAndCalcEngine();
 
     // Always enable Safe Visual Edge-Swipe Back + Pull-to-Refresh (including Category 2 bottom-nav screens)
     document.addEventListener('touchstart', onTouchStart, { passive: true });
@@ -1990,12 +2219,12 @@
     }
     // Bootstrap Action Bridge, Wave 1 (UX/Auto-Draft), Wave 2 (Biometric), Wave 3 (Voice) & 7-Pillar Guardian HUD
     const waveMods = [
-      ['sovereign-mobile-core-2027.js', 'js/sovereign-mobile-core-2027.js?v=2027_01_01_v214'],
-      ['mobile-master-data-2027.js', 'js/mobile-master-data-2027.js?v=2027_01_01_v214'],
-      ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_01_01_v214'],
-      ['mobile-worldclass-suite-2027.js', 'js/mobile-worldclass-suite-2027.js?v=2027_01_01_v214'],
+      ['sovereign-mobile-core-2027.js', 'js/sovereign-mobile-core-2027.js?v=2027_01_01_v216'],
+      ['mobile-master-data-2027.js', 'js/mobile-master-data-2027.js?v=2027_01_01_v216'],
+      ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_01_01_v216'],
+      ['mobile-worldclass-suite-2027.js', 'js/mobile-worldclass-suite-2027.js?v=2027_01_01_v216'],
       ['sovereign-biometric-guard-2027.js', 'js/sovereign-biometric-guard-2027.js?v=2027_12_27_gl21'],
-      ['mobile-voice-command-2027.js', 'js/mobile-voice-command-2027.js?v=2027_12_31_v214'],
+      ['mobile-voice-command-2027.js', 'js/mobile-voice-command-2027.js?v=2027_12_28_v184'],
       ['sovereign-guardian-hud-2027.js', 'js/sovereign-guardian-hud-2027.js?v=2027_12_27_gl21']
     ];
     waveMods.forEach(([needle, src]) => {
