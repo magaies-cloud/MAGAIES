@@ -3098,9 +3098,9 @@ if (!headers_sent()) {
   <link rel="stylesheet" href="css/magaiees-royal-buttons.css?v=<?= file_exists(__DIR__ . '/css/magaiees-royal-buttons.css') ? filemtime(__DIR__ . '/css/magaiees-royal-buttons.css') : time() ?>">
   <script src="js/magaiees-royal-buttons.js?v=<?= file_exists(__DIR__ . '/js/magaiees-royal-buttons.js') ? filemtime(__DIR__ . '/js/magaiees-royal-buttons.js') : time() ?>" defer></script>
     <style id="global-zero-lag-css">.ambient-bg,.ambient-bg .orb,.preset-ribbon-btn::after,.preset-btn::after,.btn-action-hero::after,.btn-run::after,.action-tab.active::before,.sticky-footer::before{display:none!important;content:none!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}button,a,input,select,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button,.btn,.modern-btn,.preset-ribbon-btn,.preset-btn,.btn-action-hero,.btn-run,.action-tab,.fin-card,.pos-grid tbody tr{transition:background-color .08s ease,border-color .08s ease,opacity .08s ease!important}button:hover,.btn:hover,.modern-btn:hover,.preset-ribbon-btn:hover,.preset-btn:hover,.btn-action-hero:hover,.del-btn:hover,.modal-close:hover{transform:none!important}</style>
-    <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v214">
-    <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_01_01_v214">
-    <script src="js/mobile-top-chrome-2027.js?v=2027_01_01_v214" defer></script>
+    <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v215">
+    <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_01_01_v215">
+    <script src="js/mobile-top-chrome-2027.js?v=2027_01_01_v215" defer></script>
     <script src="js/lang.js?v=2027"></script>
 </head>
 <body class="flex flex-col items-center justify-start antialiased selection:bg-blue-600 selection:text-white">
@@ -4569,7 +4569,7 @@ if (!headers_sent()) {
   </div>
 
   <!-- Application Logic -->
-  <script src="js/mobile-voucher-core.js?v=2027_12_31_v214"></script>
+  <script src="js/mobile-voucher-core.js?v=2027_12_27_v182"></script>
   <!-- =========================================================================
        MOBILE CONSTITUTION 2 OF 10 INHERITANCE (Voucher Sub-Screen)
        Refined Soft Borders, Locked Input Contrast, Viewport Scale & Keyboard Guard
@@ -5047,7 +5047,7 @@ if (!headers_sent()) {
 <script src="js/mobile-ai-automation-2027.js?v=2027_12_27_v182" defer></script>
 <script src="js/sovereign-mobile-core-2027.js?v=2027_12_28_v184" defer></script>
 <script src="js/sovereign-biometric-guard-2027.js?v=2027_12_27_gl21" defer></script>
-<script src="js/mobile-voice-command-2027.js?v=2027_12_31_v214" defer></script>
+<script src="js/mobile-voice-command-2027.js?v=2027_12_28_v184" defer></script>
 <script src="js/lazy-assets-2027.js?v=2027_12_06" defer></script>
 <script src="js/mobile-offline-pro-2027.js?v=2027_12_27_v182" defer></script>
 <script>(function(){var l=0;window.loadMagaiesSmartGuide=function(c){if(l){if(c)c();return;}l=1;var s=document.createElement('script');s.src='js/magaies-smart-guide.js?v=<?= @filemtime(__DIR__."/js/magaies-smart-guide.js")?:2027 ?>';s.onload=function(){if(c)c();};document.body.appendChild(s);};window.addEventListener('keydown',function(e){if(e.key==='F1'){e.preventDefault();window.loadMagaiesSmartGuide();}});})();</script>

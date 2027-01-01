@@ -3367,18 +3367,20 @@ html[data-invoice-layout="bento"] body #modalOpSales #salesItemUnitFlexRow > .po
 html[data-invoice-layout="bento"] body #modalOpPurchase #purItemUnitFlexRow > .pos-twin-elastic-col > div:first-child {
   display: none !important;
 }
+html[data-theme] body #modalOpSales .pos-zone-2,
+html[data-theme] body #modalOpSales .pos-zone-3,
+html[data-theme] body #modalOpSales .pos-zone-4,
 html[data-theme] body #modalOpSales .pos-zone-5.sales-zone-card,
-html[data-theme] body #modalOpPurchase .pos-zone-5.sales-zone-card {
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  padding: 0 !important;
-  border-radius: 0 !important;
-}
 html[data-theme] body #modalOpSales .pos-zone-6.sales-zone-card,
 html[data-theme][data-theme-mode] body #modalOpSales .pos-zone-6.sales-zone-card,
+html[data-theme] body #modalOpSales #suiteSalesItemBox,
+html[data-theme] body #modalOpPurchase .pos-zone-2,
+html[data-theme] body #modalOpPurchase .pos-zone-3,
+html[data-theme] body #modalOpPurchase .pos-zone-4,
+html[data-theme] body #modalOpPurchase .pos-zone-5.sales-zone-card,
 html[data-theme] body #modalOpPurchase .pos-zone-6.sales-zone-card,
-html[data-theme][data-theme-mode] body #modalOpPurchase .pos-zone-6.sales-zone-card {
+html[data-theme][data-theme-mode] body #modalOpPurchase .pos-zone-6.sales-zone-card,
+html[data-theme] body #modalOpPurchase #suitePurItemBox {
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
@@ -3391,6 +3393,443 @@ html[data-theme] body #modalOpSales .pos-zone-6 > div:first-child,
 html[data-theme] body #modalOpPurchase .pos-zone-6 > div:first-child {
   display: none !important;
 }
+/* 2-ID Lock Overriding Legacy mobile-suite.css Input & Ghost-Placeholder Colors (1:1 Laptop Preview Parity) */
+html[data-theme] body #modalOpSales #salesCustomerInput:not(.pos-ghost-default),
+html[data-theme] body #modalOpSales #salesWarehouseInput:not(.pos-ghost-default),
+html[data-theme] body #modalOpSales #salesCostCenterInput:not(.pos-ghost-default),
+html[data-theme] body #modalOpSales #salesItemSearchInput:not(.pos-ghost-default),
+html[data-theme] body #modalOpSales #salesQtyInput,
+html[data-theme] body #modalOpSales #salesPriceInput,
+html[data-theme] body #modalOpSales #salesNotesInput,
+html[data-theme] body #modalOpPurchase #purchaseSupplierInput:not(.pos-ghost-default),
+html[data-theme] body #modalOpPurchase #purchaseWarehouseInput:not(.pos-ghost-default),
+html[data-theme] body #modalOpPurchase #purCostCenterDisplayName,
+html[data-theme] body #modalOpPurchase #purCostCenterDisplayName span,
+html[data-theme] body #modalOpPurchase #purItemSearchInput:not(.pos-ghost-default),
+html[data-theme] body #modalOpPurchase #purQtyInput,
+html[data-theme] body #modalOpPurchase #purPriceInput,
+html[data-theme] body #modalOpPurchase #purNotesInput {
+  color: var(--pos-key-txt) !important;
+  -webkit-text-fill-color: var(--pos-key-txt) !important;
+  font-weight: 900 !important;
+}
+html[data-theme] body #modalOpSales input.pos-ghost-default,
+html[data-theme] body #modalOpPurchase input.pos-ghost-default,
+html[data-theme] body #modalOpPurchase .pos-ghost-default,
+html[data-theme] body #modalOpPurchase .pos-ghost-default span,
+html[data-theme] body #modalOpSales input::placeholder,
+html[data-theme] body #modalOpPurchase input::placeholder {
+  color: var(--pos-key-txt) !important;
+  -webkit-text-fill-color: var(--pos-key-txt) !important;
+  opacity: 0.54 !important;
+  font-weight: 800 !important;
+}
+/* Sculpted 3D Save & Approve Keycap Across All 13 Themes */
+html[data-theme] body #modalOpSales #btnSaveOpSales,
+html[data-theme] body #modalOpPurchase #btnSaveOpPurchase {
+  border-radius: 14px !important;
+  border-width: 2px !important;
+  border-bottom-width: 4.5px !important;
+  border-style: solid !important;
+  background: linear-gradient(180deg, #10b981 0%, #047857 100%) !important;
+  border-color: #6ee7b7 !important;
+  border-bottom-color: #064e3b !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28), inset 0 1.8px 0 rgba(255, 255, 255, 0.42) !important;
+}
+html[data-theme="obsidian-gold"] body #modalOpSales #btnSaveOpSales,
+html[data-theme="obsidian-gold"] body #modalOpPurchase #btnSaveOpPurchase {
+  background: linear-gradient(180deg, #facc15 0%, #ca8a04 100%) !important;
+  border-color: #fef9c3 !important;
+  border-bottom-color: #854d0e !important;
+  color: #090702 !important;
+  -webkit-text-fill-color: #090702 !important;
+}
+html[data-theme] body #modalOpSales #btnSaveOpSales i,
+html[data-theme] body #modalOpSales #btnSaveOpSales span,
+html[data-theme] body #modalOpPurchase #btnSaveOpPurchase i,
+html[data-theme] body #modalOpPurchase #btnSaveOpPurchase span {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   15. v215 ATOMIC 1:1 DISSECTION LOCK — ZERO NESTED BOXES, SOFT OVAL GEOMETRY
+       & 100% LAPTOP-TO-PHONE VISUAL PARITY ACROSS ALL 13 THEMES
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* 15.1 Neutralize Touch-Only --ophth-btn-h (44px) Blowup Inside POS, Top Chrome & Bourse */
+html[data-theme] body :is(#modalOpSales, #modalOpPurchase, #modalOpFinance, #mgMobileTopChrome, #mgBourseCtrlModal, #mgMobileFxModal, #mgBiModal, #suiteQuickThemeDrawer) :is(button, .btn, [role="button"], input, select, textarea) {
+  min-height: 0 !important;
+}
+
+/* 15.2 Annihilate ALL Inner Squares / Borders Inside .sales-input-box (مربع داخل مستطيل) */
+html[data-theme] body :is(#modalOpSales, #modalOpPurchase, #modalOpFinance) .sales-input-box :is(input, select, textarea),
+html[data-theme][data-theme-mode="light"] body :is(#modalOpSales, #modalOpPurchase, #modalOpFinance) .sales-input-box :is(input, select, textarea),
+html[data-theme][data-theme-mode="dark"] body :is(#modalOpSales, #modalOpPurchase, #modalOpFinance) .sales-input-box :is(input, select, textarea) {
+  border: 0 !important;
+  border-width: 0 !important;
+  border-style: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border-radius: 0 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  padding-left: 2px !important;
+  padding-right: 2px !important;
+  margin: 0 !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+}
+
+/* 15.3 Remove All Extra Clutter Buttons, Duplicate Dates, Arrow Boxes & Inner Notes Square */
+html[data-theme] body :is(
+  #btnSalesLayoutToggle,
+  #btnPurLayoutToggle,
+  #salesBentoLiveStrip,
+  #purBentoLiveStrip,
+  #btnZoomSalesNotes,
+  #btnSalesCustMic,
+  #btnSalesWhMic,
+  #btnSalesCostCenterSearch,
+  #btnSalesItemMic,
+  #modalOpSales .pos-zone-1 .royal-modal-close-x,
+  #modalOpPurchase .pos-zone-1 .royal-modal-close-x,
+  #modalOpSales .sales-field-mic-btn,
+  #modalOpPurchase .sales-field-mic-btn,
+  #modalOpSales .mg-vf-mic-btn,
+  #modalOpPurchase .mg-vf-mic-btn,
+  #opSalesDateBox svg,
+  #opPurDateBox svg,
+  #opSalesInvoiceSwipeBox > button,
+  #opPurInvoiceSwipeBox > button
+) {
+  display: none !important;
+}
+
+html[data-theme] body :is(#salesInvoiceDate, #purInvoiceDate) {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-height: 0 !important;
+  max-height: 1px !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  clip-path: inset(50%) !important;
+  border: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  font-size: 0 !important;
+}
+html[data-theme] body :is(#salesInvoiceDate, #purInvoiceDate)::-webkit-datetime-edit,
+html[data-theme] body :is(#salesInvoiceDate, #purInvoiceDate)::-webkit-datetime-edit-fields-wrapper,
+html[data-theme] body :is(#salesInvoiceDate, #purInvoiceDate)::-webkit-calendar-picker-indicator,
+html[data-theme] body :is(#salesInvoiceDate, #purInvoiceDate)::-webkit-inner-spin-button {
+  display: none !important;
+  opacity: 0 !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* 15.4 Smooth Rounded Geometric Typography (Cairo / Tajawal + Tabular Numerals — Zero Blocky Monospace) */
+html[data-theme] body :is(#modalOpSales, #modalOpPurchase),
+html[data-theme] body :is(#modalOpSales, #modalOpPurchase) :is(div, span, h2, h3, label, input, select, textarea, button, .font-mono, .pos-thick-bold-num) {
+  font-family: 'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif !important;
+  font-variant-numeric: tabular-nums !important;
+  -webkit-text-stroke: 0 transparent !important;
+  text-shadow: none !important;
+  letter-spacing: 0 !important;
+}
+
+/* 15.5 Soft Oval Shell & Header Card Parity (Exact Match to Laptop Display Preview) */
+html[data-theme] body :is(#modalOpSales, #modalOpPurchase) .sales-shell-card {
+  background: var(--bento-canvas-bg) !important;
+  border-radius: 19px !important;
+  padding: 7px !important;
+  border: 2.2px solid var(--bento-card-bdr) !important;
+}
+html[data-theme] body :is(#modalOpSales, #modalOpPurchase) .sales-shell-card > * + * {
+  margin-top: 5.5px !important;
+}
+
+html[data-theme] body :is(#modalOpSales, #modalOpPurchase) .pos-zone-1.sales-header-bar {
+  background: var(--bento-hdr-bg) !important;
+  border: 2.5px solid var(--bento-hdr-bdr) !important;
+  border-radius: 15px !important;
+  padding: 5.5px 6.5px !important;
+}
+html[data-theme] body :is(#modalOpSales, #modalOpPurchase) .pos-zone-1.sales-header-bar > * + * {
+  margin-top: 4.5px !important;
+}
+html[data-theme] body :is(#modalOpSales, #modalOpPurchase) .pos-zone-1.sales-header-bar > div:first-child {
+  gap: 5px !important;
+}
+
+/* Row 1: [Mic 33x33] [مبيعات / مشتريات Wide Flex-1] [2,850 $ Compact Pill] [Calc 32x33] */
+html[data-theme] body :is(#btnSalesVoiceMic, #btnPurVoiceMic) {
+  width: 33px !important;
+  height: 33px !important;
+  min-width: 33px !important;
+  max-width: 33px !important;
+  flex: 0 0 33px !important;
+  border-radius: 10.5px !important;
+  padding: 0 !important;
+  border: 2px solid #facc15 !important;
+  border-bottom: 3.5px solid #a16207 !important;
+  background: linear-gradient(145deg, #1e3a8a 0%, #0f172a 100%) !important;
+  color: #fef08a !important;
+}
+html[data-theme] body :is(#btnSalesVoiceMic, #btnPurVoiceMic).is-listening {
+  background: linear-gradient(135deg, #e11d48 0%, #be123c 55%, #059669 100%) !important;
+  border-color: #fef08a !important;
+  color: #ffffff !important;
+  animation: posMicActiveGlow 1.25s ease-in-out infinite !important;
+}
+html[data-theme] body :is(#salesHeaderTitlePill, #purHeaderTitlePill) {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 33px !important;
+  border-radius: 10.5px !important;
+  padding: 0 10px !important;
+  border-width: 2px !important;
+  border-bottom-width: 3.4px !important;
+}
+html[data-theme] body :is(#salesHeaderTitlePill, #purHeaderTitlePill) h2 {
+  font-size: 17px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+}
+html[data-theme] body :is(#salesRateContainer, #purRateContainer) {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 33px !important;
+  border-radius: 10.5px !important;
+  padding: 0 6px !important;
+  gap: 4px !important;
+  background: var(--bento-field-bg) !important;
+  border: 2px solid var(--bento-card-bdr) !important;
+  box-shadow: none !important;
+}
+html[data-theme] body :is(#salesUsdRateDisplay, #purUsdRateDisplay) {
+  font-size: 12.5px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  color: var(--pos-key-txt) !important;
+  -webkit-text-fill-color: var(--pos-key-txt) !important;
+}
+html[data-theme] body :is(#btnSalesCurrencyToggle, #btnPurCurrencyToggle) {
+  width: auto !important;
+  min-width: 22px !important;
+  height: 20px !important;
+  padding: 0 5px !important;
+  border-radius: 5.5px !important;
+  border-width: 1px !important;
+  box-shadow: none !important;
+}
+html[data-theme] body :is(#salesCurrencySymbol, #purCurrencySymbol) {
+  font-size: 10px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+}
+html[data-theme] body #modalOpSales #btnSalesCalcToggle,
+html[data-theme] body #modalOpPurchase .pos-zone-1 button[onclick*="toggleCalculator"] {
+  width: 31px !important;
+  height: 33px !important;
+  min-width: 31px !important;
+  max-width: 31px !important;
+  flex: 0 0 31px !important;
+  border-radius: 10.5px !important;
+  padding: 0 !important;
+  background: var(--bento-field-bg) !important;
+  border: 1.9px solid var(--bento-card-bdr) !important;
+  color: var(--pos-key-txt) !important;
+  box-shadow: none !important;
+}
+
+/* Row 2: Clean Twin Oval Pills [ 2027-01-01 ] [ S-1 ] */
+html[data-theme] body :is(#opSalesDateBox, #opSalesInvoiceSwipeBox, #opPurDateBox, #opPurInvoiceSwipeBox) {
+  height: 28px !important;
+  min-height: 28px !important;
+  max-height: 28px !important;
+  border-radius: 9px !important;
+  padding: 0 6px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: var(--bento-field-bg) !important;
+  border: 1.9px solid var(--bento-card-bdr) !important;
+  box-shadow: none !important;
+}
+html[data-theme] body :is(#opSalesHeaderDatePill, #opPurHeaderDatePill) {
+  font-size: 12px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  color: var(--pos-key-txt) !important;
+  -webkit-text-fill-color: var(--pos-key-txt) !important;
+}
+html[data-theme] body :is(#opSalesInvoiceNoPill, #opPurchaseNoPill) {
+  font-size: 12.5px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+}
+
+/* 15.6 Bento Domain Cards & Uniform 4-Sided Oval Input Fields (37px Height, 11.5px Radius) */
+html[data-theme] body :is(#modalOpSales, #modalOpPurchase) :is(.pos-bento-group, .pos-bento-note-card, .pos-bento-actions-card) {
+  background: var(--bento-card-bg) !important;
+  border: 2.2px solid var(--bento-card-bdr) !important;
+  border-radius: 16px !important;
+  padding: 6px !important;
+}
+html[data-theme] body :is(#modalOpSales, #modalOpPurchase) .pos-bento-group > * + *,
+html[data-theme] body :is(#modalOpSales, #modalOpPurchase) #suiteSalesItemBox > * + *,
+html[data-theme] body :is(#modalOpSales, #modalOpPurchase) #suitePurItemBox > * + * {
+  margin-top: 5px !important;
+}
+html[data-invoice-layout="bento"] body :is(#modalOpSales, #modalOpPurchase) .pos-bento-domain-1 {
+  border-right: 5.5px solid #0284c7 !important;
+}
+html[data-invoice-layout="bento"] body :is(#modalOpSales, #modalOpPurchase) .pos-bento-domain-2 {
+  border-right: 5.5px solid #d97706 !important;
+}
+
+html[data-theme] body :is(#modalOpSales, #modalOpPurchase) .sales-input-box:not(.pos-field-total):not(.sales-unit-trigger) {
+  background: var(--bento-field-bg) !important;
+  border: 2px solid var(--bento-card-bdr) !important;
+  border-right: 2px solid var(--bento-card-bdr) !important;
+  border-radius: 11.5px !important;
+  height: 37px !important;
+  min-height: 37px !important;
+  max-height: 37px !important;
+  padding: 0 7px 0 4px !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+html[data-theme] body :is(#modalOpSales, #modalOpPurchase) .sales-input-box.pos-field-note {
+  height: 35px !important;
+  min-height: 35px !important;
+  max-height: 35px !important;
+  padding: 0 8px !important;
+}
+
+/* Unit 3D Oval Trigger */
+html[data-theme] body :is(#btnSalesUnitDropdownTrigger, #btnPurUnitDropdownTrigger) {
+  height: 37px !important;
+  min-height: 37px !important;
+  max-height: 37px !important;
+  border-radius: 11.5px !important;
+  padding: 0 6px 0 4px !important;
+  background: var(--pos-key-bg) !important;
+  border: 2px solid var(--pos-key-bdr) !important;
+  border-right: 2px solid var(--pos-key-bdr) !important;
+  border-bottom: 4px solid var(--pos-key-btm) !important;
+  color: var(--pos-key-txt) !important;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.22), inset 0 1.5px 0 rgba(255, 255, 255, 0.38) !important;
+}
+html[data-theme] body :is(#salesUnitDisplayLabel, #purUnitDisplayLabel) {
+  font-size: 12.8px !important;
+  font-weight: 900 !important;
+}
+
+/* Compact In-Field Quick Ledger Pill ("الأستاذ") & Far-Left Dropdown Chevron */
+html[data-theme] body :is(#modalOpSales, #modalOpPurchase) .sales-stmt-pill {
+  height: 21px !important;
+  min-height: 0 !important;
+  max-height: 21px !important;
+  padding: 0 7px !important;
+  border-radius: 999px !important;
+  font-size: 10px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+html[data-theme] body :is(#modalOpSales, #modalOpPurchase) .pos-dd-chev-btn {
+  width: 17px !important;
+  height: 17px !important;
+  min-width: 17px !important;
+  min-height: 0 !important;
+  max-height: 17px !important;
+  padding: 0 !important;
+  border-radius: 5px !important;
+  flex: 0 0 17px !important;
+}
+
+/* Add Item & Centered "إضافة • خصم • عتالة" Buttons */
+html[data-theme] body :is(#btnSalesAddItem, #btnToggleSalesExtras, #btnPurAddItem, #btnTogglePurExtras) {
+  height: 34px !important;
+  min-height: 0 !important;
+  max-height: 34px !important;
+  border-radius: 11.5px !important;
+  padding: 0 8px !important;
+  font-size: 11.6px !important;
+}
+
+/* 15.7 Sleek Compact Added-Item Cards (1:1 Match with Laptop Display Preview) */
+html[data-theme] body :is(#modalOpSales, #modalOpPurchase) .pos-added-item-card {
+  border-radius: 13px !important;
+  padding: 5.5px 8.5px !important;
+  border-width: 2px !important;
+  border-right-width: 6px !important;
+}
+
+/* 15.8 Independent High-Contrast Net Total Card [الصافي .... 8,990,000 ج.س] */
+html[data-theme] body :is(#modalOpSales, #modalOpPurchase) .sales-input-box.pos-field-total {
+  height: 42px !important;
+  min-height: 42px !important;
+  max-height: 42px !important;
+  border-radius: 15px !important;
+  border: 3px solid var(--pos-net-distinct-bdr) !important;
+  border-right: 3px solid var(--pos-net-distinct-bdr) !important;
+  padding: 0 10px !important;
+  background: var(--pos-net-distinct-bg) !important;
+}
+html[data-theme] body :is(#salesTotalInput, #purTotalInput) {
+  font-size: 20px !important;
+  font-weight: 900 !important;
+  text-align: left !important;
+}
+
+/* 15.9 Compact 9-Button 3D Bottom Dock */
+html[data-theme] body :is(#salesBottomActionsGrid, #purBottomActionsGrid) {
+  padding: 6px !important;
+}
+html[data-theme] body :is(#salesBottomActionsGrid, #purBottomActionsGrid) > * + * {
+  margin-top: 4.5px !important;
+}
+html[data-theme] body :is(#btnSaveOpSales, #btnSaveOpPurchase) {
+  height: 38px !important;
+  min-height: 0 !important;
+  max-height: 38px !important;
+  border-radius: 12px !important;
+  padding: 0 10px !important;
+  font-size: 13px !important;
+}
+html[data-theme] body :is(#modalOpSales, #modalOpPurchase) .sales-act-btn {
+  height: 33px !important;
+  min-height: 0 !important;
+  max-height: 33px !important;
+  border-radius: 11px !important;
+  padding: 0 4px !important;
+  font-size: 11.2px !important;
+}
+html[data-theme] body :is(#btnCustStatementDirect, #btnSuppStatementDirect) {
+  font-size: 10.4px !important;
+}
+
 
 
 

@@ -186,14 +186,15 @@
     if (document.getElementById('mgMobBourseCss')) return;
     const s = document.createElement('style'); s.id = 'mgMobBourseCss';
     s.textContent = `
-      #mgMobileBourseWrap{width:100%;display:flex;flex-direction:column;gap:0;padding:0;margin:0;font-family:Cairo,Tajawal,sans-serif;font-size:16px;font-weight:900;direction:rtl;overflow:hidden;position:relative;z-index:25;flex-shrink:0}
-      #mgMobileBourseWrap .mb-strip{width:100%;display:flex;align-items:center;overflow:hidden;white-space:nowrap;padding:0;height:32px;min-height:32px;line-height:1.15;margin:0;cursor:pointer;direction:ltr}
+      #mgMobileBourseWrap{width:100%;display:flex;flex-direction:column;gap:0;padding:0;margin:0;font-family:'Cairo','Tajawal',system-ui,sans-serif;font-size:12.5px;font-weight:900;direction:rtl;overflow:hidden;position:relative;z-index:25;flex-shrink:0;font-variant-numeric:tabular-nums}
+      #mgMobileBourseWrap .mb-strip{width:100%;display:flex;align-items:center;overflow:hidden;white-space:nowrap;padding:0;height:32px;min-height:32px;max-height:32px;line-height:1;margin:0;cursor:pointer;direction:ltr}
       #mgMobileBourseWrap .mb-strip-red{background:linear-gradient(90deg,#450a0a,#7f1d1d,#450a0a);color:#fee2e2;border-bottom:1px solid rgba(248,113,113,.45)}
       #mgMobileBourseWrap .mb-strip-green{background:linear-gradient(90deg,#022c22,#065f46,#022c22);color:#d1fae5;border-bottom:1px solid rgba(52,211,153,.5)}
       #mgMobileBourseWrap .mb-run{display:flex;align-items:center;width:max-content;will-change:transform;animation:mgBourseLoop var(--mb-dur,20s) linear infinite !important}
       #mgMobileBourseWrap .mb-seq{display:inline-flex;align-items:center;gap:10px;padding-inline:8px;flex-shrink:0}
       #mgMobileBourseWrap .mb-strip:hover .mb-run,#mgMobileBourseWrap .mb-strip:active .mb-run{animation-play-state:paused !important}
-      #mgMobileBourseWrap .mb-item{display:inline-flex;align-items:center;gap:5px;direction:rtl;flex-shrink:0;background:rgba(0,0,0,.28);padding:0 10px;height:26px;border-radius:999px;border:1.2px solid rgba(255,255,255,.36);text-decoration:none;color:inherit;line-height:1.15}
+      #mgMobileBourseWrap .mb-item{display:inline-flex;align-items:center;gap:5px;direction:rtl;flex-shrink:0;background:rgba(0,0,0,.28);padding:0 10px;height:24px;min-height:0!important;max-height:24px;border-radius:999px;border:1.2px solid rgba(255,255,255,.36);text-decoration:none;color:inherit;font-size:12.2px!important;line-height:1!important;white-space:nowrap}
+      #mgBourseCtrlModal button,#mgBourseCtrlModal input,#mgBourseCtrlModal textarea,#mgMobileFxModal button,#mgMobileFxModal input{min-height:0!important;font-family:'Cairo','Tajawal',system-ui,sans-serif;font-variant-numeric:tabular-nums}
       #mgMobileBourseToggleMini{position:fixed;bottom:62px;left:10px;z-index:45;padding:5px 9px;border-radius:16px;background:linear-gradient(135deg,#0f172a,#1e293b);color:#ffffff;border:2px solid #38bdf8;font-size:11px;font-weight:900;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer;display:none;align-items:center;gap:6px}
       #mgMobileBourseToggleMini .mb-cnt-req{background:#dc2626;color:#fff;min-width:19px;height:19px;padding:0 4px;border-radius:999px;font-size:10px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid #fff}
       #mgMobileBourseToggleMini .mb-cnt-off{background:#059669;color:#fff;min-width:19px;height:19px;padding:0 4px;border-radius:999px;font-size:10px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid #fff}
@@ -360,19 +361,18 @@
       </div>`;
     };
     const mkCtrl = (kind, label, color, enabled, lvl) => `
-      <div style="padding:8px 10px;border-radius:12px;border:1.5px solid ${color};background:var(--ml-surface-2,#15213a);display:grid;gap:6px">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-          <b style="font-size:12px">${label}</b>
-          <button type="button" onclick="window.MgMobileGovBourse2027.toggleStrip('${kind}')" style="padding:4px 10px;border-radius:999px;border:none;background:${enabled?color:'#475569'};color:#fff;font-weight:900;font-size:11px;cursor:pointer">${enabled ? '✅ تشغيل (ON)' : '⛔ إيقاف (OFF)'}</button>
-        </div>
-        <div style="display:flex;align-items:center;gap:6px">
-          <span style="font-size:11px;font-weight:900;opacity:.85">⚡ السرعة:</span>
-          <button type="button" onclick="window.MgMobileGovBourse2027.stepStripSpeed('${kind}',-1)" style="width:28px;height:26px;border-radius:8px;border:none;background:#334155;color:#fff;font-weight:900;font-size:14px;cursor:pointer">−</button>
-          <span style="min-width:44px;text-align:center;font-weight:900;font-size:12px;font-family:monospace">${lvl} / 10</span>
-          <button type="button" onclick="window.MgMobileGovBourse2027.stepStripSpeed('${kind}',1)" style="width:28px;height:26px;border-radius:8px;border:none;background:#334155;color:#fff;font-weight:900;font-size:14px;cursor:pointer">+</button>
-          <div style="display:flex;gap:2px;flex:1;justify-content:flex-end;flex-wrap:wrap">
-            ${[1,2,3,4,5,6,7,8,9,10].map(n => `<button type="button" onclick="window.MgMobileGovBourse2027.setStripSpeed('${kind}',${n})" style="width:20px;height:22px;border-radius:6px;border:none;background:${lvl===n?color:'#1e293b'};color:#fff;font-weight:900;font-size:10px;cursor:pointer">${n}</button>`).join('')}
+      <div style="padding:8px 10px;border-radius:13px;border:1.8px solid ${color};background:var(--ml-surface-2,#15213a);display:grid;gap:6px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+          <b style="font-size:12px;line-height:1.2">${label}</b>
+          <div style="display:flex;align-items:center;gap:5px">
+            <button type="button" onclick="window.MgMobileGovBourse2027.stepStripSpeed('${kind}',-1)" style="width:26px;height:24px;min-height:0!important;padding:0!important;border-radius:7px;border:1px solid rgba(255,255,255,.22);background:#334155;color:#fff;font-weight:900;font-size:13px;line-height:1;cursor:pointer">−</button>
+            <span style="min-width:42px;text-align:center;font-weight:900;font-size:11.5px;line-height:1">${lvl} / 10</span>
+            <button type="button" onclick="window.MgMobileGovBourse2027.stepStripSpeed('${kind}',1)" style="width:26px;height:24px;min-height:0!important;padding:0!important;border-radius:7px;border:1px solid rgba(255,255,255,.22);background:#334155;color:#fff;font-weight:900;font-size:13px;line-height:1;cursor:pointer">+</button>
+            <button type="button" onclick="window.MgMobileGovBourse2027.toggleStrip('${kind}')" style="height:24px;min-height:0!important;padding:0 9px!important;border-radius:999px;border:none;background:${enabled?color:'#475569'};color:#fff;font-weight:900;font-size:10.5px;line-height:1;cursor:pointer">${enabled ? '✅ تشغيل' : '⛔ إيقاف'}</button>
           </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;width:100%">
+          ${[1,2,3,4,5,6,7,8,9,10].map(n => `<button type="button" onclick="window.MgMobileGovBourse2027.setStripSpeed('${kind}',${n})" style="width:100%;height:23px;min-height:0!important;padding:0!important;border-radius:6px;border:1px solid ${lvl===n?'#fef08a':'rgba(148,163,184,.28)'};background:${lvl===n?color:'#1e293b'};color:#fff;font-weight:900;font-size:10.5px;line-height:1;cursor:pointer">${n}</button>`).join('')}
         </div>
       </div>`;
     const addFormHtml = st.showAddForm ? `

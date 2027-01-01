@@ -226,13 +226,11 @@ jobs:
           # Remove old single-tenant config if exists
           rm -f /etc/nginx/sites-available/www-c-elsajana-redirect /etc/nginx/sites-enabled/www-c-elsajana-redirect 2>/dev/null || true
 
-          # Protect internal PHP helper libraries & prevent 30-day HTTP caching of sw.js / manifest.json on Nginx
+          # Protect internal PHP helper libraries & route /sw.js dynamically through zero-cache sw-live.php on Nginx
           mkdir -p /etc/nginx/snippets
           cat > /etc/nginx/snippets/magaees-api-deny.conf << 'NGINX_DENY'
           location = /sw.js {
-              add_header Cache-Control "no-store, no-cache, must-revalidate, max-age=0" always;
-              expires -1;
-              try_files $uri =404;
+              rewrite ^/sw\.js$ /sw-live.php last;
           }
           location = /manifest.json {
               add_header Cache-Control "no-store, no-cache, must-revalidate, max-age=0" always;
@@ -244,14 +242,34 @@ jobs:
               return 403;
           }
           NGINX_DENY
-          for vf in /etc/nginx/sites-enabled/*; do
-            if [ -f "$vf" ] && (grep -q "elsajana\.com" "$vf" || grep -q "/var/www/magaees" "$vf") && ! grep -q "magaees-api-deny.conf" "$vf"; then
-              cp "$vf" "${vf}.bak_deny"
-              sed -i '/location ~ \\\.php/i \    include /etc/nginx/snippets/magaees-api-deny.conf;' "$vf"
-              nginx -t 2>/dev/null || mv "${vf}.bak_deny" "$vf"
-              rm -f "${vf}.bak_deny"
-            fi
-          done
+          python3 - << 'PY_NGINX_PATCH' || true
+          import glob, os, re, shutil, subprocess
+          candidates = set()
+          for pat in ('/etc/nginx/sites-enabled/*', '/etc/nginx/sites-available/*', '/etc/nginx/conf.d/*.conf'):
+              for p in glob.glob(pat):
+                  rp = os.path.realpath(p)
+                  if os.path.isfile(rp) and not rp.endswith('magaiees.elsajana.com.conf') and not rp.endswith('www-all-elsajana-redirect'):
+                      candidates.add(rp)
+          inc_line = '    include /etc/nginx/snippets/magaees-api-deny.conf;\n'
+          for vf in sorted(candidates):
+              try:
+                  txt = open(vf, 'r', encoding='utf-8', errors='ignore').read()
+              except Exception:
+                  continue
+              if ('/var/www/magaees' not in txt and 'elsajana.com' not in txt) or 'magaees-api-deny.conf' in txt:
+                  continue
+              m = re.search(r'(?m)^[ \t]*location[ \t]+~[^\n]*php', txt)
+              if not m:
+                  continue
+              bak = vf + '.bak_v215'
+              shutil.copy2(vf, bak)
+              patched = txt[:m.start()] + inc_line + txt[m.start():]
+              open(vf, 'w', encoding='utf-8').write(patched)
+              if subprocess.call(['nginx', '-t']) != 0:
+                  shutil.move(bak, vf)
+              else:
+                  os.remove(bak)
+          PY_NGINX_PATCH
 
           nginx -t && (systemctl is-active --quiet nginx && systemctl reload nginx || systemctl start nginx)
           systemctl is-active --quiet nginx || systemctl restart nginx
@@ -260,5 +278,12 @@ jobs:
               systemctl is-active --quiet "$svc" || systemctl start "$svc" || true
             fi
           done
+          # Purge Cloudflare CDN edge cache automatically if token has cache_purge scope
+          if [ -n "${{ secrets.CLOUDFLARE_API_TOKEN }}" ]; then
+            CF_ZID=$(curl -sS -H "Authorization: Bearer ${{ secrets.CLOUDFLARE_API_TOKEN }}" -H "Content-Type: application/json" "https://api.cloudflare.com/client/v4/zones?name=elsajana.com" | python3 -c "import sys,json; d=json.load(sys.stdin); print((d.get('result') or [{}])[0].get('id',''))" 2>/dev/null || true)
+            if [ -n "$CF_ZID" ]; then
+              curl -sS -X POST "https://api.cloudflare.com/client/v4/zones/${CF_ZID}/purge_cache" -H "Authorization: Bearer ${{ secrets.CLOUDFLARE_API_TOKEN }}" -H "Content-Type: application/json" --data '{"purge_everything":true}' >/dev/null 2>&1 || true
+            fi
+          fi
           systemctl is-active nginx
           curl -skI --max-time 8 http://127.0.0.1/ | head -n 5 || true
