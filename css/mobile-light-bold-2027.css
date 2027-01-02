@@ -600,7 +600,7 @@ nav.app-bottom-nav { height: 58px !important; min-height: 58px !important; paddi
 nav.app-bottom-nav .bottom-dock-tab { gap: 2px !important; padding: 2px 0 !important; }
 nav.app-bottom-nav .dock-tab-emblem { width: 26px !important; height: 26px !important; }
 nav.app-bottom-nav .dock-tab-label { font-size: 0.66rem !important; font-weight: 900 !important; line-height: 1.15 !important; }
-main.app-main-content { padding-top: 6px !important; padding-bottom: 66px !important; }
+main.app-main-content { padding-top: 3px !important; padding-bottom: 66px !important; }
 html[data-theme="midnight-executive"] body,html[data-theme="midnight-executive"] .mobile-app-wrapper{background:#04091A!important;color:#f8fafc!important}
 html[data-theme="midnight-executive"] .glass-base,html[data-theme="midnight-executive"] .glass-card-interactive,html[data-theme="midnight-executive"] .op-btn{background:#0b152c!important;border-color:#1e3a6d!important}
 html[data-theme="obsidian-charcoal"] body,html[data-theme="obsidian-charcoal"] .mobile-app-wrapper{background:#000000!important;color:#ffffff!important}
@@ -3116,13 +3116,24 @@ html[data-theme] body header.app-main-header {
   border-bottom: 2px solid var(--bento-hdr-bdr, var(--bento-card-bdr)) !important;
   padding-left: max(env(safe-area-inset-left, 0px), 8px) !important;
   padding-right: max(env(safe-area-inset-right, 0px), 8px) !important;
-  padding-top: calc(env(safe-area-inset-top, 0px) + 6px) !important;
-  padding-bottom: 7px !important;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 5px) !important;
+  padding-bottom: 4px !important;
 }
 html[data-theme] body main.app-main-content {
   padding-left: max(env(safe-area-inset-left, 0px), 8px) !important;
   padding-right: max(env(safe-area-inset-right, 0px), 8px) !important;
-  padding-top: 8px !important;
+  padding-top: 3px !important;
+}
+/* v235 Tight Zero-Waste Gap Between Bourse Strip & First Row (المختصر / الكل) */
+html[data-theme] body #pageDashboard > #sectionOperations,
+html body #pageDashboard > #sectionOperations {
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+}
+html[data-theme] body #opCategoryTabs,
+html body #opCategoryTabs {
+  margin-top: 0 !important;
+  padding-top: 0 !important;
 }
 html[data-theme] body nav.app-bottom-nav {
   background: var(--bento-card-bg) !important;

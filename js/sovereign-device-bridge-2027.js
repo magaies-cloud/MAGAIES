@@ -379,7 +379,7 @@
     if (!root || !root.classList.contains('mg-dom-enabled')) return;
     const c = cfg || resolveMobileVisualConfig(true);
     const bFont = c.fontStack;
-    const bPx = (16 * (c.scalePct / 100)).toFixed(1) + 'px';
+    const bPx = (17 * (c.scalePct / 100)).toFixed(1) + 'px';
     const savedBrkTheme = localStorage.getItem('magaiees_bourse_royal_theme_v1') || 'imperial_emerald_ruby';
     root.setAttribute('data-bourse-theme', savedBrkTheme);
 
@@ -394,12 +394,13 @@
         pill.style.setProperty('background', 'var(--mg-brk-pill-bg, rgba(0,0,0,0.28))', 'important');
         pill.style.setProperty('border', '1.2px solid var(--mg-brk-pill-bdr, rgba(255,255,255,0.36))', 'important');
         pill.style.setProperty('border-radius', '999px', 'important');
-        pill.style.setProperty('height', '26px', 'important');
-        pill.style.setProperty('padding', '0 10px', 'important');
+        pill.style.setProperty('height', '28px', 'important');
+        pill.style.setProperty('padding', '0 11px', 'important');
         pill.style.setProperty('gap', '5px', 'important');
         pill.style.setProperty('font-family', bFont, 'important');
         pill.style.setProperty('font-size', bPx, 'important');
         pill.style.setProperty('font-weight', '900', 'important');
+        pill.style.setProperty('-webkit-text-stroke', '0.25px currentColor', 'important');
         pill.style.setProperty('line-height', '1.15', 'important');
         pill.style.setProperty('word-spacing', 'normal', 'important');
         pill.style.setProperty('color', txtVar, 'important');

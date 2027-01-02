@@ -145,7 +145,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
     <link rel="icon" type="image/x-icon" href="assets/logo_obsidian_24k.ico?v=2027_24k_v13">
     <link rel="shortcut icon" href="assets/logo_obsidian_24k.ico?v=2027_24k_v13">
     <meta name="theme-color" content="#000000">
-    <script src="js/saytara-auto-install-2027.js?v=2027_01_01_v234" defer></script>
+    <script src="js/saytara-auto-install-2027.js?v=2027_01_01_v235" defer></script>
     <link rel="stylesheet" href="css/all.min.css?v=2027">
     <style>
         *, *::before, *::after {
@@ -1740,7 +1740,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
         (function() {
             try {
                 if ('serviceWorker' in navigator && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-                    (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v234', { scope: './', updateViaCache: 'none' })).then(r => { try { r.update(); } catch(_) {} }).catch(()=>{});
+                    (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v235', { scope: './', updateViaCache: 'none' })).then(r => { try { r.update(); } catch(_) {} }).catch(()=>{});
                 }
                 if (!localStorage.getItem('saytara_sw_flush_v109')) {
                     localStorage.setItem('saytara_sw_flush_v109', '1');

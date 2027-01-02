@@ -33,7 +33,7 @@
     const ICON_512 = 'assets/logo_obsidian_24k.png?v=2027_24k_v13';
     const ICON_ICO = 'assets/logo_obsidian_24k.ico?v=2027_24k_v13';
     const MANIFEST_URL = 'manifest-live.php?v=2027_24k_v13';
-    const SW_URL = './sw-live.php?v=2027_01_01_v234';
+    const SW_URL = './sw-live.php?v=2027_01_01_v235';
     const INSTALLED_KEY = 'saytara_pwa_installed_v5';
     const DISMISS_SESSION_KEY = 'saytara_install_dismissed_session';
     const LOCAL_DESK_KEY = 'saytara_local_desk_ico_v3';
