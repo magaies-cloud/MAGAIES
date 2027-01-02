@@ -459,13 +459,13 @@
             stepsHtml = `
                 <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:10px;">
                     <span style="width:26px;height:26px;border-radius:50%;background:#10b981;color:#fff;font-weight:900;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">1</span>
-                    <span><b>الأسرع بدون أي ملفات:</b> اضغط أيقونة التثبيت <b>(🖥️↓)</b> في طرف شريط العنوان أعلى المتصفح ← ثم <b>«تثبيت / Install»</b> لتنزل أيقونة 24K مباشرةً على سطح المكتب.</span>
+                    <span><b>أسرع حل بدون تنزيل ملفات ولا تحذير Keep:</b> المتصفح مسجل لديه نسخة قديمة؛ افتح تبويباً جديداً والصق <b dir="ltr" style="color:#fde047;">${appsUrl}</b> ← بجانب <b>السيطرة</b> اضغط <b>(⋮)</b> واختر <b>«إلغاء التثبيت»</b> (أو <b>«إنشاء اختصار على سطح المكتب»</b>) ← ثم حدّث هذه الصفحة فيعمل زر <b>«⚡ تثبيت فوري»</b> مباشرة!</span>
                 </div>
+                <button type="button" id="saytara-copy-apps-url-btn" style="width:100%;margin-bottom:10px;padding:8px 10px;border-radius:10px;border:1.5px solid #fde047;background:rgba(251,191,36,0.18);color:#fef08a;font-family:inherit;font-size:12.4px;font-weight:900;cursor:pointer;">📋 نسخ ${appsUrl} (الصقه في تبويب جديد واضغط Enter)</button>
                 <div style="display:flex;align-items:flex-start;gap:10px;">
                     <span style="width:26px;height:26px;border-radius:50%;background:#f59e0b;color:#020617;font-weight:900;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">2</span>
-                    <span>إذا كانت نسخة قديمة مسجلة في المتصفح ولا تظهر أيقونة الشريط: افتح <b dir="ltr" style="color:#fde047;">${appsUrl}</b> واحذف النسخة القديمة أو اختر <b>إنشاء اختصار على سطح المكتب</b> — أو اضغط زر المثبّت الذكي أدناه.</span>
-                </div>
-                <button type="button" id="saytara-copy-apps-url-btn" style="width:100%;margin-top:9px;padding:7px 10px;border-radius:10px;border:1px solid rgba(251,191,36,0.45);background:rgba(251,191,36,0.12);color:#fef08a;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;">📋 نسخ رابط ${appsUrl} لإدارة التطبيقات المثبتة</button>`;
+                    <span><b>البديل المباشر (مثبّت 24K):</b> اضغط الزر الذهبي أدناه ← إذا ظهر <b>Keep / الاحتفاظ</b> اضغط <b>Keep</b> ← ثم <b>اضغط على الملف المُنزَّل مرة واحدة</b> من شريط التنزيلات بالأعلى فتنزل الأيقونة فوراً وتفتح!</span>
+                </div>`;
         } else {
             stepsHtml = `
                 <div style="display:flex;align-items:flex-start;gap:10px;">
@@ -744,36 +744,31 @@
         try { alreadyInstalled = localStorage.getItem(INSTALLED_KEY) === '1'; } catch (_) {}
         if (alreadyInstalled && !getActiveDeferredPrompt()) return;
 
-        // 3. On Chrome/Edge Desktop: show the first-open bar STRICTLY when Chromium confirms the app is NOT installed
-        //    (via beforeinstallprompt) — so once installed on Desktop, reopening the link NEVER shows the bar again,
-        //    and if the user later uninstalls the icon, beforeinstallprompt automatically fires and re-shows it!
+        // 3. On Chrome/Edge Desktop:
+        //    - If Chromium fires beforeinstallprompt -> show instantly (60ms) with native 0-download "⚡ تثبيت فوري" button!
+        //    - If user already confirmed installation on this version (INSTALLED_KEY === '1') -> stay 100% hidden (step 2 above).
+        //    - If INSTALLED_KEY is NOT set yet and beforeinstallprompt did not fire within 1.8s (e.g. an older v10 app is stuck
+        //      in edge://apps while the Desktop shortcut was deleted) -> STILL show the recovery/install bar so the user
+        //      is never stranded with neither a Desktop icon nor an install bar!
         if (isChromiumDesktop && !isLocalhost) {
-            if (typeof navigator.getInstalledRelatedApps === 'function') {
-                navigator.getInstalledRelatedApps().then(function (apps) {
-                    if (Array.isArray(apps) && apps.length > 0) {
-                        promptResolved = true;
-                        try {
-                            localStorage.setItem(INSTALLED_KEY, '1');
-                            localStorage.setItem('magaiees_pwa_installed', '1');
-                        } catch (_) {}
-                        removeInstallBar();
-                        return;
-                    }
-                    if (getActiveDeferredPrompt() && !isStandalone && !promptResolved) {
-                        renderFirstOpenInstallBar();
-                    }
-                }).catch(function () {
-                    if (getActiveDeferredPrompt() && !isStandalone && !promptResolved) {
-                        renderFirstOpenInstallBar();
-                    }
-                });
-                return;
-            }
             if (getActiveDeferredPrompt()) {
                 setTimeout(function () {
                     if (!isStandalone && !promptResolved) renderFirstOpenInstallBar();
                 }, 60);
+                return;
             }
+            let shownFallback = false;
+            const showFallbackOnce = function () {
+                if (shownFallback || isStandalone || promptResolved) return;
+                shownFallback = true;
+                renderFirstOpenInstallBar();
+            };
+            if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {
+                navigator.serviceWorker.ready.then(function () {
+                    setTimeout(showFallbackOnce, 850);
+                }).catch(function () {});
+            }
+            setTimeout(showFallbackOnce, 2000);
             return;
         }
 
@@ -786,7 +781,7 @@
         }
         setTimeout(function () {
             if (!isStandalone && !promptResolved) renderFirstOpenInstallBar();
-        }, isMobile ? 1200 : 2200);
+        }, isMobile ? 1200 : 2000);
     }
 
     if (document.readyState === 'loading') {

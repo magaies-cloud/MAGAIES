@@ -145,7 +145,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
     <link rel="icon" type="image/x-icon" href="assets/logo_obsidian_24k.ico?v=2027_24k_v13">
     <link rel="shortcut icon" href="assets/logo_obsidian_24k.ico?v=2027_24k_v13">
     <meta name="theme-color" content="#000000">
-    <script src="js/saytara-auto-install-2027.js?v=2027_01_01_v231b" defer></script>
+    <script src="js/saytara-auto-install-2027.js?v=2027_01_01_v231c" defer></script>
     <link rel="stylesheet" href="css/all.min.css?v=2027">
     <style>
         *, *::before, *::after {
