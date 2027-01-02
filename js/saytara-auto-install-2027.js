@@ -744,27 +744,49 @@
         try { alreadyInstalled = localStorage.getItem(INSTALLED_KEY) === '1'; } catch (_) {}
         if (alreadyInstalled && !getActiveDeferredPrompt()) return;
 
-        // 3. Instant render (60ms) when native prompt is already armed; otherwise wait cleanly for SW ready (max 3.2s on Chromium Desktop) so native 1-click prompt wins over fallback
+        // 3. On Chrome/Edge Desktop: show the first-open bar STRICTLY when Chromium confirms the app is NOT installed
+        //    (via beforeinstallprompt) — so once installed on Desktop, reopening the link NEVER shows the bar again,
+        //    and if the user later uninstalls the icon, beforeinstallprompt automatically fires and re-shows it!
+        if (isChromiumDesktop && !isLocalhost) {
+            if (typeof navigator.getInstalledRelatedApps === 'function') {
+                navigator.getInstalledRelatedApps().then(function (apps) {
+                    if (Array.isArray(apps) && apps.length > 0) {
+                        promptResolved = true;
+                        try {
+                            localStorage.setItem(INSTALLED_KEY, '1');
+                            localStorage.setItem('magaiees_pwa_installed', '1');
+                        } catch (_) {}
+                        removeInstallBar();
+                        return;
+                    }
+                    if (getActiveDeferredPrompt() && !isStandalone && !promptResolved) {
+                        renderFirstOpenInstallBar();
+                    }
+                }).catch(function () {
+                    if (getActiveDeferredPrompt() && !isStandalone && !promptResolved) {
+                        renderFirstOpenInstallBar();
+                    }
+                });
+                return;
+            }
+            if (getActiveDeferredPrompt()) {
+                setTimeout(function () {
+                    if (!isStandalone && !promptResolved) renderFirstOpenInstallBar();
+                }, 60);
+            }
+            return;
+        }
+
+        // 4. Mobile (iOS / Android) & non-Chromium Desktop (Firefox/Safari): show first-open bar once until installed
         if (getActiveDeferredPrompt() || isIOS || isInAppBrowser) {
             setTimeout(function () {
                 if (!isStandalone && !promptResolved) renderFirstOpenInstallBar();
             }, 60);
             return;
         }
-
-        let barShown = false;
-        const showOnce = function () {
-            if (barShown || isStandalone || promptResolved) return;
-            barShown = true;
-            renderFirstOpenInstallBar();
-        };
-
-        if (isChromiumDesktop && 'serviceWorker' in navigator && navigator.serviceWorker.ready) {
-            navigator.serviceWorker.ready.then(function () {
-                setTimeout(showOnce, 750);
-            }).catch(function () {});
-        }
-        setTimeout(showOnce, isMobile ? 1200 : 3200);
+        setTimeout(function () {
+            if (!isStandalone && !promptResolved) renderFirstOpenInstallBar();
+        }, isMobile ? 1200 : 2200);
     }
 
     if (document.readyState === 'loading') {
