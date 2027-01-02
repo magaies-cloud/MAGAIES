@@ -350,6 +350,57 @@ if (!function_exists('agEnsureTables')) {
             ], JSON_UNESCAPED_UNICODE);
             exit;
         }
+
+        // ── Wave-2 Unified Server-Side Governance Chokepoint (applies automatically to all 20 Mobile Engines) ──
+        // 1) Server-side RBAC guard on destructive delete/void actions for read-only/viewer roles
+        $sessRole = strtolower(trim((string)($_SESSION['user']['role'] ?? $_SESSION['role'] ?? $_SESSION['mg_role'] ?? '')));
+        if ($opType === 'delete_void' && in_array($sessRole, ['viewer', 'readonly', 'read_only', 'guest', 'auditor'], true)) {
+            http_response_code(403);
+            echo json_encode([
+                'success' => false,
+                'code' => 'RBAC_DELETE_FORBIDDEN',
+                'error' => '🚫 صلاحيات حسابك (عرض فقط) لا تسمح بالحذف أو الإلغاء — يلزم اعتماد المدير'
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        // 2) Unified Fiscal Period Lock + Forensic Audit across all 20 Mobile Engines
+        if (!function_exists('assertFiscalPeriodOpen') && is_file(__DIR__ . '/erp_governance_lib.php')) {
+            @require_once __DIR__ . '/erp_governance_lib.php';
+        }
+        $rawIn = isset($GLOBALS['rawBody']) && is_string($GLOBALS['rawBody']) ? $GLOBALS['rawBody'] : '';
+        $bodyArr = (isset($GLOBALS['jsonBody']) && is_array($GLOBALS['jsonBody']))
+            ? $GLOBALS['jsonBody']
+            : (($rawIn !== '' ? (json_decode($rawIn, true) ?: []) : $_POST));
+        if (is_array($bodyArr) && function_exists('assertFiscalPeriodOpen')) {
+            foreach (['date', 'doc_date', 'invoice_date', 'voucher_date', 'tx_date', 'expense_date', 'entry_date'] as $dk) {
+                if (!empty($bodyArr[$dk]) && preg_match('/^\d{4}-\d{2}-\d{2}/', (string)$bodyArr[$dk])) {
+                    try {
+                        assertFiscalPeriodOpen($pdo, (int)$tid, substr((string)$bodyArr[$dk], 0, 10));
+                    } catch (Throwable $eFpEng) {
+                        http_response_code(423);
+                        echo json_encode([
+                            'success' => false,
+                            'code' => 'FISCAL_PERIOD_LOCKED',
+                            'error' => $eFpEng->getMessage()
+                        ], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    break;
+                }
+            }
+        }
+        if (function_exists('logForensicAudit')) {
+            try {
+                $modScript = basename((string)($_SERVER['SCRIPT_NAME'] ?? 'mobile_engine'));
+                $actorNm = (string)($_SESSION['user']['username'] ?? $_SESSION['username'] ?? ($uid > 0 ? ('user#' . $uid) : 'mobile_engine'));
+                logForensicAudit($pdo, (int)$tid, $actorNm, 'ENGINE_' . strtoupper($act), $modScript, (string)($bodyArr['id'] ?? $bodyArr['doc_no'] ?? $bodyArr['ref'] ?? $act), null, [
+                    'opType' => $opType,
+                    'date' => is_array($bodyArr) ? ($bodyArr['date'] ?? $bodyArr['doc_date'] ?? null) : null,
+                    'amount' => is_array($bodyArr) ? ($bodyArr['amount'] ?? $bodyArr['total'] ?? null) : null
+                ]);
+            } catch (Throwable $eAudEng) {}
+        }
         return true;
     }
 

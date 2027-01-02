@@ -58,6 +58,9 @@ function __mgRunLiveParityAudit(string $rootDir): array {
     $swSrc     = $read('sw.js');
     $swLiveSrc = $read('sw-live.php');
     $hdrJsSrc  = $read('js/header-core-early-2027.js');
+    $agCoreSrc = $read('api/atomic_governance_core.php');
+    $govJsSrc  = $read('js/mobile-governance-parity-2027.js');
+    $msHtmlSrc = $read('mobile-suite.html');
 
     $add('wa_desktop_mobile_mirror', 'إشعارات الواتساب للمبيعات/المشتريات/السندات/التسليم في mirror_sync',
         strpos($apiIdxSrc, 'dispatchSovereignTransactionWhatsApp') !== false
@@ -90,6 +93,23 @@ function __mgRunLiveParityAudit(string $rootDir): array {
     $add('sw_version_parity', 'تطابق إصدار Service Worker بين اللابتوب والجوال والخادم',
         $vSw !== '' && $vSw === $vSwL && $vSw === $vHdr,
         "sw=v{$vSw}, sw-live=v{$vSwL}, desktop=v{$vHdr}");
+
+    $add('wave2_20_engines_chokepoint', 'بوابة الحوكمة الخادمية الموحدة لجميع المحركات الجوالية الـ 20',
+        strpos($agCoreSrc, 'RBAC_DELETE_FORBIDDEN') !== false
+        && strpos($agCoreSrc, 'assertFiscalPeriodOpen') !== false
+        && strpos($agCoreSrc, 'logForensicAudit') !== false,
+        'atomic_governance_core chokepoint active');
+
+    $add('wave2_mobile_governance_bridge', 'جسر الصلاحيات واعتماد المدير وقواعد alarm والتعميمات وقفل المستند',
+        strpos($govJsSrc, 'window.MagaieesPermissions') !== false
+        && strpos($govJsSrc, 'requestManagerApproval') !== false
+        && strpos($govJsSrc, 'api/doc_lock_api.php') !== false,
+        'mobile-governance-parity-2027.js active');
+
+    $add('wave2_static_tailwind_speed', 'استبدال مترجم Tailwind اللحظي (398KB) بملف CSS ثابت مجمّع مسبقاً',
+        strpos($msHtmlSrc, 'css/mobile-tailwind-compiled-2027.css') !== false
+        && strpos($msHtmlSrc, 'js/tailwind.min.js') === false,
+        'zero runtime Tailwind JIT compiler');
 
     $passed = count(array_filter($checks, function ($c) { return !empty($c['ok']); }));
     $total  = count($checks);

@@ -96,9 +96,9 @@ if (file_exists($suiteFile)) {
         header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
         header('Pragma: no-cache');
         header('Expires: 0');
-        if (empty($_COOKIE['mg_csd_v228']) || isset($_GET['purge_cache'])) {
+        if (empty($_COOKIE['mg_csd_v229']) || isset($_GET['purge_cache'])) {
             header('Clear-Site-Data: "cache"');
-            @setcookie('mg_csd_v228', '1', [
+            @setcookie('mg_csd_v229', '1', [
                 'expires' => time() + 31536000,
                 'path' => '/',
                 'samesite' => 'Lax'
@@ -106,8 +106,35 @@ if (file_exists($suiteFile)) {
         }
     }
 
-    // Never start a nested ob_gzhandler (Apache mod_deflate / Nginx gzip / Cloudflare compresses cleanly once)
-    readfile($suiteFile);
+    // Wave-2 Server Boot Injection: SaaS Package Matrix & Role parity with Desktop header.php (0 extra 2G roundtrips)
+    $mobPkgMatrix = ['device_access' => 'both', 'reports_level' => 3, 'reports_ai' => 1, 'ops_level' => 3, 'ops_ai' => 1, 'alerts_level' => 3, 'alerts_ai' => 1];
+    $mobTid = (int)($authUser['tenant_id'] ?? ($_SESSION['tenant_id'] ?? 0));
+    $mobRole = strtolower(trim((string)($authUser['role'] ?? ($_SESSION['role'] ?? 'admin'))));
+    $isSuperBypass = in_array($mobRole, ['super_admin', 'superadmin', 'saas_owner'], true);
+    if ($pdo && $mobTid > 0) {
+        try {
+            if (!function_exists('getTenantPackageMatrix') && is_file(__DIR__ . '/includes/package_matrix_lib.php')) {
+                @require_once __DIR__ . '/includes/package_matrix_lib.php';
+            }
+            if (function_exists('getTenantPackageMatrix')) {
+                $resPkg = getTenantPackageMatrix($pdo, $mobTid);
+                if (is_array($resPkg)) $mobPkgMatrix = array_merge($mobPkgMatrix, $resPkg);
+            }
+        } catch (Throwable $ePkg) {}
+    }
+    $bootScript = '<script id="mg-mobile-wave2-boot">'
+        . 'window.MAGAIES_TENANT_PACKAGE=' . json_encode($mobPkgMatrix, JSON_UNESCAPED_UNICODE) . ';'
+        . 'window.__MG_MOBILE_BOOT_META=' . json_encode(['tenantId' => $mobTid, 'role' => $mobRole, 'username' => (string)($authUser['username'] ?? ''), 'isSuper' => $isSuperBypass, 'ver' => 'v229'], JSON_UNESCAPED_UNICODE) . ';'
+        . '</script>';
+    $suiteHtml = @file_get_contents($suiteFile);
+    if (is_string($suiteHtml) && $suiteHtml !== '') {
+        $posHead = stripos($suiteHtml, '</head>');
+        echo ($posHead !== false)
+            ? (substr($suiteHtml, 0, $posHead) . $bootScript . substr($suiteHtml, $posHead))
+            : ($suiteHtml . $bootScript);
+    } else {
+        readfile($suiteFile);
+    }
     exit;
 }
 

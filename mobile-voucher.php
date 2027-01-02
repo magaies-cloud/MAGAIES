@@ -1071,6 +1071,19 @@ if (isset($_GET['api']) || isset($_POST['api'])) {
 
             $pdo->commit();
 
+            // Wave-2 Desktop⇄Mobile Parity: Posted-Only WhatsApp Transaction Notifier on mobile-voucher.php
+            try {
+                if (is_file(__DIR__ . '/api/inbound/transaction_notifier.php')) {
+                    require_once __DIR__ . '/api/inbound/transaction_notifier.php';
+                    if (function_exists('dispatchSovereignTransactionWhatsApp')) {
+                        $waRec = $record;
+                        $waRec['posted'] = true;
+                        $waRec['status'] = $waRec['status'] ?? 'posted';
+                        dispatchSovereignTransactionWhatsApp($pdo, (int)$currentTenantId, 'single_payments', (string)$voucherNo, $waRec, is_array($previousRecord ?? null) ? $previousRecord : null);
+                    }
+                }
+            } catch (Throwable $eMvWa) {}
+
             echo json_encode([
                 'success' => true,
                 'voucherNo' => $voucherNo,
@@ -1095,6 +1108,19 @@ if (isset($_GET['api']) || isset($_POST['api'])) {
 
     // 1.3 حذف سند مع عكس الأثر المالي والقيد المحاسبي وتوثيق الحذف في سجل التدقيق
     if ($action === 'delete_voucher') {
+        // Wave-2 RBAC + Panic Lock parity on mobile-voucher.php destructive delete
+        if (is_file(__DIR__ . '/api/atomic_governance_core.php')) {
+            require_once __DIR__ . '/api/atomic_governance_core.php';
+            if (function_exists('agEnforcePanicLockOnPost')) {
+                agEnforcePanicLockOnPost($pdo, (int)$currentTenantId, 'POST', 'delete_voucher', [], ['delete_voucher'], [], (int)($authUser['id'] ?? 0));
+            }
+        }
+        $mvRole = strtolower(trim((string)($authUser['role'] ?? '')));
+        if (in_array($mvRole, ['viewer', 'readonly', 'read_only', 'guest', 'auditor'], true)) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'code' => 'RBAC_DELETE_FORBIDDEN', 'error' => '🚫 صلاحياتك لا تسمح بحذف السندات المالية'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
         $raw = file_get_contents('php://input');
         $payload = json_decode($raw, true) ?: $_POST;
         $vNo = trim($payload['voucherNo'] ?? ($payload['id'] ?? ''));
@@ -3098,9 +3124,9 @@ if (!headers_sent()) {
   <link rel="stylesheet" href="css/magaiees-royal-buttons.css?v=<?= file_exists(__DIR__ . '/css/magaiees-royal-buttons.css') ? filemtime(__DIR__ . '/css/magaiees-royal-buttons.css') : time() ?>">
   <script src="js/magaiees-royal-buttons.js?v=<?= file_exists(__DIR__ . '/js/magaiees-royal-buttons.js') ? filemtime(__DIR__ . '/js/magaiees-royal-buttons.js') : time() ?>" defer></script>
     <style id="global-zero-lag-css">.ambient-bg,.ambient-bg .orb,.preset-ribbon-btn::after,.preset-btn::after,.btn-action-hero::after,.btn-run::after,.action-tab.active::before,.sticky-footer::before{display:none!important;content:none!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}button,a,input,select,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button,.btn,.modern-btn,.preset-ribbon-btn,.preset-btn,.btn-action-hero,.btn-run,.action-tab,.fin-card,.pos-grid tbody tr{transition:background-color .08s ease,border-color .08s ease,opacity .08s ease!important}button:hover,.btn:hover,.modern-btn:hover,.preset-ribbon-btn:hover,.preset-btn:hover,.btn-action-hero:hover,.del-btn:hover,.modal-close:hover{transform:none!important}</style>
-    <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v228">
-    <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_01_01_v228">
-    <script src="js/mobile-top-chrome-2027.js?v=2027_01_01_v228" defer></script>
+    <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v229">
+    <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_01_01_v229">
+    <script src="js/mobile-top-chrome-2027.js?v=2027_01_01_v229" defer></script>
     <script src="js/lang.js?v=2027"></script>
 </head>
 <body class="flex flex-col items-center justify-start antialiased selection:bg-blue-600 selection:text-white">

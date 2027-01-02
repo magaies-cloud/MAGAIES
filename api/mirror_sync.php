@@ -119,7 +119,7 @@ function __msDispatchTransactionWhatsApp(PDO $pdo, int $tenantId, string $resour
         }
     } catch (Throwable $eWaMs) {}
 }
-if (is_string($action) && preg_match('/^(save_|delete_|update_|post_|reverse_)/', $action)) {
+if (is_string($action) && preg_match('/^(save_|delete_|update_|post_|reverse_|atomic_unlink_|unlink_)/', $action)) {
     try {
         $__gPayload = is_array($rawInput) ? $rawInput : $_POST;
         $__gDocDate = (string)($__gPayload['date'] ?? $__gPayload['invoiceDate'] ?? $__gPayload['voucherDate'] ?? ($__gPayload['record']['date'] ?? ''));
@@ -147,7 +147,7 @@ if (is_string($action) && preg_match('/^(save_|delete_|update_|post_|reverse_)/'
             }
         }
         // Server-Side RBAC: block unauthorized non-admin deletions of invoices/vouchers/GRNs
-        $__gIsDeleting = !empty($__gPayload['deleted']) || !empty($__gPayload['isDeleted']) || strpos($action, 'delete_') === 0;
+        $__gIsDeleting = !empty($__gPayload['deleted']) || !empty($__gPayload['isDeleted']) || strpos($action, 'delete_') === 0 || strpos($action, 'atomic_unlink_') === 0 || strpos($action, 'unlink_') === 0;
         if ($__gIsDeleting) {
             $__gAuth = resolveAuthenticatedErpActor($pdo, (int)$tenantId);
             if (!empty($__gAuth['authenticated']) && empty($__gAuth['is_admin'])) {

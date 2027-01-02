@@ -386,7 +386,32 @@ if (window.self !== window.top && !(function(){ try { return !!(window.frameElem
             var ml = document.createElement('link'); ml.rel = 'manifest'; ml.href = 'manifest.json?v=2027_glow11'; document.head.appendChild(ml);
         }
         if ('serviceWorker' in navigator) {
-            window.addEventListener('load', function(){ (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v228', { scope: './', updateViaCache: 'none' })).catch(function(){}); }, { once: true });
+            window.addEventListener('load', function(){ (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v229', { scope: './', updateViaCache: 'none' })).catch(function(){}); }, { once: true });
+        }
+        // v229 Wave-2 Two-Way Cross-Device Document Lock (Laptop <-> Mobile via api/doc_lock_api.php)
+        if (!window.MgDocLock) {
+            var __dkLocks = {};
+            window.MgDocLock = {
+                activeLocks: __dkLocks,
+                acquire: function(table, docId) {
+                    if (!table || !docId || String(docId) === 'new') return Promise.resolve({ ok: true });
+                    var k = table + ':' + docId;
+                    return fetch('api/doc_lock_api.php', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'acquire', table: table, doc_id: String(docId), device_type: 'desktop', lock_token: __dkLocks[k] || '' })
+                    }).then(function(r){ return r.json().catch(function(){ return { ok: true }; }); }).then(function(j){
+                        if (j && j.ok && j.lock_token) __dkLocks[k] = j.lock_token;
+                        return j || { ok: true };
+                    }).catch(function(){ return { ok: true }; });
+                },
+                release: function(table, docId) {
+                    var k = table + ':' + docId, tok = __dkLocks[k];
+                    if (!tok) return;
+                    delete __dkLocks[k];
+                    try { if (navigator.sendBeacon) navigator.sendBeacon('api/doc_lock_api.php', new Blob([JSON.stringify({ action: 'release', table: table, doc_id: String(docId), lock_token: tok })], { type: 'application/json' })); } catch(_) {}
+                }
+            };
+            window.addEventListener('pagehide', function(){ Object.keys(__dkLocks).forEach(function(k){ var p = k.split(':'); if (p.length >= 2) window.MgDocLock.release(p[0], p.slice(1).join(':')); }); });
         }
         // v228 Silent Runtime Error Telemetry Beacon (Laptop — max 5/session, zero UI lag)
         if (!window.__mgTelemetryBound) {

@@ -27,6 +27,11 @@ $telApi = (string)@file_get_contents($root . '/api/sovereign_error_parity_log.ph
 $reset  = (string)@file_get_contents($root . '/reset-cache.php');
 $swJs   = (string)@file_get_contents($root . '/sw.js');
 $swLive = (string)@file_get_contents($root . '/sw-live.php');
+$agCore = (string)@file_get_contents($root . '/api/atomic_governance_core.php');
+$mvPhp  = (string)@file_get_contents($root . '/mobile-voucher.php');
+$mdPhp  = (string)@file_get_contents($root . '/mobile-dashboard.php');
+$govJs  = (string)@file_get_contents($root . '/js/mobile-governance-parity-2027.js');
+$twCss  = (string)@file_get_contents($root . '/css/mobile-tailwind-compiled-2027.css');
 
 // 1. Regression Guard: calcOpPurchaseSplit MUST NOT contain await in non-async function
 parityAssert(
@@ -106,6 +111,36 @@ $v1 = $m1[1] ?? ''; $v2 = $m2[1] ?? ''; $v3 = $m3[1] ?? ''; $v4 = $m4[1] ?? '';
 parityAssert(
     $v1 !== '' && $v1 === $v2 && $v1 === $v3 && $v1 === $v4,
     "Atomic Service Worker version parity across sw.js (v{$v1}), sw-live.php (v{$v2}), Desktop header (v{$v3}), reset-cache (v{$v4})"
+);
+
+// 8. Wave-2 Unified 20-Engine Server Chokepoint + mobile-voucher.php Parity
+parityAssert(
+    strpos($agCore, 'RBAC_DELETE_FORBIDDEN') !== false
+    && strpos($agCore, 'assertFiscalPeriodOpen') !== false
+    && strpos($agCore, 'logForensicAudit') !== false
+    && strpos($mvPhp, 'dispatchSovereignTransactionWhatsApp') !== false
+    && strpos($mvPhp, 'RBAC_DELETE_FORBIDDEN') !== false,
+    'Wave-2: api/atomic_governance_core.php enforces Fiscal Lock + RBAC + Forensic Audit across all 20 Mobile Engines & mobile-voucher.php dispatches Posted-Only WhatsApp'
+);
+
+// 9. Wave-2 Client Governance Bridge (SaaS Package + MagaieesPermissions + Manager PIN + alarm.php 88 Rules + Circulars + 2-Way Doc Lock)
+parityAssert(
+    strpos($mdPhp, 'MAGAIES_TENANT_PACKAGE') !== false
+    && strpos($govJs, 'window.MagaieesPermissions') !== false
+    && strpos($govJs, 'requestManagerApproval') !== false
+    && strpos($govJs, 'alarm.php?action=get_rules_json') !== false
+    && strpos($govJs, 'module=circulars') !== false
+    && strpos($govJs, 'api/doc_lock_api.php') !== false
+    && strpos($hdrJs, 'window.MgDocLock') !== false,
+    'Wave-2: Mobile Governance Parity Bridge (SaaS Package + RBAC + Manager PIN + alarm.php + Circulars + 2-Way Doc Lock) active on Mobile & Laptop'
+);
+
+// 10. Wave-2 Static Pre-Compiled Tailwind CSS (eliminates 398KB runtime js/tailwind.min.js JIT compiler on Mobile)
+parityAssert(
+    strlen($twCss) > 60000
+    && strpos($msHtml, 'css/mobile-tailwind-compiled-2027.css') !== false
+    && strpos($msHtml, 'js/tailwind.min.js') === false,
+    'Wave-2: Static pre-compiled css/mobile-tailwind-compiled-2027.css replaces heavy 398KB runtime js/tailwind.min.js in mobile-suite.html'
 );
 
 echo "\n=======================================================\n";
