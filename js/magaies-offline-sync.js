@@ -1012,16 +1012,20 @@
             window.addEventListener('beforeinstallprompt', (e) => {
                 e.preventDefault();
                 this.deferredPrompt = e;
-                console.log('[OfflineEngine] PWA beforeinstallprompt captured');
+                window.__magaiesDeferredPwaPrompt = e;
             });
         },
 
         promptPWAInstall() {
-            if (this.deferredPrompt) {
-                this.deferredPrompt.prompt();
-                this.deferredPrompt.userChoice.then(() => {
+            const dp = this.deferredPrompt || window.__magaiesDeferredPwaPrompt;
+            if (dp) {
+                dp.prompt();
+                dp.userChoice.then(() => {
                     this.deferredPrompt = null;
+                    window.__magaiesDeferredPwaPrompt = null;
                 });
+            } else if (window.SaytaraAutoInstall && typeof window.SaytaraAutoInstall.trigger === 'function') {
+                window.SaytaraAutoInstall.trigger();
             } else {
                 // إرشادات آيفون / أندرويد إذا لم يكن البرومبت جاهزاً
                 const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);

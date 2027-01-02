@@ -8,7 +8,7 @@ if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && 
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="manifest" href="manifest.json?v=2027_glow10">
+    <link rel="manifest" href="manifest-live.php?v=2027_24k_v13">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="السيطرة">

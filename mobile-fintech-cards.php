@@ -13,7 +13,7 @@ header('Cache-Control: private, max-age=0, must-revalidate');
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#030712">
 <title>السيطرة ERP — واجهة البطاقات البنكية (Fintech 2027)</title>
-<link rel="manifest" href="manifest.json">
+<link rel="manifest" href="manifest-live.php?v=2027_24k_v13">
 <style>
 :root{--bg:#030712;--surf:#0f172a;--surf2:#1e293b;--bdr:#334155;--txt:#f8fafc;--mut:#94a3b8;--acc:#10b981;--bw:1.6px}
 html[data-mode="light"]{--bg:#EEF3F9;--surf:#FFFFFF;--surf2:#F1F5F9;--bdr:#0F172A;--txt:#020617;--mut:#1E293B;--acc:#047857;--bw:3px}

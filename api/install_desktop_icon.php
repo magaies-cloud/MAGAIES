@@ -78,19 +78,31 @@ foreach ($targets as $t) {
     $psLines[] = 'foreach ($desk in $deskDirs) {';
     $psLines[] = '    try {';
     $psLines[] = '        $lnkPath = Join-Path $desk ("' . $safeName . '.lnk")';
-    $psLines[] = '        $sc = $wsh.CreateShortcut($lnkPath)';
+    $psLines[] = '        $tmpLnk = Join-Path $desk ("AlSaytara_tmp_" + [guid]::NewGuid().ToString("N").Substring(0,6) + ".lnk")';
+    $psLines[] = '        $sc = $wsh.CreateShortcut($tmpLnk)';
     if ($safeExe !== '') {
         $psLines[] = '        $sc.TargetPath = "' . $safeExe . '"';
         $psLines[] = '        $sc.Arguments = "--app=' . $safeUrl . '"';
     } else {
         $psLines[] = '        $sc.TargetPath = "' . $safeUrl . '"';
     }
-    $psLines[] = '        $sc.Description = "منظومة السيطرة ERP"';
+    $psLines[] = '        $sc.Description = "Al-Saytara ERP"';
     if ($safeIco !== '') {
         $psLines[] = '        $sc.IconLocation = "' . $safeIco . ',0"';
     }
     $psLines[] = '        $sc.Save()';
-    $psLines[] = '        if (Test-Path $lnkPath) { $created += $lnkPath }';
+    $psLines[] = '        if (Test-Path $tmpLnk) {';
+    $psLines[] = '            try {';
+    $psLines[] = '                if (Test-Path $lnkPath) { Remove-Item -LiteralPath $lnkPath -Force -ErrorAction SilentlyContinue }';
+    $psLines[] = '                [System.IO.File]::Move($tmpLnk, $lnkPath)';
+    $psLines[] = '                if (Test-Path -LiteralPath $lnkPath) { $created += $lnkPath }';
+    $psLines[] = '            } catch {';
+    $psLines[] = '                $fallbackAscii = Join-Path $desk "Al-Saytara ERP.lnk"';
+    $psLines[] = '                if (Test-Path $fallbackAscii) { Remove-Item -LiteralPath $fallbackAscii -Force -ErrorAction SilentlyContinue }';
+    $psLines[] = '                [System.IO.File]::Move($tmpLnk, $fallbackAscii)';
+    $psLines[] = '                if (Test-Path -LiteralPath $fallbackAscii) { $created += $fallbackAscii }';
+    $psLines[] = '            }';
+    $psLines[] = '        }';
     $psLines[] = '    } catch {}';
     $psLines[] = '}';
 }

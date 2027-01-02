@@ -8,16 +8,16 @@
  * - Zero 5-second IndexedDB / TRIGGER_OFFLINE_SYNC polling storms
  */
 
-const CACHE_NAME = 'saytara-sovereign-v2027-01-01-v230';
-const PREFETCH_CACHE = 'saytara-prefetch-warm-v230';
+const CACHE_NAME = 'saytara-sovereign-v2027-01-01-v231';
+const PREFETCH_CACHE = 'saytara-prefetch-warm-v231';
 const PREFETCH_TTL_MS = 20000;
 const OFFLINE_PAGE_URL = './offline.html';
 
 // Featherweight universal precache only; per-device CSS/JS are cached on first hit.
 const PRECACHE_ASSETS = [
     OFFLINE_PAGE_URL,
-    './manifest.json',
-    './assets/alsaytara-glow-192.png',
+    './manifest-live.php',
+    './assets/logo_obsidian_24k_192.png',
     './css/local-fonts.css'
 ];
 
@@ -610,8 +610,8 @@ async function flushIndexedDBOutboxInSW() {
                     const docInfo = first ? ` (#${first.real_id || first.offline_id})` : '';
                     await self.registration.showNotification('🟢 السيطرة ERP: تم رفع الحركات تلقائياً', {
                         body: `تم في الخلفية ترحيل واعتماد ${count} حركة أوفلاين إلى قاعدة البيانات بنجاح${docInfo} دون الحاجة لفتح التطبيق.`,
-                        icon: './assets/alsaytara-glow-192.png',
-                        badge: './assets/alsaytara-glow-192.png',
+                        icon: './assets/logo_obsidian_24k_192.png',
+                        badge: './assets/logo_obsidian_24k_192.png',
                         tag: 'magaiees-bg-sync-success',
                         renotify: false,
                         data: { url: './mobile-dashboard.php' }
@@ -688,8 +688,8 @@ self.addEventListener('push', (event) => {
     let payload = {
         title: '🔔 إشعار فوري: السيطرة ERP',
         body: 'تنبيه تنفيذي جديد يتطلب انتباهك على شاشة الجوال',
-        icon: './assets/alsaytara-glow-192.png',
-        badge: './assets/alsaytara-glow-192.png',
+        icon: './assets/logo_obsidian_24k_192.png',
+        badge: './assets/logo_obsidian_24k_192.png',
         tag: 'magaiees-alert-' + Date.now(),
         data: { url: './mobile-dashboard.php?tab=approvals' }
     };
@@ -705,8 +705,8 @@ self.addEventListener('push', (event) => {
 
     const options = {
         body: payload.body,
-        icon: payload.icon || './assets/alsaytara-glow-192.png',
-        badge: payload.badge || './assets/alsaytara-glow-192.png',
+        icon: payload.icon || './assets/logo_obsidian_24k_192.png',
+        badge: payload.badge || './assets/logo_obsidian_24k_192.png',
         tag: payload.tag || 'magaiees-push',
         renotify: true,
         requireInteraction: true,

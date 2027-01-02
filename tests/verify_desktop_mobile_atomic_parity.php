@@ -143,6 +143,35 @@ parityAssert(
     'Wave-2: Static pre-compiled css/mobile-tailwind-compiled-2027.css replaces heavy 398KB runtime js/tailwind.min.js in mobile-suite.html'
 );
 
+// 11. v231 Desktop Icon Install Anatomy Hardening (zero-cache manifest-live.php, zero 302 start_url, full 24K icon suite, zero legacy .url fallback, UTF-16 safe Desktop shortcut)
+$manLive = (string)@file_get_contents($root . '/manifest-live.php');
+$manJson = json_decode((string)@file_get_contents($root . '/manifest.json'), true);
+$autoInst = (string)@file_get_contents($root . '/js/saytara-auto-install-2027.js');
+$instApi = (string)@file_get_contents($root . '/api/install_desktop_icon.php');
+$idxPhp  = (string)@file_get_contents($root . '/index.php');
+$lgnPhp  = (string)@file_get_contents($root . '/login.php');
+parityAssert(
+    strpos($manLive, 'application/manifest+json') !== false
+    && strpos($manLive, 'no-store') !== false
+    && is_array($manJson)
+    && ($manJson['start_url'] ?? '') === './index.php'
+    && isset($manJson['launch_handler'])
+    && is_file($root . '/assets/logo_obsidian_24k_256.png')
+    && is_file($root . '/assets/logo_obsidian_24k_maskable_512.png')
+    && strpos((string)@file_get_contents($root . '/manifest.json'), 'alsaytara-glow') === false,
+    'v231: Zero-cache manifest-live.php + zero-302 start_url (./index.php) + launch_handler + 100% 24K Gold icon suite (192/256/512/maskable)'
+);
+parityAssert(
+    strpos($idxPhp, 'manifest-live.php?v=2027_24k_v13') !== false
+    && strpos($lgnPhp, 'manifest-live.php?v=2027_24k_v13') !== false
+    && strpos($msHtml, 'manifest-live.php?v=2027_24k_v13') !== false
+    && strpos($hdrJs, '[InternetShortcut]') === false
+    && strpos($autoInst, 'showDownloadsCornerPointer') !== false
+    && strpos($autoInst, 'OneDrive*') !== false
+    && strpos($instApi, '[System.IO.File]::Move') !== false,
+    'v231: All entry pages unified on manifest-live.php + legacy .url removed + Downloads pointer + OneDrive Desktop + UTF-16 safe shortcut creation'
+);
+
 echo "\n=======================================================\n";
 echo "Desktop-Mobile Atomic Parity Suite: {$passed} PASSED, {$failed} FAILED\n";
 if ($failed > 0) {

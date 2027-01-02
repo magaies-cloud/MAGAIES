@@ -81,19 +81,19 @@ if (!headers_sent()) {
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <script>window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__magaiesDeferredPwaPrompt=e;});</script>
-    <link rel="manifest" href="manifest.json?v=2027_24k_v12">
+    <link rel="manifest" href="manifest-live.php?v=2027_24k_v13">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="السيطرة">
-    <link rel="apple-touch-icon" sizes="180x180" href="assets/alsaytara-glow-192.png?v=2027_glow11">
-    <link rel="icon" type="image/png" sizes="192x192" href="assets/alsaytara-glow-192.png?v=2027_glow11">
-    <link rel="icon" type="image/png" sizes="256x256" href="assets/alsaytara-glow-256.png?v=2027_glow11">
-    <link rel="icon" type="image/png" sizes="512x512" href="assets/alsaytara-glow-512.png?v=2027_glow11">
-    <link rel="icon" type="image/x-icon" href="assets/alsaytara-glow-2027.ico?v=2027_glow11">
-    <link rel="shortcut icon" href="assets/alsaytara-glow-2027.ico?v=2027_glow11">
-    <meta name="theme-color" content="#030712">
-    <script src="js/saytara-auto-install-2027.js?v=2027_01_01_v230b" defer></script>
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/logo_obsidian_24k_192.png?v=2027_24k_v13">
+    <link rel="icon" type="image/png" sizes="192x192" href="assets/logo_obsidian_24k_192.png?v=2027_24k_v13">
+    <link rel="icon" type="image/png" sizes="256x256" href="assets/logo_obsidian_24k_256.png?v=2027_24k_v13">
+    <link rel="icon" type="image/png" sizes="512x512" href="assets/logo_obsidian_24k.png?v=2027_24k_v13">
+    <link rel="icon" type="image/x-icon" href="assets/logo_obsidian_24k.ico?v=2027_24k_v13">
+    <link rel="shortcut icon" href="assets/logo_obsidian_24k.ico?v=2027_24k_v13">
+    <meta name="theme-color" content="#000000">
+    <script src="js/saytara-auto-install-2027.js?v=2027_01_01_v231" defer></script>
     <title><?php echo $page_title; ?></title>
     <style>
         :root {
@@ -2766,7 +2766,7 @@ if (!headers_sent()) {
 
         // Register PWA service worker (unified with sw-live.php v230)
         if ('serviceWorker' in navigator) {
-            (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v230', { scope: './', updateViaCache: 'none' }))
+            (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v231', { scope: './', updateViaCache: 'none' }))
                 .then(reg => { try { reg.update(); } catch (_) {} })
                 .catch(err => console.error('Service Worker registration failed:', err));
         }

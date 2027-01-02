@@ -383,10 +383,10 @@ if (window.self !== window.top && !(function(){ try { return !!(window.frameElem
 (function(){
     try {
         if (document.head && !document.querySelector('link[rel="manifest"]')) {
-            var ml = document.createElement('link'); ml.rel = 'manifest'; ml.href = 'manifest.json?v=2027_24k_v12'; document.head.appendChild(ml);
+            var ml = document.createElement('link'); ml.rel = 'manifest'; ml.href = 'manifest-live.php?v=2027_24k_v13'; document.head.appendChild(ml);
         }
         if ('serviceWorker' in navigator) {
-            window.addEventListener('load', function(){ (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v230', { scope: './', updateViaCache: 'none' })).catch(function(){}); }, { once: true });
+            window.addEventListener('load', function(){ (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v231', { scope: './', updateViaCache: 'none' })).catch(function(){}); }, { once: true });
         }
         // v230 Wave-2 Two-Way Cross-Device Document Lock (Laptop <-> Mobile via api/doc_lock_api.php)
         if (!window.MgDocLock) {
@@ -460,15 +460,15 @@ if (window.self !== window.top && !(function(){ try { return !!(window.frameElem
             }).catch(function(){});
             return;
         }
-        var liveUrl = sub && /^[a-z0-9-]+$/i.test(sub) ? ('https://' + sub + '.elsajana.com/') : (location.origin + '/');
-        var localUrl = 'http://localhost/ELSAJANA2/magaies/';
-        var targetUrl = (env === 'local') ? localUrl : liveUrl;
-        var icoUrl = location.origin + location.pathname.replace(/\/[^\/]*$/, '') + '/assets/alsaytara-glow-2027.ico';
-        var fname = (env === 'local') ? 'السيطرة ERP - المحلي.url' : 'السيطرة ERP - الحي.url';
-        var content = '[InternetShortcut]\r\nURL=' + targetUrl + '\r\nIconFile=' + icoUrl + '\r\nIconIndex=0\r\n';
-        var blob = new Blob([content], { type: 'application/internet-shortcut' });
-        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname;
-        document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 400);
+        if (!isLocalHost && window.SaytaraAutoInstall && typeof window.SaytaraAutoInstall.downloadInstaller === 'function') {
+            window.SaytaraAutoInstall.downloadInstaller();
+            return;
+        }
+        if (!isLocalHost && window.SaytaraAutoInstall && typeof window.SaytaraAutoInstall.trigger === 'function') {
+            window.SaytaraAutoInstall.trigger();
+            return;
+        }
+        return;
     };
     window.openMagaieesSmartInstallModal = function() {
         var old = document.getElementById('mg-smart-install-modal'); if (old) { old.remove(); return; }
@@ -483,10 +483,12 @@ if (window.self !== window.top && !(function(){ try { return !!(window.frameElem
             });
             return;
         }
+        if (!isLocal && window.SaytaraAutoInstall && typeof window.SaytaraAutoInstall.trigger === 'function') {
+            window.SaytaraAutoInstall.trigger();
+            return;
+        }
         if (isLocal) {
             window.downloadMagaieesDesktopShortcut('local');
-        } else if (window.SaytaraAutoInstall && typeof window.SaytaraAutoInstall.showGuide === 'function') {
-            window.SaytaraAutoInstall.showGuide();
             return;
         }
         var ov = document.createElement('div'); ov.id = 'mg-smart-install-modal';
@@ -494,7 +496,7 @@ if (window.self !== window.top && !(function(){ try { return !!(window.frameElem
         ov.onclick = function(e){ if (e.target === ov) ov.remove(); };
         ov.innerHTML = '<div style="width:100%;max-width:450px;background:linear-gradient(165deg,#0f172a,#070d1e);border:2px solid #fbbf24;border-radius:18px;padding:18px;color:#fff;box-shadow:0 26px 65px rgba(0,0,0,0.92);">'
             + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid rgba(251,191,36,0.28);">'
-            + '<div style="display:flex;align-items:center;gap:10px;"><img src="assets/alsaytara-glow-256.png?v=2027_glow11" style="width:46px;height:46px;border-radius:11px;background:#000;border:1.8px solid #fde047;"><div style="font-size:1.05rem;font-weight:900;color:#fde047;">📲 تثبيت أيقونة السيطرة المتلألئة</div></div>'
+            + '<div style="display:flex;align-items:center;gap:10px;"><img src="assets/logo_obsidian_24k_256.png?v=2027_24k_v13" style="width:46px;height:46px;border-radius:11px;background:#000;border:1.8px solid #fde047;"><div style="font-size:1.05rem;font-weight:900;color:#fde047;">📲 تثبيت أيقونة السيطرة 24K</div></div>'
             + '<button type="button" onclick="document.getElementById(\'mg-smart-install-modal\').remove()" style="width:30px;height:30px;border-radius:8px;border:1px solid #f87171;background:rgba(239,68,68,0.2);color:#fecaca;font-weight:900;cursor:pointer;">✕</button></div>'
             + '<div id="mg-inst-status-banner" style="display:none;margin-bottom:10px;padding:10px 12px;border-radius:10px;background:rgba(6,95,70,0.85);border:1.5px solid #34d399;color:#ecfdf5;font-size:0.88rem;line-height:1.5;"></div>'
             + '<div style="display:flex;flex-direction:column;gap:10px;">'

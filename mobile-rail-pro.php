@@ -13,7 +13,7 @@ header('Cache-Control: private, max-age=0, must-revalidate');
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#07101f">
 <title>السيطرة ERP — الواجهة الجانبية التنفيذية (Rail OS)</title>
-<link rel="manifest" href="manifest.json">
+<link rel="manifest" href="manifest-live.php?v=2027_24k_v13">
 <style>
 :root{--bg:#060d1c;--rail:#0b152a;--card:#0f1d38;--card2:#142547;--bdr:#2a4068;--txt:#f8fafc;--mut:#94a3b8;--acc:#38bdf8;--ok:#10b981;--warn:#f59e0b;--err:#ef4444;--bw:1.8px}
 html[data-mode="light"]{--bg:#F2E7D0;--rail:#FFFDF7;--card:#FFFFFF;--card2:#F8EFE0;--bdr:#1E293B;--txt:#090400;--mut:#2B1707;--acc:#0369a1;--ok:#047857;--warn:#b45309;--err:#b91c1c;--bw:3px}

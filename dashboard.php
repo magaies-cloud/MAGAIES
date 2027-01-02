@@ -84,7 +84,7 @@ if (!headers_sent()) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     
     <!-- PWA & Standalone Native Configuration -->
-    <link rel="manifest" href="manifest.json?v=2026_m_v6">
+    <link rel="manifest" href="manifest-live.php?v=2027_24k_v13">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">

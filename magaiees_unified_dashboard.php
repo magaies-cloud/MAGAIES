@@ -145,19 +145,19 @@ function switchToMobileEdition() {
     
     <!-- PWA & Native Standalone Configuration (v221 Instant Desktop Install + Large Sparkling Icon) -->
     <script>window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__magaiesDeferredPwaPrompt=e;});</script>
-    <link rel="manifest" href="manifest.json?v=2027_24k_v12">
+    <link rel="manifest" href="manifest-live.php?v=2027_24k_v13">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="السيطرة">
-    <link rel="apple-touch-icon" sizes="180x180" href="assets/alsaytara-glow-192.png?v=2027_glow11">
-    <link rel="icon" type="image/png" sizes="192x192" href="assets/alsaytara-glow-192.png?v=2027_glow11">
-    <link rel="icon" type="image/png" sizes="256x256" href="assets/alsaytara-glow-256.png?v=2027_glow11">
-    <link rel="icon" type="image/png" sizes="512x512" href="assets/alsaytara-glow-512.png?v=2027_glow11">
-    <link rel="icon" type="image/x-icon" href="assets/logo_obsidian_24k.ico?v=2027_24k_v12">
-    <link rel="shortcut icon" href="assets/logo_obsidian_24k.ico?v=2027_24k_v12">
-    <meta name="theme-color" content="#0F172A">
-    <script src="js/saytara-auto-install-2027.js?v=2027_01_01_v230b" defer></script>
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/logo_obsidian_24k_192.png?v=2027_24k_v13">
+    <link rel="icon" type="image/png" sizes="192x192" href="assets/logo_obsidian_24k_192.png?v=2027_24k_v13">
+    <link rel="icon" type="image/png" sizes="256x256" href="assets/logo_obsidian_24k_256.png?v=2027_24k_v13">
+    <link rel="icon" type="image/png" sizes="512x512" href="assets/logo_obsidian_24k.png?v=2027_24k_v13">
+    <link rel="icon" type="image/x-icon" href="assets/logo_obsidian_24k.ico?v=2027_24k_v13">
+    <link rel="shortcut icon" href="assets/logo_obsidian_24k.ico?v=2027_24k_v13">
+    <meta name="theme-color" content="#000000">
+    <script src="js/saytara-auto-install-2027.js?v=2027_01_01_v231" defer></script>
 
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <title>السيطرة ERP - التحكم المتكاملة | الشاشة العالمية الموحدة</title>
@@ -168,7 +168,7 @@ function switchToMobileEdition() {
     <link rel="stylesheet" href="css/theme.css?v=<?php echo file_exists('css/theme.css') ? filemtime('css/theme.css') : '12'; ?>">
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">
     <link rel="stylesheet" href="css/unified-brain.css?v=<?= @filemtime(__DIR__ . '/css/unified-brain.css') ?: '2027' ?>">
-    <script src="js/pwa-manager.js?v=2027_01_01_v221" defer></script>
+    <script src="js/pwa-manager.js?v=2027_01_01_v231" defer></script>
     <script defer src="js/vendor/chart.umd.min.js"></script>
 <link rel="stylesheet" href="css/screens/magaiees_unified_dashboard-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/magaiees_unified_dashboard-s1.css') ?: '2027' ?>">
     <link rel="stylesheet" id="magaies-dashboard-core-css" href="css/screens/dashboard-core-2027.css?v=<?= @filemtime(__DIR__ . '/css/screens/dashboard-core-2027.css') ?: '2027' ?>">
