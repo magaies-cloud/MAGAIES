@@ -103,8 +103,12 @@ function __mgRunLiveParityAudit(string $rootDir): array {
 }
 
 try {
-    $pdo = getDB();
-    __mgEnsureTelemetryTable($pdo);
+    if (!isset($pdo) || !($pdo instanceof PDO)) {
+        $pdo = function_exists('getDB') ? getDB() : null;
+    }
+    if ($pdo instanceof PDO) {
+        __mgEnsureTelemetryTable($pdo);
+    }
 
     $action = trim((string)($_GET['action'] ?? ($_POST['action'] ?? '')));
     $rawBody = file_get_contents('php://input');
@@ -117,7 +121,7 @@ try {
     }
 
     $tenantId = 0;
-    if (function_exists('getCurrentTenantId')) {
+    if ($pdo instanceof PDO && function_exists('getCurrentTenantId')) {
         try { $tenantId = (int)getCurrentTenantId($pdo); } catch (Throwable $e) { $tenantId = 0; }
     }
 
@@ -127,7 +131,7 @@ try {
         $category = substr(preg_replace('/[^a-z0-9_\-]/i', '', (string)($in['category'] ?? 'runtime_error')) ?: 'runtime_error', 0, 32);
         $severity = substr(preg_replace('/[^a-z]/i', '', (string)($in['severity'] ?? 'error')) ?: 'error', 0, 16);
         $message  = substr(trim((string)($in['message'] ?? '')), 0, 510);
-        if ($message === '') {
+        if ($message === '' || !($pdo instanceof PDO)) {
             echo json_encode(['success' => true, 'ignored' => true], JSON_UNESCAPED_UNICODE);
             exit;
         }
@@ -153,23 +157,25 @@ try {
 
     if ($action === 'run_parity_audit') {
         $audit = __mgRunLiveParityAudit(dirname(__DIR__));
-        try {
-            $sig = sha1('parity_audit|' . date('Y-m-d-H') . '|' . $audit['passed'] . '/' . $audit['total']);
-            $stEx = $pdo->prepare("SELECT id FROM sovereign_telemetry_logs WHERE signature = ? LIMIT 1");
-            $stEx->execute([$sig]);
-            if (!$stEx->fetchColumn()) {
-                $sev = ($audit['passed'] === $audit['total']) ? 'info' : 'warning';
-                $msg = "فحص التطابق الذري اللابتوب⇄الجوال: {$audit['passed']}/{$audit['total']} ({$audit['score_pct']}%)";
-                $pdo->prepare("INSERT INTO sovereign_telemetry_logs (tenant_id, platform, category, severity, signature, message, context_json, url, user_agent, occurrences, first_seen_at, last_seen_at) VALUES (?, 'system', 'parity_audit', ?, ?, ?, ?, 'sovereign_error_parity_log.php', 'parity-bot', 1, NOW(), NOW())")
-                    ->execute([$tenantId, $sev, $sig, $msg, json_encode($audit, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
-            }
-        } catch (Throwable $e) {}
+        if ($pdo instanceof PDO) {
+            try {
+                $sig = sha1('parity_audit|' . date('Y-m-d-H') . '|' . $audit['passed'] . '/' . $audit['total']);
+                $stEx = $pdo->prepare("SELECT id FROM sovereign_telemetry_logs WHERE signature = ? LIMIT 1");
+                $stEx->execute([$sig]);
+                if (!$stEx->fetchColumn()) {
+                    $sev = ($audit['passed'] === $audit['total']) ? 'info' : 'warning';
+                    $msg = "فحص التطابق الذري اللابتوب⇄الجوال: {$audit['passed']}/{$audit['total']} ({$audit['score_pct']}%)";
+                    $pdo->prepare("INSERT INTO sovereign_telemetry_logs (tenant_id, platform, category, severity, signature, message, context_json, url, user_agent, occurrences, first_seen_at, last_seen_at) VALUES (?, 'system', 'parity_audit', ?, ?, ?, ?, 'sovereign_error_parity_log.php', 'parity-bot', 1, NOW(), NOW())")
+                        ->execute([$tenantId, $sev, $sig, $msg, json_encode($audit, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+                }
+            } catch (Throwable $e) {}
+        }
         echo json_encode(['success' => true, 'audit' => $audit], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
     if ($action === 'list_logs') {
-        if ($tenantId <= 0) {
+        if ($tenantId <= 0 || !($pdo instanceof PDO)) {
             http_response_code(401);
             echo json_encode(['success' => false, 'error' => 'Unauthorized'], JSON_UNESCAPED_UNICODE);
             exit;
