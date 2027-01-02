@@ -525,7 +525,14 @@
             return true;
         }
 
-        // 4. iOS Safari or Desktop browser when Chrome already consumed/suppressed beforeinstallprompt -> clear guide + shortcut download
+        // 4. Non-localhost Windows Desktop when Chrome/Edge hasn't armed beforeinstallprompt:
+        //    ZERO extra modal steps — 1 click immediately triggers the 1-Click Windows 24K Desktop Icon Installer!
+        if (!isMobile && !isMac && !isLocalhost) {
+            downloadDesktopShortcutFile();
+            return true;
+        }
+
+        // 5. iOS Safari or macOS fallback -> clear visual guide
         showVisualInstallGuideModal();
         return false;
     }

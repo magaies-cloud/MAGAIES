@@ -93,7 +93,7 @@ if (!headers_sent()) {
     <link rel="icon" type="image/x-icon" href="assets/alsaytara-glow-2027.ico?v=2027_glow11">
     <link rel="shortcut icon" href="assets/alsaytara-glow-2027.ico?v=2027_glow11">
     <meta name="theme-color" content="#030712">
-    <script src="js/saytara-auto-install-2027.js?v=2027_01_01_v221"></script>
+    <script src="js/saytara-auto-install-2027.js?v=2027_01_01_v230b" defer></script>
     <title><?php echo $page_title; ?></title>
     <style>
         :root {
@@ -2764,9 +2764,9 @@ if (!headers_sent()) {
 
         loadPublicData();
 
-        // Register PWA service worker (unified with sw-live.php v221)
+        // Register PWA service worker (unified with sw-live.php v230)
         if ('serviceWorker' in navigator) {
-            (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v221', { scope: './', updateViaCache: 'none' }))
+            (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v230', { scope: './', updateViaCache: 'none' }))
                 .then(reg => { try { reg.update(); } catch (_) {} })
                 .catch(err => console.error('Service Worker registration failed:', err));
         }

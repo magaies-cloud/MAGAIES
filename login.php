@@ -133,7 +133,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
     <title>السيطرة 2026 - تسجيل الدخول</title>
     <!-- PWA & Favicon Configuration (v221 Instant Desktop Install + Large Sparkling Icon) -->
     <script>window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__magaiesDeferredPwaPrompt=e;});</script>
-    <link rel="manifest" href="manifest.json?v=2027_glow11">
+    <link rel="manifest" href="manifest.json?v=2027_24k_v12">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -145,7 +145,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
     <link rel="icon" type="image/x-icon" href="assets/alsaytara-glow-2027.ico?v=2027_glow11">
     <link rel="shortcut icon" href="assets/alsaytara-glow-2027.ico?v=2027_glow11">
     <meta name="theme-color" content="#0F172A">
-    <script src="js/saytara-auto-install-2027.js?v=2027_01_01_v221"></script>
+    <script src="js/saytara-auto-install-2027.js?v=2027_01_01_v230b" defer></script>
     <link rel="stylesheet" href="css/all.min.css?v=2027">
     <style>
         *, *::before, *::after {
@@ -1740,7 +1740,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
         (function() {
             try {
                 if ('serviceWorker' in navigator && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-                    (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v221', { scope: './', updateViaCache: 'none' })).then(r => { try { r.update(); } catch(_) {} }).catch(()=>{});
+                    (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v230', { scope: './', updateViaCache: 'none' })).then(r => { try { r.update(); } catch(_) {} }).catch(()=>{});
                 }
                 if (!localStorage.getItem('saytara_sw_flush_v109')) {
                     localStorage.setItem('saytara_sw_flush_v109', '1');
