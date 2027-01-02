@@ -2183,13 +2183,6 @@
     function calcOpPurchaseSplit() {
       const tot = parseFloat(document.getElementById('purchaseSplitTotalInput')?.value || 0);
       const paid = parseFloat(document.getElementById('purchaseSplitPaidInput')?.value || 0);
-      if (paid > tot && tot > 0 && window.MgMobileAlerts && typeof window.MgMobileAlerts.overpaymentConfirm === 'function') {
-        const overPurOk = await window.MgMobileAlerts.overpaymentConfirm({ paid, total: tot, currency: 'SDG' });
-        if (!overPurOk) {
-          window.MgMobileAlerts.highlightField(document.getElementById('purchaseSplitPaidInput'));
-          return;
-        }
-      }
       const rem = Math.max(0, tot - paid);
       const remEl = document.getElementById('purchaseSplitRemainingText');
       if (remEl) remEl.innerText = `المتبقي الآجل للمورد: $${rem.toFixed(2)}`;

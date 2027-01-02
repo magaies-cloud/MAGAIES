@@ -1452,10 +1452,43 @@
     }
   };
 
+  function bindSilentErrorTelemetry() {
+    if (window.__mgMobTelemetryBound) return;
+    window.__mgMobTelemetryBound = true;
+    let sent = 0;
+    const sendErr = (msg, ctx) => {
+      try {
+        if (sent >= 5 || !msg || /ResizeObserver|Script error\./i.test(msg)) return;
+        sent++;
+        const payload = JSON.stringify({
+          action: 'log_error',
+          platform: 'mobile',
+          category: 'runtime_error',
+          severity: 'error',
+          message: String(msg).slice(0, 480),
+          url: location.pathname,
+          context: ctx || {}
+        });
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon('api/sovereign_error_parity_log.php', new Blob([payload], { type: 'application/json' }));
+        }
+      } catch (_) {}
+    };
+    window.addEventListener('error', (ev) => {
+      if (ev && ev.message) sendErr(ev.message, { file: (ev.filename || '').split('/').pop(), line: ev.lineno });
+    });
+    window.addEventListener('unhandledrejection', (ev) => {
+      const r = ev && ev.reason;
+      const m = (r && r.message) ? r.message : String(r || '');
+      if (m && !/fetch|NetworkError|AbortError/i.test(m)) sendErr('Promise: ' + m, {});
+    });
+  }
+
   function bootInit() {
     injectStyles();
     hydrateSharedDictionary();
     syncAuditBadge();
+    bindSilentErrorTelemetry();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootInit);
   else bootInit();

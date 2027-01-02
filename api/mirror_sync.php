@@ -3309,6 +3309,7 @@ try {
             }
 
             __msTouchStockLedger($pdo, (int)$tenantId);
+            __msDispatchTransactionWhatsApp($pdo, (int)$tenantId, 'purchase_invoices', (string)$recNo, $data, null);
             $updatedRecSeq = getReceiptSequence($pdo, $tenantId);
             echo json_encode([
                 'success' => true,
@@ -3749,6 +3750,23 @@ try {
                     } catch (Throwable $e) {}
                 }
 
+                // v228 Wave-1 Atomic Parity Gate: enforce Fiscal Period Lock before committing offline queued transaction
+                $offDocDate = trim((string)($payload['date'] ?? date('Y-m-d')));
+                if (function_exists('assertFiscalPeriodOpen') && in_array($type, ['sales','sales_split','purchase','purchase_split','delivery','purchase_receipt','finance','stock_adjustment','warehouse_transfer'], true)) {
+                    try {
+                        assertFiscalPeriodOpen($pdo, (int)$tenantId, $offDocDate);
+                    } catch (Throwable $eFpOff) {
+                        $syncedResults[] = [
+                            'type' => $type,
+                            'offline_id' => $offlineId,
+                            'real_id' => '',
+                            'status' => 'rejected_fiscal_lock',
+                            'error' => $eFpOff->getMessage()
+                        ];
+                        continue;
+                    }
+                }
+
                 if ($type === 'sales') {
                     $sSeq = getSalesSequence($pdo, $tenantId);
                     $realId = $sSeq['nextInvoiceNo'];
@@ -3982,6 +4000,28 @@ try {
                     } catch (Throwable $e) {}
                 }
 
+                // v228 Wave-1 Atomic Parity: Forensic Audit + Posted-Only WhatsApp Notifier for synced offline batch documents
+                if ($realId !== '') {
+                    try {
+                        if (function_exists('logForensicAudit')) {
+                            $whoOff = function_exists('erpResolveActor') ? erpResolveActor($pdo, (int)$tenantId) : ['actor' => 'mobile_offline'];
+                            logForensicAudit($pdo, (int)$tenantId, (string)($whoOff['actor'] ?? 'mobile_offline'), 'OFFLINE_SYNC_' . strtoupper($type), 'mirror_sync', (string)$realId, null, ['offline_id' => $offlineId, 'date' => $payload['date'] ?? date('Y-m-d'), 'total' => $payload['total'] ?? $payload['amount'] ?? null]);
+                        }
+                        $waResMap = [
+                            'sales' => 'sales_invoices',
+                            'sales_split' => 'sales_invoices',
+                            'purchase' => 'purchase_invoices',
+                            'purchase_split' => 'purchase_invoices',
+                            'delivery' => 'delivery_notes',
+                            'purchase_receipt' => 'purchase_invoices',
+                            'finance' => 'single_payments'
+                        ];
+                        if (isset($waResMap[$type])) {
+                            __msDispatchTransactionWhatsApp($pdo, (int)$tenantId, $waResMap[$type], (string)$realId, $payload, null);
+                        }
+                    } catch (Throwable $eOffGov) {}
+                }
+
                 $syncedResults[] = [
                     'type' => $type,
                     'offline_id' => $offlineId,
@@ -4147,6 +4187,13 @@ try {
             $data['id'] = $docNo;
             $data['type'] = 'stock_adjustment';
             $data['date'] = $data['date'] ?? date('Y-m-d');
+            if (function_exists('assertFiscalPeriodOpen')) {
+                try { assertFiscalPeriodOpen($pdo, (int)$tenantId, (string)$data['date']); } catch (Throwable $eFpAdj) {
+                    http_response_code(423);
+                    echo json_encode(['success' => false, 'error' => $eFpAdj->getMessage(), 'code' => 'FISCAL_PERIOD_LOCKED'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+            }
             $data['status'] = 'approved';
             $data['deleted'] = 0;
             $data['updatedAt'] = date('Y-m-d H:i:s');
@@ -4156,6 +4203,13 @@ try {
 
             $stmtIns = $pdo->prepare("INSERT INTO inventory (tenant_id, data, created_at, updated_at) VALUES (?, ?, NOW(), NOW())");
             $stmtIns->execute([$tenantId, $jsonRecord]);
+
+            if (function_exists('logForensicAudit')) {
+                try {
+                    $whoAdj = function_exists('erpResolveActor') ? erpResolveActor($pdo, (int)$tenantId) : ['actor' => 'mobile'];
+                    logForensicAudit($pdo, (int)$tenantId, (string)($whoAdj['actor'] ?? 'mobile'), 'STOCK_ADJUSTMENT', 'inventory', (string)$docNo, null, $data);
+                } catch (Throwable $eAudAdj) {}
+            }
 
             __msTouchStockLedger($pdo, (int)$tenantId);
             $updatedISeq = getInventorySequence($pdo, $tenantId, 'I');

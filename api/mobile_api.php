@@ -1905,6 +1905,20 @@ try {
             $stmt = $pdo->prepare("INSERT INTO `$table` (tenant_id, `$idCol`, data) VALUES (?, ?, ?)");
             $stmt->execute([$tenant_id, $frontendId, $jsonData]);
 
+            // v228 Wave-1 Desktop⇄Mobile Parity: Forensic Audit + Royal WhatsApp Welcome on mobile_api.php add_partner
+            try {
+                if (is_file(__DIR__ . '/erp_governance_lib.php')) require_once __DIR__ . '/erp_governance_lib.php';
+                if (function_exists('logForensicAudit')) {
+                    logForensicAudit($pdo, (int)$tenant_id, 'mobile_api', 'ADD_PARTNER', $table, (string)$frontendId, null, ['name' => $name, 'phone' => $phone]);
+                }
+                if (is_file(__DIR__ . '/inbound/transaction_notifier.php')) {
+                    require_once __DIR__ . '/inbound/transaction_notifier.php';
+                    if (function_exists('dispatchSovereignEntityWelcome')) {
+                        dispatchSovereignEntityWelcome($pdo, (int)$tenant_id, $table, (string)$frontendId, $partnerData, ['source' => 'mobile_api_add_partner']);
+                    }
+                }
+            } catch (Throwable $eMobWel) {}
+
             echo json_encode([
                 'success' => true,
                 'message' => 'تم حفظ الحساب بنجاح في قاعدة البيانات الحقيقية الموحدة مع اللابتوب',
@@ -1950,6 +1964,18 @@ try {
                 http_response_code(400);
                 echo json_encode(['success' => false, 'error' => 'بيانات الحركة المالية غير مكتملة'], JSON_UNESCAPED_UNICODE);
                 exit;
+            }
+
+            // v228 Wave-1 Desktop⇄Mobile Parity: Fiscal Period Lock on mobile_api.php record_financial_transfer
+            if (is_file(__DIR__ . '/erp_governance_lib.php')) require_once __DIR__ . '/erp_governance_lib.php';
+            if (function_exists('assertFiscalPeriodOpen')) {
+                try {
+                    assertFiscalPeriodOpen($pdo, (int)$tenant_id, date('Y-m-d'));
+                } catch (Throwable $eFpMobTr) {
+                    http_response_code(423);
+                    echo json_encode(['success' => false, 'error' => $eFpMobTr->getMessage(), 'code' => 'FISCAL_PERIOD_LOCKED'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
             }
 
             $effRate = function_exists('getSystemUsdExchangeRate') ? (float)getSystemUsdExchangeRate($pdo, $tenant_id) : 6000.0;
@@ -2051,6 +2077,21 @@ try {
                 $stmtSp->execute([$tenant_id, $jsonRecord]);
 
                 $pdo->commit();
+
+                // v228 Wave-1 Desktop⇄Mobile Parity: Forensic Audit + Posted-Only WhatsApp Notifier on record_financial_transfer
+                try {
+                    if (function_exists('logForensicAudit')) {
+                        logForensicAudit($pdo, (int)$tenant_id, 'mobile_api', 'FINANCIAL_TRANSFER', 'single_payments', (string)$refNumber, null, ['amount' => $amount, 'currency' => $currency, 'from' => $fromId, 'to' => $toId]);
+                    }
+                    if (is_file(__DIR__ . '/inbound/transaction_notifier.php')) {
+                        require_once __DIR__ . '/inbound/transaction_notifier.php';
+                        if (function_exists('dispatchSovereignTransactionWhatsApp')) {
+                            $transferRecord['posted'] = true;
+                            $transferRecord['status'] = 'posted';
+                            dispatchSovereignTransactionWhatsApp($pdo, (int)$tenant_id, 'single_payments', (string)$refNumber, $transferRecord, null);
+                        }
+                    }
+                } catch (Throwable $eMobTrWa) {}
             } catch (Throwable $txErr) {
                 if ($pdo->inTransaction()) $pdo->rollBack();
                 throw $txErr;

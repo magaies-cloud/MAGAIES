@@ -622,13 +622,13 @@ assertCheck(
     'v225 whatsapp-service.mjs auth header on scan_receipt, reverse-receipt admin wording, dynamic balance_only footer, natural Arabic queries, and api_index.php welcome coverage verified'
 );
 assertCheck(
-    strpos($resetCacheSrcV225, 'saytara-ocean-stage') !== false
+    strpos($resetCacheSrcV225, 'saytara-static-emblem') !== false
     && strpos($resetCacheSrcV225, 'logo_obsidian_24k') !== false
-    && strpos($resetCacheSrcV225, 'emblemOceanRise') !== false
-    && strpos($resetCacheSrcV225, 'moonAscend') !== false
+    && strpos($resetCacheSrcV225, 'shadowBlur') === false
+    && strpos($resetCacheSrcV225, 'requestAnimationFrame') === false
     && strpos($resetCacheSrcV225, 'جاري تنظيف الذاكرة المؤقتة') === false
     && strpos($resetCacheSrcV225, 'يتم الآن تفريغ الملفات القديمة') === false,
-    'v227 reset-cache.php runs cache/SW cleaning silently in background behind dramatic luminous 24K Golden Al-Saytara Ocean Moonrise splash with ZERO visible technical text'
+    'v228 reset-cache.php runs cache/SW cleaning silently behind static zero-lag 4K 24K Golden Al-Saytara emblem with ZERO canvas/animations/visible technical text'
 );
 
 echo "\n=======================================================\n";

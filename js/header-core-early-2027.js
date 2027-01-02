@@ -352,7 +352,11 @@ if (window.self !== window.top && !(function(){ try { return !!(window.frameElem
                 sweepDeepGovDom(); hookRuntimeGovFunctions();
                 setTimeout(function(){ sweepDeepGovDom(); hookRuntimeGovFunctions(); }, 250);
                 if (window.MutationObserver && document.body) {
-                    var govMo = new MutationObserver(function(){ sweepDeepGovDom(); });
+                    var govMoTimer = null;
+                    var govMo = new MutationObserver(function(){
+                        if (govMoTimer) return;
+                        govMoTimer = setTimeout(function(){ govMoTimer = null; sweepDeepGovDom(); }, 120);
+                    });
                     govMo.observe(document.body, { childList: true, subtree: true });
                 }
             });
@@ -382,7 +386,22 @@ if (window.self !== window.top && !(function(){ try { return !!(window.frameElem
             var ml = document.createElement('link'); ml.rel = 'manifest'; ml.href = 'manifest.json?v=2027_glow11'; document.head.appendChild(ml);
         }
         if ('serviceWorker' in navigator) {
-            window.addEventListener('load', function(){ (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v221', { scope: './', updateViaCache: 'none' })).catch(function(){}); }, { once: true });
+            window.addEventListener('load', function(){ (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v228', { scope: './', updateViaCache: 'none' })).catch(function(){}); }, { once: true });
+        }
+        // v228 Silent Runtime Error Telemetry Beacon (Laptop — max 5/session, zero UI lag)
+        if (!window.__mgTelemetryBound) {
+            window.__mgTelemetryBound = true;
+            var __mgErrSent = 0;
+            var __mgSendErr = function(msg, ctx) {
+                try {
+                    if (__mgErrSent >= 5 || !msg || /ResizeObserver|Script error\./i.test(msg)) return;
+                    __mgErrSent++;
+                    var body = JSON.stringify({ action: 'log_error', platform: 'desktop', category: 'runtime_error', severity: 'error', message: String(msg).slice(0, 480), url: location.pathname, context: ctx || {} });
+                    if (navigator.sendBeacon) navigator.sendBeacon('api/sovereign_error_parity_log.php', new Blob([body], { type: 'application/json' }));
+                } catch(_) {}
+            };
+            window.addEventListener('error', function(ev) { if (ev && ev.message) __mgSendErr(ev.message, { file: (ev.filename||'').split('/').pop(), line: ev.lineno }); });
+            window.addEventListener('unhandledrejection', function(ev) { var r = ev && ev.reason; var m = (r && r.message) ? r.message : String(r || ''); if (m && !/fetch|NetworkError|AbortError/i.test(m)) __mgSendErr('Promise: ' + m, {}); });
         }
         window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); window.__magaiesDeferredPwaPrompt = e; });
     } catch(_) {}

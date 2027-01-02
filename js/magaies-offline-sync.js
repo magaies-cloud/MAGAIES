@@ -1457,7 +1457,12 @@
                         const el = document.getElementById(id);
                         if (el && !el.dataset.voucherFitObserved) {
                             el.dataset.voucherFitObserved = '1';
-                            const obs = new MutationObserver(() => runFit());
+                            let fitQueued = false;
+                            const obs = new MutationObserver(() => {
+                                if (fitQueued) return;
+                                fitQueued = true;
+                                requestAnimationFrame(() => { fitQueued = false; runFit(); });
+                            });
                             obs.observe(el, {
                                 childList: true,
                                 characterData: true,
