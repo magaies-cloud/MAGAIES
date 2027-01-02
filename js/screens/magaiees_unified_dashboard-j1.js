@@ -297,10 +297,22 @@
                 window._brokerMaxAgeHours = parseInt(_savedBrkPrefs.maxAgeHours ?? localStorage.getItem('magaiees_broker_max_age_h') ?? '24', 10) || 24;
                 window._brokerHideNames = _savedBrkPrefs.hideNames !== undefined ? !!_savedBrkPrefs.hideNames : (localStorage.getItem('magaiees_broker_hide_names') === '1');
                 window._brokerDockMode = (_savedBrkPrefs.dockMode === 'bottom' || localStorage.getItem('magaiees_broker_dock_mode') === 'bottom') ? 'bottom' : 'top';
+                window._brokerRoyalTheme = _savedBrkPrefs.royalTheme || localStorage.getItem('magaiees_bourse_royal_theme_v1') || 'imperial_emerald_ruby';
+                window.applyBourseRoyalTheme = function(themeId, persist) {
+                    const tid = themeId || 'imperial_emerald_ruby';
+                    window._brokerRoyalTheme = tid;
+                    document.documentElement.setAttribute('data-bourse-theme', tid);
+                    _safeBrkSet('magaiees_bourse_royal_theme_v1', tid);
+                    const sel = document.getElementById('brk-royal-theme-sel');
+                    if (sel && sel.value !== tid) sel.value = tid;
+                    if (persist) saveBrokerPrefs(true);
+                };
+                window.applyBourseRoyalTheme(window._brokerRoyalTheme, false);
                 function saveBrokerPrefs(showNotice) {
                     const prefs = {
                         fontStep: window._brokerFontStep ?? 2,
                         fontFamily: window._brokerFontFamily || "'Readex Pro', 'IBM Plex Sans Arabic', sans-serif",
+                        royalTheme: window._brokerRoyalTheme || 'imperial_emerald_ruby',
                         offersSec: window._brokerOffersSec || 160,
                         ordersSec: window._brokerOrdersSec || 200,
                         maxAgeHours: window._brokerMaxAgeHours || 24,
@@ -720,7 +732,7 @@
                             const pillWordSp = isDomMob ? 'normal' : '0.24em';
                             const clickAttr = (isInt || isGlb) ? `location.href='bourse-control.php?tab=${isGlb ? 'ai' : 'internal'}'` : `openBrokerDealAction('${it.sender_name}', '${it.text}', '${it.deal_code || ''}', '${it.privacy || 'public'}', '${it.phone || ''}')`;
                             const sepHtml = (isBottomRow || isDomMob) ? '' : `<span style="color:rgba(245,208,97,0.45);font-size:11px;padding:0 4px;user-select:none;">❖</span>`;
-                            return `<span onclick="${clickAttr}" class="${txtCls}" style="display:inline-flex;align-items:center;gap:${isDomMob ? '5px' : '7px'};${pillHeight}padding:${pillPad};background:${pillBg};border:${pillBorder};border-radius:${pillRadius};font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:${fWt};letter-spacing:0!important;word-spacing:${pillWordSp}!important;font-variant-numeric:tabular-nums;cursor:pointer;line-height:1.15;${fontStyle}"><button type="button" onclick="hideSingleBrokerOffer('${it.id}', event)" title="إخفاء" style="width:12px;height:12px;padding:0;background:rgba(255,255,255,0.16);color:#ffffff;border:none;border-radius:50%;font-size:8px;font-weight:700;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">✕</button>${newTag}<span class="${hdrCls}" style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:${fWt};letter-spacing:0!important;word-spacing:${pillWordSp}!important;${fontStyle}">${hdrTxt}</span><span style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:${fWt};letter-spacing:0!important;word-spacing:${pillWordSp}!important;${fontStyle}">${it.text}</span>${tailTxt}</span>${sepHtml}`;
+                            return `<span onclick="${clickAttr}" class="${txtCls}" style="display:inline-flex;align-items:center;gap:${isDomMob ? '5px' : '7px'};${pillHeight}padding:${pillPad};background:${pillBg};border:${pillBorder};border-radius:${pillRadius};font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:${fWt};letter-spacing:0!important;word-spacing:${pillWordSp}!important;font-variant-numeric:tabular-nums;cursor:pointer;line-height:1.15;${fontStyle}"><button type="button" class="brk-x-btn" onclick="hideSingleBrokerOffer('${it.id}', event)" title="إخفاء" style="width:15px;height:15px;padding:0;background:rgba(2,6,23,0.78);color:#fef08a;border:1.3px solid #fde047;border-radius:50%;font-size:9px;font-weight:900;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">✕</button>${newTag}<span class="${hdrCls}" style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:${fWt};letter-spacing:0!important;word-spacing:${pillWordSp}!important;${fontStyle}">${hdrTxt}</span><span style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:${fWt};letter-spacing:0!important;word-spacing:${pillWordSp}!important;${fontStyle}">${it.text}</span>${tailTxt}</span>${sepHtml}`;
                         };
                         const buildSeamlessHalves = (arr, isBottomRow) => {
                             const src = arr.length ? arr : [{
@@ -931,6 +943,17 @@
                                         <option value="Tajawal, Cairo, sans-serif" ${(window._brokerFontFamily&&window._brokerFontFamily.startsWith('Tajawal'))?'selected':''}>✒️ خط تجوال (Tajawal)</option>
                                         <option value="Almarai, Cairo, sans-serif" ${(window._brokerFontFamily&&window._brokerFontFamily.startsWith('Almarai'))?'selected':''}>✒️ خط المراعي (Almarai)</option>
                                         <option value="Changa, Cairo, sans-serif" ${(window._brokerFontFamily&&window._brokerFontFamily.startsWith('Changa'))?'selected':''}>✒️ خط تشانغا (Changa)</option>
+                                    </select>
+                                    <select id="brk-royal-theme-sel" onchange="window.applyBourseRoyalTheme(this.value, true)" title="9 سمات ملكية عالمية لشريطي البورصة (خفيفة 0ms)" style="height:32px;padding:0 8px;border-radius:9px;background:#0f172a;color:#fde047!important;-webkit-text-fill-color:#fde047!important;border:1.5px solid #fbbf24;font-size:11.5px;font-weight:900;cursor:pointer;">
+                                        <option value="imperial_emerald_ruby" ${(!window._brokerRoyalTheme||window._brokerRoyalTheme==='imperial_emerald_ruby')?'selected':''}>🎨 1. الزمرد الملكي والياقوت</option>
+                                        <option value="swiss_sapphire_gold" ${(window._brokerRoyalTheme==='swiss_sapphire_gold')?'selected':''}>🎨 2. الكحلي السويسري والذهب</option>
+                                        <option value="obsidian_diamond" ${(window._brokerRoyalTheme==='obsidian_diamond')?'selected':''}>🎨 3. السبج الأسود والألماس</option>
+                                        <option value="ivory_daylight" ${(window._brokerRoyalTheme==='ivory_daylight')?'selected':''}>☀️ 4. الورق الملكي النهاري</option>
+                                        <option value="dubai_bronze_amber" ${(window._brokerRoyalTheme==='dubai_bronze_amber')?'selected':''}>🎨 5. برونز دبي والقهوة</option>
+                                        <option value="wallstreet_slate_teal" ${(window._brokerRoyalTheme==='wallstreet_slate_teal')?'selected':''}>🎨 6. وول ستريت والفيروز</option>
+                                        <option value="ottoman_jade_crimson" ${(window._brokerRoyalTheme==='ottoman_jade_crimson')?'selected':''}>🎨 7. اليشم العثماني والعنابي</option>
+                                        <option value="london_platinum_navy" ${(window._brokerRoyalTheme==='london_platinum_navy')?'selected':''}>☀️ 8. بلاتينيوم لندن النهاري</option>
+                                        <option value="monaco_indigo_rose" ${(window._brokerRoyalTheme==='monaco_indigo_rose')?'selected':''}>🎨 9. نيلي موناكو والنبيذي</option>
                                     </select>
                                     <button type="button" id="brk-toggle-names-btn" onclick="toggleMarketBrokerNames()" style="height:32px;padding:0 9px;border-radius:9px;background:${window._brokerHideNames?'#059669':'#1e293b'};color:#fff!important;-webkit-text-fill-color:#fff!important;border:1px solid #10b981;font-size:11.5px;font-weight:900;cursor:pointer;">${window._brokerHideNames?'👤 الأسماء: مخفية':'👤 الأسماء: ظاهرة'}</button>
                                     <button type="button" id="brk-my-items-btn" onclick="toggleBrokerMyItemsFilter()" style="height:32px;padding:0 9px;border-radius:9px;background:${window._brokerMyItemsFilter!==false?'#059669':'#1e293b'};color:#fff!important;-webkit-text-fill-color:#fff!important;border:1px solid #34d399;font-size:11.5px;font-weight:900;cursor:pointer;">${window._brokerMyItemsFilter!==false?'🎯 ذكاء الأصناف: نشاطي':'🌐 ذكاء الأصناف: الكل'}</button>
@@ -1232,7 +1255,7 @@
                     const bdgEl = document.getElementById('dash-liq-card-badge');
                     if (!box) return;
                     const rdLive = k => { try { const tid = localStorage.getItem('currentTenantId') || ''; const raw = (tid && localStorage.getItem('tenant_' + tid + '_' + k)) || localStorage.getItem(k) || '[]'; const a = JSON.parse(raw); return Array.isArray(a) ? a.filter(x => x && !x.deleted && !x.isDeleted) : []; } catch(_) { return []; } };
-                    const usdRate = parseFloat(document.getElementById('cur-usd')?.value) || parseFloat(window.SYSTEM_USD_RATE) || 12000;
+                    const usdRate = parseFloat(window.SYSTEM_USD_RATE) || parseFloat(document.getElementById('cur-usd')?.value) || parseFloat(localStorage.getItem('erp_rate_usd')) || 5999;
                     const safesList = rdLive('erp_safes_v1'), banksList = rdLive('erp_banks_v1'), checksList = rdLive('erp_checks_v1');
                     const calcBal = list => list.reduce((s, x) => s + ((parseFloat(x.currentBalance ?? x.balance ?? x.openingBalance ?? 0) || 0) * ((x.currency && x.currency !== 'SDG') ? usdRate : 1)), 0);
                     const realCash = calcBal(safesList);

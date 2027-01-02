@@ -33,7 +33,7 @@
     const ICON_512 = 'assets/logo_obsidian_24k.png?v=2027_24k_v13';
     const ICON_ICO = 'assets/logo_obsidian_24k.ico?v=2027_24k_v13';
     const MANIFEST_URL = 'manifest-live.php?v=2027_24k_v13';
-    const SW_URL = './sw-live.php?v=2027_01_01_v232';
+    const SW_URL = './sw-live.php?v=2027_01_01_v233';
     const INSTALLED_KEY = 'saytara_pwa_installed_v5';
     const DISMISS_SESSION_KEY = 'saytara_install_dismissed_session';
     const LOCAL_DESK_KEY = 'saytara_local_desk_ico_v3';
@@ -599,14 +599,21 @@
             return true;
         }
 
-        // 4. Non-Chromium Desktop (Firefox/Safari): immediately offer installer or clear guide
-        if (!isMobile && !isChromiumDesktop && !isMac) {
-            downloadDesktopShortcutFile(false);
+        // 4. Non-localhost Windows Desktop when browser suppresses beforeinstallprompt (e.g. old edge://apps registration or Firefox):
+        //    ZERO intermediate modal — 1 click immediately triggers the 24K Desktop Installer + updates the bar inline with crisp Arabic guidance!
+        if (!isMobile && !isMac && !isLocalhost) {
+            downloadDesktopShortcutFile(true);
+            const bar = document.getElementById('saytara-first-open-install-bar');
+            if (bar) {
+                const subEl = bar.querySelector('.saytara-inst-sub');
+                const btnEl = bar.querySelector('.saytara-inst-cta');
+                if (subEl) subEl.textContent = '⬆️ اضغط Keep (إن ظهرت) ثم افتح الملف المُنزَّل في شريط التنزيلات أعلى المتصفح (Ctrl+J) لتنزل أيقونة السيطرة 24K فوراً!';
+                if (btnEl) btnEl.textContent = '⬇️ إعادة تنزيل المثبّت';
+            }
             return true;
         }
 
-        // 5. Chromium Desktop where browser suppressed beforeinstallprompt (e.g. already registered in edge://apps) or iOS/macOS:
-        //    Show ultra-clear 2-path card (0-download address-bar 🖥️↓ OR 1-click 24K Desktop Installer) — never silently spam .cmd!
+        // 5. iOS Safari or macOS fallback -> clear visual guide
         showVisualInstallGuideModal();
         return false;
     }

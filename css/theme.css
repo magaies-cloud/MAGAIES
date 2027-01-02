@@ -17,28 +17,28 @@ body[data-theme="warm_cream"],
 [data-theme="warm_cream"],
 [data-theme="beige"],
 [data-theme="warm-alabaster"] {
-  --bg-color: #fbf7ee !important;
-  --bg-secondary: #f5eedd !important;
+  --bg-color: #fdfbf4 !important;
+  --bg-secondary: #f9f4e8 !important;
   --surface: #ffffff !important;
   --surface-color: #ffffff !important;
-  --surface-hover: #f5eedd !important;
-  --border: #dcd1be !important;
-  --border-color: #dcd1be !important;
-  --border-glass: rgba(180, 83, 9, 0.15) !important;
-  --bg-dark: #fbf7ee !important;
-  --panel-bg: #fdfbf7 !important;
-  --text-primary: #1c1917 !important;
-  --text-secondary: #382e25 !important;
-  --text-muted: #5c4d40 !important;
-  --text-main: #1c1917 !important;
-  --text-dim: #7c6858 !important;
-  --primary-accent: #b45309 !important;
-  --accent-color: #b45309 !important;
-  --primary: #b45309 !important;
-  --amber: #b45309 !important;
-  --green: #15803d !important;
-  --red: #b91c1c !important;
-  --blue: #0369a1 !important;
+  --surface-hover: #f7f0e0 !important;
+  --border: #b89d74 !important;
+  --border-color: #b89d74 !important;
+  --border-glass: rgba(138, 58, 5, 0.22) !important;
+  --bg-dark: #fdfbf4 !important;
+  --panel-bg: #fffefa !important;
+  --text-primary: #0d0703 !important;
+  --text-secondary: #241910 !important;
+  --text-muted: #423326 !important;
+  --text-main: #0d0703 !important;
+  --text-dim: #574536 !important;
+  --primary-accent: #8a3a05 !important;
+  --accent-color: #8a3a05 !important;
+  --primary: #8a3a05 !important;
+  --amber: #8a3a05 !important;
+  --green: #0f5f2e !important;
+  --red: #911414 !important;
+  --blue: #024e7a !important;
 }
 
 /* ── 2. ⚪ ULTRA-CLEAN WHITE (أبيض ناصع نقي) ── */
@@ -48,28 +48,28 @@ body[data-theme="ultra_white"],
 [data-theme="ultra_white"],
 [data-theme="pure-platinum"],
 [data-theme="white"] {
-  --bg-color: #f8fafc !important;
+  --bg-color: #fcfdff !important;
   --bg-secondary: #ffffff !important;
   --surface: #ffffff !important;
   --surface-color: #ffffff !important;
-  --surface-hover: #f1f5f9 !important;
-  --border: #cbd5e1 !important;
-  --border-color: #cbd5e1 !important;
-  --border-glass: rgba(0, 0, 0, 0.1) !important;
-  --bg-dark: #f8fafc !important;
+  --surface-hover: #f4f7fb !important;
+  --border: #9fb1c6 !important;
+  --border-color: #9fb1c6 !important;
+  --border-glass: rgba(0, 0, 0, 0.14) !important;
+  --bg-dark: #fcfdff !important;
   --panel-bg: #ffffff !important;
-  --text-primary: #0f172a !important;
-  --text-secondary: #1e293b !important;
-  --text-muted: #475569 !important;
-  --text-main: #0f172a !important;
-  --text-dim: #64748b !important;
-  --primary-accent: #2563eb !important;
-  --accent-color: #2563eb !important;
-  --primary: #2563eb !important;
-  --amber: #b45309 !important;
-  --green: #047857 !important;
-  --red: #dc2626 !important;
-  --blue: #2563eb !important;
+  --text-primary: #020617 !important;
+  --text-secondary: #0f172a !important;
+  --text-muted: #2d3b4e !important;
+  --text-main: #020617 !important;
+  --text-dim: #475569 !important;
+  --primary-accent: #1644b8 !important;
+  --accent-color: #1644b8 !important;
+  --primary: #1644b8 !important;
+  --amber: #8a3a05 !important;
+  --green: #035c43 !important;
+  --red: #a31818 !important;
+  --blue: #1644b8 !important;
 }
 
 /* ── 3. 💼 COOL EXECUTIVE GRAY (رمادي تنفيذي بارد) ── */
@@ -78,28 +78,28 @@ html[data-theme="exec_gray"],
 body[data-theme="exec_gray"],
 [data-theme="exec_gray"],
 [data-theme="pearl-platinum"] {
-  --bg-color: #f1f5f9 !important;
+  --bg-color: #f6f9fc !important;
   --bg-secondary: #ffffff !important;
   --surface: #ffffff !important;
   --surface-color: #ffffff !important;
-  --surface-hover: #e2e8f0 !important;
-  --border: #cbd5e1 !important;
-  --border-color: #cbd5e1 !important;
-  --border-glass: rgba(0, 0, 0, 0.1) !important;
-  --bg-dark: #f1f5f9 !important;
+  --surface-hover: #e9eff6 !important;
+  --border: #98abc2 !important;
+  --border-color: #98abc2 !important;
+  --border-glass: rgba(0, 0, 0, 0.14) !important;
+  --bg-dark: #f6f9fc !important;
   --panel-bg: #ffffff !important;
-  --text-primary: #0f172a !important;
-  --text-secondary: #1e293b !important;
-  --text-muted: #475569 !important;
-  --text-main: #0f172a !important;
-  --text-dim: #64748b !important;
-  --primary-accent: #1d4ed8 !important;
-  --accent-color: #1d4ed8 !important;
-  --primary: #1d4ed8 !important;
-  --amber: #b45309 !important;
-  --green: #047857 !important;
-  --red: #b91c1c !important;
-  --blue: #1d4ed8 !important;
+  --text-primary: #020617 !important;
+  --text-secondary: #0f172a !important;
+  --text-muted: #2d3b4e !important;
+  --text-main: #020617 !important;
+  --text-dim: #475569 !important;
+  --primary-accent: #14369e !important;
+  --accent-color: #14369e !important;
+  --primary: #14369e !important;
+  --amber: #8a3a05 !important;
+  --green: #035c43 !important;
+  --red: #911414 !important;
+  --blue: #14369e !important;
 }
 
 /* ── 4. 💎 ROYAL MIDNIGHT NAVY (كحلي فاحم ملكي) ── */
@@ -701,17 +701,17 @@ html[data-theme="pure_oled"] #mobileVoucherApp {
 }
 
 :root.light-theme .global-sidebar {
-  background: linear-gradient(180deg, var(--lt-canvas-1, #dfd0b4) 0%, var(--lt-canvas-2, #d2be9a) 100%) !important;
-  border-left: 3px solid var(--lt-border, #5c2808) !important;
+  background: linear-gradient(180deg, var(--lt-canvas-1, #efe5d1) 0%, var(--lt-canvas-2, #e5d6ba) 100%) !important;
+  border-left: 3px solid var(--lt-border, #431d05) !important;
   box-shadow: -4px 0 22px rgba(15,23,42,0.18) !important;
 }
 :root.light-theme .sidebar-header {
-  background: var(--lt-canvas-2, #d2be9a) !important;
-  border-bottom: 2.5px solid var(--lt-border, #5c2808) !important;
+  background: linear-gradient(135deg, #0b1633 0%, #1e293b 100%) !important;
+  border-bottom: 2.5px solid #fbbf24 !important;
 }
 :root.light-theme .sidebar-logo-text {
-  color: var(--lt-ink, #000000) !important;
-  -webkit-text-fill-color: var(--lt-ink, #000000) !important;
+  color: #fef08a !important;
+  -webkit-text-fill-color: #fef08a !important;
   font-weight: 900 !important;
 }
 :root.light-theme .sidebar-item {
@@ -742,36 +742,36 @@ html[data-theme="pure_oled"] #mobileVoucherApp {
   -webkit-text-fill-color: var(--lt-border, #1d4ed8) !important;
 }
 
-/* Light Mode Deeper Icon Colors for High Contrast */
+/* Light Mode Deeper Royal Icon Colors (+1 Shade Darker for Maximum Contrast) */
 :root.light-theme .sidebar-item[onclick*="settings.php"] .sidebar-icon,
-:root.light-theme .sidebar-item[data-href="settings.php"] .sidebar-icon { color: #65a30d !important; } /* Deeper lime */
+:root.light-theme .sidebar-item[data-href="settings.php"] .sidebar-icon { color: #3f6212 !important; }
 
 :root.light-theme .sidebar-item[onclick*="dashboard-pro.php"] .sidebar-icon,
-:root.light-theme .sidebar-item[data-href="dashboard-pro.php"] .sidebar-icon { color: #0891b2 !important; } /* Deeper cyan */
+:root.light-theme .sidebar-item[data-href="dashboard-pro.php"] .sidebar-icon { color: #155e75 !important; }
 
 :root.light-theme .sidebar-item[onclick*="direct-sales.php"] .sidebar-icon,
-:root.light-theme .sidebar-item[data-href="direct-sales.php"] .sidebar-icon { color: #059669 !important; } /* Deeper emerald */
+:root.light-theme .sidebar-item[data-href="direct-sales.php"] .sidebar-icon { color: #065f46 !important; }
 
 :root.light-theme .sidebar-item[onclick*="purchase.php"] .sidebar-icon,
-:root.light-theme .sidebar-item[data-href="purchase.php"] .sidebar-icon { color: #ea580c !important; } /* Deeper orange */
+:root.light-theme .sidebar-item[data-href="purchase.php"] .sidebar-icon { color: #9a3412 !important; }
 
 :root.light-theme .sidebar-item[onclick*="inventory-report.php"] .sidebar-icon,
-:root.light-theme .sidebar-item[data-href="inventory-report.php"] .sidebar-icon { color: #6d28d9 !important; } /* Deeper purple */
+:root.light-theme .sidebar-item[data-href="inventory-report.php"] .sidebar-icon { color: #4c1d95 !important; }
 
 :root.light-theme .sidebar-item[onclick*="vouchers-hub.php"] .sidebar-icon,
-:root.light-theme .sidebar-item[data-href="vouchers-hub.php"] .sidebar-icon { color: #d97706 !important; } /* Deeper amber */
+:root.light-theme .sidebar-item[data-href="vouchers-hub.php"] .sidebar-icon { color: #92400e !important; }
 
 :root.light-theme .sidebar-item[onclick*="master-data.php"] .sidebar-icon,
-:root.light-theme .sidebar-item[data-href="master-data.php"] .sidebar-icon { color: #db2777 !important; } /* Deeper pink */
+:root.light-theme .sidebar-item[data-href="master-data.php"] .sidebar-icon { color: #9d174d !important; }
 
 :root.light-theme .sidebar-item[onclick*="analytics.php"] .sidebar-icon,
-:root.light-theme .sidebar-item[data-href="analytics.php"] .sidebar-icon { color: #0284c7 !important; } /* Deeper sky blue */
+:root.light-theme .sidebar-item[data-href="analytics.php"] .sidebar-icon { color: #075985 !important; }
 
 :root.light-theme .sidebar-item[onclick*="alarm.php"] .sidebar-icon,
-:root.light-theme .sidebar-item[data-href="alarm.php"] .sidebar-icon { color: #dc2626 !important; } /* Deeper red */
+:root.light-theme .sidebar-item[data-href="alarm.php"] .sidebar-icon { color: #991b1b !important; }
 
 :root.light-theme .sidebar-item[onclick*="audit-log.php"] .sidebar-icon,
-:root.light-theme .sidebar-item[data-href="audit-log.php"] .sidebar-icon { color: #1e293b !important; } /* Dark slate */
+:root.light-theme .sidebar-item[data-href="audit-log.php"] .sidebar-icon { color: #0f172a !important; }
 
 /* Sidebar Hover: Lock icon static so it NEVER covers text */
 .sidebar-item:hover .sidebar-icon,

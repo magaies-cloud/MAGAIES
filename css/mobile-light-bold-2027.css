@@ -23,72 +23,72 @@ html, body {
   min-width: 0 !important;
 }
 
-/* 1. Per-Theme Sculpted Palettes */
+/* 1. Per-Theme Sculpted Palettes (v233: +1 Degree Lighter Backgrounds & +1 Degree Deeper Hue-Preserving Ink/Borders) */
 html[data-theme="warm-alabaster"] {
-  --ml-bg: #F3E6CC;
-  --ml-surface: #FFFDF7;
-  --ml-surface-2: #FAF0DC;
-  --ml-border: #7C4A1D;
-  --ml-border-strong: #5A3210;
-  --ml-text: #120700;
-  --ml-text-muted: #2B1707;
-  --ml-shadow: 0 4px 12px rgba(90, 50, 16, 0.18);
-  --ml-accent-bg: #EAD3AA;
+  --ml-bg: #F8EEDF;
+  --ml-surface: #FFFEFA;
+  --ml-surface-2: #FDF6E7;
+  --ml-border: #5E3410;
+  --ml-border-strong: #3E1F06;
+  --ml-text: #090300;
+  --ml-text-muted: #1E0E02;
+  --ml-shadow: 0 4px 12px rgba(62, 31, 6, 0.16);
+  --ml-accent-bg: #F1DFBE;
 }
 html[data-theme="pure-platinum"] {
-  --ml-bg: #EEF3F9;
+  --ml-bg: #F5F8FC;
   --ml-surface: #FFFFFF;
-  --ml-surface-2: #F1F5F9;
-  --ml-border: #1E3A5F;
-  --ml-border-strong: #0F172A;
-  --ml-text: #020617;
-  --ml-text-muted: #1E293B;
-  --ml-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
-  --ml-accent-bg: #DBEAFE;
+  --ml-surface-2: #F7FAFD;
+  --ml-border: #132947;
+  --ml-border-strong: #020617;
+  --ml-text: #00040D;
+  --ml-text-muted: #0F172A;
+  --ml-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+  --ml-accent-bg: #E5EFFD;
 }
 html[data-theme="pearl-platinum"] {
-  --ml-bg: #C5D1E0;
-  --ml-surface: #F1F5F9;
+  --ml-bg: #D5E0EC;
+  --ml-surface: #F7FAFC;
   --ml-surface-2: #FFFFFF;
-  --ml-border: #1E293B;
-  --ml-border-strong: #020617;
-  --ml-text: #020617;
-  --ml-text-muted: #0F172A;
-  --ml-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
-  --ml-accent-bg: #CBD5E1;
+  --ml-border: #0F172A;
+  --ml-border-strong: #000000;
+  --ml-text: #00040D;
+  --ml-text-muted: #09101E;
+  --ml-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+  --ml-accent-bg: #DBE4EE;
 }
 html[data-theme="royal-rose"] {
-  --ml-bg: #E6BACB;
-  --ml-surface: #FFF5F8;
+  --ml-bg: #F0CEDC;
+  --ml-surface: #FFF9FB;
   --ml-surface-2: #FFFFFF;
-  --ml-border: #831843;
-  --ml-border-strong: #500724;
-  --ml-text: #2E0214;
-  --ml-text-muted: #6B1633;
-  --ml-shadow: 0 4px 12px rgba(80, 7, 36, 0.18);
-  --ml-accent-bg: #FCE7F3;
+  --ml-border: #640E30;
+  --ml-border-strong: #3A0318;
+  --ml-text: #1E010C;
+  --ml-text-muted: #4A0A22;
+  --ml-shadow: 0 4px 12px rgba(58, 3, 24, 0.16);
+  --ml-accent-bg: #FDEFF5;
 }
 html[data-theme="sky-oasis"] {
-  --ml-bg: #B5DCF2;
-  --ml-surface: #F2FAFF;
+  --ml-bg: #CAE6F7;
+  --ml-surface: #F7FCFF;
   --ml-surface-2: #FFFFFF;
-  --ml-border: #0369A1;
-  --ml-border-strong: #082F49;
-  --ml-text: #041A2B;
-  --ml-text-muted: #0C4A6E;
-  --ml-shadow: 0 4px 12px rgba(8, 47, 73, 0.18);
-  --ml-accent-bg: #E0F2FE;
+  --ml-border: #024F7A;
+  --ml-border-strong: #041E30;
+  --ml-text: #020F1A;
+  --ml-text-muted: #07334E;
+  --ml-shadow: 0 4px 12px rgba(4, 30, 48, 0.16);
+  --ml-accent-bg: #E8F6FE;
 }
 html[data-theme="emerald-pearl"] {
-  --ml-bg: #AEDAC3;
-  --ml-surface: #F2FCF7;
+  --ml-bg: #C4E7D5;
+  --ml-surface: #F7FEFA;
   --ml-surface-2: #FFFFFF;
-  --ml-border: #047857;
-  --ml-border-strong: #022C22;
-  --ml-text: #011B14;
-  --ml-text-muted: #064E3B;
-  --ml-shadow: 0 4px 12px rgba(2, 44, 34, 0.18);
-  --ml-accent-bg: #D1FAE5;
+  --ml-border: #035C43;
+  --ml-border-strong: #011F18;
+  --ml-text: #00100B;
+  --ml-text-muted: #033729;
+  --ml-shadow: 0 4px 12px rgba(1, 31, 24, 0.16);
+  --ml-accent-bg: #E0FAEC;
 }
 
 /* 2. Global Canvas, Headers, Bottom Nav & Cards */
@@ -190,43 +190,43 @@ html[data-theme-mode="light"] .text-gray-400:not(#mgLedgerProModal *) {
   font-weight: 900 !important;
 }
 
-/* Strong Vivid Deep Accent Colors (High Sunlight Readability) */
+/* Strong Vivid Deep Accent Colors (+1 Shade Deeper Per Hue for Maximum Sunlight Readability) */
 html[data-theme-mode="light"] .text-emerald-200,
 html[data-theme-mode="light"] .text-emerald-300,
 html[data-theme-mode="light"] .text-emerald-400,
 html[data-theme-mode="light"] .text-green-300,
-html[data-theme-mode="light"] .text-green-400 { color: #046C4E !important; font-weight: 900 !important; }
+html[data-theme-mode="light"] .text-green-400 { color: #024F38 !important; font-weight: 900 !important; }
 
 html[data-theme-mode="light"] .text-cyan-200,
 html[data-theme-mode="light"] .text-cyan-300,
 html[data-theme-mode="light"] .text-cyan-400,
 html[data-theme-mode="light"] .text-sky-300,
-html[data-theme-mode="light"] .text-sky-400 { color: #035388 !important; font-weight: 900 !important; }
+html[data-theme-mode="light"] .text-sky-400 { color: #023E66 !important; font-weight: 900 !important; }
 
 html[data-theme-mode="light"] .text-blue-200,
 html[data-theme-mode="light"] .text-blue-300,
 html[data-theme-mode="light"] .text-blue-400,
 html[data-theme-mode="light"] .text-indigo-200,
 html[data-theme-mode="light"] .text-indigo-300,
-html[data-theme-mode="light"] .text-indigo-400 { color: #1E3A8A !important; font-weight: 900 !important; }
+html[data-theme-mode="light"] .text-indigo-400 { color: #132666 !important; font-weight: 900 !important; }
 
 html[data-theme-mode="light"] .text-amber-200,
 html[data-theme-mode="light"] .text-amber-300,
 html[data-theme-mode="light"] .text-amber-400,
 html[data-theme-mode="light"] .text-yellow-300,
-html[data-theme-mode="light"] .text-yellow-400 { color: #92400E !important; font-weight: 900 !important; }
+html[data-theme-mode="light"] .text-yellow-400 { color: #6E2C06 !important; font-weight: 900 !important; }
 
 html[data-theme-mode="light"] .text-rose-200,
 html[data-theme-mode="light"] .text-rose-300,
 html[data-theme-mode="light"] .text-rose-400,
 html[data-theme-mode="light"] .text-red-300,
-html[data-theme-mode="light"] .text-red-400 { color: #9F1239 !important; font-weight: 900 !important; }
+html[data-theme-mode="light"] .text-red-400 { color: #7A0B29 !important; font-weight: 900 !important; }
 
 html[data-theme-mode="light"] .text-purple-200,
 html[data-theme-mode="light"] .text-purple-300,
 html[data-theme-mode="light"] .text-purple-400,
 html[data-theme-mode="light"] .text-violet-300,
-html[data-theme-mode="light"] .text-violet-400 { color: #5B21B6 !important; font-weight: 900 !important; }
+html[data-theme-mode="light"] .text-violet-400 { color: #40148A !important; font-weight: 900 !important; }
 
 /* Preserve Crisp White Text ONLY Inside Solid Dark/Saturated Action Buttons */
 html[data-theme-mode="light"] .bg-emerald-600, html[data-theme-mode="light"] .bg-emerald-600 *,
@@ -2190,124 +2190,124 @@ html[data-theme="emerald-exec"] {
   --pos-key-txt: #ecfdf5;
 }
 html[data-theme][data-theme-mode="light"] {
-  /* Pure Platinum / Ultra White (أبيض ناصع): Distinct Ice-Sapphire Header Crown */
-  --bento-canvas-bg: #9fb8d8;
-  --bento-hdr-bg: linear-gradient(135deg, #bfd6f2 0%, #a5c3e8 100%);
-  --bento-hdr-bdr: #0c4a6e;
-  --bento-card-bg: linear-gradient(180deg, #edf4fc 0%, #dfeaf8 100%);
+  /* Pure Platinum / Ultra White (+1 Lighter Canvas, +1 Deeper Borders/Ink) */
+  --bento-canvas-bg: #b5cae4;
+  --bento-hdr-bg: linear-gradient(135deg, #d1e2f7 0%, #b8d1ef 100%);
+  --bento-hdr-bdr: #072f49;
+  --bento-card-bg: linear-gradient(180deg, #f5f9fe 0%, #e9f1fb 100%);
   --bento-field-bg: #ffffff;
-  --bento-card-bdr: #0f172a;
+  --bento-card-bdr: #090f1d;
   --pos-net-distinct-bg: #ffffff;
-  --pos-net-distinct-bdr: #047857;
-  --pos-net-distinct-txt: #022c22;
-  --pos-add-btn-bg: linear-gradient(180deg, #1e3a8a 0%, #0f172a 100%);
-  --pos-add-btn-bdr: #020617;
-  --pos-add-btn-btm: #020617;
+  --pos-net-distinct-bdr: #035c43;
+  --pos-net-distinct-txt: #011f18;
+  --pos-add-btn-bg: linear-gradient(180deg, #172e70 0%, #090f1d 100%);
+  --pos-add-btn-bdr: #000000;
+  --pos-add-btn-btm: #000000;
   --pos-add-btn-txt: #ffffff;
-  --pos-key-bg: linear-gradient(180deg, #ffffff 0%, #d6e4f5 100%);
-  --pos-key-bdr: #0f172a;
-  --pos-key-btm: #020617;
-  --pos-key-txt: #020617;
+  --pos-key-bg: linear-gradient(180deg, #ffffff 0%, #e2ecfa 100%);
+  --pos-key-bdr: #090f1d;
+  --pos-key-btm: #000000;
+  --pos-key-txt: #00040d;
 }
 html[data-theme="pearl-platinum"] {
-  /* Pearl Platinum (رمادي بلاتيني): Distinct Deep Metallic Silver-Slate Header Crown */
-  --bento-canvas-bg: #8fa1b8;
-  --bento-hdr-bg: linear-gradient(135deg, #b6c6d9 0%, #9cb0c9 100%);
-  --bento-hdr-bdr: #020617;
-  --bento-card-bg: linear-gradient(180deg, #e5ecf4 0%, #d4dee9 100%);
+  /* Pearl Platinum (+1 Lighter Canvas, +1 Deeper Borders/Ink) */
+  --bento-canvas-bg: #a5b5c9;
+  --bento-hdr-bg: linear-gradient(135deg, #c7d5e5 0%, #b1c2d6 100%);
+  --bento-hdr-bdr: #000000;
+  --bento-card-bg: linear-gradient(180deg, #eef3f8 0%, #e0e8f1 100%);
   --bento-field-bg: #ffffff;
-  --bento-card-bdr: #020617;
+  --bento-card-bdr: #000000;
   --pos-net-distinct-bg: #ffffff;
-  --pos-net-distinct-bdr: #020617;
-  --pos-net-distinct-txt: #020617;
-  --pos-add-btn-bg: linear-gradient(180deg, #1e293b 0%, #090d16 100%);
-  --pos-add-btn-bdr: #020617;
+  --pos-net-distinct-bdr: #000000;
+  --pos-net-distinct-txt: #000000;
+  --pos-add-btn-bg: linear-gradient(180deg, #141d2c 0%, #05080f 100%);
+  --pos-add-btn-bdr: #000000;
   --pos-add-btn-btm: #000000;
   --pos-add-btn-txt: #fef08a;
-  --pos-key-bg: linear-gradient(180deg, #ffffff 0%, #cbd5e1 100%);
-  --pos-key-bdr: #0f172a;
-  --pos-key-btm: #020617;
-  --pos-key-txt: #020617;
+  --pos-key-bg: linear-gradient(180deg, #ffffff 0%, #d8e1ec 100%);
+  --pos-key-bdr: #090f1d;
+  --pos-key-btm: #000000;
+  --pos-key-txt: #00040d;
 }
 html[data-theme="warm-alabaster"] {
-  /* Warm Alabaster (بيج كريمي): Distinct Rich Amber-Sand Header Crown */
-  --bento-canvas-bg: #cca974;
-  --bento-hdr-bg: linear-gradient(135deg, #dfc08e 0%, #caa46c 100%);
-  --bento-hdr-bdr: #3e2007;
-  --bento-card-bg: linear-gradient(180deg, #f7ebd4 0%, #ead6b3 100%);
+  /* Warm Alabaster (بيج كريمي — +1 Lighter Cream Canvas, +1 Deeper Royal Brown Ink/Borders) */
+  --bento-canvas-bg: #dec295;
+  --bento-hdr-bg: linear-gradient(135deg, #ebd4ae 0%, #d9bc8e 100%);
+  --bento-hdr-bdr: #291303;
+  --bento-card-bg: linear-gradient(180deg, #fbf3e4 0%, #f2e3c8 100%);
   --bento-field-bg: #ffffff;
-  --bento-card-bdr: #4a280a;
+  --bento-card-bdr: #361b05;
   --pos-net-distinct-bg: #ffffff;
-  --pos-net-distinct-bdr: #3e2007;
-  --pos-net-distinct-txt: #140700;
-  --pos-add-btn-bg: linear-gradient(180deg, #7c4a1d 0%, #4a280a 100%);
-  --pos-add-btn-bdr: #2b1402;
-  --pos-add-btn-btm: #1c0b00;
+  --pos-net-distinct-bdr: #291303;
+  --pos-net-distinct-txt: #0b0400;
+  --pos-add-btn-bg: linear-gradient(180deg, #5e3410 0%, #361b05 100%);
+  --pos-add-btn-bdr: #1e0d01;
+  --pos-add-btn-btm: #120700;
   --pos-add-btn-txt: #fef08a;
-  --pos-key-bg: linear-gradient(180deg, #ffffff 0%, #e9d2b0 100%);
-  --pos-key-bdr: #5a3210;
-  --pos-key-btm: #2b1402;
-  --pos-key-txt: #1a0b00;
+  --pos-key-bg: linear-gradient(180deg, #ffffff 0%, #f1dfc2 100%);
+  --pos-key-bdr: #3e1f06;
+  --pos-key-btm: #1e0d01;
+  --pos-key-txt: #0e0500;
 }
 html[data-theme="royal-rose"] {
-  /* زهري ملكي ناعم (Light) */
-  --bento-canvas-bg: #dfaec0;
-  --bento-hdr-bg: linear-gradient(135deg, #f2c4d6 0%, #e5abc2 100%);
-  --bento-hdr-bdr: #500724;
-  --bento-card-bg: linear-gradient(180deg, #fff5f8 0%, #fae3ec 100%);
+  /* زهري ملكي ناعم (+1 Lighter Rose Canvas, +1 Deeper Royal Burgundy Ink/Borders) */
+  --bento-canvas-bg: #ebc3d2;
+  --bento-hdr-bg: linear-gradient(135deg, #f8d6e3 0%, #edc0d2 100%);
+  --bento-hdr-bdr: #3a0318;
+  --bento-card-bg: linear-gradient(180deg, #fff9fb 0%, #fcecf3 100%);
   --bento-field-bg: #ffffff;
-  --bento-card-bdr: #6b1235;
+  --bento-card-bdr: #520a27;
   --pos-net-distinct-bg: #ffffff;
-  --pos-net-distinct-bdr: #500724;
-  --pos-net-distinct-txt: #2e0214;
-  --pos-add-btn-bg: linear-gradient(180deg, #9d174d 0%, #500724 100%);
-  --pos-add-btn-bdr: #3b0419;
-  --pos-add-btn-btm: #24010e;
+  --pos-net-distinct-bdr: #3a0318;
+  --pos-net-distinct-txt: #1e010c;
+  --pos-add-btn-bg: linear-gradient(180deg, #7d103c 0%, #3a0318 100%);
+  --pos-add-btn-bdr: #26010f;
+  --pos-add-btn-btm: #140008;
   --pos-add-btn-txt: #fff1f2;
-  --pos-key-bg: linear-gradient(180deg, #ffffff 0%, #f9d5e4 100%);
-  --pos-key-bdr: #831843;
-  --pos-key-btm: #500724;
-  --pos-key-txt: #2e0214;
+  --pos-key-bg: linear-gradient(180deg, #ffffff 0%, #fce2ed 100%);
+  --pos-key-bdr: #640e30;
+  --pos-key-btm: #3a0318;
+  --pos-key-txt: #1e010c;
 }
 html[data-theme="sky-oasis"] {
-  /* سماوي صحراوي فاتح (Light) */
-  --bento-canvas-bg: #a5d4f0;
-  --bento-hdr-bg: linear-gradient(135deg, #bee2f8 0%, #a2d1f0 100%);
-  --bento-hdr-bdr: #082f49;
-  --bento-card-bg: linear-gradient(180deg, #f2faff 0%, #dff0fc 100%);
+  /* سماوي صحراوي فاتح (+1 Lighter Sky Canvas, +1 Deeper Royal Navy Ink/Borders) */
+  --bento-canvas-bg: #bce0f6;
+  --bento-hdr-bg: linear-gradient(135deg, #d2ecfb 0%, #b8ddf5 100%);
+  --bento-hdr-bdr: #041e30;
+  --bento-card-bg: linear-gradient(180deg, #f7fcff 0%, #e8f5fd 100%);
   --bento-field-bg: #ffffff;
-  --bento-card-bdr: #0c4a6e;
+  --bento-card-bdr: #07334e;
   --pos-net-distinct-bg: #ffffff;
-  --pos-net-distinct-bdr: #082f49;
-  --pos-net-distinct-txt: #041a2b;
-  --pos-add-btn-bg: linear-gradient(180deg, #0284c7 0%, #0c4a6e 100%);
-  --pos-add-btn-bdr: #082f49;
-  --pos-add-btn-btm: #041a2b;
+  --pos-net-distinct-bdr: #041e30;
+  --pos-net-distinct-txt: #020f1a;
+  --pos-add-btn-bg: linear-gradient(180deg, #026699 0%, #07334e 100%);
+  --pos-add-btn-bdr: #041e30;
+  --pos-add-btn-btm: #020f1a;
   --pos-add-btn-txt: #ffffff;
-  --pos-key-bg: linear-gradient(180deg, #ffffff 0%, #d4ecfc 100%);
-  --pos-key-bdr: #0369a1;
-  --pos-key-btm: #082f49;
-  --pos-key-txt: #041a2b;
+  --pos-key-bg: linear-gradient(180deg, #ffffff 0%, #e0f2fd 100%);
+  --pos-key-bdr: #024f7a;
+  --pos-key-btm: #041e30;
+  --pos-key-txt: #020f1a;
 }
 html[data-theme="emerald-pearl"] {
-  /* لؤلؤي زمردي هادئ (Light) */
-  --bento-canvas-bg: #a4d6bc;
-  --bento-hdr-bg: linear-gradient(135deg, #bde8d1 0%, #9fd7ba 100%);
-  --bento-hdr-bdr: #022c22;
-  --bento-card-bg: linear-gradient(180deg, #f2fcf7 0%, #dcf5e8 100%);
+  /* لؤلؤي زمردي هادئ (+1 Lighter Emerald Canvas, +1 Deeper Royal Forest Ink/Borders) */
+  --bento-canvas-bg: #bce3ce;
+  --bento-hdr-bg: linear-gradient(135deg, #d2f1e0 0%, #b7e3cc 100%);
+  --bento-hdr-bdr: #011f18;
+  --bento-card-bg: linear-gradient(180deg, #f7fefa 0%, #e6f9ef 100%);
   --bento-field-bg: #ffffff;
-  --bento-card-bdr: #064e3b;
+  --bento-card-bdr: #033729;
   --pos-net-distinct-bg: #ffffff;
-  --pos-net-distinct-bdr: #022c22;
-  --pos-net-distinct-txt: #011b14;
-  --pos-add-btn-bg: linear-gradient(180deg, #059669 0%, #064e3b 100%);
-  --pos-add-btn-bdr: #022c22;
-  --pos-add-btn-btm: #011710;
+  --pos-net-distinct-bdr: #011f18;
+  --pos-net-distinct-txt: #00100b;
+  --pos-add-btn-bg: linear-gradient(180deg, #047350 0%, #033729 100%);
+  --pos-add-btn-bdr: #011f18;
+  --pos-add-btn-btm: #000d09;
   --pos-add-btn-txt: #ffffff;
-  --pos-key-bg: linear-gradient(180deg, #ffffff 0%, #cef3e0 100%);
-  --pos-key-bdr: #047857;
-  --pos-key-btm: #022c22;
-  --pos-key-txt: #011b14;
+  --pos-key-bg: linear-gradient(180deg, #ffffff 0%, #dcf7e8 100%);
+  --pos-key-bdr: #035c43;
+  --pos-key-btm: #011f18;
+  --pos-key-txt: #00100b;
 }
 html[data-theme="twilight-indigo"] {
   /* رصاصي فحمي غامق: Tier 1 #070A10 -> Tier 2 #1E293B -> Tier 3 #344663 */
@@ -5301,11 +5301,22 @@ html[data-theme] #mobileContainer .sales-input-box :is(input, select, textarea) 
 }
 /* Also ensure #operationsGrid operation tiles stay crisp bold with razor-sharp contrast */
 #operationsGrid#operationsGrid#operationsGrid#operationsGrid .op-btn {
-  border-width: 2.7px !important;
-  border-bottom-width: 5px !important;
+  border-width: 2.8px !important;
+  border-bottom-width: 5.2px !important;
 }
 #operationsGrid#operationsGrid#operationsGrid#operationsGrid .op-btn > span {
   font-weight: 900 !important;
+  text-shadow: none !important;
+}
+
+/* 16.15 v233 ZERO TEXT-SHADOW HALOS + SHORTCUT ICON CONTRAST PLATES (ALL 13 THEMES) */
+html[data-theme] body :is(h1, h2, h3, h4, p, span, a, label, td, th, button, input, select, textarea, strong, b, small) {
+  text-shadow: none !important;
+}
+html[data-theme][data-theme-mode="light"] #operationsGrid .op-btn > div:first-child,
+html[data-theme][data-theme-mode="light"] .crystal-flagship-btn .btn-emblem {
+  border: 2px solid var(--ml-border-strong) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14) !important;
 }
 
 

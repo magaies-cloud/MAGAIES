@@ -742,18 +742,45 @@ if ($resource === 'exchange-rate' && $method === 'GET') {
     $resolvedMode = 'saas';
     try {
         $tidEx = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo, $input) : 0;
+        if ($tidEx <= 0) {
+            $reqH = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? '')[0]);
+            $partsH = explode('.', $reqH);
+            if (count($partsH) >= 3 && !in_array($partsH[0], ['www', 'api', 'app', 'mail', 'cpanel'], true)) {
+                $stSub = $pdo->prepare("SELECT id FROM tenants WHERE LOWER(subdomain) = ? LIMIT 1");
+                $stSub->execute([$partsH[0]]);
+                $tidEx = (int)($stSub->fetchColumn() ?: 0);
+            }
+        }
         if ($tidEx > 0) {
-            $stT = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
-            $stT->execute(['tenant_rate_' . $tidEx]);
-            $rawT = $stT->fetchColumn();
-            if (is_string($rawT) && $rawT !== '') {
-                $decT = json_decode($rawT, true);
-                if (is_array($decT) && ($decT['exchangeMode'] ?? '') === 'manual') {
-                    $rT = (float)($decT['rateUSD'] ?? ($decT['current'] ?? ($decT['rate'] ?? 0)));
-                    if ($rT > 1) {
-                        jsonResponse(['rate' => $rT, 'current' => $rT, 'exchangeMode' => 'manual', 'visible' => true]);
+            $tKeysEx = ['tenant_rate_' . $tidEx, 'tenant_' . $tidEx . '_erp_currency_rates_v1', 'tenant_' . $tidEx . '_erp_rate_usd'];
+            $stT = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN (?, ?, ?)");
+            $stT->execute($tKeysEx);
+            $tRowsEx = $stT->fetchAll(PDO::FETCH_KEY_PAIR);
+            $tRate = 0.0;
+            $tMode = 'manual';
+            if (!empty($tRowsEx[$tKeysEx[0]])) {
+                $rawT = trim((string)$tRowsEx[$tKeysEx[0]]);
+                if (is_numeric($rawT) && (float)$rawT > 1) {
+                    $tRate = (float)$rawT;
+                } else {
+                    $decT = json_decode($rawT, true);
+                    if (is_array($decT)) {
+                        $tRate = (float)($decT['rateUSD'] ?? ($decT['current'] ?? ($decT['rate'] ?? 0)));
+                        $tMode = (string)($decT['exchangeMode'] ?? 'manual');
                     }
                 }
+            }
+            if ($tRate <= 1 && !empty($tRowsEx[$tKeysEx[1]])) {
+                $decCrT = json_decode((string)$tRowsEx[$tKeysEx[1]], true);
+                if (is_array($decCrT)) {
+                    $tRate = (float)($decCrT['USD'] ?? ($decCrT['rate'] ?? ($decCrT['current'] ?? 0)));
+                }
+            }
+            if ($tRate <= 1 && !empty($tRowsEx[$tKeysEx[2]]) && is_numeric($tRowsEx[$tKeysEx[2]])) {
+                $tRate = (float)$tRowsEx[$tKeysEx[2]];
+            }
+            if ($tRate > 1) {
+                jsonResponse(['rate' => $tRate, 'current' => $tRate, 'exchangeMode' => $tMode, 'tenant_id' => $tidEx, 'visible' => true]);
             }
         }
         $stmt_ex = $pdo->query("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN ('exchange_rate', 'erp_rate_usd', 'erp_currency_rates_v1')");
@@ -783,9 +810,10 @@ if ($resource === 'tenant-exchange-rate') {
     $tenant_id = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo, $input) : 0;
     $tenantKey = $tenant_id > 0 ? ('tenant_rate_' . $tenant_id) : '__none_rate__';
     $tenantCrKey = $tenant_id > 0 ? ('tenant_' . $tenant_id . '_erp_currency_rates_v1') : '__none_cr__';
+    $tenantUsdKey = $tenant_id > 0 ? ('tenant_' . $tenant_id . '_erp_rate_usd') : '__none_usd__';
     if ($method === 'GET') {
-        $stmt = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN (?, ?, 'exchange_rate', 'erp_rate_usd')");
-        $stmt->execute([$tenantKey, $tenantCrKey]);
+        $stmt = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN (?, ?, ?, 'exchange_rate', 'erp_rate_usd')");
+        $stmt->execute([$tenantKey, $tenantCrKey, $tenantUsdKey]);
         $rows = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
         $payload = null;
         if (!empty($rows[$tenantKey])) {
@@ -801,6 +829,7 @@ if ($resource === 'tenant-exchange-rate') {
                         $dec['current'] = $r;
                         $dec['rate'] = $r;
                         $dec['rateUSD'] = $r;
+                        $dec['visible'] = true;
                         $payload = $dec;
                     }
                 }
@@ -814,6 +843,10 @@ if ($resource === 'tenant-exchange-rate') {
                     $payload = ['current' => $r, 'rate' => $r, 'rateUSD' => $r, 'visible' => true, 'history' => []];
                 }
             }
+        }
+        if (!$payload && !empty($rows[$tenantUsdKey]) && is_numeric($rows[$tenantUsdKey]) && (float)$rows[$tenantUsdKey] > 1) {
+            $r = (float)$rows[$tenantUsdKey];
+            $payload = ['current' => $r, 'rate' => $r, 'rateUSD' => $r, 'visible' => true, 'history' => []];
         }
         if (!$payload && !empty($rows['exchange_rate'])) {
             $exObj = json_decode($rows['exchange_rate'], true);
@@ -838,7 +871,8 @@ if ($resource === 'tenant-exchange-rate') {
             $r = (float)$rows['erp_rate_usd'];
             $payload = ['current' => $r, 'rate' => $r, 'rateUSD' => $r, 'visible' => true, 'history' => []];
         }
-        jsonResponse(['success' => true, 'payload' => $payload]);
+        $topRate = is_array($payload) ? (float)($payload['rate'] ?? ($payload['current'] ?? 0)) : 0;
+        jsonResponse(['success' => true, 'rate' => $topRate, 'current' => $topRate, 'visible' => true, 'payload' => $payload]);
     }
     if ($method === 'POST') {
         $rxAuthUser = resolveAuthenticatedGatewayUser($pdo);
@@ -848,6 +882,7 @@ if ($resource === 'tenant-exchange-rate') {
         $tenant_id = (int)$rxAuthUser['tenant_id'];
         $tenantKey = 'tenant_rate_' . $tenant_id;
         $tenantCrKey = 'tenant_' . $tenant_id . '_erp_currency_rates_v1';
+        $tenantUsdKey = 'tenant_' . $tenant_id . '_erp_rate_usd';
         $payload = $input['payload'] ?? $input ?? null;
         if (is_array($payload)) {
             $newRate = (float)($payload['rateUSD'] ?? ($payload['current'] ?? ($payload['rate'] ?? 0)));
@@ -864,6 +899,7 @@ if ($resource === 'tenant-exchange-rate') {
             if ($newRate > 1) {
                 $crPayload = json_encode(['USD' => $newRate, 'SDG' => 1], JSON_UNESCAPED_UNICODE);
                 $stmt->execute([$tenantCrKey, $crPayload, $crPayload]);
+                $stmt->execute([$tenantUsdKey, (string)$newRate, (string)$newRate]);
 
                 // Only update global default keys for Tenant 12 so other tenants do not overwrite each other's exchange rates
                 if ((int)$tenant_id === 12) {
@@ -2445,12 +2481,63 @@ if ($resource === 'ping' && $method === 'POST') {
     $stmt->execute([$tenant_id]);
     $count = $stmt->fetchColumn();
     
-    // Fetch global exchange rate
+    // Fetch tenant-isolated authoritative exchange rate (NEVER overwrite tenant rate with stale global fallback)
     $ex_rate = ['rate' => 1.0, 'visible' => false];
     try {
-        $stmt_ex = $pdo->query("SELECT setting_value FROM global_settings WHERE setting_key = 'exchange_rate'");
-        $val = $stmt_ex->fetchColumn();
-        if ($val) $ex_rate = json_decode($val, true);
+        $pTid = (int)($tenant_id ?? 0);
+        $pTKey = $pTid > 0 ? ('tenant_rate_' . $pTid) : '__none_prate__';
+        $pCrKey = $pTid > 0 ? ('tenant_' . $pTid . '_erp_currency_rates_v1') : '__none_pcr__';
+        $pUsdKey = $pTid > 0 ? ('tenant_' . $pTid . '_erp_rate_usd') : '__none_pusd__';
+        $stmt_ex = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN (?, ?, ?, 'exchange_rate', 'erp_rate_usd')");
+        $stmt_ex->execute([$pTKey, $pCrKey, $pUsdKey]);
+        $pRows = $stmt_ex->fetchAll(PDO::FETCH_KEY_PAIR);
+        $resolvedPingRate = 0.0;
+        $resolvedPingObj = null;
+        if ($pTid > 0 && !empty($pRows[$pTKey])) {
+            $rawP = trim((string)$pRows[$pTKey]);
+            if (is_numeric($rawP) && (float)$rawP > 1) {
+                $resolvedPingRate = (float)$rawP;
+            } else {
+                $decP = json_decode($rawP, true);
+                if (is_array($decP)) {
+                    $rP = (float)($decP['rateUSD'] ?? ($decP['current'] ?? ($decP['rate'] ?? 0)));
+                    if ($rP > 1) { $resolvedPingRate = $rP; $resolvedPingObj = $decP; }
+                }
+            }
+        }
+        if ($pTid > 0 && $resolvedPingRate <= 1 && !empty($pRows[$pCrKey])) {
+            $decCrP = json_decode((string)$pRows[$pCrKey], true);
+            if (is_array($decCrP)) {
+                $rP = (float)($decCrP['USD'] ?? ($decCrP['rate'] ?? ($decCrP['current'] ?? 0)));
+                if ($rP > 1) $resolvedPingRate = $rP;
+            }
+        }
+        if ($pTid > 0 && $resolvedPingRate <= 1 && !empty($pRows[$pUsdKey]) && is_numeric($pRows[$pUsdKey]) && (float)$pRows[$pUsdKey] > 1) {
+            $resolvedPingRate = (float)$pRows[$pUsdKey];
+        }
+        if ($resolvedPingRate <= 1 && !empty($pRows['exchange_rate'])) {
+            $rawG = trim((string)$pRows['exchange_rate']);
+            if (is_numeric($rawG) && (float)$rawG > 1) {
+                $resolvedPingRate = (float)$rawG;
+            } else {
+                $decG = json_decode($rawG, true);
+                if (is_array($decG)) {
+                    $rG = (float)($decG['rate'] ?? ($decG['current'] ?? ($decG['rateUSD'] ?? 0)));
+                    if ($rG > 1) { $resolvedPingRate = $rG; $resolvedPingObj = $decG; }
+                }
+            }
+        }
+        if ($resolvedPingRate <= 1 && !empty($pRows['erp_rate_usd']) && is_numeric($pRows['erp_rate_usd']) && (float)$pRows['erp_rate_usd'] > 1) {
+            $resolvedPingRate = (float)$pRows['erp_rate_usd'];
+        }
+        if ($resolvedPingRate > 1) {
+            $ex_rate = is_array($resolvedPingObj) ? $resolvedPingObj : [];
+            $ex_rate['rate'] = $resolvedPingRate;
+            $ex_rate['current'] = $resolvedPingRate;
+            $ex_rate['rateUSD'] = $resolvedPingRate;
+            $ex_rate['visible'] = true;
+            $ex_rate['tenant_id'] = $pTid;
+        }
     } catch(Exception $e) {}
 
     jsonResponse(['success' => true, 'online_count' => $count, 'exchange_rate' => $ex_rate]);

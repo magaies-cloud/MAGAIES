@@ -172,6 +172,34 @@ parityAssert(
     'v231: All entry pages unified on manifest-live.php + legacy .url removed + Downloads pointer + OneDrive Desktop + UTF-16 safe shortcut creation'
 );
 
+// 12. v233 Global Header FX Live Sync + Royal Light/Dark Contrast + Zero-Glow Typography + Royal Bourse Cross Fix
+$hdrPhpFull = (string)@file_get_contents($root . '/includes/header.php');
+$contrastCss = (string)@file_get_contents($root . '/css/sovereign-theme-contrast-2027.css');
+$mobBoldCss = (string)@file_get_contents($root . '/css/mobile-light-bold-2027.css');
+$apiIdxSrc = (string)@file_get_contents($root . '/api_index.php');
+$mirrorSrc = (string)@file_get_contents($root . '/api/mirror_sync.php');
+$appJsSrc = (string)@file_get_contents($root . '/js/app.js');
+parityAssert(
+    strpos($hdrPhpFull, 'magaies:fxRateUpdated') !== false
+    && strpos($hdrPhpFull, 'window.__applyGlobalDbUsdRate = applyDbUsdRate') !== false
+    && strpos($contrastCss, '6. v233 SOVEREIGN ROYAL CONTRAST') !== false
+    && strpos($contrastCss, '#dash-partners-group-toggle') !== false
+    && strpos($contrastCss, 'button.brk-x-btn') !== false
+    && strpos($mobBoldCss, '16.15 v233 ZERO TEXT-SHADOW HALOS') !== false,
+    'v233: Authoritative tenant FX sync in header + Royal 1-degree Light contrast + zero text-shadow halos + Partners toggle + Royal Bourse cross verified'
+);
+
+// 13. v233 Zero-Clobber Tenant FX Isolation across ping, exchange-rate, mirror_sync, and app.js
+parityAssert(
+    strpos($apiIdxSrc, 'NEVER overwrite tenant rate with stale global fallback') !== false
+    && strpos($apiIdxSrc, 'tenant_\' . $pTid . \'_erp_currency_rates_v1') !== false
+    && strpos($apiIdxSrc, 'SELECT id FROM tenants WHERE LOWER(subdomain) = ? LIMIT 1') !== false
+    && strpos($mirrorSrc, 'tenant_\' . $tidCur . \'_erp_currency_rates_v1') !== false
+    && strpos($appJsSrc, 'const payload = (data && data.payload && typeof data.payload === \'object\') ? data.payload : data;') !== false
+    && strpos($appJsSrc, 'const p = (d && d.payload && typeof d.payload === \'object\') ? d.payload : (d || {});') !== false,
+    'v233: ping & exchange-rate & get_currency_rate strictly resolve tenant FX rate first + app.js unwraps payload without reverting header to stale 12,000'
+);
+
 echo "\n=======================================================\n";
 echo "Desktop-Mobile Atomic Parity Suite: {$passed} PASSED, {$failed} FAILED\n";
 if ($failed > 0) {

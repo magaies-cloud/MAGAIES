@@ -4447,12 +4447,15 @@ try {
         case 'get_currency_rate':
             $rate = 0;
             $details = [];
-            $tKey = 'tenant_rate_' . intval($tenantId);
-            $stmt = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN (?, 'exchange_rate', 'erp_rate_usd', 'erp_currency_rates_v1')");
-            $stmt->execute([$tKey]);
+            $tidCur = intval($tenantId);
+            $tKey = 'tenant_rate_' . $tidCur;
+            $tCrKey = 'tenant_' . $tidCur . '_erp_currency_rates_v1';
+            $tUsdKey = 'tenant_' . $tidCur . '_erp_rate_usd';
+            $stmt = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN (?, ?, ?, 'exchange_rate', 'erp_rate_usd', 'erp_currency_rates_v1')");
+            $stmt->execute([$tKey, $tCrKey, $tUsdKey]);
             $rows = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
 
-            if (!empty($rows[$tKey])) {
+            if ($tidCur > 0 && !empty($rows[$tKey])) {
                 $val = $rows[$tKey];
                 if (is_numeric($val) && (float)$val > 1) {
                     $rate = (float)$val;
@@ -4465,6 +4468,15 @@ try {
                         elseif (!empty($d['rateUSD']) && (float)$d['rateUSD'] > 1) $rate = (float)$d['rateUSD'];
                     }
                 }
+            }
+            if ($tidCur > 0 && $rate <= 1 && !empty($rows[$tCrKey])) {
+                $ratesObjT = json_decode($rows[$tCrKey], true);
+                if (is_array($ratesObjT) && !empty($ratesObjT['USD']) && (float)$ratesObjT['USD'] > 1) {
+                    $rate = (float)$ratesObjT['USD'];
+                }
+            }
+            if ($tidCur > 0 && $rate <= 1 && !empty($rows[$tUsdKey]) && is_numeric($rows[$tUsdKey]) && (float)$rows[$tUsdKey] > 1) {
+                $rate = (float)$rows[$tUsdKey];
             }
             if ($rate <= 1 && !empty($rows['exchange_rate'])) {
                 $val = $rows['exchange_rate'];
@@ -4495,6 +4507,7 @@ try {
                 'success' => true,
                 'rate' => $rate,
                 'currency' => 'USD',
+                'tenant_id' => $tidCur,
                 'details' => $details
             ], JSON_UNESCAPED_UNICODE);
             break;
@@ -4560,12 +4573,14 @@ try {
                 'current' => $newRate,
                 'rate' => $newRate,
                 'rateUSD' => $newRate,
+                'exchangeMode' => 'manual',
                 'visible' => true,
                 'history' => $d['history'] ?? [],
                 'updatedAt' => round(microtime(true) * 1000)
             ], JSON_UNESCAPED_UNICODE);
             $stmtUpTen = $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()");
             $stmtUpTen->execute([$tKeySync, $tenantPayload]);
+            $stmtUpTen->execute(['tenant_' . $activeTidSync . '_erp_rate_usd', (string)$newRate]);
 
             $stmtCr = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN (?, 'erp_currency_rates_v1') ORDER BY (setting_key = ?) DESC LIMIT 1");
             $stmtCr->execute([$tCrKeySync, $tCrKeySync]);

@@ -4192,14 +4192,17 @@ window.openGlobalExchangeRateModal = function(callback) {
             } catch(e){}
             try {
                 const _base = (() => { const o = window.location.origin; if (o === 'https://elsajana.com' || o === 'https://www.elsajana.com') return 'https://elsajana.com/'; let d = window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/')); if (d.endsWith('/')) d = d.slice(0,-1); return o + (d||'') + '/'; })();
+                const _tok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || localStorage.getItem('token') || sessionStorage.getItem('token') || '';
+                const _tid = localStorage.getItem('currentTenantId') || '';
+                const _hdrs = { 'Content-Type': 'application/json' };
+                if (_tok) { _hdrs['Authorization'] = 'Bearer ' + _tok; _hdrs['X-Auth-Token'] = _tok; }
+                if (_tid) _hdrs['X-Tenant-Id'] = _tid;
                 fetch(_base + 'api/mirror_sync.php?action=save_currency_rate', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    headers: _hdrs,
                     body: JSON.stringify({ action: 'save_currency_rate', rate: newRate })
                 }).catch(() => {});
-                const _tok = localStorage.getItem('authToken') || localStorage.getItem('token') || sessionStorage.getItem('token') || '';
-                const _hdrs = { 'Content-Type': 'application/json' };
-                if (_tok) _hdrs['Authorization'] = 'Bearer ' + _tok;
                 fetch(_base + 'api_index.php/tenant-exchange-rate', {
                     method: 'POST',
                     credentials: 'same-origin',
@@ -4218,6 +4221,7 @@ window.openGlobalExchangeRateModal = function(callback) {
             // ⚡ تحديث فوري لشريط العملة وكافة حقول سعر الصرف في الشاشة الحالية بدون إعادة تحميل
             try {
                 sessionStorage.setItem('magaies_exrate_cache_ts', String(Date.now()));
+                if (typeof window.__applyGlobalDbUsdRate === 'function') window.__applyGlobalDbUsdRate(newRate, true);
                 if (typeof updateExchangeRateUI === 'function') {
                     updateExchangeRateUI({ rate: newRate, current: newRate, visible: true, exchangeMode: source });
                 }
@@ -4237,6 +4241,7 @@ window.openGlobalExchangeRateModal = function(callback) {
                 if (typeof window.refreshAllZeroDemoCards === 'function') window.refreshAllZeroDemoCards();
                 if (typeof window.sweepAllDashboardCurrencyDom === 'function') window.sweepAllDashboardCurrencyDom();
                 window.dispatchEvent(new CustomEvent('magaies-exchange-rate-changed', { detail: { rate: newRate, source } }));
+                window.dispatchEvent(new CustomEvent('magaies:fxRateUpdated', { detail: { rate: newRate, source } }));
             } catch (_) {}
 
             // Save to History Log
@@ -4442,14 +4447,23 @@ function updateExchangeRateUI(data) {
     const exVal = document.getElementById('global-exchange-rate-val');
     const exTrend = document.getElementById('global-exchange-rate-trend');
 
-    if (exBox && exVal && data) {
-        if (data.rate) {
-            window._cachedGlobalRate = parseFloat(data.rate);
-            localStorage.setItem('erp_cached_global_rate', window._cachedGlobalRate);
-        }
-        if (data.visible) {
-            exBox.style.display = 'block';
-            exVal.innerText = parseFloat(data.rate).toLocaleString('en-US');
+    const payload = (data && data.payload && typeof data.payload === 'object') ? data.payload : data;
+    const resolvedRate = payload ? parseFloat(payload.rate || payload.current || payload.rateUSD || 0) : 0;
+
+    if (exBox && exVal && payload && resolvedRate > 1) {
+        window.SYSTEM_USD_RATE = resolvedRate;
+        window._cachedGlobalRate = resolvedRate;
+        try {
+            localStorage.setItem('erp_cached_global_rate', String(resolvedRate));
+            localStorage.setItem('erp_rate_usd', String(resolvedRate));
+            localStorage.setItem('magaiees_system_usd_rate', String(resolvedRate));
+        } catch(_) {}
+        if (payload.visible !== false) {
+            exBox.style.display = 'flex';
+            exVal.innerText = resolvedRate.toLocaleString('en-US', { maximumFractionDigits: 2 });
+            const hUsd = document.getElementById('hdr-usd');
+            if (hUsd) hUsd.innerText = Math.round(resolvedRate).toLocaleString('en-US');
+            data = payload;
             
             // Determine stability (48 hours)
             let isStable = false;
@@ -4553,25 +4567,30 @@ window.fetchGlobalExchangeRateShared = function(force = false) {
             return Promise.resolve({ rate: cachedRate, visible: true });
         }
         if (window._exRateInFlight && !force) return window._exRateInFlight;
-        const tok = localStorage.getItem('authToken') || localStorage.getItem('token') || '';
-        const url = tok ? 'api_index.php/tenant-exchange-rate' : 'api_index.php/exchange-rate';
-        const opts = tok ? { credentials: 'same-origin', headers: { 'Authorization': 'Bearer ' + tok } } : { credentials: 'same-origin' };
+        const tok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || localStorage.getItem('token') || '';
+        const url = tok ? ('api_index.php/tenant-exchange-rate?_t=' + Date.now()) : ('api_index.php/exchange-rate?_t=' + Date.now());
+        const opts = tok ? { credentials: 'same-origin', cache: 'no-store', headers: { 'Authorization': 'Bearer ' + tok, 'X-Auth-Token': tok } } : { credentials: 'same-origin', cache: 'no-store' };
         window._exRateInFlight = fetch(url, opts).then(r => r.json()).then(d => {
-            const rVal = d && d.rate ? parseFloat(d.rate) : 0;
+            const p = (d && d.payload && typeof d.payload === 'object') ? d.payload : (d || {});
+            const rVal = parseFloat(p.rate || p.current || p.rateUSD || (d && d.rate) || 0);
             if (rVal > 1) {
                 window.SYSTEM_USD_RATE = rVal;
                 window._cachedGlobalRate = rVal;
-                try {
-                    localStorage.setItem('erp_cached_global_rate', String(rVal));
-                    localStorage.setItem('erp_rate_usd', String(rVal));
-                    localStorage.setItem('magaiees_system_usd_rate', String(rVal));
-                    localStorage.setItem('magaies_custom_usd_rate', String(rVal));
-                    localStorage.setItem('magaies_usd_rate', String(rVal));
-                    sessionStorage.setItem('magaies_exrate_cache_ts', String(Date.now()));
-                } catch (_) {}
+                if (typeof window.__applyGlobalDbUsdRate === 'function') {
+                    window.__applyGlobalDbUsdRate(rVal, true);
+                } else {
+                    try {
+                        localStorage.setItem('erp_cached_global_rate', String(rVal));
+                        localStorage.setItem('erp_rate_usd', String(rVal));
+                        localStorage.setItem('magaiees_system_usd_rate', String(rVal));
+                        localStorage.setItem('magaies_custom_usd_rate', String(rVal));
+                        localStorage.setItem('magaies_usd_rate', String(rVal));
+                    } catch (_) {}
+                }
+                try { sessionStorage.setItem('magaies_exrate_cache_ts', String(Date.now())); } catch (_) {}
             }
             window._exRateInFlight = null;
-            return d;
+            return rVal > 1 ? Object.assign({}, p, { rate: rVal, current: rVal, rateUSD: rVal, visible: p.visible !== false }) : d;
         }).catch(() => { window._exRateInFlight = null; return null; });
         return window._exRateInFlight;
     } catch (_) {

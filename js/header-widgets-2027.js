@@ -1406,7 +1406,15 @@ window.addEventListener('keydown', function(e) {
                 var fmt = Number(nr).toLocaleString('en-US', { maximumFractionDigits: 2 });
                 document.querySelectorAll('#global-exchange-rate-val,#header-exchange-rate-val,#hdr-usd').forEach(function (el) { el.textContent = fmt; });
                 ['hdr-exchange-rate', 'exchange-rate', 'cur-usd'].forEach(function (id) { var e = document.getElementById(id); if (e) { e.value = nr; e.dispatchEvent(new Event('change', { bubbles: true })); } });
-                fetch('api/mirror_sync.php?action=save_currency_rate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'save_currency_rate', rate: nr }) }).catch(function () {});
+                if (typeof window.__applyGlobalDbUsdRate === 'function') window.__applyGlobalDbUsdRate(nr, true);
+                try { window.dispatchEvent(new CustomEvent('magaies:fxRateUpdated', { detail: { rate: nr } })); } catch (_) {}
+                var _hwTok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || localStorage.getItem('token') || '';
+                var _hwTid = localStorage.getItem('currentTenantId') || '';
+                var _hwHdrs = { 'Content-Type': 'application/json' };
+                if (_hwTok) { _hwHdrs['Authorization'] = 'Bearer ' + _hwTok; _hwHdrs['X-Auth-Token'] = _hwTok; }
+                if (_hwTid) _hwHdrs['X-Tenant-Id'] = _hwTid;
+                fetch('api/mirror_sync.php?action=save_currency_rate', { method: 'POST', credentials: 'same-origin', headers: _hwHdrs, body: JSON.stringify({ action: 'save_currency_rate', rate: nr }) }).catch(function () {});
+                fetch('api_index.php/tenant-exchange-rate', { method: 'POST', credentials: 'same-origin', headers: _hwHdrs, body: JSON.stringify({ payload: { exchangeMode: 'manual', rateUSD: nr, current: nr, rate: nr } }) }).catch(function () {});
                 ov.remove();
                 if (typeof cb === 'function') cb(nr);
             };

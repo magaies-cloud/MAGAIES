@@ -3,36 +3,12 @@ if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && 
 if (!defined('ALLOW_OFFLINE_DB_FALLBACK')) {
     define('ALLOW_OFFLINE_DB_FALLBACK', true);
 }
-if (!isset($systemUsdRate) || (float)$systemUsdRate <= 1) {
-    $systemUsdRate = 5999.0;
-    try {
-        if (!function_exists('getSystemUsdExchangeRate') && file_exists(__DIR__ . '/../db_bridge.php')) {
-            require_once __DIR__ . '/../db_bridge.php';
-        }
-        if (function_exists('getSystemUsdExchangeRate')) {
-            $systemUsdRate = getSystemUsdExchangeRate(isset($pdo) ? $pdo : null);
-        } elseif (isset($pdo) && $pdo) {
-            $stmtHdrRate = $pdo->query("SELECT setting_value FROM global_settings WHERE setting_key = 'exchange_rate' LIMIT 1");
-            $valHdrRate = $stmtHdrRate ? $stmtHdrRate->fetchColumn() : null;
-            if ($valHdrRate) {
-                if (is_numeric($valHdrRate) && (float)$valHdrRate > 1) {
-                    $systemUsdRate = (float)$valHdrRate;
-                } else {
-                    $decHdrRate = json_decode($valHdrRate, true);
-                    if (is_array($decHdrRate)) {
-                        $rHdr = (float)($decHdrRate['rate'] ?? ($decHdrRate['current'] ?? ($decHdrRate['rateUSD'] ?? 0)));
-                        if ($rHdr > 1) $systemUsdRate = $rHdr;
-                    }
-                }
-            }
-        }
-    } catch (Throwable $e) {}
-}
 $saasEffectivePolicy = null;
 $tenantFactoryResetTs = '';
 $serverDisplaySettingsCfg = null;
 $tenantPkgMatrix = ['device_access' => 'both', 'reports_level' => 3, 'reports_ai' => 1, 'ops_level' => 3, 'ops_ai' => 1, 'alerts_level' => 3, 'alerts_ai' => 1];
 $isSaasSuperBypass = false;
+$govTid = 0;
 try {
     if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
         @session_start(['read_and_close' => true]);
@@ -40,9 +16,65 @@ try {
         @session_write_close();
     }
     $isSaasSuperBypass = !empty($_SESSION['saas_admin_id']);
+    if (!function_exists('getSystemUsdExchangeRate') && file_exists(__DIR__ . '/../db_bridge.php')) {
+        require_once __DIR__ . '/../db_bridge.php';
+    }
+    if ((!isset($pdo) || !$pdo) && function_exists('getDBConnection')) {
+        try { $pdo = getDBConnection(); } catch (Throwable $ePrePdo) {}
+    }
     $govTid = (function_exists('resolveCurrentTenantId') && isset($pdo) && $pdo) ? (int)resolveCurrentTenantId($pdo) : 0;
     if ($govTid <= 0) {
         $govTid = (int)($_SESSION['mg_tenant_id'] ?? ($_SESSION['tenant_id'] ?? ($_SESSION['user']['tenant_id'] ?? ($_COOKIE['currentTenantId'] ?? 0))));
+    }
+    if ($govTid <= 0 && isset($pdo) && $pdo) {
+        $hdrSubH = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? '')[0]);
+        $hdrSubParts = explode('.', $hdrSubH);
+        if (count($hdrSubParts) >= 3 && !in_array($hdrSubParts[0], ['www', 'api', 'app', 'mail', 'cpanel'], true)) {
+            try {
+                $stSubHdr = $pdo->prepare("SELECT id FROM tenants WHERE LOWER(subdomain) = ? LIMIT 1");
+                $stSubHdr->execute([$hdrSubParts[0]]);
+                $govTid = (int)($stSubHdr->fetchColumn() ?: 0);
+            } catch (Throwable $eSubHdr) {}
+        }
+    }
+} catch (Throwable $ePreTid) {}
+
+if (!isset($systemUsdRate) || (float)$systemUsdRate <= 1) {
+    $systemUsdRate = 5999.0;
+    try {
+        if (!function_exists('getSystemUsdExchangeRate') && file_exists(__DIR__ . '/../db_bridge.php')) {
+            require_once __DIR__ . '/../db_bridge.php';
+        }
+        if (function_exists('getSystemUsdExchangeRate')) {
+            $systemUsdRate = getSystemUsdExchangeRate(isset($pdo) ? $pdo : null, $govTid > 0 ? $govTid : null);
+        } elseif (isset($pdo) && $pdo) {
+            $fxKeys = $govTid > 0 ? ['tenant_rate_' . $govTid, 'tenant_' . $govTid . '_erp_rate_usd', 'exchange_rate'] : ['exchange_rate'];
+            $ph = implode(',', array_fill(0, count($fxKeys), '?'));
+            $stmtHdrRate = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN ($ph)");
+            $stmtHdrRate->execute($fxKeys);
+            $fxRows = $stmtHdrRate->fetchAll(PDO::FETCH_KEY_PAIR);
+            foreach ($fxKeys as $fk) {
+                $valHdrRate = $fxRows[$fk] ?? null;
+                if (!$valHdrRate) continue;
+                if (is_numeric($valHdrRate) && (float)$valHdrRate > 1) {
+                    $systemUsdRate = (float)$valHdrRate;
+                    break;
+                }
+                $decHdrRate = json_decode($valHdrRate, true);
+                if (is_array($decHdrRate)) {
+                    $rHdr = (float)($decHdrRate['current'] ?? ($decHdrRate['rate'] ?? ($decHdrRate['rateUSD'] ?? ($decHdrRate['USD'] ?? 0))));
+                    if ($rHdr > 1) { $systemUsdRate = $rHdr; break; }
+                }
+            }
+        }
+    } catch (Throwable $e) {}
+}
+try {
+    if ($govTid <= 0) {
+        $govTid = (function_exists('resolveCurrentTenantId') && isset($pdo) && $pdo) ? (int)resolveCurrentTenantId($pdo) : 0;
+        if ($govTid <= 0) {
+            $govTid = (int)($_SESSION['mg_tenant_id'] ?? ($_SESSION['tenant_id'] ?? ($_SESSION['user']['tenant_id'] ?? ($_COOKIE['currentTenantId'] ?? 0))));
+        }
     }
     $localAutoMgdToken = '';
     $hdrHost = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? ''))[0]);
@@ -279,21 +311,22 @@ window.__saasIsFeatureLocked = function(lockId) {
 <script>
 window.SYSTEM_USD_RATE = <?= json_encode((float)$systemUsdRate) ?>;
 window._cachedGlobalRate = window.SYSTEM_USD_RATE;
+window.__MG_PHP_FX_TENANT_ID = <?= (int)$govTid ?>;
 (function syncDatabaseUsdRateEverywhere() {
-    function applyDbUsdRate(rateVal) {
+    function applyDbUsdRate(rateVal, isAuthoritative) {
         var r = parseFloat(rateVal);
         if (!r || r <= 1) return;
         window.SYSTEM_USD_RATE = r;
         window._cachedGlobalRate = r;
         try {
-            if (localStorage.getItem('erp_rate_usd') !== String(r)) {
+            if (isAuthoritative !== false || localStorage.getItem('erp_rate_usd') !== String(r)) {
                 localStorage.setItem('erp_rate_usd', String(r));
                 localStorage.setItem('magaiees_system_usd_rate', String(r));
                 localStorage.setItem('magaies_custom_usd_rate', String(r));
                 localStorage.setItem('magaies_usd_rate', String(r));
                 localStorage.setItem('erp_cached_global_rate', String(r));
                 localStorage.setItem('erp_saas_rate_usd', String(r));
-                localStorage.setItem('erp_manual_rate_usd', String(r));
+                if (isAuthoritative) localStorage.setItem('erp_manual_rate_usd', String(r));
                 var cr = {};
                 try { cr = JSON.parse(localStorage.getItem('erp_currency_rates_v1') || '{}') || {}; } catch(e) { cr = {}; }
                 cr.USD = r;
@@ -305,6 +338,7 @@ window._cachedGlobalRate = window.SYSTEM_USD_RATE;
                         var u = JSON.parse(localStorage.getItem('user') || '{}');
                         var tId = u.tenant_id || localStorage.getItem('currentTenantId') || 'default';
                         keys.push('tenant_' + tId + '_' + baseKey);
+                        if (tId && tId !== 'default') localStorage.setItem('tenant_' + tId + '_erp_rate_usd', String(r));
                     } catch(e) {}
                     keys.forEach(function(k) {
                         try {
@@ -318,21 +352,21 @@ window._cachedGlobalRate = window.SYSTEM_USD_RATE;
             }
         } catch(e) {}
         var updateDomInputs = function() {
-            var gVal = document.getElementById('global-exchange-rate-val');
+            var fmtRate = r.toLocaleString('en-US', {maximumFractionDigits: 2});
+            document.querySelectorAll('#global-exchange-rate-val, #header-exchange-rate-val').forEach(function(el) { el.innerText = fmtRate; });
             var gBox = document.getElementById('global-exchange-rate-box');
-            if (gVal) gVal.innerText = r.toLocaleString('en-US', {maximumFractionDigits: 2});
             if (gBox) gBox.style.display = 'flex';
             var hUsd = document.getElementById('hdr-usd');
             if (hUsd) hUsd.innerText = Math.round(r).toLocaleString('en-US');
-            ['hdr-exchange-rate', 'exchange-rate'].forEach(function(id) {
+            ['hdr-exchange-rate', 'exchange-rate', 'cur-usd'].forEach(function(id) {
                 var el = document.getElementById(id);
                 if (!el) return;
                 var curSel = document.getElementById('hdr-currency') || document.getElementById('currency');
                 var cur = curSel ? curSel.value : 'SDG';
-                // Keep #hdr-exchange-rate synced for USD strip toggle; only update generic #exchange-rate when currency is USD
-                if (id === 'hdr-exchange-rate' || cur === 'USD') {
+                // Always sync header & dashboard currency inputs; sync generic #exchange-rate unless user manually typed a custom rate
+                if (id === 'hdr-exchange-rate' || id === 'cur-usd' || cur === 'USD' || !el.dataset.userEdited) {
                     var curVal = parseFloat(String(el.value || '').replace(/,/g, '')) || 0;
-                    if (curVal <= 1 || curVal === 3000 || curVal === 2850 || curVal === 2600 || !el.dataset.userEdited) {
+                    if (!el.dataset.userEdited || curVal <= 1 || curVal === 5999 || curVal === 12000 || curVal === 3000 || curVal === 2850 || curVal === 2600) {
                         el.value = r;
                         el.dataset.raw = r;
                     }
@@ -340,6 +374,9 @@ window._cachedGlobalRate = window.SYSTEM_USD_RATE;
                     el.dataset.usdRate = r;
                 }
             });
+            if (typeof window.syncDashboardFXSettings === 'function') {
+                try { window.syncDashboardFXSettings(); } catch(_) {}
+            }
         };
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', updateDomInputs, { once: true });
@@ -347,18 +384,61 @@ window._cachedGlobalRate = window.SYSTEM_USD_RATE;
             updateDomInputs();
         }
     }
-    applyDbUsdRate(window.SYSTEM_USD_RATE);
-    if (!(window.SYSTEM_USD_RATE > 1)) {
+    window.__applyGlobalDbUsdRate = applyDbUsdRate;
+    var bootRate = parseFloat(window.SYSTEM_USD_RATE) || 0;
+    if (window.__MG_PHP_FX_TENANT_ID <= 0) {
         try {
-            fetch('api/mirror_sync.php?action=get_currency_rate&_t=' + Date.now())
-                .then(function(res) { return res.json(); })
-                .then(function(data) {
-                    if (data && data.success && parseFloat(data.rate) > 1) {
-                        applyDbUsdRate(parseFloat(data.rate));
-                    }
-                }).catch(function() {});
-        } catch(e) {}
+            var bootTid = localStorage.getItem('currentTenantId') || '';
+            var bootCfg = JSON.parse((bootTid && localStorage.getItem('tenant_' + bootTid + '_erp_settings_v1')) || localStorage.getItem('erp_settings_v1') || '{}') || {};
+            var bootManual = parseFloat(bootCfg.rateUSD || localStorage.getItem('tenant_' + bootTid + '_erp_rate_usd') || localStorage.getItem('erp_manual_rate_usd') || '0');
+            if (bootManual > 1 && (bootCfg.exchangeMode === 'manual' || bootRate <= 1 || bootRate === 5999 || bootRate === 12000)) {
+                bootRate = bootManual;
+            }
+        } catch(_) {}
     }
+    applyDbUsdRate(bootRate, window.__MG_PHP_FX_TENANT_ID > 0);
+    // Always sync authoritative tenant USD rate from live DB so outer header pill NEVER lags behind inner screens (e.g. 13,300 vs 12,000)
+    try {
+        var _fxHdrs = { 'Accept': 'application/json' };
+        var _fxTok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || localStorage.getItem('token') || '';
+        var _fxTid = localStorage.getItem('currentTenantId') || '';
+        if (_fxTok) { _fxHdrs['Authorization'] = 'Bearer ' + _fxTok; _fxHdrs['X-Auth-Token'] = _fxTok; }
+        if (_fxTid) _fxHdrs['X-Tenant-Id'] = _fxTid;
+        fetch('api/mirror_sync.php?action=get_currency_rate&_t=' + Date.now(), { credentials: 'same-origin', cache: 'no-store', headers: _fxHdrs })
+            .then(function(res) { return res.ok ? res.json() : null; })
+            .then(function(data) {
+                if (data && data.success && parseFloat(data.rate) > 1) {
+                    applyDbUsdRate(parseFloat(data.rate), true);
+                    return true;
+                }
+                return false;
+            })
+            .catch(function() { return false; })
+            .then(function(ok) {
+                if (ok) return;
+                var fxUrl = _fxTok ? ('api_index.php/tenant-exchange-rate?_t=' + Date.now()) : ('api_index.php/exchange-rate?_t=' + Date.now());
+                fetch(fxUrl, { credentials: 'same-origin', cache: 'no-store', headers: _fxHdrs })
+                    .then(function(r) { return r.ok ? r.json() : null; })
+                    .then(function(d) {
+                        var p = (d && d.payload && typeof d.payload === 'object') ? d.payload : d;
+                        var rVal = p ? parseFloat(p.rate || p.current || p.rateUSD || 0) : 0;
+                        if (rVal > 1) applyDbUsdRate(rVal, true);
+                    }).catch(function() {});
+            });
+    } catch(e) {}
+    // Real-time cross-component & cross-tab FX synchronization
+    var onFxEv = function(ev) {
+        var nr = ev && ev.detail ? parseFloat(ev.detail.rate) : 0;
+        if (nr > 1) applyDbUsdRate(nr, true);
+    };
+    window.addEventListener('magaies:fxRateUpdated', onFxEv);
+    window.addEventListener('magaies-exchange-rate-changed', onFxEv);
+    window.addEventListener('storage', function(ev) {
+        if (ev && (ev.key === 'erp_rate_usd' || ev.key === 'magaiees_system_usd_rate') && ev.newValue) {
+            var nr = parseFloat(ev.newValue);
+            if (nr > 1) applyDbUsdRate(nr, true);
+        }
+    });
 })();
 </script>
 <link id="magaies-header-shell-css" rel="stylesheet" href="css/header-shell-2027.css?v=<?= @filemtime(__DIR__ . '/../css/header-shell-2027.css') ?: '2027.1' ?>">
@@ -415,7 +495,7 @@ window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCf
 <link id="magaies-sovereign-theme-contrast-css" rel="stylesheet" href="css/sovereign-theme-contrast-2027.css?v=<?= @filemtime(__DIR__ . '/../css/sovereign-theme-contrast-2027.css') ?: '2027_v193' ?>">
 <script src="js/header-core-early-2027.js?v=<?= @filemtime(__DIR__ . '/../js/header-core-early-2027.js') ?: '2027.1' ?>"></script>
 <script src="js/sovereign-device-bridge-2027.js?v=<?= @filemtime(__DIR__ . '/../js/sovereign-device-bridge-2027.js') ?: '2027_v193' ?>" defer></script>
-<script src="js/saytara-auto-install-2027.js?v=2027_01_01_v232" defer></script>
+<script src="js/saytara-auto-install-2027.js?v=2027_01_01_v233" defer></script>
 <script defer src="js/sidebar-panoramic-flyout.js?v=<?= file_exists(__DIR__ . '/../js/sidebar-panoramic-flyout.js') ? filemtime(__DIR__ . '/../js/sidebar-panoramic-flyout.js') : '2027_natural_v6' ?>"></script>
 <script defer src="js/system-options-expert-guide.js?v=<?= file_exists(__DIR__ . '/../js/system-options-expert-guide.js') ? filemtime(__DIR__ . '/../js/system-options-expert-guide.js') : '2027_v1' ?>"></script>
 <script defer src="js/global-notification-badges.js?v=<?= file_exists(__DIR__ . '/../js/global-notification-badges.js') ? filemtime(__DIR__ . '/../js/global-notification-badges.js') : '2027_v2' ?>"></script>

@@ -957,19 +957,27 @@
                 display: flex;
                 align-items: center;
                 justify-content: center;
+            .pf-header {
+                background: linear-gradient(135deg, #0b1633 0%, #1e293b 55%, #172554 100%) !important;
+                border: 1.8px solid #fbbf24 !important;
+                border-radius: 12px !important;
+                padding: 8px 12px !important;
+                margin-bottom: 8px !important;
+                box-shadow: 0 4px 12px rgba(2, 6, 23, 0.35) !important;
+            }
+            .pf-header-emblem {
                 font-size: 0.98rem;
-                background: rgba(var(--pf-accent-rgb, 56, 189, 248), 0.18);
-                border: 1px solid var(--pf-accent, #38bdf8);
+                background: rgba(251, 191, 36, 0.22) !important;
+                border: 1.4px solid #fde047 !important;
             }
-            .pf-header-title {
-                margin: 0;
-                font-size: 0.92rem;
-                font-weight: 800;
-                color: var(--text-primary, #ffffff) !important;
-                letter-spacing: 0.1px;
-            }
+            .pf-header-title,
             html.light-theme .pf-header-title {
-                color: var(--text-primary, #0f172a) !important;
+                margin: 0;
+                font-size: 0.96rem !important;
+                font-weight: 900 !important;
+                color: #fef08a !important;
+                -webkit-text-fill-color: #fef08a !important;
+                letter-spacing: 0.1px;
                 text-shadow: none !important;
             }
 
@@ -1016,9 +1024,10 @@
             html[data-theme="ultra_white"] .pf-bento-card,
             html[data-theme="white"] .pf-bento-card,
             html[data-theme="exec_gray"] .pf-bento-card {
-                background: linear-gradient(180deg, #ffffff 0%, var(--lt-card-2, #f5ead6) 100%) !important;
-                border: 2px solid var(--lt-border, #5c2808) !important;
-                border-bottom: 3.5px solid var(--lt-border, #5c2808) !important;
+                background: linear-gradient(180deg, #ffffff 0%, var(--lt-card-2, #faf4e6) 100%) !important;
+                border: 2.2px solid var(--lt-border, #431d05) !important;
+                border-right: 5px solid var(--card-color, var(--lt-border, #431d05)) !important;
+                border-bottom: 3.5px solid var(--lt-border, #431d05) !important;
                 box-shadow: 0 3px 8px rgba(15, 23, 42, 0.14) !important;
             }
 

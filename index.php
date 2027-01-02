@@ -93,7 +93,7 @@ if (!headers_sent()) {
     <link rel="icon" type="image/x-icon" href="assets/logo_obsidian_24k.ico?v=2027_24k_v13">
     <link rel="shortcut icon" href="assets/logo_obsidian_24k.ico?v=2027_24k_v13">
     <meta name="theme-color" content="#000000">
-    <script src="js/saytara-auto-install-2027.js?v=2027_01_01_v232" defer></script>
+    <script src="js/saytara-auto-install-2027.js?v=2027_01_01_v233" defer></script>
     <title><?php echo $page_title; ?></title>
     <style>
         :root {
@@ -2766,7 +2766,7 @@ if (!headers_sent()) {
 
         // Register PWA service worker (unified with sw-live.php v230)
         if ('serviceWorker' in navigator) {
-            (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v232', { scope: './', updateViaCache: 'none' }))
+            (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v233', { scope: './', updateViaCache: 'none' }))
                 .then(reg => { try { reg.update(); } catch (_) {} })
                 .catch(err => console.error('Service Worker registration failed:', err));
         }

@@ -1,6 +1,6 @@
 <?php
 /**
- * AL-SAYTARA ERP 2027 — Instant Zero-Lag Silent Cache & Service Worker Cleaner (v232)
+ * AL-SAYTARA ERP 2027 — Instant Zero-Lag Silent Cache & Service Worker Cleaner (v233)
  * Visual: Static, razor-sharp HiDPI/4K 24K Golden Al-Saytara Icon (ZERO canvas, ZERO animations, ZERO blur, ZERO CPU/GPU drain).
  * Redirects immediately the millisecond caches & service worker finish refreshing — zero artificial wait.
  */
@@ -11,7 +11,7 @@ if (!headers_sent()) {
     header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
     header('Pragma: no-cache');
     header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
-    @setcookie('mg_csd_v232', '1', time() + 31536000, '/');
+    @setcookie('mg_csd_v233', '1', time() + 31536000, '/');
 }
 
 // Inline Base64 of the full-resolution crisp 512x512 24K Golden Al-Saytara Icon (0ms static render, zero glare)
@@ -79,13 +79,13 @@ foreach ([__DIR__ . '/assets/logo_obsidian_24k.png', __DIR__ . '/assets/logo_obs
           !/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
         );
         const targetUrl = isDesktopBrowser
-          ? ('magaiees_unified_dashboard.php?_fresh=v232_' + Date.now())
-          : ('mobile-dashboard.php?force_mobile=1&_fresh=v232_' + Date.now());
+          ? ('magaiees_unified_dashboard.php?_fresh=v233_' + Date.now())
+          : ('mobile-dashboard.php?force_mobile=1&_fresh=v233_' + Date.now());
 
         const finish = function () {
           if (redirected) return;
           redirected = true;
-          try { localStorage.setItem('mg_ui_cache_ver', 'v232'); localStorage.removeItem('saytara_pwa_installed_v4'); } catch (_) {}
+          try { localStorage.setItem('mg_ui_cache_ver', 'v233'); localStorage.removeItem('saytara_pwa_installed_v4'); } catch (_) {}
           window.location.replace(targetUrl);
         };
 
@@ -100,7 +100,7 @@ foreach ([__DIR__ . '/assets/logo_obsidian_24k.png', __DIR__ . '/assets/logo_obs
           if ('serviceWorker' in navigator) {
             const regs = await navigator.serviceWorker.getRegistrations();
             await Promise.allSettled(regs.map((r) => r.unregister()));
-            await navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v232', { scope: './', updateViaCache: 'none' });
+            await navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v233', { scope: './', updateViaCache: 'none' });
           }
         } catch (_) {}
 

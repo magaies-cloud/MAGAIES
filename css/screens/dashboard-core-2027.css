@@ -351,16 +351,16 @@ html .dash-main { gap: 4px !important; padding-top: 4px !important; }
                 html:not(.light-theme) #strip-out-amt { color: #fb923c !important; -webkit-text-fill-color: #fb923c !important; }
                 html:not(.light-theme) #strip-ap-amt { color: #c4b5fd !important; -webkit-text-fill-color: #c4b5fd !important; }
                 html:not(.light-theme) #strip-ar-amt { color: #fcd34d !important; -webkit-text-fill-color: #fcd34d !important; }
-                html.light-theme body #new-unified-dashboard-design #strip-sal-amt { color: #075985 !important; -webkit-text-fill-color: #075985 !important; border-color: #0284c7 !important; }
-                html.light-theme body #new-unified-dashboard-design #strip-pur-amt { color: #92400e !important; -webkit-text-fill-color: #92400e !important; border-color: #d97706 !important; }
-                html.light-theme body #new-unified-dashboard-design #strip-liq-amt { color: #065f46 !important; -webkit-text-fill-color: #065f46 !important; border-color: #059669 !important; }
-                html.light-theme body #new-unified-dashboard-design #strip-prf-amt { color: #14532d !important; -webkit-text-fill-color: #14532d !important; border-color: #15803d !important; }
-                html.light-theme body #new-unified-dashboard-design #strip-exp-amt { color: #9f1239 !important; -webkit-text-fill-color: #9f1239 !important; border-color: #e11d48 !important; }
-                html.light-theme body #new-unified-dashboard-design #stock-mkt-val { color: #1e3a8a !important; -webkit-text-fill-color: #1e3a8a !important; border-color: #2563eb !important; }
-                html.light-theme body #new-unified-dashboard-design #strip-in-amt { color: #115e59 !important; -webkit-text-fill-color: #115e59 !important; border-color: #0d9488 !important; }
-                html.light-theme body #new-unified-dashboard-design #strip-out-amt { color: #9a3412 !important; -webkit-text-fill-color: #9a3412 !important; border-color: #ea580c !important; }
-                html.light-theme body #new-unified-dashboard-design #strip-ap-amt { color: #5b21b6 !important; -webkit-text-fill-color: #5b21b6 !important; border-color: #7c3aed !important; }
-                html.light-theme body #new-unified-dashboard-design #strip-ar-amt { color: #78350f !important; -webkit-text-fill-color: #78350f !important; border-color: #b45309 !important; }
+                html.light-theme body #new-unified-dashboard-design #strip-sal-amt { color: #053f61 !important; -webkit-text-fill-color: #053f61 !important; border-color: #0369a1 !important; }
+                html.light-theme body #new-unified-dashboard-design #strip-pur-amt { color: #6b2b06 !important; -webkit-text-fill-color: #6b2b06 !important; border-color: #b45309 !important; }
+                html.light-theme body #new-unified-dashboard-design #strip-liq-amt { color: #044432 !important; -webkit-text-fill-color: #044432 !important; border-color: #047857 !important; }
+                html.light-theme body #new-unified-dashboard-design #strip-prf-amt { color: #0d3b1f !important; -webkit-text-fill-color: #0d3b1f !important; border-color: #15803d !important; }
+                html.light-theme body #new-unified-dashboard-design #strip-exp-amt { color: #7a0b29 !important; -webkit-text-fill-color: #7a0b29 !important; border-color: #be123c !important; }
+                html.light-theme body #new-unified-dashboard-design #stock-mkt-val { color: #142863 !important; -webkit-text-fill-color: #142863 !important; border-color: #1d4ed8 !important; }
+                html.light-theme body #new-unified-dashboard-design #strip-in-amt { color: #0b4440 !important; -webkit-text-fill-color: #0b4440 !important; border-color: #0f766e !important; }
+                html.light-theme body #new-unified-dashboard-design #strip-out-amt { color: #73220a !important; -webkit-text-fill-color: #73220a !important; border-color: #c2410c !important; }
+                html.light-theme body #new-unified-dashboard-design #strip-ap-amt { color: #40148a !important; -webkit-text-fill-color: #40148a !important; border-color: #6d28d9 !important; }
+                html.light-theme body #new-unified-dashboard-design #strip-ar-amt { color: #592507 !important; -webkit-text-fill-color: #592507 !important; border-color: #92400e !important; }
                 html:not(.show-all-periods) body #exec-sticky-command-bar { display: grid !important; grid-template-columns: 344px minmax(240px, 1fr) 344px !important; align-items: center !important; column-gap: 10px !important; }
                 #exec-sticky-command-bar > div:not(#exec-golden-search-wrap) { display: flex !important; align-items: center !important; gap: 4px !important; box-sizing: border-box !important; }
                 html:not(.show-all-periods) #exec-sticky-command-bar > #exec-summary-period-pills, html:not(.show-all-periods) #exec-sticky-command-bar > #exec-left-command-cluster { width: 344px !important; min-width: 344px !important; max-width: 344px !important; justify-content: space-between !important; flex-wrap: nowrap !important; }

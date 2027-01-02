@@ -509,10 +509,12 @@
 
         function syncDashboardFXSettings() {
             try {
-                const cfg = JSON.parse(localStorage.getItem('erp_settings_v1') || '{}');
+                const tk = typeof window.getTenantKey === 'function' ? window.getTenantKey('erp_settings_v1') : 'erp_settings_v1';
+                const cfg = JSON.parse(localStorage.getItem(tk) || localStorage.getItem('erp_settings_v1') || '{}');
                 window.dashBaseCurrency = cfg.currency || 'SDG';
                 window.dashForeignCurrency = cfg.foreignCurrency || 'USD';
-                window.dashRateUSD = parseFloat(cfg.rateUSD) || 1;
+                const liveRate = (window.SYSTEM_USD_RATE && parseFloat(window.SYSTEM_USD_RATE) > 1) ? parseFloat(window.SYSTEM_USD_RATE) : 0;
+                window.dashRateUSD = liveRate || parseFloat(cfg.rateUSD) || parseFloat(localStorage.getItem('erp_rate_usd')) || 1;
                 if (!window._dashCurrencyInitialized) {
                     window.dashDisplayCurrency = window.dashBaseCurrency;
                     window._dashCurrencyInitialized = true;
@@ -666,12 +668,17 @@
                 return;
             }
             try {
-                const cfg = JSON.parse(localStorage.getItem('erp_settings_v1') || '{}');
+                const tk = typeof window.getTenantKey === 'function' ? window.getTenantKey('erp_settings_v1') : 'erp_settings_v1';
+                const cfg = JSON.parse(localStorage.getItem(tk) || localStorage.getItem('erp_settings_v1') || '{}');
                 const oldRate = cfg.rateUSD;
                 cfg.rateUSD = newRate;
                 cfg.exchangeMode = 'manual';
+                cfg._userExplicitManual = true;
                 cfg.savedAt = new Date().toISOString();
-                localStorage.setItem('erp_settings_v1', JSON.stringify(cfg));
+                localStorage.setItem(tk, JSON.stringify(cfg));
+                if (tk !== 'erp_settings_v1') localStorage.setItem('erp_settings_v1', JSON.stringify(cfg));
+                if (typeof window.__applyGlobalDbUsdRate === 'function') window.__applyGlobalDbUsdRate(newRate, true);
+                try { window.dispatchEvent(new CustomEvent('magaies:fxRateUpdated', { detail: { rate: newRate, source: 'manual' } })); } catch(_) {}
 
                 const histKey = typeof window.getTenantKey === 'function' ? window.getTenantKey('erp_exchange_rate_history') : 'erp_exchange_rate_history';
                 const hist = JSON.parse(localStorage.getItem(histKey) || '[]');
@@ -684,10 +691,22 @@
                 });
                 localStorage.setItem(histKey, JSON.stringify(hist.slice(0, 100)));
 
+                const _dTok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || localStorage.getItem('token') || '';
+                const _dTid = localStorage.getItem('currentTenantId') || '';
+                const _dHdrs = { 'Content-Type': 'application/json' };
+                if (_dTok) { _dHdrs['Authorization'] = 'Bearer ' + _dTok; _dHdrs['X-Auth-Token'] = _dTok; }
+                if (_dTid) _dHdrs['X-Tenant-Id'] = _dTid;
                 fetch('api_index.php/tenant-exchange-rate', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ rateUSD: newRate, exchangeMode: 'manual' })
+                    credentials: 'same-origin',
+                    headers: _dHdrs,
+                    body: JSON.stringify({ payload: { rateUSD: newRate, current: newRate, rate: newRate, exchangeMode: 'manual' } })
+                }).catch(() => {});
+                fetch('api/mirror_sync.php?action=save_currency_rate', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: _dHdrs,
+                    body: JSON.stringify({ action: 'save_currency_rate', rate: newRate })
                 }).catch(() => {});
 
                 if (typeof window.logSystemAction === 'function') {

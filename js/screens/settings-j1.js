@@ -1524,18 +1524,39 @@
             }
 
             // Broadcast tenant exchange rate to server for multi-user sync
-            if (cfg.exchangeMode) {
+            if (cfg.exchangeMode || (cfg.rateUSD && parseFloat(cfg.rateUSD) > 1)) {
+                const rUsdNum = parseFloat(cfg.rateUSD) || 0;
+                if (rUsdNum > 1) {
+                    if (typeof window.__applyGlobalDbUsdRate === 'function') window.__applyGlobalDbUsdRate(rUsdNum, true);
+                    try { window.dispatchEvent(new CustomEvent('magaies:fxRateUpdated', { detail: { rate: rUsdNum, source: cfg.exchangeMode || 'manual' } })); } catch(_) {}
+                }
                 const payload = {
-                    exchangeMode: cfg.exchangeMode,
+                    exchangeMode: cfg.exchangeMode || 'manual',
                     rateUSD: cfg.rateUSD,
+                    current: cfg.rateUSD,
+                    rate: cfg.rateUSD,
                     rateSAR: cfg.rateSAR,
                     rateAED: cfg.rateAED
                 };
+                const _sTok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || localStorage.getItem('token') || '';
+                const _sTid = localStorage.getItem('currentTenantId') || '';
+                const _sHdrs = { 'Content-Type': 'application/json' };
+                if (_sTok) { _sHdrs['Authorization'] = 'Bearer ' + _sTok; _sHdrs['X-Auth-Token'] = _sTok; }
+                if (_sTid) _sHdrs['X-Tenant-Id'] = _sTid;
                 fetch('api_index.php/tenant-exchange-rate', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('authToken')}` },
+                    credentials: 'same-origin',
+                    headers: _sHdrs,
                     body: JSON.stringify({ payload: payload })
                 }).catch(e => console.error('Error broadcasting rate:', e));
+                if (rUsdNum > 1) {
+                    fetch('api/mirror_sync.php?action=save_currency_rate', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: _sHdrs,
+                        body: JSON.stringify({ action: 'save_currency_rate', rate: rUsdNum })
+                    }).catch(() => {});
+                }
             }
 
             window.isSettingsDirty = false;

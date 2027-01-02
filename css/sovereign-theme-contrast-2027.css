@@ -399,6 +399,136 @@ html.light-theme #golden-governance-modal [style*="color:#34d399"] {
   -webkit-text-fill-color: #6ee7b7 !important;
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   6. v233 SOVEREIGN ROYAL CONTRAST, ZERO-GLOW SOLID TYPOGRAPHY, CRISP EDGES,
+      PARTNERS TOGGLE, SIDEBAR CROWN, SHORTCUT ICON SEPARATION & BOURSE LUXURY
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* 6A. Zero Text-Shadow / Zero Halo Glow on ALL Text, Numbers & Lines (Light + Dark) */
+html body :is(h1, h2, h3, h4, h5, h6, p, span, a, label, td, th, button, input, select, textarea, strong, b, small, .exec-jewel-val, .qa-ribbon-btn .btn-text, .qa-master-btn .btn-text, .sidebar-text) {
+  text-shadow: none !important;
+}
+
+/* 6B. Light Themes: +1 Degree Lighter Surfaces & +1 Degree Deeper Crisp Borders/Edges */
+html.light-theme .bento-card,
+html.light-theme .glass-panel,
+html.light-theme .panel,
+html.light-theme .card,
+html.light-theme .table-container {
+  border-width: 2.2px !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12) !important;
+}
+html.light-theme button:not(.omni-inner-hd-btn):not(.brk-x-btn),
+html.light-theme .form-input,
+html.light-theme input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+html.light-theme select,
+html.light-theme textarea {
+  border-width: 2px !important;
+}
+
+/* 6C. Customer ⇄ Supplier Toggle Button: +1 Lighter Royal Amber-Orange Fill + Pure Deepest Black Ink */
+html.light-theme #dash-partners-group-toggle,
+html[data-theme="warm_cream"] #dash-partners-group-toggle,
+html[data-theme="ultra_white"] #dash-partners-group-toggle,
+html[data-theme="exec_gray"] #dash-partners-group-toggle {
+  background: linear-gradient(135deg, #fde68a 0%, #fdba74 100%) !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border: 2.2px solid #78350f !important;
+  font-weight: 900 !important;
+  box-shadow: 0 2px 8px rgba(120, 53, 15, 0.18) !important;
+}
+
+/* 6D. Shortcut Buttons (#qa-bar-container): Unmistakable Icon/Text vs Background Separation */
+html.light-theme #qa-bar-container .qa-ribbon-btn {
+  border-width: 2.2px !important;
+  border-bottom-width: 4px !important;
+  box-shadow: 0 3px 9px rgba(15, 23, 42, 0.14) !important;
+}
+html.light-theme #qa-bar-container .qa-ribbon-btn .qa-icon,
+html:not(.light-theme) #qa-bar-container .qa-ribbon-btn .qa-icon {
+  background: rgba(2, 6, 23, 0.88) !important;
+  border: 1.5px solid #fbbf24 !important;
+  color: #fef08a !important;
+}
+html:not(.light-theme) #qa-bar-container .qa-ribbon-btn {
+  border-width: 1.8px !important;
+  border-bottom-width: 3.5px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* 6E. Royal Bourse Ticker — 9 Zero-Weight World-Class Palettes (Desktop + Mobile Unified) */
+html body #market-broker-offers-row,
+html.light-theme body #market-broker-offers-row,
+html body #mgMobileBourseWrap .mb-strip-green {
+  background: var(--mg-brk-o-bg, linear-gradient(90deg, #021c16 0%, #053d2e 50%, #021c16 100%)) !important;
+  border-bottom: 1.2px solid var(--mg-brk-o-bdr, rgba(251, 191, 36, 0.6)) !important;
+  color: var(--mg-brk-o-txt, #fef9c3) !important;
+}
+html body #market-broker-orders-row,
+html.light-theme body #market-broker-orders-row,
+html body #mgMobileBourseWrap .mb-strip-red {
+  background: var(--mg-brk-r-bg, linear-gradient(90deg, #2b0510 0%, #590c20 50%, #2b0510 100%)) !important;
+  border-bottom: 1.2px solid var(--mg-brk-o-bdr, rgba(251, 191, 36, 0.45)) !important;
+  color: var(--mg-brk-r-txt, #ffffff) !important;
+}
+html[data-bourse-theme="imperial_emerald_ruby"] { --mg-brk-o-bg: linear-gradient(90deg,#021c16 0%,#053d2e 50%,#021c16 100%); --mg-brk-o-bdr: #fbbf24; --mg-brk-o-txt: #fef9c3; --mg-brk-r-bg: linear-gradient(90deg,#2b0510 0%,#590c20 50%,#2b0510 100%); --mg-brk-r-txt: #ffffff; }
+html[data-bourse-theme="swiss_sapphire_gold"]   { --mg-brk-o-bg: linear-gradient(90deg,#06122e 0%,#112a63 50%,#06122e 100%); --mg-brk-o-bdr: #fbbf24; --mg-brk-o-txt: #fef08a; --mg-brk-r-bg: linear-gradient(90deg,#1e0a36 0%,#3e146b 50%,#1e0a36 100%); --mg-brk-r-txt: #ffffff; }
+html[data-bourse-theme="obsidian_diamond"]      { --mg-brk-o-bg: linear-gradient(90deg,#05070d 0%,#111827 50%,#05070d 100%); --mg-brk-o-bdr: #d4af37; --mg-brk-o-txt: #6ee7b7; --mg-brk-r-bg: linear-gradient(90deg,#140409 0%,#380b18 50%,#140409 100%); --mg-brk-r-txt: #fff1f2; }
+html[data-bourse-theme="ivory_daylight"]        { --mg-brk-o-bg: linear-gradient(90deg,#eef9f2 0%,#ffffff 50%,#eef9f2 100%); --mg-brk-o-bdr: #033729; --mg-brk-o-txt: #01241a; --mg-brk-r-bg: linear-gradient(90deg,#fff2f4 0%,#ffffff 50%,#fff2f4 100%); --mg-brk-r-txt: #520a20; }
+html[data-bourse-theme="dubai_bronze_amber"]    { --mg-brk-o-bg: linear-gradient(90deg,#1c1108 0%,#3b2310 50%,#1c1108 100%); --mg-brk-o-bdr: #f59e0b; --mg-brk-o-txt: #fde047; --mg-brk-r-bg: linear-gradient(90deg,#290d0a 0%,#571b14 50%,#290d0a 100%); --mg-brk-r-txt: #ffedd5; }
+html[data-bourse-theme="wallstreet_slate_teal"] { --mg-brk-o-bg: linear-gradient(90deg,#041c24 0%,#0a3c4a 50%,#041c24 100%); --mg-brk-o-bdr: #38bdf8; --mg-brk-o-txt: #67e8f9; --mg-brk-r-bg: linear-gradient(90deg,#111827 0%,#263244 50%,#111827 100%); --mg-brk-r-txt: #fde68a; }
+html[data-bourse-theme="ottoman_jade_crimson"]  { --mg-brk-o-bg: linear-gradient(90deg,#05241e 0%,#0c4d3e 50%,#05241e 100%); --mg-brk-o-bdr: #eab308; --mg-brk-o-txt: #fef08a; --mg-brk-r-bg: linear-gradient(90deg,#330712 0%,#6e0f24 50%,#330712 100%); --mg-brk-r-txt: #ffffff; }
+html[data-bourse-theme="london_platinum_navy"]  { --mg-brk-o-bg: linear-gradient(90deg,#edf2f7 0%,#ffffff 50%,#edf2f7 100%); --mg-brk-o-bdr: #0f2966; --mg-brk-o-txt: #0a1d4a; --mg-brk-r-bg: linear-gradient(90deg,#fcf5e6 0%,#ffffff 50%,#fcf5e6 100%); --mg-brk-r-txt: #3b1a04; }
+html[data-bourse-theme="monaco_indigo_rose"]    { --mg-brk-o-bg: linear-gradient(90deg,#0c0e36 0%,#1e2370 50%,#0c0e36 100%); --mg-brk-o-bdr: #fbbf24; --mg-brk-o-txt: #fde047; --mg-brk-r-bg: linear-gradient(90deg,#2e0720 0%,#611042 50%,#2e0720 100%); --mg-brk-r-txt: #fdf2f8; }
+html[data-bourse-theme="ivory_daylight"] #market-broker-offers-row span,
+html[data-bourse-theme="london_platinum_navy"] #market-broker-offers-row span,
+html[data-bourse-theme="ivory_daylight"] #mgMobileBourseWrap .mb-strip-green .mb-item,
+html[data-bourse-theme="london_platinum_navy"] #mgMobileBourseWrap .mb-strip-green .mb-item {
+  color: var(--mg-brk-o-txt) !important;
+  -webkit-text-fill-color: var(--mg-brk-o-txt) !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  border-color: var(--mg-brk-o-bdr) !important;
+}
+html[data-bourse-theme="ivory_daylight"] #market-broker-orders-row span,
+html[data-bourse-theme="london_platinum_navy"] #market-broker-orders-row span,
+html[data-bourse-theme="ivory_daylight"] #mgMobileBourseWrap .mb-strip-red .mb-item,
+html[data-bourse-theme="london_platinum_navy"] #mgMobileBourseWrap .mb-strip-red .mb-item {
+  color: var(--mg-brk-r-txt) !important;
+  -webkit-text-fill-color: var(--mg-brk-r-txt) !important;
+  background: rgba(255, 255, 255, 0.90) !important;
+  border-color: var(--mg-brk-r-txt) !important;
+}
+html body #market-broker-orders-track .brk-ord-bg-green,
+html.light-theme body #market-broker-orders-track .brk-ord-bg-green {
+  background: linear-gradient(135deg, #064e3b 0%, #04362a 100%) !important;
+}
+html body #market-broker-orders-track .brk-ord-bg-red,
+html.light-theme body #market-broker-orders-track .brk-ord-bg-red {
+  background: linear-gradient(135deg, #6b0f26 0%, #4a0919 100%) !important;
+}
+html body #market-broker-ticker-track button.brk-x-btn,
+html body #market-broker-orders-track button.brk-x-btn,
+html.light-theme body #market-broker-ticker-track button.brk-x-btn,
+html.light-theme body #market-broker-orders-track button.brk-x-btn {
+  width: 15px !important;
+  height: 15px !important;
+  min-width: 15px !important;
+  min-height: 15px !important;
+  padding: 0 !important;
+  background: rgba(2, 6, 23, 0.78) !important;
+  border: 1.3px solid #fde047 !important;
+  color: #fef08a !important;
+  -webkit-text-fill-color: #fef08a !important;
+  border-radius: 50% !important;
+  font-size: 9px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
 /* 5D. Lock Screen Overlay (#mg-quick-vault-lock-ov) — Always Luminous Ink on Deep Security Vault */
 html.light-theme #mg-quick-vault-lock-ov h1,
 html.light-theme #mg-quick-vault-lock-ov h2,

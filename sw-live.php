@@ -1,6 +1,6 @@
 <?php
 /**
- * AL-SAYTARA ERP 2027 — Zero-Cache Dynamic Service Worker Endpoint (v232)
+ * AL-SAYTARA ERP 2027 — Zero-Cache Dynamic Service Worker Endpoint (v233)
  * Bypasses Nginx static .js 30-day cache headers completely so phones ALWAYS receive the latest SW immediately.
  */
 @ini_set('display_errors', '0');

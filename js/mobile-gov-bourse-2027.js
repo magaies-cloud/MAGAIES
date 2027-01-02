@@ -22,8 +22,37 @@
     showOffer: localStorage.getItem('mg_mob_bourse_show_offer_v1') !== '0',
     reqSpeedLvl: clampSpd(localStorage.getItem('mg_mob_bourse_req_spd_v2') || 4, 4),
     offerSpeedLvl: clampSpd(localStorage.getItem('mg_mob_bourse_offer_spd_v2') || 2, 2),
+    royalTheme: localStorage.getItem('magaiees_bourse_royal_theme_v1') || 'imperial_emerald_ruby',
     userHideBourse: localStorage.getItem(LS_BOURSE_USER_HIDE) === '1'
   };
+  const BOURSE_ROYAL_9_META = [
+    ['imperial_emerald_ruby', '1. الزمرد الملكي والياقوت', 'linear-gradient(90deg,#021c16,#053d2e,#021c16)', '#fbbf24', '#fef9c3', 'linear-gradient(90deg,#2b0510,#590c20,#2b0510)', '#ffffff', false],
+    ['swiss_sapphire_gold', '2. الكحلي السويسري والذهب', 'linear-gradient(90deg,#06122e,#112a63,#06122e)', '#fbbf24', '#fef08a', 'linear-gradient(90deg,#1e0a36,#3e146b,#1e0a36)', '#ffffff', false],
+    ['obsidian_diamond', '3. السبج الأسود والألماس', 'linear-gradient(90deg,#05070d,#111827,#05070d)', '#d4af37', '#6ee7b7', 'linear-gradient(90deg,#140409,#380b18,#140409)', '#fff1f2', false],
+    ['ivory_daylight', '4. الورق الملكي النهاري ☀️', 'linear-gradient(90deg,#eef9f2,#ffffff,#eef9f2)', '#033729', '#01241a', 'linear-gradient(90deg,#fff2f4,#ffffff,#fff2f4)', '#520a20', true],
+    ['dubai_bronze_amber', '5. برونز دبي والقهوة', 'linear-gradient(90deg,#1c1108,#3b2310,#1c1108)', '#f59e0b', '#fde047', 'linear-gradient(90deg,#290d0a,#571b14,#290d0a)', '#ffedd5', false],
+    ['wallstreet_slate_teal', '6. وول ستريت والفيروز', 'linear-gradient(90deg,#041c24,#0a3c4a,#041c24)', '#38bdf8', '#67e8f9', 'linear-gradient(90deg,#111827,#263244,#111827)', '#fde68a', false],
+    ['ottoman_jade_crimson', '7. اليشم العثماني والعنابي', 'linear-gradient(90deg,#05241e,#0c4d3e,#05241e)', '#eab308', '#fef08a', 'linear-gradient(90deg,#330712,#6e0f24,#330712)', '#ffffff', false],
+    ['london_platinum_navy', '8. بلاتينيوم لندن النهاري ☀️', 'linear-gradient(90deg,#edf2f7,#ffffff,#edf2f7)', '#0f2966', '#0a1d4a', 'linear-gradient(90deg,#fcf5e6,#ffffff,#fcf5e6)', '#3b1a04', true],
+    ['monaco_indigo_rose', '9. نيلي موناكو والنبيذي', 'linear-gradient(90deg,#0c0e36,#1e2370,#0c0e36)', '#fbbf24', '#fde047', 'linear-gradient(90deg,#2e0720,#611042,#2e0720)', '#fdf2f8', false]
+  ];
+  function applyMobileBourseRoyalTheme(tid) {
+    const pick = BOURSE_ROYAL_9_META.find(x => x[0] === tid) || BOURSE_ROYAL_9_META[0];
+    st.royalTheme = pick[0];
+    try { localStorage.setItem('magaiees_bourse_royal_theme_v1', pick[0]); } catch (_) {}
+    const rootEl = document.documentElement;
+    rootEl.setAttribute('data-bourse-theme', pick[0]);
+    rootEl.style.setProperty('--mg-brk-o-bg', pick[2]);
+    rootEl.style.setProperty('--mg-brk-o-bdr', pick[3]);
+    rootEl.style.setProperty('--mg-brk-o-txt', pick[4]);
+    rootEl.style.setProperty('--mg-brk-r-bg', pick[5]);
+    rootEl.style.setProperty('--mg-brk-r-txt', pick[6]);
+    const gStrip = document.getElementById('mgBourseStripGreen');
+    const rStrip = document.getElementById('mgBourseStripRed');
+    if (gStrip) { gStrip.style.setProperty('background', pick[2], 'important'); gStrip.style.setProperty('color', pick[4], 'important'); gStrip.style.setProperty('border-bottom-color', pick[3], 'important'); }
+    if (rStrip) { rStrip.style.setProperty('background', pick[5], 'important'); rStrip.style.setProperty('color', pick[6], 'important'); rStrip.style.setProperty('border-bottom-color', pick[3], 'important'); }
+  }
+  applyMobileBourseRoyalTheme(st.royalTheme);
 
   function authHeaders() {
     const h = { Accept: 'application/json' };
@@ -203,11 +232,11 @@
       html[data-theme="obsidian-charcoal"] #mgMobileBourseWrap .mb-strip-green{background:linear-gradient(90deg,#011a12,#044e39,#011a12)!important;border-bottom-color:#059669!important}
       html[data-theme="midnight-executive"] #mgMobileBourseWrap .mb-strip-red{background:linear-gradient(90deg,#2d0714,#6b1025,#2d0714)!important;border-bottom-color:#e11d48!important}
       html[data-theme="midnight-executive"] #mgMobileBourseWrap .mb-strip-green{background:linear-gradient(90deg,#031f24,#065f46,#031f24)!important;border-bottom-color:#10b981!important}
-      html[data-theme-mode="light"] #mgMobileBourseWrap .mb-strip-red,html[data-mode="light"] #mgMobileBourseWrap .mb-strip-red{background:linear-gradient(90deg,#9f1239,#be123c,#9f1239)!important;color:#ffffff!important;border-bottom:1px solid #881337!important}
-      html[data-theme-mode="light"] #mgMobileBourseWrap .mb-strip-green,html[data-mode="light"] #mgMobileBourseWrap .mb-strip-green{background:linear-gradient(90deg,#065f46,#047857,#065f46)!important;color:#ffffff!important;border-bottom:1px solid #064e3b!important}
-      html[data-theme="warm-alabaster"] #mgMobileBourseWrap .mb-strip-red{background:linear-gradient(90deg,#7c2d12,#b91c1c,#7c2d12)!important;color:#fff7ed!important}
-      html[data-theme="warm-alabaster"] #mgMobileBourseWrap .mb-strip-green{background:linear-gradient(90deg,#134e4a,#0f766e,#134e4a)!important;color:#f0fdfa!important}
-      html[data-theme-mode="light"] #mgMobileBourseWrap .mb-item,html[data-mode="light"] #mgMobileBourseWrap .mb-item{background:rgba(0,0,0,.22)!important;color:#ffffff!important;border:1px solid rgba(255,255,255,.48)!important}
+      html[data-theme-mode="light"] #mgMobileBourseWrap .mb-strip-red,html[data-mode="light"] #mgMobileBourseWrap .mb-strip-red{background:linear-gradient(90deg,#590c20,#881337,#590c20)!important;color:#ffffff!important;border-bottom:1.2px solid #fbbf24!important}
+      html[data-theme-mode="light"] #mgMobileBourseWrap .mb-strip-green,html[data-mode="light"] #mgMobileBourseWrap .mb-strip-green{background:linear-gradient(90deg,#022c22,#05543e,#022c22)!important;color:#fef9c3!important;border-bottom:1.2px solid #022c22!important}
+      html[data-theme="warm-alabaster"] #mgMobileBourseWrap .mb-strip-red{background:linear-gradient(90deg,#590c20,#881337,#590c20)!important;color:#fff7ed!important;border-bottom:1.2px solid #fbbf24!important}
+      html[data-theme="warm-alabaster"] #mgMobileBourseWrap .mb-strip-green{background:linear-gradient(90deg,#022c22,#05543e,#022c22)!important;color:#fef9c3!important}
+      html[data-theme-mode="light"] #mgMobileBourseWrap .mb-item,html[data-mode="light"] #mgMobileBourseWrap .mb-item{background:rgba(2,6,23,.34)!important;color:#ffffff!important;border:1.2px solid rgba(254,240,138,.62)!important}
     `;
     document.head.appendChild(s);
   }
@@ -325,6 +354,7 @@
     fillSeamless(bar.querySelector('#mgBourseStripGreen'), offUnit, st.offerSpeedLvl);
     const rs = bar.querySelector('#mgBourseStripRed'); if (rs) rs.onclick = () => openBourseControlDrawer();
     const gs = bar.querySelector('#mgBourseStripGreen'); if (gs) gs.onclick = () => openBourseControlDrawer();
+    applyMobileBourseRoyalTheme(st.royalTheme);
     if (window.MgMobileTopChrome) window.MgMobileTopChrome.syncHeight();
   }
 
@@ -394,11 +424,17 @@
         <div style="display:flex;gap:5px">
           <button type="button" onclick="window.MgMobileGovBourse2027.toggleAddForm()" style="padding:5px 10px;border-radius:10px;border:none;background:#059669;color:#fff;font-weight:900;font-size:11.5px;cursor:pointer">${st.showAddForm ? 'إلغاء' : '➕ نشر إعلان'}</button>
           <button type="button" onclick="window.MgMobileGovBourse2027.refreshNow()" style="width:30px;height:30px;border-radius:10px;border:none;background:#0284c7;color:#fff;font-weight:900;cursor:pointer" title="تحديث فوري">🔄</button>
-          <button type="button" onclick="document.getElementById('mgBourseCtrlModal').style.display='none'" style="width:30px;height:30px;border-radius:999px;border:none;background:#dc2626;color:#fff;font-weight:900;cursor:pointer">✕</button>
+          <button type="button" onclick="document.getElementById('mgBourseCtrlModal').style.display='none'" style="width:30px;height:30px;border-radius:999px;border:1.8px solid #fef08a;background:#7f1d1d;color:#ffffff;font-weight:900;cursor:pointer">✕</button>
         </div>
       </div>
       ${addFormHtml}
       <input type="search" value="${String(st.searchQuery || '').replace(/"/g, '&quot;')}" oninput="window.MgMobileGovBourse2027.setSearch(this.value)" placeholder="🔍 ابحث في عروض وطلبات البورصة..." style="width:100%;padding:8px 11px;border-radius:12px;border:1.5px solid #475569;background:var(--ml-surface-2,#15213a);color:inherit;font-family:inherit;font-size:12px;font-weight:800">
+      <div style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:12px;border:1.5px solid #fbbf24;background:var(--ml-surface-2,#15213a)">
+        <span style="font-size:11.5px;font-weight:900;white-space:nowrap">🎨 سمة البورصة (9):</span>
+        <select onchange="window.MgMobileGovBourse2027.setRoyalTheme(this.value)" style="flex:1;padding:5px 8px;border-radius:9px;border:1px solid #fbbf24;background:var(--ml-surface,#0b1222);color:inherit;font-family:inherit;font-size:11.5px;font-weight:900">
+          ${BOURSE_ROYAL_9_META.map(x => `<option value="${x[0]}" ${st.royalTheme === x[0] ? 'selected' : ''}>${x[1]}</option>`).join('')}
+        </select>
+      </div>
       ${mkCtrl('offer', '🟢 شريط العرض', '#059669', st.showOffer, st.offerSpeedLvl)}
       ${mkCtrl('req', '🔴 شريط الطلب', '#dc2626', st.showReq, st.reqSpeedLvl)}
       <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -493,7 +529,8 @@
         mobReqSpeedLvl: st.reqSpeedLvl,
         mobOfferSpeedLvl: st.offerSpeedLvl,
         mobSpeedsV2: true,
-        mobUserHideBourse: st.userHideBourse
+        mobUserHideBourse: st.userHideBourse,
+        royalTheme: st.royalTheme
       };
       fetch('api/market_broker_ticker.php?action=save_prefs', {
         method: 'POST', credentials: 'same-origin',
@@ -512,11 +549,13 @@
       if (prefs.mobOfferSpeedLvl) { st.offerSpeedLvl = clampSpd(prefs.mobOfferSpeedLvl, 2); localStorage.setItem('mg_mob_bourse_offer_spd_v2', String(st.offerSpeedLvl)); }
     }
     if (typeof prefs.mobUserHideBourse === 'boolean') { st.userHideBourse = prefs.mobUserHideBourse; localStorage.setItem(LS_BOURSE_USER_HIDE, st.userHideBourse ? '1' : '0'); }
+    if (typeof prefs.royalTheme === 'string' && prefs.royalTheme) { applyMobileBourseRoyalTheme(prefs.royalTheme); }
   }
 
   window.MgMobileGovBourse2027 = {
     isHidden, openFxSettings: openMobileFxSettingsModal, openBourseDrawer: openBourseControlDrawer,
     getEffectiveRate,
+    setRoyalTheme(tid) { applyMobileBourseRoyalTheme(tid); persistBoursePrefsToServer(); if (typeof window.showFloatingToast === 'function') window.showFloatingToast('🎨 تم تطبيق سمة البورصة الملكية على الجوال واللابتوب'); },
     setFilter(f) { st.bourseFilter = f || 'all'; renderBourseBar(); openBourseControlDrawer(); },
     setSearch(q) {
       st.searchQuery = String(q || '');
