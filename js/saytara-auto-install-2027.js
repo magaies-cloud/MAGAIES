@@ -33,10 +33,12 @@
     const ICON_512 = 'assets/logo_obsidian_24k.png?v=2027_24k_v13';
     const ICON_ICO = 'assets/logo_obsidian_24k.ico?v=2027_24k_v13';
     const MANIFEST_URL = 'manifest-live.php?v=2027_24k_v13';
-    const SW_URL = './sw-live.php?v=2027_01_01_v231';
-    const INSTALLED_KEY = 'saytara_pwa_installed_v4';
+    const SW_URL = './sw-live.php?v=2027_01_01_v232';
+    const INSTALLED_KEY = 'saytara_pwa_installed_v5';
     const DISMISS_SESSION_KEY = 'saytara_install_dismissed_session';
     const LOCAL_DESK_KEY = 'saytara_local_desk_ico_v3';
+    // Purge any stale v4 flag written by v231b getInstalledRelatedApps() when Desktop icon was missing
+    try { localStorage.removeItem('saytara_pwa_installed_v4'); } catch (_) {}
 
     const ua = navigator.userAgent || '';
     const isIOS = (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) && !window.MSStream;
@@ -765,10 +767,10 @@
             };
             if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {
                 navigator.serviceWorker.ready.then(function () {
-                    setTimeout(showFallbackOnce, 850);
+                    setTimeout(showFallbackOnce, 600);
                 }).catch(function () {});
             }
-            setTimeout(showFallbackOnce, 2000);
+            setTimeout(showFallbackOnce, 1400);
             return;
         }
 

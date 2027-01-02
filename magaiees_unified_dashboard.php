@@ -157,7 +157,7 @@ function switchToMobileEdition() {
     <link rel="icon" type="image/x-icon" href="assets/logo_obsidian_24k.ico?v=2027_24k_v13">
     <link rel="shortcut icon" href="assets/logo_obsidian_24k.ico?v=2027_24k_v13">
     <meta name="theme-color" content="#000000">
-    <script src="js/saytara-auto-install-2027.js?v=2027_01_01_v231c" defer></script>
+    <script src="js/saytara-auto-install-2027.js?v=2027_01_01_v232" defer></script>
 
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <title>السيطرة ERP - التحكم المتكاملة | الشاشة العالمية الموحدة</title>
@@ -168,7 +168,7 @@ function switchToMobileEdition() {
     <link rel="stylesheet" href="css/theme.css?v=<?php echo file_exists('css/theme.css') ? filemtime('css/theme.css') : '12'; ?>">
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">
     <link rel="stylesheet" href="css/unified-brain.css?v=<?= @filemtime(__DIR__ . '/css/unified-brain.css') ?: '2027' ?>">
-    <script src="js/pwa-manager.js?v=2027_01_01_v231" defer></script>
+    <script src="js/pwa-manager.js?v=2027_01_01_v232" defer></script>
     <script defer src="js/vendor/chart.umd.min.js"></script>
 <link rel="stylesheet" href="css/screens/magaiees_unified_dashboard-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/magaiees_unified_dashboard-s1.css') ?: '2027' ?>">
     <link rel="stylesheet" id="magaies-dashboard-core-css" href="css/screens/dashboard-core-2027.css?v=<?= @filemtime(__DIR__ . '/css/screens/dashboard-core-2027.css') ?: '2027' ?>">
