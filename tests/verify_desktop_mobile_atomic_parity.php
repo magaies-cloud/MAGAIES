@@ -97,7 +97,7 @@ parityAssert(
 parityAssert(
     strpos($hdrJs, 'govMoTimer') !== false
     && strpos($offJs, 'fitQueued') !== false
-    && strpos($msHtml, 'saytara-auto-install-2027.js?v=2027_01_01_v225" defer') !== false
+    && preg_match('/saytara-auto-install-2027\.js\?v=[^"]+"\s+defer/', $msHtml) === 1
     && strpos($msHtml, 'mobCoinSpin360') === false,
     'Debounced MutationObservers on Laptop & Mobile + zero render-blocking scripts + dead 3D spin CSS removed'
 );

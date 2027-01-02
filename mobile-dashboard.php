@@ -96,9 +96,9 @@ if (file_exists($suiteFile)) {
         header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
         header('Pragma: no-cache');
         header('Expires: 0');
-        if (empty($_COOKIE['mg_csd_v229']) || isset($_GET['purge_cache'])) {
+        if (empty($_COOKIE['mg_csd_v230']) || isset($_GET['purge_cache'])) {
             header('Clear-Site-Data: "cache"');
-            @setcookie('mg_csd_v229', '1', [
+            @setcookie('mg_csd_v230', '1', [
                 'expires' => time() + 31536000,
                 'path' => '/',
                 'samesite' => 'Lax'
@@ -124,7 +124,7 @@ if (file_exists($suiteFile)) {
     }
     $bootScript = '<script id="mg-mobile-wave2-boot">'
         . 'window.MAGAIES_TENANT_PACKAGE=' . json_encode($mobPkgMatrix, JSON_UNESCAPED_UNICODE) . ';'
-        . 'window.__MG_MOBILE_BOOT_META=' . json_encode(['tenantId' => $mobTid, 'role' => $mobRole, 'username' => (string)($authUser['username'] ?? ''), 'isSuper' => $isSuperBypass, 'ver' => 'v229'], JSON_UNESCAPED_UNICODE) . ';'
+        . 'window.__MG_MOBILE_BOOT_META=' . json_encode(['tenantId' => $mobTid, 'role' => $mobRole, 'username' => (string)($authUser['username'] ?? ''), 'isSuper' => $isSuperBypass, 'ver' => 'v230'], JSON_UNESCAPED_UNICODE) . ';'
         . '</script>';
     $suiteHtml = @file_get_contents($suiteFile);
     if (is_string($suiteHtml) && $suiteHtml !== '') {

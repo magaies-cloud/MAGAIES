@@ -383,12 +383,12 @@ if (window.self !== window.top && !(function(){ try { return !!(window.frameElem
 (function(){
     try {
         if (document.head && !document.querySelector('link[rel="manifest"]')) {
-            var ml = document.createElement('link'); ml.rel = 'manifest'; ml.href = 'manifest.json?v=2027_glow11'; document.head.appendChild(ml);
+            var ml = document.createElement('link'); ml.rel = 'manifest'; ml.href = 'manifest.json?v=2027_24k_v12'; document.head.appendChild(ml);
         }
         if ('serviceWorker' in navigator) {
-            window.addEventListener('load', function(){ (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v229', { scope: './', updateViaCache: 'none' })).catch(function(){}); }, { once: true });
+            window.addEventListener('load', function(){ (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v230', { scope: './', updateViaCache: 'none' })).catch(function(){}); }, { once: true });
         }
-        // v229 Wave-2 Two-Way Cross-Device Document Lock (Laptop <-> Mobile via api/doc_lock_api.php)
+        // v230 Wave-2 Two-Way Cross-Device Document Lock (Laptop <-> Mobile via api/doc_lock_api.php)
         if (!window.MgDocLock) {
             var __dkLocks = {};
             window.MgDocLock = {

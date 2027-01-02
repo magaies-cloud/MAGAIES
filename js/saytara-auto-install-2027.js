@@ -29,12 +29,12 @@
     // Never run inside embedded iframes or seamless radio carrier child frames
     if (window.self !== window.top) return;
 
-    const ICON_192 = 'assets/alsaytara-glow-192.png?v=2027_glow11';
-    const ICON_256 = 'assets/alsaytara-glow-256.png?v=2027_glow11';
-    const ICON_512 = 'assets/alsaytara-glow-512.png?v=2027_glow11';
-    const ICON_ICO = 'assets/alsaytara-glow-2027.ico?v=2027_glow11';
-    const MANIFEST_URL = 'manifest.json?v=2027_glow11';
-    const INSTALLED_KEY = 'saytara_pwa_installed_v2';
+    const ICON_192 = 'assets/logo_obsidian_24k_192.png?v=2027_24k_v12';
+    const ICON_256 = 'assets/logo_obsidian_24k.png?v=2027_24k_v12';
+    const ICON_512 = 'assets/logo_obsidian_24k.png?v=2027_24k_v12';
+    const ICON_ICO = 'assets/logo_obsidian_24k.ico?v=2027_24k_v12';
+    const MANIFEST_URL = 'manifest.json?v=2027_24k_v12';
+    const INSTALLED_KEY = 'saytara_pwa_installed_v3';
     const DISMISS_SESSION_KEY = 'saytara_install_dismissed_session';
     const LOCAL_DESK_KEY = 'saytara_local_desk_ico_v2';
 
@@ -107,7 +107,7 @@
     if ('serviceWorker' in navigator) {
         const regSw = function () {
             try {
-                (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v222', { scope: './', updateViaCache: 'none' })).catch(function () {});
+                (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw-live.php?v=2027_01_01_v230', { scope: './', updateViaCache: 'none' })).catch(function () {});
             } catch (_) {}
         };
         if (document.readyState === 'complete' || document.readyState === 'interactive') regSw();
@@ -226,7 +226,6 @@
                 height: 100% !important;
                 object-fit: contain !important;
                 background: #000000 !important;
-                animation: saytaraGlowFloat 2.4s ease-in-out infinite !important;
             }
             .saytara-inst-copy {
                 flex: 1 !important;
@@ -325,27 +324,44 @@
 
     function downloadDesktopShortcutFile() {
         const targetUrl = getCurrentAppUrl();
-        const icoUrl = targetUrl + 'assets/alsaytara-glow-2027.ico';
+        const icoUrl = targetUrl + 'assets/logo_obsidian_24k.ico';
         if (isMac) {
             const webloc = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>URL</key><string>' + targetUrl + '</string></dict></plist>';
             const blob = new Blob([webloc], { type: 'application/octet-stream' });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
-            a.download = 'السيطرة ERP.webloc';
+            a.download = 'AlSaytara-ERP.webloc';
             document.body.appendChild(a);
             a.click();
             setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+            showSparklingToast('✨ تم تنزيل اختصار Mac — اسحبه إلى سطح المكتب للفتح المباشر!');
         } else {
-            const urlFile = '[InternetShortcut]\r\nURL=' + targetUrl + '\r\nIconFile=' + icoUrl + '\r\nIconIndex=0\r\nHotKey=0\r\n';
-            const blob = new Blob([urlFile], { type: 'application/internet-shortcut' });
+            // Self-contained 1-click Windows Desktop Shortcut Installer: drops crisp 24K .lnk directly onto Desktop + OneDrive Desktop
+            const safeUrl = targetUrl.replace(/'/g, "''");
+            const safeIco = icoUrl.replace(/'/g, "''");
+            const psCmd = [
+                "$d=Join-Path $env:LOCALAPPDATA 'AlSaytaraERP'; New-Item -ItemType Directory -Path $d -Force | Out-Null;",
+                "$ico=Join-Path $d 'logo_obsidian_24k.ico'; try{Invoke-WebRequest -UseBasicParsing -Uri '" + safeIco + "' -OutFile $ico}catch{};",
+                "$exe=''; foreach($c in @('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe','C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',(Join-Path $env:LOCALAPPDATA 'Google\\Chrome\\Application\\chrome.exe'),'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe','C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe')){if(Test-Path $c){$exe=$c;break}};",
+                "$w=New-Object -ComObject WScript.Shell; $desks=@([Environment]::GetFolderPath('Desktop'),(Join-Path $env:USERPROFILE 'Desktop')) | Where-Object {$_ -and (Test-Path $_)} | Select-Object -Unique;",
+                "foreach($dk in $desks){ $s=$w.CreateShortcut((Join-Path $dk 'Al-Saytara ERP.lnk')); if($exe){$s.TargetPath=$exe; $s.Arguments='--app=" + safeUrl + "'}else{$s.TargetPath='" + safeUrl + "'}; if(Test-Path $ico){$s.IconLocation=$ico+',0'}; $s.Description='Al-Saytara ERP'; $s.Save(); };",
+                "Start-Process 'ie4uinit.exe' '-show' -WindowStyle Hidden -ErrorAction SilentlyContinue"
+            ].join(' ');
+            const cmdLines = [
+                '@echo off',
+                'title Al-Saytara ERP Desktop Installer',
+                'powershell -NoProfile -ExecutionPolicy Bypass -Command "' + psCmd.replace(/"/g, '\\"') + '"',
+                'exit /b 0'
+            ].join('\r\n');
+            const blob = new Blob([cmdLines], { type: 'application/octet-stream' });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
-            a.download = 'السيطرة ERP.url';
+            a.download = 'Install-AlSaytara-Desktop-Icon.cmd';
             document.body.appendChild(a);
             a.click();
             setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+            showSparklingToast('✨ اضغط مرتين على الملف المُنزَّل (Install-AlSaytara-Desktop-Icon.cmd) لتنزل أيقونة السيطرة 24K فوراً على سطح المكتب!');
         }
-        showSparklingToast('✨ تم تنزيل أيقونة السيطرة — اسحبها إلى سطح المكتب للفتح المباشر لاحقاً!');
     }
 
     function showVisualInstallGuideModal() {
@@ -399,7 +415,7 @@
         }
 
         const desktopAction = !isMobile
-            ? '<button type="button" id="saytara-guide-dl-btn" style="width:100%;margin-top:12px;padding:11px;border-radius:12px;border:1.5px solid #fef08a;background:linear-gradient(135deg,#f59e0b,#d97706);color:#020617;font-family:inherit;font-size:13.5px;font-weight:900;cursor:pointer;">💻 تنزيل اختصار لسطح المكتب (بديل فوري)</button>'
+            ? '<button type="button" id="saytara-guide-dl-btn" style="width:100%;margin-top:12px;padding:11px;border-radius:12px;border:1.5px solid #fef08a;background:linear-gradient(135deg,#f59e0b,#d97706);color:#020617;font-family:inherit;font-size:13.5px;font-weight:900;cursor:pointer;">💻 مثبّت سطح المكتب الفوري (ينشئ الأيقونة 24K مباشرة)</button>'
             : '';
 
         modal.innerHTML = `

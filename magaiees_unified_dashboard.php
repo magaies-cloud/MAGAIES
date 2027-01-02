@@ -145,7 +145,7 @@ function switchToMobileEdition() {
     
     <!-- PWA & Native Standalone Configuration (v221 Instant Desktop Install + Large Sparkling Icon) -->
     <script>window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__magaiesDeferredPwaPrompt=e;});</script>
-    <link rel="manifest" href="manifest.json?v=2027_glow11">
+    <link rel="manifest" href="manifest.json?v=2027_24k_v12">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -154,10 +154,10 @@ function switchToMobileEdition() {
     <link rel="icon" type="image/png" sizes="192x192" href="assets/alsaytara-glow-192.png?v=2027_glow11">
     <link rel="icon" type="image/png" sizes="256x256" href="assets/alsaytara-glow-256.png?v=2027_glow11">
     <link rel="icon" type="image/png" sizes="512x512" href="assets/alsaytara-glow-512.png?v=2027_glow11">
-    <link rel="icon" type="image/x-icon" href="assets/alsaytara-glow-2027.ico?v=2027_glow11">
-    <link rel="shortcut icon" href="assets/alsaytara-glow-2027.ico?v=2027_glow11">
+    <link rel="icon" type="image/x-icon" href="assets/logo_obsidian_24k.ico?v=2027_24k_v12">
+    <link rel="shortcut icon" href="assets/logo_obsidian_24k.ico?v=2027_24k_v12">
     <meta name="theme-color" content="#0F172A">
-    <script src="js/saytara-auto-install-2027.js?v=2027_01_01_v221"></script>
+    <script src="js/saytara-auto-install-2027.js?v=2027_01_01_v230" defer></script>
 
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <title>السيطرة ERP - التحكم المتكاملة | الشاشة العالمية الموحدة</title>

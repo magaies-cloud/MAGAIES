@@ -2,7 +2,7 @@
   "name": "السيطرة ERP (AL-SAYTARA)",
   "short_name": "السيطرة",
   "description": "منظومة السيطرة لإدارة الموارد والمبيعات والمخزون والحسابات - Al-Saytara ERP & POS System",
-  "id": "magaiees-erp-2027-glow-shield-v10",
+  "id": "alsaytara-erp-2027-24k-v12",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -24,20 +24,20 @@
   ],
   "icons": [
     {
-      "src": "assets/alsaytara-glow-192.png?v=2027_glow11",
+      "src": "assets/logo_obsidian_24k_192.png?v=2027_24k_v12",
       "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/logo_obsidian_24k.png?v=2027_24k_v12",
+      "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
       "src": "assets/alsaytara-glow-256.png?v=2027_glow11",
       "sizes": "256x256",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "assets/alsaytara-glow-512.png?v=2027_glow11",
-      "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },

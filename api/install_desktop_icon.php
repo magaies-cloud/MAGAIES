@@ -14,14 +14,14 @@ if (PHP_OS_FAMILY !== 'Windows') {
         'success' => false,
         'is_remote' => true,
         'live_url' => $liveUrl,
-        'ico_url' => 'https://' . ($_SERVER['HTTP_HOST'] ?? 'elsajana.com') . '/assets/alsaytara-glow-2027.ico'
+        'ico_url' => 'https://' . ($_SERVER['HTTP_HOST'] ?? 'elsajana.com') . '/assets/logo_obsidian_24k.ico'
     ], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
-$icoPath = realpath(__DIR__ . '/../assets/alsaytara-glow-2027.ico');
+$icoPath = realpath(__DIR__ . '/../assets/logo_obsidian_24k.ico');
 if (!$icoPath || !file_exists($icoPath)) {
-    $icoPath = realpath(__DIR__ . '/../assets/favicon.ico') ?: '';
+    $icoPath = realpath(__DIR__ . '/../assets/alsaytara-glow-2027.ico') ?: (realpath(__DIR__ . '/../assets/favicon.ico') ?: '');
 }
 
 $targets = [];
