@@ -200,6 +200,25 @@ parityAssert(
     'v233: ping & exchange-rate & get_currency_rate strictly resolve tenant FX rate first + app.js unwraps payload without reverting header to stale 12,000'
 );
 
+// 14. v234 Zero-Old-Leftover Pure 9-Royal-Bourse Dual-Strip Engine (Desktop + Mobile + Inner Screens)
+$dashCoreCss = (string)@file_get_contents($root . '/css/screens/dashboard-core-2027.css');
+$dashJ1Js = (string)@file_get_contents($root . '/js/screens/magaiees_unified_dashboard-j1.js');
+$domCss = (string)@file_get_contents($root . '/css/desktop-on-mobile-pro-2027.css');
+$mobBrsJs = (string)@file_get_contents($root . '/js/mobile-gov-bourse-2027.js');
+parityAssert(
+    strpos($dashCoreCss, '#0f2140') === false
+    && strpos($dashCoreCss, '#0f4c3a') === false
+    && strpos($dashCoreCss, '#6b1d2f') === false
+    && strpos($dashJ1Js, 'linear-gradient(135deg,#0f4c3a,#0d3f31)') === false
+    && strpos($dashJ1Js, 'background:#2d3a4b') === false
+    && strpos($domCss, '#9f1239') === false
+    && strpos($mobBrsJs, '#590c20,#881337') === false
+    && strpos($contrastCss, '--mg-brk-o-txt1: #01241a') !== false
+    && strpos($contrastCss, '--mg-brk-r-txt: #520a20') !== false
+    && strpos($contrastCss, 'html[data-bourse-theme="monaco_indigo_rose"]') !== false,
+    'v234: Zero old Bourse dark/red/green overrides anywhere + 1:1 9-theme mandatory dual-strip parity across Desktop, Mobile & Light Daylight themes'
+);
+
 echo "\n=======================================================\n";
 echo "Desktop-Mobile Atomic Parity Suite: {$passed} PASSED, {$failed} FAILED\n";
 if ($failed > 0) {

@@ -173,7 +173,7 @@ try {
 <style id="mg-anti-fouc-curtain">html.mg-fouc-wait body{opacity:0!important;transition:none!important;}</style>
 <script type="speculationrules">{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"/*.php*"},{"not":{"href_matches":["/login.php*","/*logout*","/saas-admin.php*","/api/*","/*action=*","/*delete=*"]}}]},"eagerness":"moderate"}]}</script>
 <script>
-(function(){var d=document.documentElement;d.classList.add('mg-fouc-wait');var done=false;var show=function(){if(done)return;done=true;d.classList.remove('mg-fouc-wait');};if(document.readyState!=='loading'){show();}else{document.addEventListener('DOMContentLoaded',show,{once:true});setTimeout(show,45);}})();
+(function(){var d=document.documentElement;d.classList.add('mg-fouc-wait');try{d.setAttribute('data-bourse-theme',localStorage.getItem('magaiees_bourse_royal_theme_v1')||'imperial_emerald_ruby');}catch(_){}var done=false;var show=function(){if(done)return;done=true;d.classList.remove('mg-fouc-wait');};if(document.readyState!=='loading'){show();}else{document.addEventListener('DOMContentLoaded',show,{once:true});setTimeout(show,45);}})();
 // === ZERO-LEAK MULTI-TENANT BROWSER STORAGE ISOLATION GUARD (2027) ===
 (function() {
     try {
@@ -495,7 +495,7 @@ window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCf
 <link id="magaies-sovereign-theme-contrast-css" rel="stylesheet" href="css/sovereign-theme-contrast-2027.css?v=<?= @filemtime(__DIR__ . '/../css/sovereign-theme-contrast-2027.css') ?: '2027_v193' ?>">
 <script src="js/header-core-early-2027.js?v=<?= @filemtime(__DIR__ . '/../js/header-core-early-2027.js') ?: '2027.1' ?>"></script>
 <script src="js/sovereign-device-bridge-2027.js?v=<?= @filemtime(__DIR__ . '/../js/sovereign-device-bridge-2027.js') ?: '2027_v193' ?>" defer></script>
-<script src="js/saytara-auto-install-2027.js?v=2027_01_01_v233" defer></script>
+<script src="js/saytara-auto-install-2027.js?v=2027_01_01_v234" defer></script>
 <script defer src="js/sidebar-panoramic-flyout.js?v=<?= file_exists(__DIR__ . '/../js/sidebar-panoramic-flyout.js') ? filemtime(__DIR__ . '/../js/sidebar-panoramic-flyout.js') : '2027_natural_v6' ?>"></script>
 <script defer src="js/system-options-expert-guide.js?v=<?= file_exists(__DIR__ . '/../js/system-options-expert-guide.js') ? filemtime(__DIR__ . '/../js/system-options-expert-guide.js') : '2027_v1' ?>"></script>
 <script defer src="js/global-notification-badges.js?v=<?= file_exists(__DIR__ . '/../js/global-notification-badges.js') ? filemtime(__DIR__ . '/../js/global-notification-badges.js') : '2027_v2' ?>"></script>

@@ -457,69 +457,194 @@ html:not(.light-theme) #qa-bar-container .qa-ribbon-btn {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45) !important;
 }
 
-/* 6E. Royal Bourse Ticker — 9 Zero-Weight World-Class Palettes (Desktop + Mobile Unified) */
+/* 6E. Royal Bourse Ticker — 9 Pure Zero-Old-Leftover World-Class Palettes (1:1 with Preview Models, Desktop + Mobile + Inner Screens) */
+html[data-bourse-theme="imperial_emerald_ruby"], html:not([data-bourse-theme]) {
+  --mg-brk-o-bg: linear-gradient(90deg,#021c16 0%,#053d2e 50%,#021c16 100%);
+  --mg-brk-o-bdr: #fbbf24; --mg-brk-o-txt1: #fde68a; --mg-brk-o-txt2: #ffffff;
+  --mg-brk-r-bg: linear-gradient(90deg,#2b0510 0%,#590c20 50%,#2b0510 100%);
+  --mg-brk-r-txt: #ffffff;
+  --mg-brk-x-bg: rgba(2,6,23,0.85); --mg-brk-x-bdr: #fde047; --mg-brk-x-txt: #fef08a;
+  --mg-brk-sep: rgba(251,191,36,0.58);
+  --mg-brk-pill-bg: rgba(2,6,23,0.28); --mg-brk-pill-bdr: rgba(254,240,138,0.48);
+}
+html[data-bourse-theme="swiss_sapphire_gold"] {
+  --mg-brk-o-bg: linear-gradient(90deg,#06122e 0%,#112a63 50%,#06122e 100%);
+  --mg-brk-o-bdr: #fbbf24; --mg-brk-o-txt1: #fef08a; --mg-brk-o-txt2: #e0f2fe;
+  --mg-brk-r-bg: linear-gradient(90deg,#1e0a36 0%,#3e146b 50%,#1e0a36 100%);
+  --mg-brk-r-txt: #ffffff;
+  --mg-brk-x-bg: #020617; --mg-brk-x-bdr: #fbbf24; --mg-brk-x-txt: #fef08a;
+  --mg-brk-sep: rgba(251,191,36,0.55);
+  --mg-brk-pill-bg: rgba(2,6,23,0.32); --mg-brk-pill-bdr: rgba(251,191,36,0.52);
+}
+html[data-bourse-theme="obsidian_diamond"] {
+  --mg-brk-o-bg: linear-gradient(90deg,#05070d 0%,#111827 50%,#05070d 100%);
+  --mg-brk-o-bdr: #d4af37; --mg-brk-o-txt1: #6ee7b7; --mg-brk-o-txt2: #fef08a;
+  --mg-brk-r-bg: linear-gradient(90deg,#140409 0%,#380b18 50%,#140409 100%);
+  --mg-brk-r-txt: #fff1f2;
+  --mg-brk-x-bg: #18181b; --mg-brk-x-bdr: #facc15; --mg-brk-x-txt: #ffffff;
+  --mg-brk-sep: rgba(212,175,55,0.55);
+  --mg-brk-pill-bg: rgba(0,0,0,0.40); --mg-brk-pill-bdr: rgba(212,175,55,0.55);
+}
+html[data-bourse-theme="ivory_daylight"] {
+  --mg-brk-o-bg: linear-gradient(90deg,#eef9f2 0%,#ffffff 50%,#eef9f2 100%);
+  --mg-brk-o-bdr: #033729; --mg-brk-o-txt1: #01241a; --mg-brk-o-txt2: #05402e;
+  --mg-brk-r-bg: linear-gradient(90deg,#fff2f4 0%,#ffffff 50%,#fff2f4 100%);
+  --mg-brk-r-txt: #520a20;
+  --mg-brk-x-bg: #520a20; --mg-brk-x-bdr: #520a20; --mg-brk-x-txt: #ffffff;
+  --mg-brk-sep: rgba(3,55,41,0.42);
+  --mg-brk-pill-bg: rgba(255,255,255,0.92); --mg-brk-pill-bdr: rgba(3,55,41,0.45);
+}
+html[data-bourse-theme="dubai_bronze_amber"] {
+  --mg-brk-o-bg: linear-gradient(90deg,#1c1108 0%,#3b2310 50%,#1c1108 100%);
+  --mg-brk-o-bdr: #f59e0b; --mg-brk-o-txt1: #fde047; --mg-brk-o-txt2: #fffbeb;
+  --mg-brk-r-bg: linear-gradient(90deg,#290d0a 0%,#571b14 50%,#290d0a 100%);
+  --mg-brk-r-txt: #ffedd5;
+  --mg-brk-x-bg: #1c1108; --mg-brk-x-bdr: #fde047; --mg-brk-x-txt: #fde047;
+  --mg-brk-sep: rgba(245,158,11,0.58);
+  --mg-brk-pill-bg: rgba(28,17,8,0.42); --mg-brk-pill-bdr: rgba(253,224,71,0.48);
+}
+html[data-bourse-theme="wallstreet_slate_teal"] {
+  --mg-brk-o-bg: linear-gradient(90deg,#041c24 0%,#0a3c4a 50%,#041c24 100%);
+  --mg-brk-o-bdr: #38bdf8; --mg-brk-o-txt1: #67e8f9; --mg-brk-o-txt2: #ffffff;
+  --mg-brk-r-bg: linear-gradient(90deg,#111827 0%,#263244 50%,#111827 100%);
+  --mg-brk-r-txt: #fde68a;
+  --mg-brk-x-bg: #020617; --mg-brk-x-bdr: #38bdf8; --mg-brk-x-txt: #e0f2fe;
+  --mg-brk-sep: rgba(56,189,248,0.55);
+  --mg-brk-pill-bg: rgba(2,6,23,0.34); --mg-brk-pill-bdr: rgba(56,189,248,0.48);
+}
+html[data-bourse-theme="ottoman_jade_crimson"] {
+  --mg-brk-o-bg: linear-gradient(90deg,#05241e 0%,#0c4d3e 50%,#05241e 100%);
+  --mg-brk-o-bdr: #eab308; --mg-brk-o-txt1: #fef08a; --mg-brk-o-txt2: #ecfdf5;
+  --mg-brk-r-bg: linear-gradient(90deg,#330712 0%,#6e0f24 50%,#330712 100%);
+  --mg-brk-r-txt: #ffffff;
+  --mg-brk-x-bg: #1f040b; --mg-brk-x-bdr: #fef08a; --mg-brk-x-txt: #fef08a;
+  --mg-brk-sep: rgba(234,179,8,0.55);
+  --mg-brk-pill-bg: rgba(0,0,0,0.30); --mg-brk-pill-bdr: rgba(254,240,138,0.48);
+}
+html[data-bourse-theme="london_platinum_navy"] {
+  --mg-brk-o-bg: linear-gradient(90deg,#edf2f7 0%,#ffffff 50%,#edf2f7 100%);
+  --mg-brk-o-bdr: #0f2966; --mg-brk-o-txt1: #0a1d4a; --mg-brk-o-txt2: #1e3a8a;
+  --mg-brk-r-bg: linear-gradient(90deg,#fcf5e6 0%,#ffffff 50%,#fcf5e6 100%);
+  --mg-brk-r-txt: #3b1a04;
+  --mg-brk-x-bg: #0a1d4a; --mg-brk-x-bdr: #0a1d4a; --mg-brk-x-txt: #ffffff;
+  --mg-brk-sep: rgba(15,41,102,0.42);
+  --mg-brk-pill-bg: rgba(255,255,255,0.92); --mg-brk-pill-bdr: rgba(15,41,102,0.45);
+}
+html[data-bourse-theme="monaco_indigo_rose"] {
+  --mg-brk-o-bg: linear-gradient(90deg,#0c0e36 0%,#1e2370 50%,#0c0e36 100%);
+  --mg-brk-o-bdr: #fbbf24; --mg-brk-o-txt1: #fde047; --mg-brk-o-txt2: #f0f9ff;
+  --mg-brk-r-bg: linear-gradient(90deg,#2e0720 0%,#611042 50%,#2e0720 100%);
+  --mg-brk-r-txt: #fdf2f8;
+  --mg-brk-x-bg: #0c0e36; --mg-brk-x-bdr: #fde047; --mg-brk-x-txt: #fef08a;
+  --mg-brk-sep: rgba(251,191,36,0.55);
+  --mg-brk-pill-bg: rgba(12,14,54,0.38); --mg-brk-pill-bdr: rgba(253,224,71,0.48);
+}
+
+/* Unified Dual-Strip Frame & Mandatory Paired Theme Enforcement */
+html body #market-broker-ticker-wrap,
+html.light-theme body #market-broker-ticker-wrap {
+  background: transparent !important;
+  border: 1.8px solid var(--mg-brk-o-bdr) !important;
+  border-radius: 9px !important;
+  gap: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
 html body #market-broker-offers-row,
 html.light-theme body #market-broker-offers-row,
 html body #mgMobileBourseWrap .mb-strip-green {
-  background: var(--mg-brk-o-bg, linear-gradient(90deg, #021c16 0%, #053d2e 50%, #021c16 100%)) !important;
-  border-bottom: 1.2px solid var(--mg-brk-o-bdr, rgba(251, 191, 36, 0.6)) !important;
-  color: var(--mg-brk-o-txt, #fef9c3) !important;
+  background: var(--mg-brk-o-bg) !important;
+  border-bottom: 1.4px solid var(--mg-brk-o-bdr) !important;
+  color: var(--mg-brk-o-txt1) !important;
 }
 html body #market-broker-orders-row,
 html.light-theme body #market-broker-orders-row,
 html body #mgMobileBourseWrap .mb-strip-red {
-  background: var(--mg-brk-r-bg, linear-gradient(90deg, #2b0510 0%, #590c20 50%, #2b0510 100%)) !important;
-  border-bottom: 1.2px solid var(--mg-brk-o-bdr, rgba(251, 191, 36, 0.45)) !important;
-  color: var(--mg-brk-r-txt, #ffffff) !important;
+  background: var(--mg-brk-r-bg) !important;
+  border-bottom: none !important;
+  color: var(--mg-brk-r-txt) !important;
 }
-html[data-bourse-theme="imperial_emerald_ruby"] { --mg-brk-o-bg: linear-gradient(90deg,#021c16 0%,#053d2e 50%,#021c16 100%); --mg-brk-o-bdr: #fbbf24; --mg-brk-o-txt: #fef9c3; --mg-brk-r-bg: linear-gradient(90deg,#2b0510 0%,#590c20 50%,#2b0510 100%); --mg-brk-r-txt: #ffffff; }
-html[data-bourse-theme="swiss_sapphire_gold"]   { --mg-brk-o-bg: linear-gradient(90deg,#06122e 0%,#112a63 50%,#06122e 100%); --mg-brk-o-bdr: #fbbf24; --mg-brk-o-txt: #fef08a; --mg-brk-r-bg: linear-gradient(90deg,#1e0a36 0%,#3e146b 50%,#1e0a36 100%); --mg-brk-r-txt: #ffffff; }
-html[data-bourse-theme="obsidian_diamond"]      { --mg-brk-o-bg: linear-gradient(90deg,#05070d 0%,#111827 50%,#05070d 100%); --mg-brk-o-bdr: #d4af37; --mg-brk-o-txt: #6ee7b7; --mg-brk-r-bg: linear-gradient(90deg,#140409 0%,#380b18 50%,#140409 100%); --mg-brk-r-txt: #fff1f2; }
-html[data-bourse-theme="ivory_daylight"]        { --mg-brk-o-bg: linear-gradient(90deg,#eef9f2 0%,#ffffff 50%,#eef9f2 100%); --mg-brk-o-bdr: #033729; --mg-brk-o-txt: #01241a; --mg-brk-r-bg: linear-gradient(90deg,#fff2f4 0%,#ffffff 50%,#fff2f4 100%); --mg-brk-r-txt: #520a20; }
-html[data-bourse-theme="dubai_bronze_amber"]    { --mg-brk-o-bg: linear-gradient(90deg,#1c1108 0%,#3b2310 50%,#1c1108 100%); --mg-brk-o-bdr: #f59e0b; --mg-brk-o-txt: #fde047; --mg-brk-r-bg: linear-gradient(90deg,#290d0a 0%,#571b14 50%,#290d0a 100%); --mg-brk-r-txt: #ffedd5; }
-html[data-bourse-theme="wallstreet_slate_teal"] { --mg-brk-o-bg: linear-gradient(90deg,#041c24 0%,#0a3c4a 50%,#041c24 100%); --mg-brk-o-bdr: #38bdf8; --mg-brk-o-txt: #67e8f9; --mg-brk-r-bg: linear-gradient(90deg,#111827 0%,#263244 50%,#111827 100%); --mg-brk-r-txt: #fde68a; }
-html[data-bourse-theme="ottoman_jade_crimson"]  { --mg-brk-o-bg: linear-gradient(90deg,#05241e 0%,#0c4d3e 50%,#05241e 100%); --mg-brk-o-bdr: #eab308; --mg-brk-o-txt: #fef08a; --mg-brk-r-bg: linear-gradient(90deg,#330712 0%,#6e0f24 50%,#330712 100%); --mg-brk-r-txt: #ffffff; }
-html[data-bourse-theme="london_platinum_navy"]  { --mg-brk-o-bg: linear-gradient(90deg,#edf2f7 0%,#ffffff 50%,#edf2f7 100%); --mg-brk-o-bdr: #0f2966; --mg-brk-o-txt: #0a1d4a; --mg-brk-r-bg: linear-gradient(90deg,#fcf5e6 0%,#ffffff 50%,#fcf5e6 100%); --mg-brk-r-txt: #3b1a04; }
-html[data-bourse-theme="monaco_indigo_rose"]    { --mg-brk-o-bg: linear-gradient(90deg,#0c0e36 0%,#1e2370 50%,#0c0e36 100%); --mg-brk-o-bdr: #fbbf24; --mg-brk-o-txt: #fde047; --mg-brk-r-bg: linear-gradient(90deg,#2e0720 0%,#611042 50%,#2e0720 100%); --mg-brk-r-txt: #fdf2f8; }
-html[data-bourse-theme="ivory_daylight"] #market-broker-offers-row span,
-html[data-bourse-theme="london_platinum_navy"] #market-broker-offers-row span,
-html[data-bourse-theme="ivory_daylight"] #mgMobileBourseWrap .mb-strip-green .mb-item,
-html[data-bourse-theme="london_platinum_navy"] #mgMobileBourseWrap .mb-strip-green .mb-item {
-  color: var(--mg-brk-o-txt) !important;
-  -webkit-text-fill-color: var(--mg-brk-o-txt) !important;
-  background: rgba(255, 255, 255, 0.88) !important;
-  border-color: var(--mg-brk-o-bdr) !important;
+html body #market-broker-ticker-track span[onclick],
+html body #market-broker-orders-track span[onclick],
+html.light-theme body #market-broker-ticker-track span[onclick],
+html.light-theme body #market-broker-orders-track span[onclick],
+html body #market-broker-orders-track .brk-ord-bg-green,
+html body #market-broker-orders-track .brk-ord-bg-red,
+html.light-theme body #market-broker-orders-track .brk-ord-bg-green,
+html.light-theme body #market-broker-orders-track .brk-ord-bg-red {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
 }
-html[data-bourse-theme="ivory_daylight"] #market-broker-orders-row span,
-html[data-bourse-theme="london_platinum_navy"] #market-broker-orders-row span,
-html[data-bourse-theme="ivory_daylight"] #mgMobileBourseWrap .mb-strip-red .mb-item,
-html[data-bourse-theme="london_platinum_navy"] #mgMobileBourseWrap .mb-strip-red .mb-item {
+html body #market-broker-offers-row .brk-off-txt-0,
+html body #market-broker-offers-row .brk-off-txt-0 *:not(button):not(.brk-new-chip),
+html.light-theme body #market-broker-offers-row .brk-off-txt-0,
+html.light-theme body #market-broker-offers-row .brk-off-txt-0 *:not(button):not(.brk-new-chip) {
+  color: var(--mg-brk-o-txt1) !important;
+  -webkit-text-fill-color: var(--mg-brk-o-txt1) !important;
+}
+html body #market-broker-offers-row .brk-off-txt-1,
+html body #market-broker-offers-row .brk-off-txt-1 *:not(button):not(.brk-new-chip),
+html.light-theme body #market-broker-offers-row .brk-off-txt-1,
+html.light-theme body #market-broker-offers-row .brk-off-txt-1 *:not(button):not(.brk-new-chip) {
+  color: var(--mg-brk-o-txt2) !important;
+  -webkit-text-fill-color: var(--mg-brk-o-txt2) !important;
+}
+html body #market-broker-orders-row span[onclick],
+html body #market-broker-orders-row span[onclick] *:not(button):not(.brk-new-chip),
+html.light-theme body #market-broker-orders-row span[onclick],
+html.light-theme body #market-broker-orders-row span[onclick] *:not(button):not(.brk-new-chip) {
   color: var(--mg-brk-r-txt) !important;
   -webkit-text-fill-color: var(--mg-brk-r-txt) !important;
-  background: rgba(255, 255, 255, 0.90) !important;
-  border-color: var(--mg-brk-r-txt) !important;
 }
-html body #market-broker-orders-track .brk-ord-bg-green,
-html.light-theme body #market-broker-orders-track .brk-ord-bg-green {
-  background: linear-gradient(135deg, #064e3b 0%, #04362a 100%) !important;
+html body #market-broker-ticker-wrap .brk-gear-btn,
+html.light-theme body #market-broker-ticker-wrap .brk-gear-btn {
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  padding: 0 !important;
+  border-radius: 5px !important;
+  background: var(--mg-brk-x-bg) !important;
+  border: 1.3px solid var(--mg-brk-x-bdr) !important;
+  color: var(--mg-brk-x-txt) !important;
+  -webkit-text-fill-color: var(--mg-brk-x-txt) !important;
+  font-size: 10px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
 }
-html body #market-broker-orders-track .brk-ord-bg-red,
-html.light-theme body #market-broker-orders-track .brk-ord-bg-red {
-  background: linear-gradient(135deg, #6b0f26 0%, #4a0919 100%) !important;
+html body #global-screens-broker-ticker,
+html.light-theme body #global-screens-broker-ticker {
+  background: var(--mg-brk-o-bg) !important;
+  border: 1.6px solid var(--mg-brk-o-bdr) !important;
+  border-radius: 8px !important;
+  color: var(--mg-brk-o-txt1) !important;
+}
+html body #global-screens-broker-ticker .brk-g-txt-0,
+html.light-theme body #global-screens-broker-ticker .brk-g-txt-0 {
+  color: var(--mg-brk-o-txt1) !important;
+  -webkit-text-fill-color: var(--mg-brk-o-txt1) !important;
+}
+html body #global-screens-broker-ticker .brk-g-txt-1,
+html.light-theme body #global-screens-broker-ticker .brk-g-txt-1 {
+  color: var(--mg-brk-o-txt2) !important;
+  -webkit-text-fill-color: var(--mg-brk-o-txt2) !important;
 }
 html body #market-broker-ticker-track button.brk-x-btn,
 html body #market-broker-orders-track button.brk-x-btn,
 html.light-theme body #market-broker-ticker-track button.brk-x-btn,
 html.light-theme body #market-broker-orders-track button.brk-x-btn {
-  width: 15px !important;
-  height: 15px !important;
-  min-width: 15px !important;
-  min-height: 15px !important;
+  width: 16px !important;
+  height: 16px !important;
+  min-width: 16px !important;
+  min-height: 16px !important;
   padding: 0 !important;
-  background: rgba(2, 6, 23, 0.78) !important;
-  border: 1.3px solid #fde047 !important;
-  color: #fef08a !important;
-  -webkit-text-fill-color: #fef08a !important;
+  background: var(--mg-brk-x-bg) !important;
+  border: 1.3px solid var(--mg-brk-x-bdr) !important;
+  color: var(--mg-brk-x-txt) !important;
+  -webkit-text-fill-color: var(--mg-brk-x-txt) !important;
   border-radius: 50% !important;
   font-size: 9px !important;
   font-weight: 900 !important;

@@ -964,52 +964,18 @@ html.mg-dom-enabled .mobile-bottom-nav {
     overflow: hidden !important;
     box-sizing: border-box !important;
   }
-  /* Match Mobile Suite EXACT strip ordering & colors: Red Orders/Requests Strip on top, Green Offers Strip underneath */
-  html.mg-dom-adaptive #market-broker-ticker-wrap > #market-broker-orders-row {
-    order: 1 !important;
-    background: linear-gradient(90deg, #450a0a, #7f1d1d, #450a0a) !important;
-    color: #fee2e2 !important;
-    border-bottom: 1px solid rgba(248, 113, 113, 0.45) !important;
-  }
+  /* 1:1 Royal Bourse Dual-Strip Engine (Offers TOP, Requests BOTTOM — zero old hardcoded red/green overrides) */
   html.mg-dom-adaptive #market-broker-ticker-wrap > #market-broker-offers-row {
+    order: 1 !important;
+    background: var(--mg-brk-o-bg, linear-gradient(90deg, #021c16, #053d2e, #021c16)) !important;
+    color: var(--mg-brk-o-txt1, #fde68a) !important;
+    border-bottom: 1.4px solid var(--mg-brk-o-bdr, #fbbf24) !important;
+  }
+  html.mg-dom-adaptive #market-broker-ticker-wrap > #market-broker-orders-row {
     order: 2 !important;
-    background: linear-gradient(90deg, #022c22, #065f46, #022c22) !important;
-    color: #d1fae5 !important;
+    background: var(--mg-brk-r-bg, linear-gradient(90deg, #2b0510, #590c20, #2b0510)) !important;
+    color: var(--mg-brk-r-txt, #ffffff) !important;
     border-bottom: none !important;
-  }
-  /* Per-Theme Mobile Suite Bourse Strip Palettes (1:1 from js/mobile-gov-bourse-2027.js) */
-  html.mg-dom-adaptive[data-mobile-theme="obsidian-charcoal"] #market-broker-ticker-wrap > #market-broker-orders-row {
-    background: linear-gradient(90deg, #1a0307, #5c0b17, #1a0307) !important;
-    border-bottom-color: #991b1b !important;
-  }
-  html.mg-dom-adaptive[data-mobile-theme="obsidian-charcoal"] #market-broker-ticker-wrap > #market-broker-offers-row {
-    background: linear-gradient(90deg, #011a12, #044e39, #011a12) !important;
-  }
-  html.mg-dom-adaptive[data-mobile-theme="midnight-executive"] #market-broker-ticker-wrap > #market-broker-orders-row {
-    background: linear-gradient(90deg, #2d0714, #6b1025, #2d0714) !important;
-    border-bottom-color: #e11d48 !important;
-  }
-  html.mg-dom-adaptive[data-mobile-theme="midnight-executive"] #market-broker-ticker-wrap > #market-broker-offers-row {
-    background: linear-gradient(90deg, #031f24, #065f46, #031f24) !important;
-  }
-  html.mg-dom-adaptive[data-theme-mode="light"] #market-broker-ticker-wrap > #market-broker-orders-row,
-  html.mg-dom-adaptive.light-theme #market-broker-ticker-wrap > #market-broker-orders-row {
-    background: linear-gradient(90deg, #9f1239, #be123c, #9f1239) !important;
-    color: #ffffff !important;
-    border-bottom: 1px solid #881337 !important;
-  }
-  html.mg-dom-adaptive[data-theme-mode="light"] #market-broker-ticker-wrap > #market-broker-offers-row,
-  html.mg-dom-adaptive.light-theme #market-broker-ticker-wrap > #market-broker-offers-row {
-    background: linear-gradient(90deg, #065f46, #047857, #065f46) !important;
-    color: #ffffff !important;
-  }
-  html.mg-dom-adaptive[data-mobile-theme="warm-alabaster"] #market-broker-ticker-wrap > #market-broker-orders-row {
-    background: linear-gradient(90deg, #7c2d12, #b91c1c, #7c2d12) !important;
-    color: #fff7ed !important;
-  }
-  html.mg-dom-adaptive[data-mobile-theme="warm-alabaster"] #market-broker-ticker-wrap > #market-broker-offers-row {
-    background: linear-gradient(90deg, #134e4a, #0f766e, #134e4a) !important;
-    color: #f0fdfa !important;
   }
   html.mg-dom-adaptive #market-broker-ticker-wrap > .mkt-broker-row > div {
     flex: 1 1 0% !important;
@@ -3988,43 +3954,36 @@ html.mg-dom-enabled[data-sunlight-mode="true"] #qa-bar-container .qa-ribbon-btn 
   color: #ffffff !important;
 }
 
-/* 13.7 Full-Canvas Mode ("عرض كامل") Bourse Mirror — Keep Mobile Red/Green Pill Identity there too! */
+/* 13.7 Full-Canvas Mode ("عرض كامل") Bourse Mirror — Pure 9-Royal-Bourse Variable Parity */
 html.mg-dom-full-canvas #market-broker-ticker-wrap {
   display: flex !important;
   flex-direction: column !important;
   gap: 0 !important;
-  border-radius: 12px !important;
+  border-radius: 10px !important;
   overflow: hidden !important;
-  border: 2px solid var(--mg-dom-border, rgba(52, 211, 153, 0.5)) !important;
+  border: 1.8px solid var(--mg-brk-o-bdr, #fbbf24) !important;
   background: transparent !important;
 }
-html.mg-dom-full-canvas #market-broker-ticker-wrap > #market-broker-orders-row {
-  order: 1 !important;
-  background: linear-gradient(90deg, #450a0a, #7f1d1d, #450a0a) !important;
-  color: #fee2e2 !important;
-  border-bottom: 1px solid rgba(248, 113, 113, 0.45) !important;
-  min-height: 40px !important;
-}
 html.mg-dom-full-canvas #market-broker-ticker-wrap > #market-broker-offers-row {
+  order: 1 !important;
+  background: var(--mg-brk-o-bg, linear-gradient(90deg, #021c16, #053d2e, #021c16)) !important;
+  color: var(--mg-brk-o-txt1, #fde68a) !important;
+  border-bottom: 1.4px solid var(--mg-brk-o-bdr, #fbbf24) !important;
+  min-height: 36px !important;
+}
+html.mg-dom-full-canvas #market-broker-ticker-wrap > #market-broker-orders-row {
   order: 2 !important;
-  background: linear-gradient(90deg, #022c22, #065f46, #022c22) !important;
-  color: #d1fae5 !important;
-  min-height: 40px !important;
-}
-html.mg-dom-full-canvas.light-theme #market-broker-ticker-wrap > #market-broker-orders-row {
-  background: linear-gradient(90deg, #9f1239, #be123c, #9f1239) !important;
-  color: #ffffff !important;
-}
-html.mg-dom-full-canvas.light-theme #market-broker-ticker-wrap > #market-broker-offers-row {
-  background: linear-gradient(90deg, #065f46, #047857, #065f46) !important;
-  color: #ffffff !important;
+  background: var(--mg-brk-r-bg, linear-gradient(90deg, #2b0510, #590c20, #2b0510)) !important;
+  color: var(--mg-brk-r-txt, #ffffff) !important;
+  border-bottom: none !important;
+  min-height: 36px !important;
 }
 html.mg-dom-full-canvas #market-broker-ticker-track > div > span[onclick],
 html.mg-dom-full-canvas #market-broker-orders-track > div > span[onclick] {
   border-radius: 999px !important;
-  background: rgba(0, 0, 0, 0.28) !important;
-  border: 1.5px solid rgba(255, 255, 255, 0.4) !important;
-  padding: 2px 14px !important;
+  background: var(--mg-brk-pill-bg, rgba(2, 6, 23, 0.30)) !important;
+  border: 1.2px solid var(--mg-brk-pill-bdr, rgba(254, 240, 138, 0.45)) !important;
+  padding: 2px 12px !important;
   font-family: var(--mg-dom-font-family, 'Cairo', 'Tajawal', sans-serif) !important;
   font-weight: 900 !important;
 }

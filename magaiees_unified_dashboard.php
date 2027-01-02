@@ -157,7 +157,7 @@ function switchToMobileEdition() {
     <link rel="icon" type="image/x-icon" href="assets/logo_obsidian_24k.ico?v=2027_24k_v13">
     <link rel="shortcut icon" href="assets/logo_obsidian_24k.ico?v=2027_24k_v13">
     <meta name="theme-color" content="#000000">
-    <script src="js/saytara-auto-install-2027.js?v=2027_01_01_v233" defer></script>
+    <script src="js/saytara-auto-install-2027.js?v=2027_01_01_v234" defer></script>
 
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <title>السيطرة ERP - التحكم المتكاملة | الشاشة العالمية الموحدة</title>
@@ -168,7 +168,7 @@ function switchToMobileEdition() {
     <link rel="stylesheet" href="css/theme.css?v=<?php echo file_exists('css/theme.css') ? filemtime('css/theme.css') : '12'; ?>">
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">
     <link rel="stylesheet" href="css/unified-brain.css?v=<?= @filemtime(__DIR__ . '/css/unified-brain.css') ?: '2027' ?>">
-    <script src="js/pwa-manager.js?v=2027_01_01_v233" defer></script>
+    <script src="js/pwa-manager.js?v=2027_01_01_v234" defer></script>
     <script defer src="js/vendor/chart.umd.min.js"></script>
 <link rel="stylesheet" href="css/screens/magaiees_unified_dashboard-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/magaiees_unified_dashboard-s1.css') ?: '2027' ?>">
     <link rel="stylesheet" id="magaies-dashboard-core-css" href="css/screens/dashboard-core-2027.css?v=<?= @filemtime(__DIR__ . '/css/screens/dashboard-core-2027.css') ?: '2027' ?>">
@@ -192,18 +192,18 @@ function switchToMobileEdition() {
                 <?php $header_theme_class = 'header-theme-dashboard'; ?>
         <?php include 'includes/header.php'; ?>
 
-        <div id="market-broker-ticker-wrap" style="display:flex;flex-direction:column;gap:1px;margin:0;">
+        <div id="market-broker-ticker-wrap" style="display:flex;flex-direction:column;gap:0;margin:0 0 6px 0;">
             <div class="mkt-broker-row" id="market-broker-offers-row">
                 <div style="flex:1;min-width:0;display:flex;align-items:center;overflow:hidden;position:relative;direction:rtl;">
                     <div id="market-broker-ticker-track"></div>
                 </div>
-                <button type="button" onclick="openMarketBrokerQuickPostModal('offer')" title="تحكم شريط العروض العلوي: جدول العروض + إضافة عرض سعر + السرعة + القفل" style="width:15px;height:15px;min-width:15px;padding:0;border-radius:3px;background:#0f4c3a;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;border:1px solid rgba(245,208,97,0.45);font-size:8.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;z-index:6;">🎛️</button>
+                <button type="button" class="brk-gear-btn" onclick="openMarketBrokerQuickPostModal('offer')" title="تحكم شريط العروض العلوي + اختيار السمات الملكية التسع">🎛️</button>
             </div>
-            <div class="mkt-broker-row" id="market-broker-orders-row" style="padding:0 !important;gap:0 !important;">
+            <div class="mkt-broker-row" id="market-broker-orders-row">
                 <div style="flex:1;min-width:0;display:flex;align-items:center;overflow:hidden;position:relative;direction:rtl;">
                     <div id="market-broker-orders-track"></div>
                 </div>
-                <button type="button" onclick="openMarketBrokerQuickPostModal('order')" title="تحكم شريط الطلبات السفلي: جدول الطلبات + إضافة طلب شراء + السرعة + القفل" style="width:15px;height:15px;min-width:15px;margin:0 3px;padding:0;border-radius:3px;background:#1e293b;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;border:1px solid rgba(255,255,255,0.3);font-size:8.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;z-index:6;">🎛️</button>
+                <button type="button" class="brk-gear-btn" onclick="openMarketBrokerQuickPostModal('order')" title="تحكم شريط الطلبات السفلي + اختيار السمات الملكية التسع">🎛️</button>
             </div>
         </div>
 

@@ -39,18 +39,23 @@
   function applyMobileBourseRoyalTheme(tid) {
     const pick = BOURSE_ROYAL_9_META.find(x => x[0] === tid) || BOURSE_ROYAL_9_META[0];
     st.royalTheme = pick[0];
+    const isLightBrk = !!pick[7];
     try { localStorage.setItem('magaiees_bourse_royal_theme_v1', pick[0]); } catch (_) {}
     const rootEl = document.documentElement;
     rootEl.setAttribute('data-bourse-theme', pick[0]);
     rootEl.style.setProperty('--mg-brk-o-bg', pick[2]);
     rootEl.style.setProperty('--mg-brk-o-bdr', pick[3]);
-    rootEl.style.setProperty('--mg-brk-o-txt', pick[4]);
+    rootEl.style.setProperty('--mg-brk-o-txt1', pick[4]);
     rootEl.style.setProperty('--mg-brk-r-bg', pick[5]);
     rootEl.style.setProperty('--mg-brk-r-txt', pick[6]);
+    rootEl.style.setProperty('--mg-brk-pill-bg', isLightBrk ? 'rgba(255,255,255,0.92)' : 'rgba(2,6,23,0.32)');
+    rootEl.style.setProperty('--mg-brk-pill-bdr', isLightBrk ? pick[3] : 'rgba(254,240,138,0.48)');
     const gStrip = document.getElementById('mgBourseStripGreen');
     const rStrip = document.getElementById('mgBourseStripRed');
-    if (gStrip) { gStrip.style.setProperty('background', pick[2], 'important'); gStrip.style.setProperty('color', pick[4], 'important'); gStrip.style.setProperty('border-bottom-color', pick[3], 'important'); }
-    if (rStrip) { rStrip.style.setProperty('background', pick[5], 'important'); rStrip.style.setProperty('color', pick[6], 'important'); rStrip.style.setProperty('border-bottom-color', pick[3], 'important'); }
+    const wrap = document.getElementById('mgMobileBourseWrap');
+    if (wrap) wrap.style.setProperty('border-bottom', '1.4px solid ' + pick[3], 'important');
+    if (gStrip) { gStrip.style.setProperty('background', pick[2], 'important'); gStrip.style.setProperty('color', pick[4], 'important'); gStrip.style.setProperty('border-bottom', '1.4px solid ' + pick[3], 'important'); }
+    if (rStrip) { rStrip.style.setProperty('background', pick[5], 'important'); rStrip.style.setProperty('color', pick[6], 'important'); rStrip.style.setProperty('border-bottom', 'none', 'important'); }
   }
   applyMobileBourseRoyalTheme(st.royalTheme);
 
@@ -217,26 +222,17 @@
     s.textContent = `
       #mgMobileBourseWrap{width:100%;display:flex;flex-direction:column;gap:0;padding:0;margin:0;font-family:'Cairo','Tajawal',system-ui,sans-serif;font-size:12.5px;font-weight:900;direction:rtl;overflow:hidden;position:relative;z-index:25;flex-shrink:0;font-variant-numeric:tabular-nums}
       #mgMobileBourseWrap .mb-strip{width:100%;display:flex;align-items:center;overflow:hidden;white-space:nowrap;padding:0;height:32px;min-height:32px;max-height:32px;line-height:1;margin:0;cursor:pointer;direction:ltr}
-      #mgMobileBourseWrap .mb-strip-red{background:linear-gradient(90deg,#450a0a,#7f1d1d,#450a0a);color:#fee2e2;border-bottom:1px solid rgba(248,113,113,.45)}
-      #mgMobileBourseWrap .mb-strip-green{background:linear-gradient(90deg,#022c22,#065f46,#022c22);color:#d1fae5;border-bottom:1px solid rgba(52,211,153,.5)}
+      #mgMobileBourseWrap .mb-strip-green{background:var(--mg-brk-o-bg,linear-gradient(90deg,#021c16,#053d2e,#021c16))!important;color:var(--mg-brk-o-txt1,#fde68a)!important;border-bottom:1.4px solid var(--mg-brk-o-bdr,#fbbf24)!important}
+      #mgMobileBourseWrap .mb-strip-red{background:var(--mg-brk-r-bg,linear-gradient(90deg,#2b0510,#590c20,#2b0510))!important;color:var(--mg-brk-r-txt,#ffffff)!important;border-bottom:none!important}
       #mgMobileBourseWrap .mb-run{display:flex;align-items:center;width:max-content;will-change:transform;animation:mgBourseLoop var(--mb-dur,20s) linear infinite !important}
       #mgMobileBourseWrap .mb-seq{display:inline-flex;align-items:center;gap:10px;padding-inline:8px;flex-shrink:0}
       #mgMobileBourseWrap .mb-strip:hover .mb-run,#mgMobileBourseWrap .mb-strip:active .mb-run{animation-play-state:paused !important}
-      #mgMobileBourseWrap .mb-item{display:inline-flex;align-items:center;gap:5px;direction:rtl;flex-shrink:0;background:rgba(0,0,0,.28);padding:0 10px;height:24px;min-height:0!important;max-height:24px;border-radius:999px;border:1.2px solid rgba(255,255,255,.36);text-decoration:none;color:inherit;font-size:12.2px!important;line-height:1!important;white-space:nowrap}
+      #mgMobileBourseWrap .mb-item{display:inline-flex;align-items:center;gap:5px;direction:rtl;flex-shrink:0;background:var(--mg-brk-pill-bg,rgba(2,6,23,.32))!important;padding:0 10px;height:24px;min-height:0!important;max-height:24px;border-radius:999px;border:1.2px solid var(--mg-brk-pill-bdr,rgba(254,240,138,.48))!important;text-decoration:none;color:inherit!important;-webkit-text-fill-color:currentColor!important;font-size:12.2px!important;line-height:1!important;white-space:nowrap}
       #mgBourseCtrlModal button,#mgBourseCtrlModal input,#mgBourseCtrlModal textarea,#mgMobileFxModal button,#mgMobileFxModal input{min-height:0!important;font-family:'Cairo','Tajawal',system-ui,sans-serif;font-variant-numeric:tabular-nums}
       #mgMobileBourseToggleMini{position:fixed;bottom:62px;left:10px;z-index:45;padding:5px 9px;border-radius:16px;background:linear-gradient(135deg,#0f172a,#1e293b);color:#ffffff;border:2px solid #38bdf8;font-size:11px;font-weight:900;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer;display:none;align-items:center;gap:6px}
       #mgMobileBourseToggleMini .mb-cnt-req{background:#dc2626;color:#fff;min-width:19px;height:19px;padding:0 4px;border-radius:999px;font-size:10px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid #fff}
       #mgMobileBourseToggleMini .mb-cnt-off{background:#059669;color:#fff;min-width:19px;height:19px;padding:0 4px;border-radius:999px;font-size:10px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid #fff}
       @keyframes mgBourseLoop{0%{transform:translate3d(-50%,0,0)}100%{transform:translate3d(0%,0,0)}}
-      html[data-theme="obsidian-charcoal"] #mgMobileBourseWrap .mb-strip-red{background:linear-gradient(90deg,#1a0307,#5c0b17,#1a0307)!important;border-bottom-color:#991b1b!important}
-      html[data-theme="obsidian-charcoal"] #mgMobileBourseWrap .mb-strip-green{background:linear-gradient(90deg,#011a12,#044e39,#011a12)!important;border-bottom-color:#059669!important}
-      html[data-theme="midnight-executive"] #mgMobileBourseWrap .mb-strip-red{background:linear-gradient(90deg,#2d0714,#6b1025,#2d0714)!important;border-bottom-color:#e11d48!important}
-      html[data-theme="midnight-executive"] #mgMobileBourseWrap .mb-strip-green{background:linear-gradient(90deg,#031f24,#065f46,#031f24)!important;border-bottom-color:#10b981!important}
-      html[data-theme-mode="light"] #mgMobileBourseWrap .mb-strip-red,html[data-mode="light"] #mgMobileBourseWrap .mb-strip-red{background:linear-gradient(90deg,#590c20,#881337,#590c20)!important;color:#ffffff!important;border-bottom:1.2px solid #fbbf24!important}
-      html[data-theme-mode="light"] #mgMobileBourseWrap .mb-strip-green,html[data-mode="light"] #mgMobileBourseWrap .mb-strip-green{background:linear-gradient(90deg,#022c22,#05543e,#022c22)!important;color:#fef9c3!important;border-bottom:1.2px solid #022c22!important}
-      html[data-theme="warm-alabaster"] #mgMobileBourseWrap .mb-strip-red{background:linear-gradient(90deg,#590c20,#881337,#590c20)!important;color:#fff7ed!important;border-bottom:1.2px solid #fbbf24!important}
-      html[data-theme="warm-alabaster"] #mgMobileBourseWrap .mb-strip-green{background:linear-gradient(90deg,#022c22,#05543e,#022c22)!important;color:#fef9c3!important}
-      html[data-theme-mode="light"] #mgMobileBourseWrap .mb-item,html[data-mode="light"] #mgMobileBourseWrap .mb-item{background:rgba(2,6,23,.34)!important;color:#ffffff!important;border:1.2px solid rgba(254,240,138,.62)!important}
     `;
     document.head.appendChild(s);
   }
@@ -331,9 +327,9 @@
       return;
     }
     st.lastStripSig = sig;
-    const redStripHtml = st.showReq ? `<div class="mb-strip mb-strip-red" id="mgBourseStripRed" title="شريط الطلبات — اضغط لفتح البورصة"><div class="mb-run"><div class="mb-seq">${reqUnit}</div></div></div>` : '';
-    const greenStripHtml = st.showOffer ? `<div class="mb-strip mb-strip-green" id="mgBourseStripGreen" title="شريط العروض — اضغط لفتح البورصة"><div class="mb-run"><div class="mb-seq">${offUnit}</div></div></div>` : '';
-    bar.innerHTML = redStripHtml + greenStripHtml;
+    const greenStripHtml = st.showOffer ? `<div class="mb-strip mb-strip-green" id="mgBourseStripGreen" title="شريط العروض العلوي — اضغط لفتح البورصة"><div class="mb-run"><div class="mb-seq">${offUnit}</div></div></div>` : '';
+    const redStripHtml = st.showReq ? `<div class="mb-strip mb-strip-red" id="mgBourseStripRed" title="شريط الطلبات السفلي — اضغط لفتح البورصة"><div class="mb-run"><div class="mb-seq">${reqUnit}</div></div></div>` : '';
+    bar.innerHTML = greenStripHtml + redStripHtml;
     const fillSeamless = (stripEl, unitHtml, lvl) => {
       if (!stripEl) return;
       const run = stripEl.querySelector('.mb-run');

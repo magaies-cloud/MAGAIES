@@ -380,18 +380,19 @@
     const c = cfg || resolveMobileVisualConfig(true);
     const bFont = c.fontStack;
     const bPx = (16 * (c.scalePct / 100)).toFixed(1) + 'px';
-    const isWarmLight = c.mobTheme === 'warm-alabaster';
+    const savedBrkTheme = localStorage.getItem('magaiees_bourse_royal_theme_v1') || 'imperial_emerald_ruby';
+    root.setAttribute('data-bourse-theme', savedBrkTheme);
 
     const styleTrack = (trackId, isOrdersRow) => {
       const tr = document.getElementById(trackId);
       if (!tr) return;
-      const txtColor = c.isLight ? (isWarmLight ? (isOrdersRow ? '#fff7ed' : '#f0fdfa') : '#ffffff') : (isOrdersRow ? '#fee2e2' : '#d1fae5');
+      const txtVar = isOrdersRow ? 'var(--mg-brk-r-txt, #ffffff)' : 'var(--mg-brk-o-txt1, #fde68a)';
       tr.style.setProperty('font-family', bFont, 'important');
       tr.style.setProperty('font-size', bPx, 'important');
       tr.style.setProperty('font-weight', '900', 'important');
       tr.querySelectorAll('span[onclick]').forEach((pill) => {
-        pill.style.setProperty('background', c.isLight ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.28)', 'important');
-        pill.style.setProperty('border', c.isLight ? '1px solid rgba(255,255,255,0.48)' : '1.2px solid rgba(255,255,255,0.36)', 'important');
+        pill.style.setProperty('background', 'var(--mg-brk-pill-bg, rgba(0,0,0,0.28))', 'important');
+        pill.style.setProperty('border', '1.2px solid var(--mg-brk-pill-bdr, rgba(255,255,255,0.36))', 'important');
         pill.style.setProperty('border-radius', '999px', 'important');
         pill.style.setProperty('height', '26px', 'important');
         pill.style.setProperty('padding', '0 10px', 'important');
@@ -401,22 +402,20 @@
         pill.style.setProperty('font-weight', '900', 'important');
         pill.style.setProperty('line-height', '1.15', 'important');
         pill.style.setProperty('word-spacing', 'normal', 'important');
-        pill.style.setProperty('color', txtColor, 'important');
-        pill.style.setProperty('-webkit-text-fill-color', txtColor, 'important');
+        pill.style.setProperty('color', txtVar, 'important');
+        pill.style.setProperty('-webkit-text-fill-color', txtVar, 'important');
         pill.querySelectorAll('span:not(.brk-new-chip), small').forEach((child) => {
           child.style.setProperty('font-family', bFont, 'important');
           child.style.setProperty('font-size', child.tagName === 'SMALL' ? (12 * (c.scalePct / 100)).toFixed(1) + 'px' : bPx, 'important');
           child.style.setProperty('font-weight', '900', 'important');
           child.style.setProperty('word-spacing', 'normal', 'important');
-          child.style.setProperty('color', txtColor, 'important');
-          child.style.setProperty('-webkit-text-fill-color', txtColor, 'important');
+          child.style.setProperty('color', txtVar, 'important');
+          child.style.setProperty('-webkit-text-fill-color', txtVar, 'important');
         });
       });
       // Hide diamond desktop separators between rounded mobile pills
-      tr.querySelectorAll('span').forEach((sp) => {
-        if (!sp.hasAttribute('onclick') && sp.textContent && sp.textContent.trim() === '❖') {
-          sp.style.setProperty('display', 'none', 'important');
-        }
+      tr.querySelectorAll('span.brk-sep').forEach((sp) => {
+        sp.style.setProperty('display', 'none', 'important');
       });
     };
 
